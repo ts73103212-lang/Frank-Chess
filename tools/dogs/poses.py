@@ -12,12 +12,12 @@ def stand(rig, jaw=0.0):
 
 
 def bind(rig, sp):
-    """皮を張る姿勢: 立ち姿と4本足の、ちょうど中間。口は少し開けておく。"""
+    """皮を張る姿勢: 立ち姿と4本足の、ちょうど中間。口は少し開け、腕は胴から離しておく（近いと、わきの下で皮がくっつく）"""
     p = Pose(rig)
     p.rot('jaw', sp['jaw_open'])
-    from implicit import rx
+    from implicit import rx, rz
     import numpy as np
-    for n in 'LR':
+    for n, d in (('L', 1), ('R', -1)):
         a = rig.pos[f'leg1_{n}']
         R = rx(-40)
         p.r[f'leg1_{n}'] = R
@@ -25,22 +25,32 @@ def bind(rig, sp):
         p.t[f'foot_{n}'] = a + R @ (f - a) - f
         p.r[f'foot_{n}'] = R
         s, h = rig.pos[f'arm1_{n}'], rig.pos[f'hand_{n}']
-        p.r[f'arm1_{n}'] = rx(-38)
+        p.r[f'arm1_{n}'] = rz(d * 26) @ rx(-38)
         p.r[f'hand_{n}'] = rx(-20)
     return p
 
 
 def quad(rig, sp, jaw=0.0):
-    """4本足で立つ。胴は低く、頭は起こして前を見る"""
+    """4本足で立つ。背中は水平、首を起こして頭を高く保つ。
+
+    back: 腰・背・胸・首・頭の骨の (高さ, 前後, 立ち姿から前へ倒れた角度)。立ち姿より胴が長くなるぶんは、骨の間がのびる
+    hind, fore: 後ろ足・前足の (外, 前) / leg, arm: 脚と前足の付け根を (外, 上) へずらす量 / tuck: おなかを引き上げる量
+    """
     p = Pose(rig)
-    q = {'hips': (0.268, -0.190), 'pitch': (85, 3, -10, -34, -44), 'hind': (0.108, -0.262), 'fore': (0.098, 0.112), **sp.get('quad', {})}
-    p.move('hips', 0, q['hips'][0] - rig.pos['hips'][1], q['hips'][1])
-    for b, a in zip(('hips', 'spine', 'chest', 'neck', 'head'), q['pitch']):
-        p.rot(b, a)
-    p.move('belly', 0, 0, -q.get('tuck', 0.058))
+    q = sp['quad']
+    a0 = 0
+    for b, (y, z, a) in zip(('hips', 'spine', 'chest', 'neck', 'head'), q['back']):
+        R, o = p.world(rig.parent[b])
+        p.t[b] = R.T @ ((0, y, z) - o) - (rig.pos[b] - rig.pos[rig.parent[b]])
+        p.rot(b, a - a0)
+        a0 = a
+    p.move('belly', 0, 0, -q['tuck'])
     if jaw:
         p.rot('jaw', jaw)
     for n, d in (('L', 1), ('R', -1)):
+        for b, k in (('leg1', 'leg'), ('arm1', 'arm')):       # 付け根のずれは床から見た向きで決め、親の骨の向きに直す
+            R = p.world(rig.parent[f'{b}_{n}'])[0]
+            p.move(f'{b}_{n}', *(R.T @ (d * q[k][0], q[k][1], 0)))
         p.foot(n, (d * q['hind'][0], 0.058, q['hind'][1]), knee=(0.1, 0.1, 1))
-        p.hand(n, (d * q['fore'][0], 0.062, q['fore'][1]), elbow=(0.1, 0.0, -1), face=((0, -0.12, 1), (0, 1, 0.12)))
+        p.hand(n, (d * q['fore'][0], 0.058, q['fore'][1]), elbow=(0.1, 0.0, -1), face=((0, -0.50, 1), (0, 1, 0.50)))     # 手首を上げ、指を床に付ける
     return p

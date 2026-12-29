@@ -14,7 +14,9 @@ import { DropShadow } from './shadow';
 import { DOG_RADIUS } from './walker';
 
 /** 毛の細かさ（重ねる層の数）。画質の設定ごとの上限で、小さく映る間はさらに減る */
-export const FUR: Record<Quality, number> = { low: 0, mid: 12, auto: 12, high: 24 };
+export const FUR: Record<Quality, number> = { low: 0, mid: 12, auto: 24, high: 24 };
+/** 画質「自動」で重いとき、描く細かさが k 割に下がったら毛を何枚にするか。毛は同じ場所を何度も塗るので、画素より速く減らす（半分の細かさで4分の1） */
+export const furFor = (q: Quality, k: number): number => Math.round(FUR[q] * Math.max(0, 1.5 * k - 0.5));
 
 /** 街・犬・光をまとめ、毎こま描く舞台。場面ごとの処理(歩く・指す・蹴る)は外から操作する */
 export class Stage {
@@ -156,8 +158,7 @@ export class Stage {
     for (const d of [this.frank, this.daniele]) {
       this.reach.center.copy(d.root.position).setY(d.root.position.y + 0.6);
       d.setOutside(!this.view.intersectsSphere(this.reach));
-      // 自動調整で描く細かさが下がったら、毛の層も同じ割合で減らす
-      d.setFur(Math.round(FUR[gfx.quality] * gfx.fineness));
+      d.setFur(furFor(gfx.quality, gfx.fineness));
       d.fit((gfx.height * gfx.scale) / (2 * Math.tan(THREE.MathUtils.degToRad(rig.cam.fov / 2)) * Math.max(0.5, c.distanceTo(this.reach.center))));
     }
     const f = this.shadowFocus ?? this.frank.root.position;

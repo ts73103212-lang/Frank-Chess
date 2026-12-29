@@ -60,11 +60,13 @@ export function makeFurMaterial(map: THREE.Texture | null, sunVis = { value: 1 }
   return m;
 }
 
-/** 鼻・革ひも・金具・ペンダント。頂点色のアルファがつや */
-export function makeHardMaterial(sunVis = { value: 1 }): THREE.MeshPhongMaterial {
+/** 鼻・革ひも・金具・ペンダント。頂点色のアルファがつや。soft のときは、つやの弱い所ほど光を広くぼかす */
+export function makeHardMaterial(sunVis = { value: 1 }, soft = false): THREE.MeshPhongMaterial {
   const m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0xffffff });
+  m.customProgramCacheKey = () => (soft ? 'hard-soft' : 'hard');
   m.onBeforeCompile = (s) => {
     s.uniforms.uSunVis = sunVis;
+    if (soft) s.fragmentShader = s.fragmentShader.replace('#include <lights_phong_fragment>', '#include <lights_phong_fragment>\nmaterial.specularShininess = mix( 9.0, 90.0, vColor.a * vColor.a );');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uSunVis;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 0.25 + 0.75 * uSunVis; reflectedLight.directSpecular *= 0.3 + 0.7 * uSunVis;')

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Dog } from '../../src/characters/dog';
 import { Stepper, type UprightFoot } from '../../src/characters/gait';
 import { rng } from '../../src/core/math';
+import { BROTHER_AT, BROTHER_R, ROME_PLACES } from '../../src/data/places';
 import { isFree, type Collider } from '../../src/world/collision';
 import { NavGrid } from '../../src/world/nav';
 import { DOG_RADIUS, Walker } from '../../src/world/walker';
@@ -11,8 +12,14 @@ const puppet = (fours: number): Dog => ({ root: { position: { x: 0, y: 0, z: 0 }
 /** 北側(z=-2)に壁、まん中に植木鉢がある庭 */
 const WALL: Collider = { t: 'box', a: [-6, -2.6], b: [6, -2] };
 const POT: Collider = { t: 'cyl', c: [2, 0], r: 0.28 };
+/** フランクのモデルに書いてある、4本足のときの足と鼻先の位置 */
+const QUAD = (() => {
+  const b = readFileSync(new URL('../../public/assets/models/frank.glb', import.meta.url));
+  const j = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12))) as { nodes: { extras?: { quad?: { hind: { p: number[] }; fore: { p: number[] }; nose: [number, number] } } }[] };
+  return j.nodes.find((n) => n.extras?.quad)!.extras!.quad!;
+})();
 /** 4本足のとき、鼻先は体の中心からこれだけ前に出る(m) */
-const NOSE = 0.44;
+const NOSE = QUAD.nose[1];
 
 function yard(fours: number, more: Collider[] = []): { w: Walker; d: Dog; run: (sec: number, dx: number, dz: number, each?: () => void, hz?: number) => void } {
   const cs = [WALL, POT];
@@ -33,7 +40,7 @@ function yard(fours: number, more: Collider[] = []): { w: Walker; d: Dog; run: (
 }
 /** 本物の足運びをつなぎ、姿勢が変わった回数を数える */
 function legs(d: Dog): { step: Stepper; flips: number; tick: (dt: number) => void } {
-  const p = d.root.position, step = new Stepper({ hind: { x: 0.108, z: -0.262 }, fore: { x: 0.098, z: 0.112 }, scale: 1 });
+  const p = d.root.position, step = new Stepper({ hind: { x: QUAD.hind.p[0], z: QUAD.hind.p[2] }, fore: { x: QUAD.fore.p[0], z: QUAD.fore.p[2] }, scale: 1 });
   const up: [UprightFoot, UprightFoot] = [{ x: 0.12, z: 0, yaw: 0, free: false }, { x: -0.12, z: 0, yaw: 0, free: false }];
   const o = {
     step,
@@ -130,8 +137,69 @@ describe('壁ぎわの歩き', () => {
     expect(Math.hypot(d.root.position.x - 0.4, d.root.position.z + 1.7)).toBeLessThan(0.3);
   });
 
+  it('画面をたたけば、どこからでも調べる物に届く。手前の鉢に鼻がつかえても、何も起きないままにしない', () => {
+    const cs = city(), nav = new NavGrid({ x0: -8, x1: 32, z0: -8, z1: 5.4 }, cs, DOG_RADIUS), r = rng(7), bad: string[] = [];
+    const open = (x: number, z: number): boolean => {
+      const end = isFree(x, z, DOG_RADIUS + 0.02, cs) && nav.path({ x: -5.6, z: -1.2 }, { x, z })?.at(-1);
+      return !!end && Math.hypot(end.x - x, end.z - z) < 0.3;
+    };
+    for (const [id, s] of Object.entries(ROME_PLACES)) {
+      // はじめの3つは、前に届かなかった場所
+      const from: [number, number][] = id === 'poster' ? [[20.87, 2.79]] : id === 'dome' ? [[-3.86, -7.46]] : id === 'table' ? [[18.35, 2.17]] : [];
+      while (from.length < 14) {
+        const a = r() * 6.283, d = s.r + 0.2 + r() * 5, x = s.x + Math.sin(a) * d, z = s.z + Math.cos(a) * d;
+        if (x > -7.8 && x < 31.6 && z > -7.6 && z < 4.8 && open(x, z)) from.push([x, z]);
+      }
+      for (const [x, z] of from) {
+        const d = puppet(0), w = new Walker(d, cs, nav), body = legs(d), use = vi.fn();
+        d.root.position.x = x;
+        d.root.position.z = z;
+        w.approach(s, use);
+        for (let t = 0; t < 12 && !use.mock.calls.length; t += 1 / 60) {
+          w.update(1 / 60, 0, 0);
+          body.tick(1 / 60);
+        }
+        if (!use.mock.calls.length) bad.push(`${id}: (${x.toFixed(2)}, ${z.toFixed(2)}) から`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it.each(Object.entries(BROTHER_AT))('兄の向こう側をたたいたら、よけて回り込む。鼻先が兄に入らない（%s）', (_, { x: bx, z: bz }) => {
+    const cs = city(), nav = new NavGrid({ x0: -8, x1: 32, z0: -8, z1: 5.4 }, cs, DOG_RADIUS), bad: string[] = [];
+    // 兄の立つ所は、道を調べた後に決まる
+    const r = BROTHER_R, box: Collider = { t: 'cyl', c: [bx, bz], r };
+    cs.push(box);
+    nav.refresh(bx, bz, r);
+    let tried = 0;
+    for (let deg = 0; deg < 360; deg += 10)
+      for (const far of [1.1, 1.8, 2.6]) {
+        const a = (deg * Math.PI) / 180, at = (k: number) => ({ x: bx + Math.sin(a) * far * k, z: bz + Math.cos(a) * far * k }), from = at(1), to = at(-1);
+        if (![from, to].every((q) => isFree(q.x, q.z, DOG_RADIUS + 0.05, cs))) continue;
+        tried++;
+        const d = puppet(0), w = new Walker(d, cs, nav), body = legs(d), done = vi.fn();
+        d.root.position.x = from.x;
+        d.root.position.z = from.z;
+        w.goTo(to.x, to.z, { onArrive: done });
+        let near = 9;
+        for (let t = 0; t < 8 && !done.mock.calls.length; t += 1 / 60) {
+          w.update(1 / 60, 0, 0);
+          body.tick(1 / 60);
+          const [nx, nz] = nose(d);
+          if (d.fours > 0.95) near = Math.min(near, Math.hypot(nx - bx, nz - bz));
+        }
+        const left = Math.hypot(d.root.position.x - to.x, d.root.position.z - to.z);
+        if (left > 0.4 || near < r - 0.02) bad.push(`${deg}度 ${far}m: 残り ${left.toFixed(2)}m、鼻先は兄の中心から ${near.toFixed(2)}m`);
+      }
+    expect(tried).toBeGreaterThan(40);
+    expect(bad).toEqual([]);
+    // どけたら、また通れる
+    cs.pop();
+    nav.refresh(bx, bz, r);
+    expect(nav.path({ x: bx - 1, z: bz }, { x: bx + 1, z: bz })).toHaveLength(1);
+  });
+
   it('道の途中に後から置かれた物でふさがれたら、あきらめて止まる。届く所なら用事は済ませる', () => {
-    // 兄が立っている所は、道すじを作ったあとに決まる
     const { w, d, run } = yard(1, [{ t: 'box', a: [-3, 0.6], b: [3, 0.9] }]), done = vi.fn();
     expect(w.goTo(0, 2.5, { onArrive: done })).toBe(true);
     run(4, 0, 0);

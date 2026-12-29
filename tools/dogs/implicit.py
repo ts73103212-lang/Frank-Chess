@@ -139,7 +139,8 @@ def ear_width(u, w):
     u0 = 0.36
     if u <= u0:
         d = (u0 - u) / u0
-        return w * (1 - 0.20 * d * d)
+        low = max(0.0, 0.08 - u) / 0.22      # 付け根の下は丸く閉じて、頬へつなぐ
+        return w * (1 - 0.05 * d * d) * np.sqrt(max(0.05, 1 - low * low))
     if u >= 1.0:
         return 0.0
     return w * (1 - ((u - u0) / (1 - u0)) ** 2.15) ** 0.70

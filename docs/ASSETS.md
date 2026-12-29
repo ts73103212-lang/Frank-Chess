@@ -2,7 +2,7 @@
 
 | 素材 | 置き場所 | 状態 |
 |---|---|---|
-| フランク | `public/assets/models/frank.glb` | **作り直した造形**。`tools/dogs/` が生成。毛の細かさと長さは、見本ページで選んでもらっている途中 |
+| フランク | `public/assets/models/frank.glb` | **作り直した造形**。`tools/dogs/` が生成。いただいた手本（立ち姿3面・歩く姿3面）に、輪郭・色・顔つきを合わせてある |
 | ダニエレ | `public/assets/models/daniele.glb` | **仮モデル**（尻尾だけ短くした）。`tools/characters/` が生成。題名画面と設定にも、仮だと書いてある |
 | 駒 | `public/assets/models/pieces.glb`、真上表示の絵 `ui/pieces.webp` | 生成（`tools/pieces/`） |
 | ローマの街 | `models/rome_garden.glb` `rome_alley.glb` `rome.json`、`textures/` | 生成（`tools/world/`） |
@@ -25,7 +25,8 @@
 
 1. 寸法と色は `tools/dogs/<名前>.py` にまとめてある。新しい犬は `frank.py` を写して書きかえる。
    体の形（`sculpt.py`）、毛の流れと色分け（`groom.py`）、鼻・舌・まぶた・ペンダント（`parts.py`）はコーギー用なので、ほかの犬種では耳・口先・足の長さ・毛の長さの分だけ手を入れる
-2. 組み立てる。下書きは約15秒、仕上げは約40秒
+   絵と見くらべるときは、「横」と描かれた絵が真横とは限らないことに注意する（フランクの手本は、横の絵も16〜24度ほど前を向いていた）
+2. 組み立てる。下書きは約15秒、仕上げは約50秒
 
    ```bash
    python tools/dogs/build.py frank --draft
@@ -75,7 +76,8 @@ npm run build:viewer
 **向きと大きさ**: +Y が上、+Z が正面。足もとが原点。単位は m（フランクは頭のてっぺんまで 1.0、ダニエレは 1.1）。
 `+X が本人の左`。**左右反転（マイナスの拡大率）で作らない**。フランクの白い毛は本人の右耳（−X 側）の先だけ。
 
-**重さ**: 1匹 2万三角形・1.6MB まで。
+**重さ**: 1匹 2万三角形・1.6MB まで。フランクは 19,073 三角形・1.54MB で、ほぼ上限。
+向きや形の差分は整数に縮めてある（glTF の標準の拡張 `KHR_mesh_quantization`）。
 
 **骨の名前**（この名前で探す。ほかの骨が増えても構わない）
 
@@ -89,7 +91,7 @@ npm run build:viewer
 | `hips` `spine` `belly` `chest` | 立つ⇔4本足をつなぐ | 2 |
 | `leg1/2_L/R` `arm1/2_L/R` `hand_L/R` | ひざ・ひじを解いて、足先を床に置く | 2 |
 | `lidU/D_L/R` `brow_L/R` `lip_L/R` `lipj_L/R` | まぶた・まゆ・口角 | 2 |
-| `teethU` `teethD` `tongue2` | 歯と舌先 | 2 |
+| `teethU` `teethD` `tongue2` `tongueB` | 歯と舌先と、舌の根もと。口を少しだけ開けたときに、根もとを上に残して、すき間を見せない | 2 |
 
 版2の骨は、立ち姿を基準に、どれも回っていない状態で書く（位置は足し算だけで求める）。
 
@@ -111,7 +113,7 @@ npm run build:viewer
 | `gait.walk.speed` `gait.run.speed` | 歩く・走る速さ(m/s) | 1・2 |
 | `gait.*.cycle` `gait.*.duty` | 1周で進む距離(m)と、片足が接地している割合。**足が滑るかどうかは、ほぼ `cycle` で決まる** | 1 |
 | `contact` | 動きが始まってから、ボールに触れる・駒を放すまでの秒数（`kick_R` `kick_L` `special` `sit_move`） | 1・2 |
-| `quad` | 4本足の姿勢。胴の骨ごとの位置と向き、後ろ足・前足を置く所、駒の下がる所 | 2 |
+| `quad` | 4本足の姿勢。胴の骨ごとの位置と向き、後ろ足・前足を置く所、駒の下がる所、鼻先の位置（`nose` = [高さ, 前]） | 2 |
 | `fur` | 毛の長さの最大値(m)、1m あたりの UV の長さ、毛束の図が表す長さ | 2 |
 | `eye` `brow` | 目玉の半径とまぶたの開き、まゆの位置 | 2 |
 
@@ -144,7 +146,7 @@ pip install bpy numpy scipy scikit-image numba pillow fonttools brotli
 
 | 作るもの | 命令 | 目安 |
 |---|---|---|
-| フランク | `python tools/dogs/build.py frank` | 約40秒（`--draft` で約15秒） |
+| フランク | `python tools/dogs/build.py frank` | 約50秒（`--draft` で約15秒） |
 | ダニエレ（仮） | `python tools/characters/build.py daniele` | 約20秒 |
 | 駒 | `python tools/pieces/build.py` | 1分ほど |
 | ローマの街 | `tools/world/bakeall.sh`（光の焼き込み） | 4コアで15〜25分 |

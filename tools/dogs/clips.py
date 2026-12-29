@@ -29,7 +29,12 @@ class Actor(Pose):
         return self.foot(n, self.rig.pos[f'foot_{n}'] + np.array([x, y, z]), pitch, yaw)
 
     def stand(self):
-        return self.feet('L').feet('R')
+        """つま先を少し外へ向けて立つ"""
+        return self.feet('L', yaw=9).feet('R', yaw=9)
+
+    def hang(self, n, x=0.0, out=0.0):
+        """腕を体の横へ垂らす。x: 前後, out: 外へ開く角度"""
+        return self.rot(f'arm1_{n}', x, 0, out if n == 'L' else -out)
 
     def hands(self, l, r=None, **k):
         r = l if r is None else r
@@ -45,8 +50,7 @@ class Actor(Pose):
         return self.rot('tail1', lift * 0.5, wag, 0)
 
 
-REST = np.array([0.150, 0.466, 0.176])      # ひじを軽く曲げ、おなかの前へ出した手首の位置
-LIMP = dict(elbow=(0.62, -0.75, -0.25), wrist=(46, 0, 0))   # 手首の力を抜いて、手先を垂らす
+REST = np.array([0.210, 0.376, 0.064])      # 体の横に垂らした手首の位置（作図の姿勢と同じ）
 READY = np.array([0.246, 0.452, 0.098])
 
 
@@ -55,7 +59,7 @@ def base(rig, t, T, amt=1.0):
     p = Actor(rig)
     b, s = sin(TAU * t / T), sin(TAU * t / T + 0.7)
     p.move('hips', 0.006 * s * amt, 0.0035 * b - 0.004, 0).rot('hips', 0, 0, 0.9 * s * amt)
-    p.rot('hips', 4).rot('spine', -6 + 0.8 * b, 0, -0.6 * s * amt).rot('chest', 2).rot('head', 1)      # おしりを引き、胸を起こした S 字
+    p.rot('spine', 0.8 * b, 0, -0.6 * s * amt)
     p.move('chest', 0, 0.004 * b, 0.002 * b)
     p.rot('head', -1.2 * sin(TAU * t / T - 0.6), 0, 1.0 * sin(TAU * t / T + 0.4) * amt)
     p.ears(0, 1.2 * sin(TAU * t / T - 0.9), 1.5 * sin(TAU * t / T - 1.3))
@@ -64,7 +68,8 @@ def base(rig, t, T, amt=1.0):
 
 def idle(g, t, T):
     p = base(g, t, T).stand()
-    return p.hands(REST + (0, 0.005 * sin(TAU * t / T), 0), **LIMP).tail(9 * sin(TAU * t / T * 2))
+    u = TAU * t / T
+    return p.hang('L', 1.6 * sin(u - 0.5), 0.8 + 0.8 * sin(u)).hang('R', 1.6 * sin(u - 0.9), 0.8 + 0.8 * sin(u)).tail(9 * sin(2 * u))
 
 
 def talk(g, t, T):
@@ -98,7 +103,7 @@ def wave(g, t, T):
     a = 16 * sin(2 * u)
     tip = Rotation.from_euler('z', -a, degrees=True).apply((-0.10, 1, 0.12))
     p.hand('R', (-0.272 - 0.030 * sin(2 * u), 0.726, 0.098), elbow=(0.8, -0.6, -0.1), face=((-tip[0], tip[1], tip[2]), PALM[1]))
-    return p.hand('L', REST, **LIMP).tail(24 * sin(2 * u), 6)
+    return p.hang('L', 2.0 * sin(2 * u), 3).tail(24 * sin(2 * u), 6)
 
 
 def cheer(g, t, T):
@@ -345,7 +350,9 @@ def quad_pose(rig, sp, k):
                    'p': [round(float(x) * k, 5) for x in rig.pos[b] - rig.pos[par] + p.t.get(b, 0)]}
     out = {'body': body}
     for n, _ in SIDES[:1]:
-        for key, b in (('hind', f'foot_{n}'), ('fore', f'hand_{n}')):
+        for key, b, a in (('hind', f'foot_{n}', f'leg1_{n}'), ('fore', f'hand_{n}', f'arm1_{n}')):
             R, q = p.world(b)
-            out[key] = {'p': [round(float(x) * k, 5) for x in q], 'q': [round(float(x), 5) for x in Rotation.from_matrix(R).as_quat()]}
+            root = rig.pos[a] - rig.pos[rig.parent[a]] + p.t.get(a, 0)      # 付け根。4本足では、立ち姿の所から少しずれる
+            out[key] = {'p': [round(float(x) * k, 5) for x in q], 'q': [round(float(x), 5) for x in Rotation.from_matrix(R).as_quat()],
+                        'root': [round(float(x) * k, 5) for x in root]}
     return out

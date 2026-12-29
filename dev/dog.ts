@@ -1,5 +1,6 @@
 // 開発用: 犬を動かして、こま撮りで並べて見る。
 // ?model=frank&act=start&t=0.5,0.6,0.7&views=side&layers=16&size=400&mood=grin&zoom=head&look=0,1,2&fluff=1.35
+// 手本の絵と比べるとき: &at=x,y,z&dist=12&fov=5&bg=%23ffffff
 // act: stand | walk | trot | run | start | stop | turn | 仕草の名前(idle,talk…) | 1回きりの動き(cheer,kick_R…)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -22,7 +23,7 @@ renderer.setSize(size * cols.length, high * rows.length);
 document.body.append(renderer.domElement);
 const D = Math.PI / 180;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#a9bccb');
+scene.background = new THREE.Color(q.get('bg') ?? '#a9bccb');
 const sun = new THREE.DirectionalLight('#ffe2b8', num('sun', 2.7));
 sun.position.set(num('sx', -2.2), 3.2, num('sz', 2.0));
 scene.add(sun, sun.target, new THREE.HemisphereLight('#dfeaff', '#c79a6a', num('sky', 1.75)));
@@ -39,6 +40,7 @@ gt.repeat.set(200, 200);
 gt.anisotropy = 8;
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshBasicMaterial({ map: gt }));
 ground.rotation.x = -Math.PI / 2;
+ground.visible = !q.has('bg');
 scene.add(ground);
 const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.36), new THREE.MeshLambertMaterial({ color: '#8a5a38' }));
 seat.position.y = 0.105 - 0.02;
@@ -51,7 +53,7 @@ const load = async (): Promise<Dog> => {
   return d;
 };
 const dirs: Record<string, [number, number]> = { front: [0, 4], q: [-33, 5], q2: [33, 5], side: [-90, 4], side2: [90, 4], back: [180, 12], bq: [148, 14], top: [0, 70], low: [-20, -12], game: [-28, 17] };
-const cam = new THREE.PerspectiveCamera(24, size / high, 0.05, 50);
+const cam = new THREE.PerspectiveCamera(num('fov', 24), size / high, 0.05, 50);
 renderer.setScissorTest(true);
 renderer.setClearColor('#a9bccb');
 const POSES = ['idle', 'ready', 'talk', 'think', 'wave', 'sad', 'sit_idle', 'sit_think', 'sit_happy', 'sit_sad', 'sit_bold'];
@@ -63,6 +65,7 @@ for (let r = 0; r < rows.length; r++) {
   dog.setFur(l);
   if (q.has('fluff')) (dog as unknown as { setFluff(k: number): void }).setFluff(num('fluff', 1));
   dog.mood = m;
+  (window as unknown as { dog: Dog }).dog = dog; // 値を調べるため
   const look = q.get('look')?.split(',').map(Number), at = new THREE.Vector3();
   if (q.has('gaze')) dog.gaze = list('gaze', '').map(Number) as [number, number];
   dog.talking = q.has('talking');

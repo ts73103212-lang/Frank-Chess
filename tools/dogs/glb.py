@@ -4,8 +4,8 @@ import json
 import struct
 import numpy as np
 
-F32, U32, U16, U8, I8 = 5126, 5125, 5123, 5121, 5120
-DT = {F32: np.float32, U32: np.uint32, U16: np.uint16, U8: np.uint8, I8: np.int8}
+F32, U32, U16, U8, I16, I8 = 5126, 5125, 5123, 5121, 5122, 5120
+DT = {F32: np.float32, U32: np.uint32, U16: np.uint16, U8: np.uint8, I16: np.int16, I8: np.int8}
 NC = {1: 'SCALAR', 2: 'VEC2', 3: 'VEC3', 4: 'VEC4', 16: 'MAT4'}
 
 
@@ -47,6 +47,13 @@ class Glb:
                                     **({'normalized': True} if normalized else {}), **extra})
         return len(self.j['accessors']) - 1
 
+    def unit(self, arr, ctype, minmax=False):
+        """-1..1 の値を整数で持つ頂点属性。法線や、小さなずれの容量を減らす"""
+        for k in ('extensionsUsed', 'extensionsRequired'):
+            if 'KHR_mesh_quantization' not in self.j.setdefault(k, []):
+                self.j[k].append('KHR_mesh_quantization')
+        return self.acc(np.round(np.clip(arr, -1, 1) * np.iinfo(DT[ctype]).max), ctype, True, target=34962, minmax=minmax)
+
     def image(self, data: bytes, mime):
         vi = self.view(data)
         self.j.setdefault('images', []).append({'bufferView': vi, 'mimeType': mime})
@@ -75,10 +82,10 @@ class Glb:
                                     'sparse': {'count': len(v), 'indices': {'bufferView': i, 'componentType': U16}, 'values': {'bufferView': w}}})
         return len(self.j['accessors']) - 1
 
-    def prim(self, v, f, material, normal=None, uv=None, color=None, joints=None, weights=None, uv2=None, extra=None):
+    def prim(self, v, f, material, normal=None, uv=None, color=None, joints=None, weights=None, uv2=None, extra=None, ntype=F32):
         at = {'POSITION': self.acc(v, F32, target=34962, minmax=True)}
         if normal is not None:
-            at['NORMAL'] = self.acc(normal, F32, target=34962)
+            at['NORMAL'] = self.acc(normal, F32, target=34962) if ntype == F32 else self.unit(normal, ntype)
         if uv is not None:
             if uv.min() >= 0 and uv.max() <= 1:
                 at['TEXCOORD_0'] = self.acc(np.round(uv * 65535), U16, True, target=34962)

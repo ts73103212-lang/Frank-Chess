@@ -2,11 +2,11 @@
 from __future__ import annotations
 import numpy as np
 import hard as H
-from groom import srgb
+from groom import srgb, ss
 from implicit import polygonize
 from mesh import decimate
 from rig import SIDES
-from sculpt import eye_fit, hand_frame, hp, nose_shape
+from sculpt import eye_fit, eye_open, hp, nose_shape
 from skin import lip_surface
 
 
@@ -116,12 +116,12 @@ def lids(sp):
             v, n, f = lid_shell(r * LID, a, b, 80, 8, 13)
             out.append((v @ R.T + c, n @ R.T, f, bone))
         # まぶたの縁: 眼球に沿う輪。濃い線は、まぶたの開きに合わせて実行時に描く（src/characters/fur.ts）
-        o = sp['eye']['open']
         prof = ((-2.0, 0.998), (0.2, 1.026), (1.8, 1.050), (4.5, 1.066), (8.0, 1.074), (13.0, 1.066), (19.0, 1.030), (25.0, 0.970))
         P = np.linspace(0, 2 * np.pi, 49)[:-1]
+        o = eye_open(sp, P)
         V = []
         for a, q in prof:
-            t = np.radians(np.full(len(P), o + a))
+            t = np.radians(o + a)
             V.append(np.stack([np.sin(P) * np.sin(t), np.cos(P) * np.sin(t), np.cos(t)], 1) * r * q)
         v = np.concatenate(V)
         f = H.grid_faces(len(prof), len(P), True)
@@ -146,28 +146,35 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
     N = nose_shape(sp)
     c = h(*sp['nose'])
     v, f = polygonize(N, c - 0.062, c + 0.062, 0.0016)
-    v, f = decimate(v, f, 620)
+    v, f = decimate(v, f, 1000)
     v = N.snap(v, 3)
     keep = v[f].mean(1)[:, 2] > c[2] - 0.017
     f = f[keep]
     n = N.grad(v)
     dark = np.clip(1 - N.carve(v, 'nostril') / 0.004, 0, 1)
-    col = np.concatenate([np.outer(1 - 0.9 * dark, srgb('#2A2422')), (0.52 * (1 - dark))[:, None]], 1)
+    lit = np.clip(0.5 + 0.5 * n[:, 1], 0, 1)[:, None]
+    col = np.concatenate([(srgb('#2B2322') + (srgb('#5A4E4B') - srgb('#2B2322')) * lit ** 1.5) * (1 - 0.88 * dark)[:, None], (0.26 * (1 - dark))[:, None]], 1)
     C.add(v, n, col, f, 'head')
-    # 舌: まんなかに溝。先は tongue2
+    # 舌: まんなかに溝。先は tongue2 で、下くちびるの上から前へ垂れる。口の中にある間は、先を縮めておく（src/characters/furDog.ts）
+    # 奥は、上あごに届く厚い山にする。山の上は tongueB に付け、舌を出すときは上あごに残して縦に伸ばす。薄い板だと、真横から口の向こう側が透けて見える
     T = sp['tongue']
-    z0, z1 = T[0][2] - 0.035, T[1][2] + 0.012
-    ts = [*np.linspace(0, 0.60, 7), *(0.60 + 0.40 * np.sin(np.linspace(0, np.pi / 2, 8)[1:]))]   # 先の丸みに合わせて、先ほど細かく刻む
-    nz, nx = len(ts), 9
-    top, bot = [], []
+    z0, zj, z1 = T[0][2] - 0.035, T[1][2], T[1][2] + sp.get('tongue_tip', 0.058)
+    tj = (zj - z0) / (z1 - z0)
+    ts = [*np.linspace(0, 0.72, 11), *(0.72 + 0.28 * np.sin(np.linspace(0, np.pi / 2, 8)[1:]))]   # 先の丸みに合わせて、先ほど細かく刻む
+    nz, nx = len(ts), 11
+    top, bot, high = [], [], []
     for t in ts:
         z = z0 + (z1 - z0) * t
-        wid = 0.0360 * np.sqrt(max(0.0, 1 - max(0.0, (t - 0.60) / 0.40) ** 2.4)) * (0.84 + 0.16 * t)
-        y = T[0][1] + 0.004 * np.sin(np.pi * t) - 0.003 * t
+        wid = 0.0375 * np.sqrt(max(0.0, 1 - max(0.0, (t - 0.72) / 0.28) ** 2.2)) * (0.86 + 0.14 * np.sin(np.pi * min(1.0, t / 0.85) * 0.5 + 0.0))
+        y = np.interp(z, (T[0][2], zj), (T[0][1], T[1][1]))
+        thin = np.sqrt(max(0.0, 1 - max(0.0, (t - 0.80) / 0.20) ** 2))      # 先は厚みもまるめる
+        hill = ss(T[1][2] + 0.016, T[1][2] - 0.022, z)
         for q in np.linspace(-1, 1, nx):
-            e = np.sqrt(max(0.0, 1 - q * q))
-            g = 0.0034 * np.exp(-(q / 0.16) ** 2) * min(1, 3.0 * (1 - t))
-            top.append((q * wid, y + 0.0075 * e - g, z)); bot.append((q * wid, y - 0.0060 * e, z))
+            e = np.sqrt(max(0.0, 1 - q * q)) * thin
+            g = 0.0042 * np.exp(-(q / 0.13) ** 2) * min(1, 3.0 * (1 - t))
+            hi = hill * (1 - abs(q) ** 2.0)
+            ya = y + 0.0078 * e ** 0.8 - g * thin
+            top.append((q * wid, ya + (-0.027 - ya) * hi, z)); bot.append((q * wid, y - (0.0055 + 0.0090 * hill) * e, z)); high.append(hi)
     V = np.array(top + bot)
     f = []
     o = nz * nx
@@ -181,6 +188,7 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
     f = np.array(f)
     V = np.array(sp['HC']) + V * k
     n = H.normals(V, f)
+    high = np.array(high + [0.0] * o)
     # 上下の合わせ目はなめらかに
     for i in range(nz):
         for q in (0, nx - 1):
@@ -188,16 +196,19 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
             n[a] = n[o + a] = np.array([np.sign(q - 1), 0, 0.2])
     n /= np.linalg.norm(n, axis=1, keepdims=True)
     t = (V[:, 2] - V[:, 2].min()) / np.ptp(V[:, 2])
-    w2 = np.clip((t - 0.36) / 0.36, 0, 1)
+    w2 = np.clip((t - tj + 0.16) / 0.30, 0, 1)
     w2 = w2 * w2 * (3 - 2 * w2)
-    groove = np.exp(-(V[:, 0] / (0.0045 * k)) ** 2) * (np.arange(len(V)) < o)
-    base = srgb('#EE7F78') + (srgb('#C9544F') - srgb('#EE7F78')) * np.clip(1 - 1.5 * t + 0.55 * groove, 0, 1)[:, None]
-    C.add(V, n, np.concatenate([base, np.full((len(V), 1), 0.55)], 1), f, None, np.stack([1 - w2, w2], 1), ['tongue', 'tongue2'])
+    groove = np.exp(-(V[:, 0] / (0.0040 * k)) ** 2) * (np.arange(len(V)) < o) * np.clip(4 * (1 - t), 0, 1)
+    edge = np.clip(np.abs(V[:, 0]) / (0.0375 * k), 0, 1) ** 3
+    base = srgb('#F28C80') + (srgb('#C4504A') - srgb('#F28C80')) * np.clip(1 - 1.6 * t + 0.50 * groove + 0.30 * edge, 0, 1)[:, None]
+    base = base + (srgb('#5E211C') - base) * ss(0.06, 0.80, high)[:, None]
+    wh = 0.90 * high
+    C.add(V, n, np.concatenate([base, (0.30 * (1 - high))[:, None]], 1), f, None, np.stack([(1 - w2) * (1 - wh), w2 * (1 - wh), wh], 1), ['tongue', 'tongue2', 'tongueB'])
     # 歯: 閉じた口の外側の面から、少し内側に並べる
     solid = sculpt_solid(sp, rig)
-    white = (*srgb('#FFF9EC'), 0.7)
-    for up, angs in ((1, ((20, 0.0036, 0.0065), (34, 0.0050, 0.0140), (47, 0.0042, 0.0080), (59, 0.0044, 0.0085), (70, 0.0040, 0.0075))),
-                     (-1, ((13, 0.0030, 0.0045), (26, 0.0040, 0.0095), (40, 0.0034, 0.0050), (54, 0.0034, 0.0050)))):
+    white = (*srgb('#F6E9D6'), 0.35)
+    for up, angs in ((1, ((36, 0.0040, 0.0070),)),
+                     (-1, ((32, 0.0040, 0.0095), (42, 0.0036, 0.0105), (51, 0.0038, 0.0110)))):
         for a, rad, hgt in angs:
             for s in (1, -1):
                 u = np.array([s * np.sin(np.radians(a)), np.cos(np.radians(a))])
@@ -207,7 +218,7 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
                 D = solid.eval(np.array(sp['HC']) + np.stack([X, Y, Z], 1) * k)
                 i = int(np.argmax(D > -(0.0105 if up > 0 else 0.0165)))
                 y = Y[i] + up * 0.0055
-                prof = [(rad * 1.0, 0.0), (rad * 0.92, hgt * 0.42), (rad * 0.52, hgt * 0.82), (0.0, hgt)]
+                prof = [(rad * 1.0, 0.0), (rad * 0.96, hgt * 0.40), (rad * 0.66, hgt * 0.80), (0.0, hgt)]
                 v, n, f, _ = H.lathe([(r * k, y2 * k) for r, y2 in prof], h(X[i], y, Z[i]), axis=(0, -up, 0.05), seg=6)
                 C.add(v, n, white, f, 'teethU' if up > 0 else 'teethD')
     # まつ毛の線: まぶたの縁に沿う。まぶたの輪より低くして、輪の外では隠れるようにする
@@ -220,50 +231,33 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
             taper = np.clip(1.10 - (np.abs(P) / np.radians(ph)) ** 3, 0.25, 1)
             v, n, f = ribbon(L, wd * taper, np.full(len(P), th), L / np.linalg.norm(L, axis=1, keepdims=True), 6)
             C.add(v @ R.T + cc, n @ R.T, (*srgb('#1C100D'), 0.03), f, bone)
-    # ひげ
+    # ひげ: 鼻づらの横から2本ずつ。背景があるときだけ見えるくらい細く、白い毛の上では消えるよう上向きの法線で明るくする
     for s in (1, -1):
-        for y, z, a, b, ln in ((-0.020, 0.150, 8, 20, 0.115), (-0.030, 0.146, -6, 26, 0.125), (-0.040, 0.140, -20, 32, 0.105), (-0.024, 0.132, 2, 44, 0.095)):
+        for y, z, a, b, ln in ((-0.008, 0.206, 22, -18, 0.052), (-0.017, 0.206, 8, -12, 0.058)):
             t = np.linspace(0, 1, 6)
             e, g = np.radians(a), np.radians(b)
             dr = np.array([s * np.cos(e) * np.cos(g), np.sin(e), -np.cos(e) * np.sin(g)])
-            o_ = np.array([s * 0.0500, y, z])
-            L = o_ + dr * (ln * t)[:, None] + np.array([0, -1.0, 0]) * (0.026 * t ** 2)[:, None]
-            wd = (0.00085 * (1 - 0.8 * t)) * k
+            o_ = np.array([s * 0.0520, y, z])
+            L = o_ + dr * (ln * t)[:, None] + np.array([0, -1.0, 0]) * (0.018 * t ** 2)[:, None]
+            wd = (0.00055 * (1 - 0.85 * t)) * k
             v, n, f = ribbon(np.array([h(*q) for q in L]), wd, wd, np.tile([0.0, 1.0, 0.1], (6, 1)), 3)
-            C.add(v, n, (*srgb('#FFF6E6'), 0.2), f, 'head')
-    # 肉球
-    pad = (*srgb(sp['coat'].get('pad', '#4A2E26')), 0.35)
-    for m, d in SIDES:
-        W, R = rig.pos[f'hand_{m}'], hand_frame(rig, m)
-        items = [((0, 0.024, -0.0445), (0.0245, 0.0190, 0.0080)), ((0.012, 0.016, -0.0430), (0.0130, 0.0130, 0.0070)), ((-0.012, 0.016, -0.0430), (0.0130, 0.0130, 0.0070))]
-        items += [((dx, 0.0700 - abs(dx) * 0.55, -0.0290), (0.0104, 0.0120, 0.0066)) for dx in (-0.0400, -0.0137, 0.0137, 0.0400)]
-        for o_, r_ in items:
-            v, n, f = H.ellipsoid(W + R @ np.array(o_), r_, R, seg=9, rings=6)
-            f = f[(n[f].mean(1) @ R[:, 2]) < 0.35]
-            C.add(v, n, pad, f, f'hand_{m}')
-        x = d * 0.122
-        items = [((x, 0.0035, 0.022), (0.030, 0.0060, 0.024))] + [((x + dx, 0.0050, 0.0830 - abs(dx) * 0.52), (0.0105, 0.0052, 0.0120)) for dx in (-0.041, -0.0142, 0.0142, 0.041)]
-        for o_, r_ in items:
-            v, n, f = H.ellipsoid(o_, r_, None, seg=9, rings=6)
-            f = f[n[f].mean(1)[:, 1] < 0.35]
-            v[:, 1] = np.maximum(v[:, 1], 0.0004)
-            C.add(v, n, pad, f, f'foot_{m}')
+            C.add(v, n * 0.05 + np.array([0, 0.75, 0.65]), (*srgb('#FFF9F2'), 0.0), f, 'head')
     # 革ひも
     seg = 6
     v, n, f = H.tube(cord, sp.get('cord', 0.0062), seg)
     a = C.k
-    C.add(v, n, (*srgb('#5A3722'), 0.35), f, None, np.repeat(cord_w, seg, 0), cord_b)
+    C.add(v, n, (*srgb('#5E3820'), 0.20), f, None, np.repeat(cord_w, seg, 0), cord_b)
     C.span['cord'] = (a, C.k, seg)
     # 金具とペンダント
     gold = (*srgb('#E6B04A'), 0.95)
     v, n, f = H.torus(ring + np.array([0, 0, 0.002]), (1, 0, 0), 0.0135, 0.0034, seg=16, side=6)
     C.add(v, n, gold, f, 'pendant')
-    s = sp.get('pawn', 1.06)
-    prof = [(a * s, b * s) for a, b, *_ in H.PAWN]
+    s = sp.get('pawn', 0.84)
+    prof = [(a * s * 1.16, b * s) for a, b, *_ in H.PAWN]
     top = max(b for _, b in prof)
     base_ = ring + np.array([0, -0.0205, 0.004])
     v, n, f, _ = H.lathe(prof, base_ - np.array([0, top, 0]), seg=16)
-    C.add(v, n, (*srgb('#F8EBCB'), 0.8), f, 'pendant')
+    C.add(v, n, (*srgb('#F6D69B'), 0.42), f, 'pendant')
     v, n, f = H.torus(base_ + np.array([0, 0.0055, -0.001]), (0, 0, 1), 0.0070, 0.0026, seg=12, side=6)
     C.add(v, n, gold, f, 'pendant')
     return C

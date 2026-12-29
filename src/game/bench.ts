@@ -1,6 +1,7 @@
 import { profileFor } from '../chess/profiles';
 import type { FrameReport } from '../core/gfx';
 import { button, h, leave, note, wait } from '../ui/dom';
+import { furFor } from '../world/stage';
 import { Walker } from '../world/walker';
 import type { App, Mode } from './app';
 import { LiftMode } from './lift';
@@ -90,13 +91,14 @@ export class BenchMode implements Mode {
     const g = this.app.gfx, gl = g.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
     const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '不明';
     const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    const quality = this.app.save.data.settings.quality, fine = Math.min(walk.fineness, lift.fineness);
     const line = (n: string, r: FrameReport) =>
-      `${n}: 平均 ${r.fpsAvg.toFixed(1)}fps / 遅い1% ${r.fps1Low.toFixed(1)}fps / 30fps未満のこま ${(r.over33 * 100).toFixed(1)}% / 60fps未満 ${(r.over17 * 100).toFixed(1)}% / CPU ${r.cpuAvg.toFixed(1)}ms(最大${r.cpuMax.toFixed(0)}) / 描画${r.calls}回 ${(r.tris / 1000).toFixed(0)}千面 / ${r.width}x${r.height}(x${r.scale.toFixed(2)})`;
+      `${n}: 平均 ${r.fpsAvg.toFixed(1)}fps / 遅い1% ${r.fps1Low.toFixed(1)}fps / 30fps未満のこま ${(r.over33 * 100).toFixed(1)}% / 60fps未満 ${(r.over17 * 100).toFixed(1)}% / CPU ${r.cpuAvg.toFixed(1)}ms(最大${r.cpuMax.toFixed(0)}) / 描画${r.calls}回 ${(r.tris / 1000).toFixed(0)}千面 / ${r.width}x${r.height}(x${r.scale.toFixed(2)}) 毛${furFor(quality, r.fineness)}枚まで`;
     this.report = [
       `フランクチェス ローマ試作 計測 ${new Date().toISOString().slice(0, 16)}`,
       `端末: ${navigator.userAgent}`,
       `GPU: ${gpu}`,
-      `画面: ${innerWidth}x${innerHeight} 倍率${devicePixelRatio} / 画質 ${this.app.save.data.settings.quality} / CPU ${navigator.hardwareConcurrency ?? '?'}コア${mem ? ` / JSメモリ ${Math.round(mem.usedJSHeapSize / 1048576)}MB` : ''}`,
+      `画面: ${innerWidth}x${innerHeight} 倍率${devicePixelRatio} / 画質 ${quality} / CPU ${navigator.hardwareConcurrency ?? '?'}コア${mem ? ` / JSメモリ ${Math.round(mem.usedJSHeapSize / 1048576)}MB` : ''}`,
       line('街歩き', walk),
       line('リフティング', lift),
       line('AI思考中', think),
@@ -115,6 +117,7 @@ export class BenchMode implements Mode {
         { class: 'card' },
         h('h2', null, '計測が終わりました'),
         h('div', { class: 'nums' }, row('街歩き', walk), row('リフティング', lift), row('AI思考中', think)),
+        quality === 'auto' && note(fine === 1 ? 'きめ細かさは「きれい」のまま動きました。' : `重かったので、きめ細かさを自動で${Math.round(fine * 100)}%に下げて動きました。`),
         area,
         msg,
         h(

@@ -31,7 +31,7 @@ const V1 = { bones: ['tail2', 'tail3'], clips: ['walk', 'run'] };
 const pair = (...n: string[]): string[] => n.flatMap((x) => [`${x}_L`, `${x}_R`]);
 const V2 = ['root', 'hips', 'spine', 'belly', 'chest', 'tongue', 'tongue2', 'teethU', 'teethD', ...pair('arm1', 'arm2', 'hand', 'leg1', 'leg2', 'lidU', 'lidD', 'brow', 'lip', 'lipj')];
 type Joint = { p: number[]; q: number[] };
-interface Look { v?: number; height: number; fur: { max: number; per: number; tuft: number }; eye: { r: number; open: number }; brow: number[]; quad: { body: Record<string, Joint>; hind: Joint; fore: Joint; pendant: number[] } }
+interface Look { v?: number; height: number; fur: { max: number; per: number; tuft: number }; eye: { r: number; open: number; low: number }; brow: number[]; quad: { body: Record<string, Joint>; hind: Joint; fore: Joint; pendant: number[]; nose: [number, number] } }
 
 describe.each(['frank', 'daniele'])('犬のモデル: %s', (id) => {
   const g = open(id), root = g.nodes[g.scenes[0].nodes[0]], v2 = (root.extras as { v?: number }).v === 2;
@@ -50,11 +50,14 @@ describe.each(['frank', 'daniele'])('犬のモデル: %s', (id) => {
     expect(x.fur.max).toBeGreaterThan(0.01);
     expect(x.fur.per * x.fur.tuft).toBeGreaterThan(0);
     expect(x.eye.r).toBeGreaterThan(0.01);
+    // 目の開く形: 上のふちと下のふち
+    expect(x.eye.open).toBeGreaterThan(x.eye.low);
     expect(x.brow).toHaveLength(2);
     expect(Object.keys(x.quad.body).sort()).toEqual(['belly', 'chest', 'head', 'hips', 'neck', 'spine']);
     // 前足は後ろ足より前に、どちらも床の近くにつく。頭は立ち姿より低い
     expect(x.quad.fore.p[2] - x.quad.hind.p[2], '前足と後ろ足のあいだ(m)').toBeGreaterThan(0.25 * x.height);
     for (const j of [x.quad.fore, x.quad.hind]) expect(j.p[1]).toBeLessThan(0.1 * x.height);
+    expect(x.quad.nose[1], '鼻先は前足より前').toBeGreaterThan(x.quad.fore.p[2]);
     for (const j of Object.values(x.quad.body)) expect(Math.hypot(...j.q), '向きの長さ').toBeCloseTo(1, 3);
   });
 

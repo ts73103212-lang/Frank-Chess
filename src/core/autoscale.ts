@@ -2,9 +2,15 @@
 const LEVELS = [1, 0.86, 0.74, 0.62, 0.5];
 /** 目標のこま間隔より、この倍率を超えて遅ければ「重い」とみなす */
 const HEAVY = 1.22;
+/** 判断の材料をためる時間(ms) */
+const WINDOW = 900;
+/** これより長い間隔は、一度きりなら読み込みなどの引っかかり、続くなら本当に重い(ms) */
+const HITCH = 250;
+/** これより長い間隔は、ほかの画面へ移っていた間の空白(ms) */
+const AWAY = 1500;
 
 /**
- * 画質「自動」の判断。約0.9秒ごとの平均のこま間隔を受け取り、描く細かさを返す。
+ * 画質「自動」の判断。約0.9秒ごとの平均のこま間隔から、描く細かさを決める。
  *
  * 遅い原因は、画素の多さとは限らない。省電力モードで30fpsに抑えられた端末や、計算が重い端末では、
  * 細かさを下げてもぼやけるだけで速くならない。下げて効かなければ元へ戻し、しばらく試さない。
@@ -22,9 +28,25 @@ export class AutoScale {
   /** 下げても効かなかったたびに、次に下げてみるまでを延ばす */
   private giveUp = 240;
   private probe: { from: number; base: number } | null = null;
+  private sum = 0;
+  private count = 0;
+  private dragging = false;
 
   get scale(): number {
     return LEVELS[this.i];
+  }
+
+  /** こまの間隔を1つずつ受け取る。細かさを変えたら true */
+  feed(ms: number, targetFps: number): boolean {
+    const once = ms > HITCH && !this.dragging;
+    this.dragging = ms > HITCH && ms < AWAY;
+    if (once || ms >= AWAY) return false;
+    this.sum += ms;
+    this.count++;
+    if (this.sum < WINDOW) return false;
+    const was = this.scale, avg = this.sum / this.count;
+    this.sum = this.count = 0;
+    return this.next(avg, targetFps) !== was;
   }
 
   next(avgMs: number, targetFps: number): number {

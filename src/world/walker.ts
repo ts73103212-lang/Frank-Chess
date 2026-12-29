@@ -5,9 +5,11 @@ import type { NavGrid, P2 } from './nav';
 
 export const DOG_RADIUS = 0.3;
 /** 4本足のときの頭の円。体の円より前に出る鼻先を、壁や鉢に入れないために使う。背の高さを 1 とする */
-const HEAD = { z: 0.19, r: 0.25 };
+const HEAD = { z: 0.35, r: 0.24 };
 /** 鼻がつかえたら、ここまで近ければ着いたことにする(m) */
-const NOSE_STOP = 0.24;
+const NOSE_STOP = 0.36;
+/** 手前の鉢などにつかえて止まっても、ここまで近ければ用事は届く(m)。鼻先が体の円より前に出る分を見込む */
+const REACH = 0.5;
 /** 壁などにつかえたときに、残しておく速さ(m/s) */
 const SHUFFLE = 0.25;
 
@@ -46,6 +48,12 @@ export class Walker {
     this.onArrive = o.onArrive ?? null;
     this.stuck = 0;
     return true;
+  }
+
+  /** 物の手前まで歩き、届いたら用事を始める */
+  approach(s: { x: number; z: number; r: number }, use: () => void): boolean {
+    const p = this.dog.root.position, far = () => Math.hypot(s.x - p.x, s.z - p.z), k = (s.r * 0.72) / Math.max(far(), 1e-3);
+    return this.goTo(s.x + (p.x - s.x) * k, s.z + (p.z - s.z) * k, { stop: 0.1, onArrive: () => void (far() < s.r + REACH && use()) });
   }
 
   cancel(): void {

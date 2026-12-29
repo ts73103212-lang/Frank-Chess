@@ -123,9 +123,9 @@ test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける'
   // 毛を除いた目安は 25 回・10万三角形。物や犬を足して大きく超えたら、ここで気づく
   expect(Math.max(...load.map((x) => x[0]))).toBeLessThan(36);
   expect(Math.max(...load.map((x) => x[1]))).toBeLessThan(120_000);
-  // 毛は、標準の12層で18万三角形まで（1層1.5万まで）。標準の層数は、それより増やさない
+  // 毛は、標準の24層で36万三角形まで（1層1.5万まで）。標準の層数は、それより増やさない
   expect(Math.max(...load.map((x) => x[2]))).toBeLessThan(15_000);
-  expect(Math.max(...load.map((x) => x[3]))).toBeLessThanOrEqual(12);
+  expect(Math.max(...load.map((x) => x[3]))).toBeLessThanOrEqual(24);
 });
 
 test('フランクの白い毛は、本人の右耳の先だけにある。画面でも左右が入れ替わらない', async ({ game: p }) => {

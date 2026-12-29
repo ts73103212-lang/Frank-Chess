@@ -23,8 +23,16 @@ export class NavGrid {
     this.w = Math.ceil((b.x1 - b.x0) / this.cell);
     this.h = Math.ceil((b.z1 - b.z0) / this.cell);
     this.free = new Uint8Array(this.w * this.h);
-    for (let j = 0; j < this.h; j++)
-      for (let i = 0; i < this.w; i++) this.free[j * this.w + i] = isFree(this.cx(i), this.cz(j), r + 0.03, cs) ? 1 : 0;
+    this.scan(0, this.w - 1, 0, this.h - 1);
+  }
+  private scan(i0: number, i1: number, j0: number, j1: number): void {
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) this.free[j * this.w + i] = isFree(this.cx(i), this.cz(j), this.r + 0.03, this.cs) ? 1 : 0;
+  }
+  /** 半径 r の物を置いた・どけたあとに、その近くだけを調べ直す */
+  refresh(x: number, z: number, r: number): void {
+    const k = r + this.r + this.cell, [i0, j0] = this.idx(x - k, z - k), [i1, j1] = this.idx(x + k, z + k);
+    this.scan(i0, i1, j0, j1);
   }
   private cx(i: number): number {
     return this.b.x0 + (i + 0.5) * this.cell;

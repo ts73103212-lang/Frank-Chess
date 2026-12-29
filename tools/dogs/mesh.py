@@ -144,6 +144,9 @@ def _raster(uv, tri, attrs, size, out, mask):
         det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
         if abs(det) < 1e-12:
             continue
+        # 縁から 0.75 画素までは外側も塗る。細い三角形が画素の中心を1つも通らないと、となりの島の色を拾ってしまう
+        d = abs(det)
+        e0 = -0.75 * np.hypot(y1 - y2, x2 - x1) / d; e1 = -0.75 * np.hypot(y2 - y0, x0 - x2) / d; e2 = -0.75 * np.hypot(y0 - y1, x1 - x0) / d
         ix0 = max(0, int(np.floor(min(x0, x1, x2) - 0.5))); ix1 = min(size - 1, int(np.ceil(max(x0, x1, x2) + 0.5)))
         iy0 = max(0, int(np.floor(min(y0, y1, y2) - 0.5))); iy1 = min(size - 1, int(np.ceil(max(y0, y1, y2) + 0.5)))
         for y in range(iy0, iy1 + 1):
@@ -151,8 +154,7 @@ def _raster(uv, tri, attrs, size, out, mask):
                 l0 = ((y1 - y2) * (x - x2) + (x2 - x1) * (y - y2)) / det
                 l1 = ((y2 - y0) * (x - x2) + (x0 - x2) * (y - y2)) / det
                 l2 = 1 - l0 - l1
-                e = -0.02
-                if l0 >= e and l1 >= e and l2 >= e:
+                if l0 >= e0 and l1 >= e1 and l2 >= e2:
                     inside = 2 if (l0 >= 0 and l1 >= 0 and l2 >= 0) else 1
                     if mask[y, x] >= inside:
                         continue
@@ -174,3 +176,22 @@ def dilate(img, mask):
     from scipy.ndimage import distance_transform_edt
     _, (iy, ix) = distance_transform_edt(~mask, return_indices=True)
     return img[iy, ix]
+
+
+def uv_flow(v, f, uv, d):
+    """頂点ごとの向き d（立体の中のベクトル）が、uv の上ではどちらへどれだけ進むか"""
+    e1, e2 = v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]
+    u1, u2 = uv[f[:, 1]] - uv[f[:, 0]], uv[f[:, 2]] - uv[f[:, 0]]
+    a, b, c = np.sum(e1 * e1, 1), np.sum(e1 * e2, 1), np.sum(e2 * e2, 1)
+    det = np.maximum(a * c - b * b, 1e-14)
+    area = np.sqrt(det)
+    out, w = np.zeros((len(v), 2)), np.zeros(len(v))
+    for k in range(3):
+        x = d[f[:, k]]
+        p, q = np.sum(x * e1, 1), np.sum(x * e2, 1)
+        s, t = (c * p - b * q) / det, (a * q - b * p) / det
+        g = (u1 * s[:, None] + u2 * t[:, None]) * area[:, None]
+        for j in range(2):
+            out[:, j] += np.bincount(f[:, k], g[:, j], len(v))
+        w += np.bincount(f[:, k], area, len(v))
+    return out / np.maximum(w, 1e-12)[:, None]

@@ -19,8 +19,8 @@ import { DOG_RADIUS, Walker } from '../src/world/walker';
 
 const LEVELS = [
   { label: '軽い', layers: FUR.low, text: '毛は絵だけ。いちばん速い' },
-  { label: 'ふつう', layers: FUR.mid, text: `毛の層を${FUR.mid}枚。いまのゲームの標準` },
-  { label: 'きれい', layers: FUR.high, text: `毛の層を${FUR.high}枚。毛先までやわらかい` },
+  { label: 'ふつう', layers: FUR.mid, text: `毛の層を${FUR.mid}枚。重い端末向け` },
+  { label: 'きれい', layers: FUR.high, text: `毛の層を${FUR.high}枚。ゲームの標準。重い端末では自動で減る` },
 ];
 const LENGTHS = [
   { label: '短め', k: 0.55 },
@@ -41,7 +41,7 @@ interface Act {
 }
 const ACTS: Act[] = [
   { label: '立つ', mood: 'smile', meet: true },
-  { label: '歩く', mood: 'smile', go: 0.52 },
+  { label: '歩く', mood: 'grin', go: 0.52 },
   { label: '走る', mood: 'grin', go: 1 },
   { label: '手をふる', mood: 'grin', pose: 'wave', meet: true },
   { label: 'よろこぶ', mood: 'joy', shot: 'cheer', every: 2 },
@@ -80,7 +80,7 @@ async function start(): Promise<void> {
   frank.setPose('idle', 0);
 
   // ---------------------------------------------------------------- 状態
-  let level = 1, layers = LEVELS[level].layers, length = 1, act = ACTS[0], shotT = 0, face: number | null = null, art = false, busy = false, lastX = HOME.x, lastZ = HOME.z;
+  let level = 2, layers = LEVELS[level].layers, length = 1, act = ACTS[0], shotT = 0, face: number | null = null, art = false, busy = false, lastX = HOME.x, lastZ = HOME.z;
   /** yaw は、犬の正面を 0 とした視点の向き。走っている間は世界の向きのまま追う */
   const goal = { yaw: LOOKS[0].yaw, pitch: LOOKS[0].pitch, zoom: 1 }, view = { ...goal };
   const focus = new THREE.Vector3(HOME.x, 0.6, HOME.z), at = new THREE.Vector3(), head = new THREE.Vector3(), eye = new THREE.Vector3(), glance = new THREE.Vector3();

@@ -20,6 +20,8 @@ export interface FrameReport {
   width: number;
   height: number;
   scale: number;
+  /** 画質「自動」が、はかり終わりに何割の細かさで描いていたか */
+  fineness: number;
 }
 
 /** こま間隔の記録。計測の開始・終了と、画面の負荷調整に使う */
@@ -65,6 +67,7 @@ export class FrameMeter {
       width: g.renderer.domElement.width,
       height: g.renderer.domElement.height,
       scale: g.scale,
+      fineness: g.fineness,
     };
   }
 }
@@ -83,8 +86,6 @@ export class Gfx {
   targetFps = 45;
   quality: Quality;
   private auto = new AutoScale();
-  private acc = 0;
-  private count = 0;
   private dirty = false;
   onResize?: (w: number, h: number) => void;
 
@@ -146,13 +147,6 @@ export class Gfx {
 
   /** 画質「自動」: 重ければ内部解像度を下げ、しばらく余裕が続けば戻す */
   private adapt(intervalMs: number): void {
-    if (this.quality !== 'auto' || intervalMs > 250) return;
-    this.acc += intervalMs;
-    this.count++;
-    if (this.acc < 900) return;
-    const before = this.auto.scale;
-    if (this.auto.next(this.acc / this.count, this.targetFps) !== before) this.resize();
-    this.acc = 0;
-    this.count = 0;
+    if (this.quality === 'auto' && this.auto.feed(intervalMs, this.targetFps)) this.resize();
   }
 }

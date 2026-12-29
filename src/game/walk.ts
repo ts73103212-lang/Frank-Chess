@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, smooth } from '../core/math';
+import { BROTHER_R, ROME_PLACES, type Place } from '../data/places';
 import { CHATS, FINDS, INSPECT } from '../data/rome';
 import type { IconName } from '../ui/dom';
 import type { Line } from '../ui/talk';
@@ -8,14 +9,8 @@ import { Toys } from '../world/toys';
 import { Walker } from '../world/walker';
 import type { App, Mode } from './app';
 
-interface Spot {
+interface Spot extends Place {
   id: string;
-  x: number;
-  z: number;
-  /** 反応する距離 */
-  r: number;
-  /** 印の高さ */
-  h: number;
   label: string;
   icon: IconName;
   run: () => Promise<void> | void;
@@ -33,7 +28,7 @@ export interface WalkOptions {
   onMenu: () => void;
   onNotebook: () => void;
   /** 兄の立ち位置 */
-  brother?: { x: number; z: number; yaw: number };
+  brother: { x: number; z: number; yaw: number };
   /** 操作の案内を出す */
   tutorial?: boolean;
 }
@@ -80,14 +75,15 @@ export class WalkMode implements Mode {
     frank.setPose('idle', 0);
     frank.mood = 'normal';
     frank.setVisible(true);
-    const b = o.brother ?? { x: 4.0, z: -3.0, yaw: -0.9 };
+    const b = o.brother;
     daniele.place(b.x, b.z, b.yaw);
     daniele.setPose('idle', 0);
     daniele.mood = 'normal';
     daniele.speed = 0;
     // 兄は歩いて通り抜けられない
-    this.brotherBox = { t: 'cyl', c: [b.x, b.z], r: 0.24 };
+    this.brotherBox = { t: 'cyl', c: [b.x, b.z], r: BROTHER_R };
     stage.rome.colliders.push(this.brotherBox);
+    stage.nav.refresh(b.x, b.z, BROTHER_R);
     stage.ball.visible = true;
     stage.ball.scale.setScalar(1);
     this.toys.resetBall();
@@ -133,25 +129,25 @@ export class WalkMode implements Mode {
   // ---------------------------------------------------------------- 調べる場所
 
   private makeSpots(): Spot[] {
-    const app = this.app, d = app.stage.daniele.root.position;
+    const app = this.app, d = app.stage.daniele.root.position, at = ROME_PLACES;
     const say = (id: string, find?: string) => async () => {
       await this.speak(INSPECT[id]);
       if (find) this.found(find);
     };
     const list: Spot[] = [
       { id: 'daniele', x: d.x, z: d.z, r: 1.45, h: 1.42, label: '話す', icon: 'talk', run: () => this.talkBrother() },
-      { id: 'tree', x: -5.35, z: -5.75, r: 1.5, h: 1.6, label: 'ゆする', icon: 'hand', quiet: true, run: () => this.shake() },
-      { id: 'bowls', x: -7.0, z: -2.76, r: 1.0, h: 0.7, label: 'のぞく', icon: 'search', quiet: true, run: say('bowls') },
-      { id: 'house', x: -7.6, z: -1.35, r: 1.0, h: 1.5, label: '見る', icon: 'search', quiet: true, run: say('house') },
-      { id: 'dome', x: -2.0, z: -7.6, r: 1.15, h: 1.25, label: 'ながめる', icon: 'eye', run: say('dome', 'dome') },
-      { id: 'menu', x: 10.4, z: 0.17, r: 1.0, h: 1.25, label: '読む', icon: 'search', run: say('menu', 'maritozzo') },
-      { id: 'table', x: 13.05, z: 0.95, r: 1.0, h: 1.1, label: 'のぞく', icon: 'search', run: say('table', 'suppli') },
-      { id: 'radio', x: 12.2, z: -0.3, r: 0.95, h: 1.7, label: '聞く', icon: 'search', quiet: true, run: say('radio') },
-      { id: 'poster', x: 17.0, z: -0.3, r: 0.9, h: 1.9, label: '読む', icon: 'search', quiet: true, run: say('poster') },
-      { id: 'nasone', x: 24.6, z: -1.95, r: 1.05, h: 1.45, label: 'さわる', icon: 'hand', run: () => this.nasone() },
-      { id: 'arena', x: 23.2, z: -6.2, r: 1.2, h: 1.25, label: 'ながめる', icon: 'eye', run: say('arena', 'arena') },
-      { id: 'pine', x: 28.6, z: -4.2, r: 1.7, h: 1.6, label: '見上げる', icon: 'eye', quiet: true, run: say('pine') },
-      { id: 'station', x: 31.4, z: 1.7, r: 1.4, h: 1.9, label: '駅へ', icon: 'ticket', run: () => (this.o.onStation ? this.hold(this.o.onStation) : say('station0')()) },
+      { id: 'tree', ...at.tree, label: 'ゆする', icon: 'hand', quiet: true, run: () => this.shake() },
+      { id: 'bowls', ...at.bowls, label: 'のぞく', icon: 'search', quiet: true, run: say('bowls') },
+      { id: 'house', ...at.house, label: '見る', icon: 'search', quiet: true, run: say('house') },
+      { id: 'dome', ...at.dome, label: 'ながめる', icon: 'eye', run: say('dome', 'dome') },
+      { id: 'menu', ...at.menu, label: '読む', icon: 'search', run: say('menu', 'maritozzo') },
+      { id: 'table', ...at.table, label: 'のぞく', icon: 'search', run: say('table', 'suppli') },
+      { id: 'radio', ...at.radio, label: '聞く', icon: 'search', quiet: true, run: say('radio') },
+      { id: 'poster', ...at.poster, label: '読む', icon: 'search', quiet: true, run: say('poster') },
+      { id: 'nasone', ...at.nasone, label: 'さわる', icon: 'hand', run: () => this.nasone() },
+      { id: 'arena', ...at.arena, label: 'ながめる', icon: 'eye', run: say('arena', 'arena') },
+      { id: 'pine', ...at.pine, label: '見上げる', icon: 'eye', quiet: true, run: say('pine') },
+      { id: 'station', ...at.station, label: '駅へ', icon: 'ticket', run: () => (this.o.onStation ? this.hold(this.o.onStation) : say('station0')()) },
     ];
     return list;
   }
@@ -323,9 +319,7 @@ export class WalkMode implements Mode {
         void this.use(s);
         return;
       }
-      const k = (s.r * 0.72) / d;
-      // 目的の物の手前まで。届いたら自動で調べる
-      if (this.walker.goTo(s.x + (f.x - s.x) * k, s.z + (f.z - s.z) * k, { stop: 0.1, onArrive: () => Math.hypot(s.x - f.x, s.z - f.z) < s.r + 0.25 && void this.use(s) })) this.mark(this.walker.target!);
+      if (this.walker.approach(s, () => void this.use(s))) this.mark(this.walker.target!);
       return;
     }
     _n.set((px / gfx.width) * 2 - 1, 1 - (py / gfx.height) * 2);
@@ -394,7 +388,7 @@ export class WalkMode implements Mode {
       else if (bd < 2.6) frank.lookAt = this.look.copy(b);
       else frank.lookAt = null;
       frank.lookWeight = sp > 0.5 ? 0.45 : 1;
-      if (this.idleT > 0) frank.mood = sp > 1.8 ? 'grin' : sp > 0.2 ? 'smile' : 'normal';
+      if (this.idleT > 0) frank.mood = sp > 0.7 ? 'grin' : sp > 0.2 ? 'smile' : 'normal';
       const see = dd < 6.5;
       daniele.lookAt = see ? frank : null;
       if (dd < 4.2 && !this.greeted && this.moved > 0.5) {
@@ -446,8 +440,9 @@ export class WalkMode implements Mode {
     this.ring.removeFromParent();
     this.ring.geometry.dispose();
     (this.ring.material as THREE.Material).dispose();
-    const cs = this.app.stage.rome.colliders, i = cs.indexOf(this.brotherBox);
+    const { rome, nav } = this.app.stage, cs = rome.colliders, i = cs.indexOf(this.brotherBox);
     if (i >= 0) cs.splice(i, 1);
+    nav.refresh(...this.brotherBox.c, BROTHER_R);
     this.app.hud.clearAction();
     this.app.hud.clearPins();
     this.app.hud.setGoal(null);

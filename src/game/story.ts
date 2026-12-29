@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MatchOptions, SavedGame, Tally } from '../core/save';
 import { BASIC, type LessonDef } from '../data/lessons';
+import { BROTHER_AT } from '../data/places';
 import {
   AFTER, BEFORE_FIRST, LIFT_AFTER, LIFT_FIRST, MEET_NEW, MEET_RULES, MEET_SKILLED, OPENING, OPENING_TALK, RETURN_TO_MATCH, TICKET, CHATS,
 } from '../data/rome';
@@ -30,8 +31,7 @@ const OPT: Record<'new' | 'rules' | 'skilled', MatchOptions> = {
 const OUTCOME = ['win', 'loss', 'draw'] as const;
 const REASON: Record<string, string> = { checkmate: 'チェックメイト', resign: '投了', timeout: '時間切れ' };
 /** 兄の立ち位置。前半はぶどう棚の下、一局のあとは床の盤のそば */
-const UNDER_PERGOLA = { x: 4.95, z: -1.95, yaw: -0.95 };
-const BY_BOARD = { x: 0.9, z: -0.9, yaw: -0.35 };
+const { pergola: UNDER_PERGOLA, board: BY_BOARD } = BROTHER_AT;
 
 /** 遊び終えたあとに戻る所 */
 type Place = 'walk' | 'title';

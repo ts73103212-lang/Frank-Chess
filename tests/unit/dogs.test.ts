@@ -76,6 +76,38 @@ describe('フランクの体', () => {
     expect(worst, '向きが急に変わったあと').toBeLessThan(1.6);
   });
 
+  /** 床にぴたりと着いた足が、置いた点からずれている量(m)。かかとが上がっている間は、つま先を軸に足首が動くので数えない */
+  const drags = (d: FurDog): number[] => d.step.feet.map((f, i) => {
+    const p = at(d, LIMBS[i][2]);
+    return f.down && f.pitch === 0 && (i < 2 || d.step.low) ? Math.hypot(p.x - f.x, p.z - f.z) : 0;
+  });
+  it('急に曲がりながら駆けても、床に着いた足は、着いた瞬間から動かない', async () => {
+    const d = await frank(), bad: string[] = [];
+    for (const v of [0.6, 1.2, 1.9, 2.6])
+      for (const turn of [0, 3, -3, 6, -6, 8, -8]) {
+        let worst = 0;
+        d.place(0, 0, 0);
+        go(d, 0.8, v, { turn });
+        go(d, 1.6, v, { turn, each: () => (worst = Math.max(worst, ...drags(d))) });
+        if (worst > 0.001) bad.push(`毎秒${v}m・${turn}rad: ${(worst * 1000).toFixed(1)}mm`);
+      }
+    expect(bad).toEqual([]);
+  });
+
+  it('駆け足から遅くなるときも、床に着いた足を引きずらない', async () => {
+    const d = await frank(), off: number[] = [];
+    // 遅くなり始める瞬間が、足運びのどこに当たっても同じであること
+    for (let k = 0; k < 24; k++) {
+      d.place(0, 0, 0);
+      go(d, 1 + k * 0.021, 2.6);
+      for (let v = 2.6; v > 1.1; v -= 2.5 * H) go(d, H, v, { each: () => off.push(...drags(d)) });
+      go(d, 0.4, 1.1, { each: () => off.push(...drags(d)) });
+    }
+    // 足運びが切り替わる途中の、ほんの1こまだけは残る（直す前は、最大4.4cmを数こま引きずっていた）
+    expect(off.filter((x) => x > 0.001).length / off.length, 'ずれていた割合').toBeLessThan(0.002);
+    expect(Math.max(...off), 'いちばん大きなずれ(m)').toBeLessThan(0.02);
+  });
+
   it('よろこぶ・びっくりを途中でやめても、手や頭が一瞬で飛ばない', async () => {
     const d = await frank();
     for (const shot of ['cheer', 'surprise'] as const)

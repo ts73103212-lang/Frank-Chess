@@ -10,49 +10,57 @@ def hp(sp, x, y, z):
 
 
 def body(S, sp):
+    """胴: なめらかな洋なし形。背中はほぼまっすぐで、おなかが前へふくらむ"""
     g = sp.get('girth', 1.0)
-    S.ell('hips', (0, 0.294, -0.004), (0.214 * g, 0.162, 0.180 * g), 0, part='body')
-    S.ell('spine', (0, 0.372, 0.026), (0.188 * g, 0.150, 0.162 * g), 0.08, part='body')
-    S.ell('chest', (0, 0.492, 0.008), (0.150 * g, 0.135, 0.144 * g), 0.08, part='body')
-    S.ell('chest', (0, 0.580, -0.004), (0.138, 0.088, 0.118), 0.07, part='body')
-    S.ell('chest', (0, 0.545, 0.050), (0.108, 0.112, 0.100), 0.06, part='body')
-    S.ell('neck', (0, 0.655, 0.008), (0.130, 0.100, 0.122), 0.06, part='neck')
-    for n, d in SIDES:
-        S.ell('hips', (d * 0.090, 0.222, -0.058), (0.108 * g, 0.106, 0.108), 0.05, part='body')
+    S.ell('hips', (0, 0.250, 0.022), (0.194 * g, 0.109, 0.152 * g), 0, part='body')
+    S.ell('spine', (0, 0.347, 0.050), (0.191 * g, 0.148, 0.166 * g), 0.05, part='body')
+    S.ell('chest', (0, 0.470, 0.058), (0.169 * g, 0.148, 0.146 * g), 0.05, part='body')
+    S.ell('chest', (0, 0.601, 0.057), (0.144, 0.122, 0.133), 0.05, part='body')
+    S.ell('neck', (0, 0.719, 0.049), (0.136, 0.094, 0.122), 0.05, part='neck')
     a, b = sp['tail']
-    S.cone('tail1', a, b, 0.030, 0.019, 0.026, part='tail')
+    S.cone('tail1', a, b, 0.024, 0.014, 0.040, part='tail')
 
 
 def legs(S, sp):
     J1, J2, J3 = (np.array(p) for p in sp['leg'])
     for n, d in SIDES:
         m = np.array([d, 1, 1])
-        S.cone(f'leg1_{n}', J1 * m, J2 * m, 0.098, 0.077, 0.05, bone_b=f'leg2_{n}', part='leg')
-        S.cone(f'leg2_{n}', J2 * m, J3 * m, 0.075, 0.057, 0.035, bone_b=f'foot_{n}', part='leg')
-        x = d * 0.122
+        S.cone(f'leg1_{n}', J1 * m, J2 * m, 0.074, 0.062, 0.05, flat=1.32, bone_b=f'leg2_{n}', part='leg')
+        S.ell(f'leg1_{n}', (d * 0.108, 0.168, -0.040), (0.070, 0.066, 0.050), 0.050, part='leg')     # ももの後ろ。お尻から脚へなだらかにつなぐ
+        S.cone(f'leg2_{n}', J2 * m, J3 * m, 0.062, 0.053, 0.035, flat=1.30, bone_b=f'foot_{n}', part='leg')
+        x = d * 0.134
         f = f'foot_{n}'
-        S.ell(f, (x, 0.041, 0.034), (0.064, 0.042, 0.082), 0.030, part='foot')
-        S.ell(f, (x, 0.042, -0.018), (0.052, 0.042, 0.050), 0.025, part='foot')
-        for dx in (-0.041, -0.0142, 0.0142, 0.041):
-            S.ell(f, (x + dx, 0.030, 0.103 - abs(dx) * 0.52), (0.0205, 0.0290, 0.0310), 0.005, part='foot')
+        S.ell(f, (x, 0.043, 0.026), (0.066, 0.044, 0.074), 0.045, part='foot')
+        S.ell(f, (x, 0.042, -0.016), (0.055, 0.042, 0.054), 0.025, part='foot')
+        for dx in (-0.0435, -0.0148, 0.0148, 0.0435):       # 指は、足の甲から先まで続く細長い丸み。間の溝が正面から見える
+            S.cone(f, (x + dx * 0.86, 0.046, 0.052), (x + dx, 0.0240, 0.103 - abs(dx) * 0.55), 0.0235, 0.0235, 0.004, part='foot')
 
 
 def arms(S, sp, rig):
     A, E, W = (np.array(p) for p in sp['arm'])
     for n, d in SIDES:
         m = np.array([d, 1, 1])
-        S.cone(f'arm1_{n}', A * m, E * m, 0.067, 0.057, 0.045, bone_b=f'arm2_{n}', part='arm')
-        S.cone(f'arm2_{n}', E * m, W * m, 0.056, 0.042, 0.022, bone_b=f'hand_{n}', part='arm')
+        S.cone(f'arm1_{n}', A * m, E * m, 0.061, 0.053, 0.050, flat=1.22, bone_b=f'arm2_{n}', part='arm')
+        S.cone(f'arm2_{n}', E * m, W * m, 0.052, 0.045, 0.022, flat=1.08, bone_b=f'hand_{n}', part='arm')
         R = hand_frame(rig, n)
         h = f'hand_{n}'
-        S.ell(h, W * m + R @ np.array([0, 0.036, -0.002]), (0.058, 0.050, 0.046), 0.018, R=R, part='hand')
-        for dx in (-0.0400, -0.0137, 0.0137, 0.0400):
-            S.ell(h, W * m + R @ np.array([dx, 0.074 - abs(dx) * 0.55, -0.004]), (0.0190, 0.0270, 0.0260), 0.005, R=R, part='hand')
+        S.ell(h, W * m + R @ np.array([0, 0.026, -0.006]), (0.054, 0.052, 0.041), 0.022, R=R, part='hand')
+        for dx in HAND_X:       # 指は、手の甲の中ほどから先まで続く細長い丸み
+            S.cone(h, W * m + R @ np.array([dx * 0.84, 0.030, 0.0125]), W * m + R @ np.array([dx, 0.0815 - abs(dx) * 0.50, -0.0030]), 0.0175, 0.0168, 0.004, part='hand')
+
+
+HAND_X = (-0.0372, -0.0126, 0.0126, 0.0372)  # 指の並び
 
 
 def hand_frame(rig, n):
     """x=指の並び, y=指先, z=手の甲"""
     return frame(rig.pos[f'hand_{n}'] - rig.pos[f'arm2_{n}'], hand_back(rig, n))
+
+
+def eye_open(sp, P):
+    """目の開きの縁の角度(度)。P: 目の正面から見た向き(rad)。0 が上、pi が下。下は浅く、ゆるい弧にする"""
+    e = sp['eye']
+    return e['open'] - e.get('low', 0) * np.maximum(0.0, -np.cos(P)) ** 1.5
 
 
 _fit = {}
@@ -86,79 +94,73 @@ def ready(sp):
     return g
 
 
+CORD_N = 44
+
+
+def cord_height(a):
+    """革ひもの高さ。a: 首のまわりの角度(rad)。0 が正面。うなじは少し高く、正面は胸へ下がる"""
+    f, b = np.maximum(0.0, np.cos(a)), np.maximum(0.0, -np.cos(a))
+    return 0.668 + 0.016 * b - 0.078 * f ** 1.4
+
+
 def cord_path(sp, rig):
-    """首輪の革ひも: 皮から、毛の厚みの途中まで浮かせた輪"""
+    """首の革ひも: 毛をかき分けて皮のすぐ上を一周する輪（作図の姿勢）"""
     from rig import Pose
     S = build(sp, rig, Pose(rig), parts=('body', 'arms'), solid=True)
-    m = 44
-    a = 2 * np.pi * np.arange(m) / m
-    f = np.maximum(0.0, np.cos(a))
-    o = np.stack([0 * a, 0.700 - 0.118 * f ** 1.2, 0 * a], 1)
+    a = 2 * np.pi * np.arange(CORD_N) / CORD_N
+    o = np.stack([0 * a, cord_height(a), np.full(CORD_N, CORD_Z)], 1)
     d = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
-    t = np.full(m, 0.36)
-    for _ in range(60):
-        t -= S.eval(o + d * t[:, None]) * 0.8
-    g = np.clip((np.cos(a) + 0.12) / 0.62, 0, 1)                   # 頬の毛の下へ入ってから、毛の中へしずめる
-    g = g * g * (3 - 2 * g)
-    P = o + d * (t - 0.010 + 0.034 * g)[:, None]  # 横から後ろは毛の中（皮の下）にかくれる
-    for _ in range(3):
-        P = (np.roll(P, 1, 0) + 2 * P + np.roll(P, -1, 0)) / 4
-    return P
+    return wrap(o, d, S.eval, 0.0075 + 0.009 * np.maximum(0.0, np.cos(a)) ** 2)
 
 
-def cord_quad(sp, rig, pose):
-    """4本足のときの革ひも: うなじから回り、胸の前へ垂れる。cord_path と同じ並びの点"""
-    S = build(sp, rig, pose, parts=('body', 'arms'), solid=True)
-    m = 44
-    a = 2 * np.pi * np.arange(m) / m
-    fr, bk = np.maximum(0.0, np.cos(a)), np.maximum(0.0, -np.cos(a))
-    d = np.sin(a)[:, None] * np.array([1.0, 0, 0]) + fr[:, None] * np.array([0, -0.46, 0.89]) + bk[:, None] * np.array([0, 0.97, -0.24])
-    d /= np.linalg.norm(d, axis=1, keepdims=True)
-    o = np.tile(pose.world('neck')[1], (m, 1))
-    t = np.full(m, 0.30)
+def wrap(o, d, height, want):
+    """o から d の向きへ伸ばした点を、皮から want だけ浮いた、なめらかな輪にする。皮には沈めない"""
+    t = np.full(len(d), 0.30)
     for _ in range(60):
-        t -= S.eval(o + d * t[:, None]) * 0.8
-    g = np.clip((np.cos(a) - 0.08) / 0.70, 0, 1)
-    g = g * g * (3 - 2 * g)
-    P = o + d * (t - 0.010 + 0.038 * g)[:, None]
-    for _ in range(3):
-        P = (np.roll(P, 1, 0) + 2 * P + np.roll(P, -1, 0)) / 4
-    return P
+        t -= (height(o + d * t[:, None]) - want) * 0.7
+    for _ in range(40):
+        t = (np.roll(t, 1) + 2 * t + np.roll(t, -1)) / 4
+        t += np.maximum(want - height(o + d * t[:, None]), 0)
+    return o + d * t[:, None]
+
+
+CORD_Z = 0.052  # 首の中心の前後の位置
 
 
 def head(S, sp, th, no_eyes=False, no_mouth=False):
     k = sp['HS']
     H = lambda x, y, z: hp(sp, x, y, z)  # noqa: E731
     r = lambda *a: tuple(np.array(a) * k)  # noqa: E731
-    S.ell('head', H(0, 0.022, -0.024), r(0.150, 0.114, 0.130), 0.045, part='head')
-    S.ell('head', H(0, 0.046, 0.036), r(0.114, 0.080, 0.086), 0.04, part='head')
+    S.ell('head', H(0, 0.018, -0.012), r(0.140, 0.112, 0.112), 0.045, part='head')
+    S.ell('head', H(0, 0.046, 0.044), r(0.108, 0.074, 0.080), 0.035, part='head')
     for n, d in SIDES:
-        S.ell('head', H(d * 0.080, -0.040, 0.014), r(0.084, 0.086, 0.092), 0.05, part='head')
-    S.ell('head', H(0, -0.088, -0.010), r(0.136, 0.070, 0.112), 0.05, part='head')
+        S.ell('head', H(d * 0.070, -0.038, 0.006), r(0.074, 0.075, 0.096), 0.05, part='head')
+        S.ell('head', H(d * 0.052, -0.036, 0.080), r(0.046, 0.044, 0.058), 0.04, part='head')   # 口もとの頬
+    S.ell('head', H(0, -0.088, -0.010), r(0.128, 0.068, 0.108), 0.05, part='head')
     # 鼻づら
-    S.cone('head', H(0, -0.024, 0.078), H(0, -0.021, 0.168), 0.070 * k, 0.047 * k, 0.045, part='muzzle')
+    S.cone('head', H(0, -0.018, 0.090), H(0, -0.0125, 0.186), 0.066 * k, 0.043 * k, 0.045, part='muzzle')
     for n, d in SIDES:
-        S.ell('head', H(d * 0.028, -0.036, 0.158), r(0.039, 0.032, 0.045), 0.02, part='muzzle')
-    S.cone('head', H(0, 0.024, 0.092), H(0, 0.006, 0.182), 0.036 * k, 0.026 * k, 0.035, part='muzzle')
+        S.ell('head', H(d * 0.029, -0.027, 0.176), r(0.037, 0.027, 0.045), 0.02, part='muzzle')
+    S.cone('head', H(0, 0.032, 0.110), H(0, 0.006, 0.205), 0.036 * k, 0.024 * k, 0.035, part='muzzle')
     # 下あご
-    S.ell('jaw', H(0, -0.076, 0.070), r(0.068, 0.038, 0.088), 0.03, part='jaw')
-    S.ell('jaw', H(0, -0.078, 0.134), r(0.037, 0.030, 0.034), 0.02, part='jaw')
+    S.ell('jaw', H(0, -0.058, 0.100), r(0.066, 0.034, 0.092), 0.03, part='jaw')
+    S.ell('jaw', H(0, -0.054, 0.172), r(0.040, 0.026, 0.040), 0.02, part='jaw')
     # 眉の土手
     for n, d in SIDES:
-        S.ell('head', H(d * 0.062, 0.090, 0.062), r(0.046, 0.022, 0.032), 0.035, part='head')
+        S.ell('head', H(d * 0.066, 0.080, 0.060), r(0.042, 0.020, 0.030), 0.030, part='head')
     e = sp['ear']
     for n, d in SIDES:
         S.ear(f'ear1_{n}', H(e['base'][0] * d, *e['base'][1:]), ear_frame(sp, d), e['L'] * k, e['w'] * k,
-              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], 0.030, part=f'ear_{n}')
+              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], 0.042, part=f'ear_{n}')
     # 目のくぼみ
     if not no_eyes:
         for n, d in SIDES:
             c, R, rr = eye_fit(sp, d)
             S.ell('head', c, (rr * 1.075,) * 3, 0.014, part='head')              # まぶたの下の肉
             S.ell('head', c, (rr * 1.015,) * 3, 0.002, sign=-1, part='socket')
-            o = np.radians(sp['eye']['open'] + 7)  # 縁は parts.lids の輪でかくす
-            D = 0.62
-            S.ell('head', c + R[:, 2] * rr * D, (rr * np.hypot(np.sin(o), D - np.cos(o)),) * 3, 0.004, sign=-1, part='socket')
+            t, b = np.radians(eye_open(sp, np.array([0.0, np.pi])) + 7)  # 上と下の縁。縁そのものは parts.lids の輪でかくす
+            S.ell('head', c + R @ np.array([0, (np.sin(t) - np.sin(b)) / 2, (np.cos(t) + np.cos(b)) / 2]) * rr,
+                  np.array([np.sin(t) * 1.005, (np.sin(t) + np.sin(b)) / 2 * 1.005, 0.90]) * rr, 0.004, R=R, sign=-1, part='socket')
     # 口
     if no_mouth:
         return
@@ -166,8 +168,8 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
     jy, jz = sp['jaw_axis']
     S.mouth('head', sp['HC'], np.radians(th), [jy * k, jz * k, q['ax'] * k, q['cz'] * k, q['az'] * k, q['y0'] * k, q['y1'] * k,
                                                q['z0'] * k, q['z1'] * k, q['wave'] * k, q['curl'] * k], 0.004)
-    S.ell('head', H(0, -0.044, 0.102), r(0.046, 0.017, 0.062), 0.008, sign=-1, part='mouth')
-    S.ell('jaw', H(0, -0.061, 0.088), r(0.045, 0.018, 0.062), 0.008, sign=-1, part='mouth')
+    S.ell('head', H(0, -0.034, 0.134), r(0.050, 0.017, 0.066), 0.008, sign=-1, part='mouth')
+    S.ell('jaw', H(0, -0.052, 0.122), r(0.049, 0.017, 0.068), 0.008, sign=-1, part='mouth')
 
 
 def build(sp, rig, pose, parts=('body', 'legs', 'arms', 'head'), jaw=None, solid=False):
@@ -186,17 +188,38 @@ def build(sp, rig, pose, parts=('body', 'legs', 'arms', 'head'), jaw=None, solid
     return S
 
 
+def quad_shape(sp, rig, pose):
+    """4本足で立ったときの形。胴は床から見た数字で別に作り、手足と頭は骨に付ける。
+    骨だけでは、立ち姿の皮を曲げた所（首の後ろ・胸の前・脚の付け根）がくぼむので、この形へ寄せる補正を作る（build.py）"""
+    M = rig.matrices(pose)
+    S = Shape(M)
+    at = lambda b: M[b][0] @ rig.pos[b] + M[b][1]  # noqa: E731
+    F = sp['quad']['form']
+    for c, r, *tilt in F['trunk']:
+        S.ell('root', c, r, 0.045, R=rx(*tilt) if tilt else None, part='body')
+    for n, d in SIDES:
+        m = np.array([d, 1, 1])
+        for key, a, b, e in (('hind', 'leg1', 'leg2', 'foot'), ('fore', 'arm1', 'arm2', 'hand')):
+            c, r, r1, r2, r3 = F[key]
+            S.ell('root', np.array(c) * m, r, 0.045, part='leg')
+            A, K, E = at(f'{a}_{n}'), at(f'{b}_{n}'), at(f'{e}_{n}')
+            S.cone('root', A, K, r1, r2, 0.040, part='leg')
+            S.cone('root', K, E, r2, r3, 0.030, part='leg')
+    head(S, sp, 0.0, True, True)
+    return S
+
+
 def nose_shape(sp, M=None):
     k = sp['HS']
     c = hp(sp, *sp['nose'])
     S = Shape(M)
     o = lambda x, y, z: c + np.array([x, y, z]) * k  # noqa: E731
     r = lambda *a: tuple(np.array(a) * k)  # noqa: E731
-    S.ell('head', o(0, 0.003, -0.002), r(0.0315, 0.0215, 0.0225), 0, part='nose')
-    S.ell('head', o(0, -0.012, 0.000), r(0.0155, 0.0150, 0.0185), 0.012, part='nose')
+    S.ell('head', o(0, 0.003, -0.002), r(0.0300, 0.0210, 0.0215), 0, part='nose')
+    S.ell('head', o(0, -0.0125, 0.000), r(0.0165, 0.0145, 0.0185), 0.012, part='nose')
     for d in (1, -1):
-        S.ell('head', o(d * 0.0195, -0.004, 0.000), r(0.0145, 0.0140, 0.0175), 0.008, part='nose')
-        S.ell('head', o(d * 0.0125, -0.0045, 0.0215), r(0.0062, 0.0052, 0.0085), 0.004, sign=-1, part='nostril')
-        S.cone('head', o(d * 0.0150, -0.0058, 0.0200), o(d * 0.0290, -0.0085, 0.0085), 0.0036 * k, 0.0014 * k, 0.003, sign=-1, part='nostril')
+        S.ell('head', o(d * 0.0180, -0.0035, 0.000), r(0.0135, 0.0145, 0.0180), 0.008, part='nose')
+        S.ell('head', o(d * 0.0135, -0.0050, 0.0205), r(0.0062, 0.0062, 0.0085), 0.004, sign=-1, part='nostril')
+        S.cone('head', o(d * 0.0155, -0.0052, 0.0200), o(d * 0.0285, -0.0040, 0.0075), 0.0036 * k, 0.0013 * k, 0.003, sign=-1, part='nostril')
     S.cone('head', o(0, 0.004, 0.0235), o(0, -0.026, 0.0180), 0.0011 * k, 0.0011 * k, 0.002, sign=-1, part='groove')
     return S

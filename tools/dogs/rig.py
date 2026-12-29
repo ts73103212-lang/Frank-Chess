@@ -20,7 +20,8 @@ def bones(sp):
         ('hips', 'root', sp['hips']), ('spine', 'hips', sp['spine']), ('belly', 'spine', (0, 0.345, 0.110)), ('chest', 'spine', sp['chest']),
         ('neck', 'chest', sp['neck']), ('head', 'neck', sp['head']),
         ('jaw', 'head', H(0, *sp['jaw_axis'])), ('tongue', 'jaw', H(*sp['tongue'][0])), ('tongue2', 'tongue', H(*sp['tongue'][1])),
-        ('teethU', 'head', H(0, -0.045, 0.100)), ('teethD', 'jaw', H(0, -0.065, 0.090)),  # 口を閉じると歯ぐきへ引っこむ
+        ('tongueB', 'head', H(0, *sp['jaw_axis'])),  # 舌の奥の山。舌を出すと上あごに、出さないと下あごに付いて動く
+        ('teethU', 'head', H(0, -0.036, 0.130)), ('teethD', 'jaw', H(0, -0.056, 0.120)),  # 口を閉じると歯ぐきへ引っこむ
     ]
     for n, d in SIDES:
         b = np.array(sp['ear']['base'])
@@ -46,7 +47,7 @@ def ear_frame(sp, d):
     e = sp['ear']
     a, b = np.radians(e['out']), np.radians(e['back'])
     y = (d * np.sin(a), np.cos(a) * np.cos(b), -np.sin(b) * np.cos(a))
-    t = np.radians(e['turn'])
+    t = np.radians(e['turn'] + (e.get('turn_l', 0) if d > 0 else 0))
     return frame(y, (d * np.sin(t), 0, np.cos(t)))
 
 
@@ -181,4 +182,4 @@ class Pose:
 def hand_back(g, n):
     """作図の姿勢での、手の甲の向き（体の外・前・上）"""
     d = 1 if n == 'L' else -1
-    return np.array([d * 0.30, 0.35, 0.90])
+    return np.array([d * 0.50, 0.30, 0.81])

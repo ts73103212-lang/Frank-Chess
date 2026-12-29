@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AutoScale } from '../../../src/core/autoscale';
+import { furFor } from '../../../src/world/stage';
 
 /** 端末のまね。描く画素の数に比例する時間と、画素に関係ない時間を足し、画面の書きかえ間隔に合わせて待つ */
 const device = (perPixel: number, fixed: number, vsync = 1000 / 60) => (scale: number): number => {
@@ -66,5 +67,38 @@ describe('画質「自動」の細かさ', () => {
     const d = (s: number): number => 90 * s * s + 12, a = new AutoScale();
     run(a, d, 100);
     expect(a.scale).toBe(0.5);
+  });
+
+  it('毛の層は、標準で24枚。重いときは画素より速く減らし、いちばん軽いところで6枚', () => {
+    expect([1, 0.86, 0.74, 0.62, 0.5].map((k) => furFor('auto', k))).toEqual([24, 19, 15, 10, 6]);
+    expect([furFor('high', 1), furFor('mid', 1), furFor('low', 1)]).toEqual([24, 12, 0]);
+  });
+
+  // ここから下は、こまの間隔を1つずつ渡す
+  it('毎秒2こましか描けない端末でも、10秒ほどで軽くする', () => {
+    const a = new AutoScale();
+    let sec = 0;
+    while (sec < 12) {
+      const ms = 480 * a.scale ** 2 + 15;
+      a.feed(ms, 45);
+      sec += ms / 1000;
+    }
+    expect(a.scale).toBeLessThan(0.7);
+  });
+
+  it('読み込みの引っかかりがときどき混ざっても、下げない', () => {
+    const a = new AutoScale();
+    // 毎秒60こまのあいだに、2秒に1回だけ0.4秒止まる
+    for (let i = 0; i < 60 * 60; i++) a.feed(i % 120 === 60 ? 400 : 16.7, 60);
+    expect(a.scale).toBe(1);
+  });
+
+  it('ほかの画面から戻ったときの長い空白は、数えない', () => {
+    const a = new AutoScale();
+    for (let i = 0; i < 30; i++) {
+      a.feed(9000, 60);
+      for (let k = 0; k < 40; k++) a.feed(16.7, 60);
+    }
+    expect(a.scale).toBe(1);
   });
 });

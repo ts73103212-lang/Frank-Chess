@@ -38,13 +38,22 @@ test('見本: 横向きの電話でも、犬が操作の板に隠れず、ボタ
 });
 
 test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをはかれる', async ({ page: p }) => {
+  // GPU のない試験機では、近づいて24枚を重ねる1こまに、秒の単位でかかる
+  test.setTimeout(180_000);
   const bad = await open(p);
   expect(await layout(p)).toEqual({ wide: 0, small: [] });
 
-  const fur = () => p.evaluate(() => viewer.frank.fur.layers);
-  for (const [name, layers] of [['軽い', 0], ['きれい', 24], ['ふつう', 12]] as const) {
-    await p.getByRole('radiogroup', { name: '細かさ' }).getByText(name, { exact: true }).tap();
-    await expect.poll(fur, { message: name }).toBe(layers);
+  // 細かさは毛の層の上限を決める。犬が小さく映る間は、見た目が変わらない範囲で、それより少なく描く
+  const limit = () => p.evaluate(() => viewer.frank.limit), drawn = () => p.evaluate(() => viewer.frank.fur.layers);
+  // はじめは、ゲームの標準と同じ「きれい」
+  await expect(p.getByRole('radio', { name: 'きれい' })).toBeChecked();
+  await expect.poll(limit).toBe(24);
+  await expect.poll(drawn, { message: '全身が映る大きさでの枚数' }).toBe(16);
+  const pick = (name: string) => p.getByRole('radiogroup', { name: '細かさ' }).getByText(name, { exact: true }).tap();
+  for (const [name, layers] of [['ふつう', 12], ['軽い', 0]] as const) {
+    await pick(name);
+    await expect.poll(limit, { message: name }).toBe(layers);
+    await expect.poll(drawn, { message: name }).toBe(layers);
   }
   await p.getByRole('radiogroup', { name: '毛の長さ' }).getByText('ふわふわ').tap();
 
@@ -82,6 +91,10 @@ test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをは
   const eaten = (init: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }) => p.evaluate((o) => !document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...o })), init);
   expect([await eaten({ key: '-', ctrlKey: true }), await eaten({ key: ';', metaKey: true }), await eaten({ key: 'ArrowLeft', altKey: true }), await eaten({ key: '-' })]).toEqual([false, false, false, true]);
 
+  // 近づいているときの「きれい」は、24枚すべてを描く
+  await pick('きれい');
+  await expect.poll(drawn, { timeout: 20_000 }).toBe(24);
+
   await p.getByRole('button', { name: '原画とならべる' }).tap();
   await expect(p.getByAltText('原画のフランク', { exact: false })).toBeVisible();
   await p.getByRole('button', { name: '速さをはかる' }).tap();
@@ -90,6 +103,6 @@ test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをは
   expect(await p.evaluate(() => document.querySelector<HTMLElement>('.v-keys')!.inert)).toBe(true);
   await expect(p.getByRole('status')).toHaveText(/軽い [\d.]+.*ふつう [\d.]+.*きれい [\d.]+/, { timeout: 40_000 });
   expect(await p.evaluate(() => document.querySelector<HTMLElement>('.v-keys')!.inert)).toBe(false);
-  await expect.poll(fur).toBe(12);
+  await expect.poll(limit).toBe(24);
   expect(bad, '画面のエラーや、読めなかった資源').toEqual([]);
 });

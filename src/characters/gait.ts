@@ -8,10 +8,25 @@
 export const HL = 0, HR = 1, FL = 2, FR = 3;
 export type FootIx = 0 | 1 | 2 | 3;
 
+/** 足を置く基準の位置。x は外向き、z は前向き(m) */
+export interface Rest {
+  x: number;
+  z: number;
+  under?: Under;
+}
+/** 付け根の真下の点と、そこから足が届く距離(m) */
+export interface Under {
+  x: number;
+  z: number;
+  /** 着地点は、この距離の中に収める */
+  land: number;
+  /** 着いたままここまで離れたら、順番を待たずに踏みかえる */
+  hold: number;
+}
 export interface GaitSpec {
-  /** 後ろ足・前足の基準の位置。x は外向き、z は前向き(m) */
-  hind: { x: number; z: number };
-  fore: { x: number; z: number };
+  /** 後ろ足・前足 */
+  hind: Rest;
+  fore: Rest;
   /** 背の高さ(m)。足を上げる高さや踏みかえる幅を、これに合わせる */
   scale: number;
 }
@@ -117,6 +132,7 @@ export class Stepper {
   onLand?: (i: FootIx) => void;
 
   private tr: Track[];
+  private under: Under[];
   private vx = 0;
   private vz = 0;
   private still = 0;
@@ -128,6 +144,7 @@ export class Stepper {
   constructor(readonly spec: GaitSpec) {
     this.tr = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, y: 0, yaw: 0, pitch: 0, down: true, s: 1, fx: 0, fz: 0, fy: 0, fyaw: 0, u0: 0, t: 0, dur: 0, lift: 0, wait: 0, off: null }));
     this.feet = this.tr;
+    this.under = [spec.hind, spec.fore].map((r) => r.under ?? { x: r.x, z: r.z, land: Infinity, hold: 0.3 * spec.scale });
   }
 
   /** 瞬間移動したとき。足もその場に置き直す */
@@ -250,23 +267,26 @@ export class Stepper {
         this.tr[i].off = null;
         const f = this.tr[i], land = LAND[0][i] * ma + LAND[1][i] * mb + LAND[2][i] * mc;
         const p = frac(this.phase - land), stance = p < duty, u = (p - duty) / (1 - duty);
-        const [rx, rz] = this.rest(i);
-        // 足が体から離れすぎたら、順番を待たずに踏みかえる
-        const [hx, hz] = at(root.x, root.z, 0, rx, rz, root.yaw);
-        const far = Math.hypot(f.x - hx, f.z - hz) > 0.3 * k;
+        const [rx, rz] = this.rest(i), j = this.under[i >> 1];
+        /** t 秒後の、付け根の真下 */
+        const joint = (t: number): [number, number] => at(root.x, root.z, t, i % 2 ? -j.x : j.x, j.z, root.yaw + clamp(this.spin * t, -0.8, 0.8));
+        const [hx, hz] = joint(0), far = Math.hypot(f.x - hx, f.z - hz) > j.hold;
         if (f.down && !stance && !halt) this.lift(f, 0, 0.034 + 0.03 * mb + 0.052 * mc, u);
         else if (f.down && far && p > duty * 0.35) this.lift(f, 0.12, 0.045);
         if (!f.down) {
           const timed = f.u0 < 0;
           if (timed) f.t += dt;
           const s = timed ? Math.min(1, f.t / f.dur) : stance ? 1 : clamp((u - f.u0) / Math.max(1 - f.u0, 0.05), 0, 1);
-          const left = timed ? f.dur - f.t : stance ? 0 : (1 - u) * (1 - duty) * T;
+          const left = Math.max(0, timed ? f.dur - f.t : stance ? 0 : (1 - u) * (1 - duty) * T);
           // 接地のちょうど真ん中で、足が基準の位置に来るように置く
-          const ahead = clamp(Math.max(0, left) + (duty * T) / 2, 0, 0.4), yaw = root.yaw + clamp(this.spin * ahead, -0.8, 0.8);
+          const ahead = clamp(left + (duty * T) / 2, 0, 0.4), yaw = root.yaw + clamp(this.spin * ahead, -0.8, 0.8);
           const [x, z] = at(root.x, root.z, ahead, rx, rz, yaw);
-          this.carry(f, s, x, z, yaw);
-          // 離れた直後はつま先が残り、着く前にかかとを下げる
-          f.pitch = 0.62 * (1 - ss(0.25, 0.75, s)) * (1 - 0.35 * ma) - 0.2 * ss(0.5, 0.8, s) * (1 - ss(0.85, 1, s));
+          // 急に曲がると、外側の足の着地点が、脚の届く所より外へ出る。着くときの付け根から届く所まで寄せる
+          const [jx, jz] = joint(left), m = Math.min(1, j.land / Math.max(Math.hypot(x - jx, z - jz), 1e-6));
+          this.carry(f, s, jx + (x - jx) * m, jz + (z - jz) * m, yaw);
+          // 離れた直後はつま先が残り、着く前につま先を上げる。前足はとくに大きく上げて、肉球を見せる
+          const toe = i < FL ? 0.2 * ss(0.5, 0.8, s) * (1 - ss(0.85, 1, s)) : (0.55 * ma + 0.4 * mb + 0.2 * mc) * ss(0.35, 0.65, s) * (1 - ss(0.72, 1, s));
+          f.pitch = 0.62 * (1 - ss(0.25, 0.75, s)) * (1 - 0.35 * ma) - toe;
           if (s >= 1) this.land(f, i);
         }
         if (f.down) f.pitch = 0.62 * (1 - 0.35 * ma) * ss(0.55, 1, p / duty) * ss(0.06, 0.3, travel) * (stance ? 1 : 0);
