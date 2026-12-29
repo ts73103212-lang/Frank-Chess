@@ -110,6 +110,8 @@ export class Dog {
   private prevHeadY = 0;
   private prevYaw = 0;
   private fresh = true;
+  private shown = true;
+  private outside = false;
   private meshes: THREE.Mesh[] = [];
   /** 接地した足を留めている床の位置(x,z)と向き、動きの位置からのずれ */
   private plant = {
@@ -466,7 +468,13 @@ export class Dog {
   }
 
   setVisible(v: boolean): void {
-    this.root.visible = v;
+    this.shown = v;
+    this.root.visible = v && !this.outside;
+  }
+  /** 画面の外にいる間は、影の絵も含めて描かない。場面が決めた setVisible とは別に覚える */
+  setOutside(v: boolean): void {
+    this.outside = v;
+    this.root.visible = this.shown && !v;
   }
 
   dispose(): void {

@@ -32,6 +32,9 @@ export class Stage {
   time = 0;
   /** 光の粒 */
   private motes: THREE.Points | null = null;
+  private view = new THREE.Frustum();
+  private viewM = new THREE.Matrix4();
+  private reach = new THREE.Sphere(new THREE.Vector3(), 1.7);
 
   constructor(
     readonly gfx: Gfx,
@@ -144,6 +147,12 @@ export class Stage {
     const c = rig.cam.position;
     this.rome.update(this.frank.root.position.x, c.x);
     dogLook.sunView.value.copy(this.rome.sun).transformDirection(rig.cam.matrixWorldInverse);
+    // 画面に入らない犬は描かない。影が画面へ伸びる分だけ、広めに見る
+    this.view.setFromProjectionMatrix(this.viewM.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse));
+    for (const d of [this.frank, this.daniele]) {
+      this.reach.center.copy(d.root.position).setY(d.root.position.y + 0.6);
+      d.setOutside(!this.view.intersectsSphere(this.reach));
+    }
     const f = this.shadowFocus ?? this.frank.root.position;
     // 影は太陽と反対側へ伸びるので、絵の中心も少しそちらへずらす
     this.shadow.render(gfx.renderer, this.scene, f.x - this.rome.sun.x * 0.7, f.z - this.rome.sun.z * 0.7, this.rome.sun);
