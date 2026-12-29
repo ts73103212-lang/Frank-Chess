@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clamp, damp, lerp, Spring } from '../core/math';
-import { CASTER_LAYER, Dog, type DogId, type Mood } from './dog';
+import { CASTER_LAYER, Dog, type Mood } from './dog';
 import { makeEyeMaterial, makeFurMaterial, makeHardMaterial, type EyeUniforms } from './materials';
 
 interface Face {
@@ -39,8 +39,9 @@ interface Spec {
   slant: number;
   earStiff: number;
 }
-const SPECS: Record<DogId, Spec> = {
-  frank: { iris: ['#c26a1c', '#6b310c', '#de8c34'], upper: 0, slant: 0, earStiff: 150 },
+/** 作り直しがまだの犬 */
+export type OldId = 'daniele';
+const SPECS: Record<OldId, Spec> = {
   daniele: { iris: ['#5cc0ee', '#17507f', '#343a58'], upper: 0.24, slant: 0.2, earStiff: 230 },
 };
 
@@ -72,7 +73,7 @@ export class OldDog extends Dog {
     R: { on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0 },
   };
 
-  constructor(id: DogId, gltf: GLTF) {
+  constructor(id: OldId, gltf: GLTF) {
     super(id, gltf, SPECS[id].earStiff);
     const sp = SPECS[id];
     for (const m of this.meshes) {
@@ -247,7 +248,7 @@ export class OldDog extends Dog {
   }
 
   private updateFace(dt: number): void {
-    const f = this.face, m = FACES[this.mood], e = damp(13, dt), sp = SPECS[this.id];
+    const f = this.face, m = FACES[this.mood], e = damp(13, dt), sp = SPECS[this.id as OldId];
     for (const key of ['lower', 'slant', 'happy', 'pupil', 'ear', 'upper', 'stern'] as const) f[key] += (m[key] - f[key]) * e;
     let gx = m.gx, gy = m.gy;
     if (this.gaze) [gx, gy] = this.gaze;

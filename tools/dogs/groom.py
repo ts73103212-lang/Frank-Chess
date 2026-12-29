@@ -2,7 +2,7 @@
 from __future__ import annotations
 import numpy as np
 from rig import SIDES, ear_frame
-from sculpt import HAND_X, hp, hand_frame
+from sculpt import FOOT_X, HAND_X, hp, hand_frame
 
 
 def ss(a, b, x):
@@ -19,27 +19,37 @@ def mix(a, b, t):
     return a + (b - a) * np.asarray(t)[..., None]
 
 
-def soft_parts(names, D, k=0.016, a=None):
+MARKS = (0.0, 0.058, 0.300, 0.530, 0.640, 0.722)   # 床, 足首, 腰, 胸, 首, 頭の付け根
+
+
+def level(sp, y):
+    """体の高さを、フランクの体での高さに読みかえる。毛の長さや陰を決める式の高さは、フランクの体で決めてあるので、
+    脚の長い犬や首の長い犬でも、腰は腰、胸は胸の決まりが当たるようにする"""
+    own = (0.0, sp['leg'][2][1], sp['hips'][1], sp['chest'][1], sp['neck'][1], sp['head'][1])
+    return y if own == MARKS else np.interp(y, own, MARKS) + np.maximum(y - own[-1], 0)
+
+
+def soft_parts(names, D, k=0.016, y=None):
     """いちばん近い部位を、境目でなめらかに混ぜた重み。
-    a: 作図の姿勢での位置。皮を張る姿勢では手が胴のそばに来るので、肩より下の胴には腕と手を混ぜない"""
+    y: 作図の姿勢での高さ（level で読みかえたもの）。皮を張る姿勢では手が胴のそばに来るので、肩より下の胴には腕と手を混ぜない"""
     w = np.exp(-(D - D.min(1, keepdims=True)) / k)
-    if a is not None:
+    if y is not None:
         b = names.index('body')
         near = [names.index(n) for n in ('arm', 'hand')]
         on = D[:, near].min(1) < np.delete(D, near, 1).min(1)
-        low = ~on * (np.minimum(D[:, b], D[:, names.index('leg')]) <= D.min(1) + 1e-6) * ss(0.53, 0.49, a[:, 1])
-        arm = on * ss(0.53, 0.49, a[:, 1])      # 逆に、手には胴や脚の色を混ぜない
+        low = ~on * (np.minimum(D[:, b], D[:, names.index('leg')]) <= D.min(1) + 1e-6) * ss(0.53, 0.49, y)
+        arm = on * ss(0.53, 0.49, y)      # 逆に、手には胴や脚の色を混ぜない
         for i in range(len(names)):
             w[:, i] *= 1 - (low if i in near else arm)
     w /= w.sum(1, keepdims=True)
     return {n: w[:, i] for i, n in enumerate(names)}
 
 
-def limb(names, D, a):
+def limb(sp, names, D, a):
     """毛束の組分け: 0=胴や頭 1=左の腕 2=右の腕。肩では束が胴とつながるよう、脇より下だけを分ける"""
     from noise import fbm3
     near = [names.index(n) for n in ('arm', 'hand')]
-    on = (D[:, near].min(1) < np.delete(D, near, 1).min(1)) & (a[:, 1] < 0.50 + 0.05 * (fbm3(a.astype(np.float32), 40.0, 2, 3.0) - 0.5))
+    on = (D[:, near].min(1) < np.delete(D, near, 1).min(1)) & (level(sp, a[:, 1]) < 0.50 + 0.05 * (fbm3(a.astype(np.float32), 40.0, 2, 3.0) - 0.5))
     return on * np.where(a[:, 0] > 0, 1, 2)
 
 
@@ -71,47 +81,63 @@ def pads(sp, rig, p, n, w):
             m = np.minimum(m, (np.hypot((u - x) / r[0], (t - y) / r[1]) - 1) * r[0])
         return m + 0.05 * ss(0.30, -0.05, face)
     out = np.full(len(p), 0.05)
+    kh, kf = sp['limb']['hand'], sp['limb']['foot']
     for m, d in SIDES:
         on = p[:, 0] * d > 0
         R = hand_frame(rig, m)
-        e = (p - rig.pos[f'hand_{m}']) @ R
-        h = paw(e[:, 0], e[:, 1], -(n @ R[:, 2]), [(0, 0.033, 0.0165), (0.0150, 0.0200, 0.0145)], [(x, 0.0680 - abs(x) * 0.50) for x in HAND_X], (0.0106, 0.0128))
+        e = (p - rig.pos[f'hand_{m}']) @ R / kh
+        h = paw(e[:, 0], e[:, 1], -(n @ R[:, 2]), [(0, 0.033, 0.0165), (0.0150, 0.0200, 0.0145)], [(x, 0.0680 - abs(x) * 0.50) for x in HAND_X], (0.0106, 0.0128)) * kh
         x0 = rig.pos[f'foot_{m}'][0]
-        f = paw(p[:, 0] - x0, p[:, 2], -n[:, 1], [(0, 0.029, 0.0190), (0.0185, 0.0130, 0.0165)], [(x, 0.0790 - abs(x) * 0.50) for x in (-0.0435, -0.0148, 0.0148, 0.0435)], (0.0124, 0.0145))
+        f = paw((p[:, 0] - x0) / kf, p[:, 2] / kf, -n[:, 1], [(0, 0.029, 0.0190), (0.0185, 0.0130, 0.0165)], [(x, 0.0790 - abs(x) * 0.50) for x in FOOT_X], (0.0124, 0.0145)) * kf
         out = np.where(on, np.minimum(np.where(w.get('hand', 0) > 0.3, h, 0.05), np.where(w.get('foot', 0) > 0.3, f, 0.05)), out)
     return out
 
 
+def brow_at(sp, q):
+    """まゆの毛束を盛る所 0..1（頭の座標）。目の中心の真上から外へ、設計書の fur.brow の形で"""
+    b = sp['fur']['brow']
+    x, y = np.abs(q[:, 0]) - sp['eye']['c'][0] - b['x'], q[:, 1] - sp['eye']['c'][1] - b['y']
+    c, s_ = np.cos(np.radians(b['tilt'])), np.sin(np.radians(b['tilt']))
+    u, v = (c * x + s_ * y) / b['long'], c * y - s_ * x
+    th = b['thick'] * ss(-1.15, -0.55, u) * (1 - (1 - b['end']) * ss(-0.30, 1.05, u))
+    return ss(1.15, 0.80, np.abs(u)) * ss(1.25, 0.75, np.abs(v + b['arch'] * u * u) / np.maximum(th, 1e-4)) * ss(0.0, 0.04, q[:, 2])
+
+
 def length(sp, rig, p, n, w):
     """毛の長さ(m)"""
-    q = head_local(sp, p)
+    q, Y = head_local(sp, p), level(sp, p[:, 1])
     ax = np.abs(q[:, 0])
     L = np.zeros(len(p))
-    g = sp.get('fur', {})
+    g = sp['fur']
     # 胴
-    front = ss(0.2, 0.8, n[:, 2]) * ss(0.36, 0.52, p[:, 1])
-    low = ss(0.26, 0.16, p[:, 1])                                   # 脚の付け根へ向かって短くし、すそを作らない
-    belly = ss(0.0, 0.6, n[:, 2]) * ss(0.50, 0.40, p[:, 1])
-    body = 0.060 + 0.010 * front - 0.038 * low - 0.016 * belly * (1 - low)
-    hang = 1 - 0.55 * ss(-0.15, -0.70, n[:, 1]) * ss(0.30, 0.22, p[:, 1])   # 下を向いた面の毛は、すだれのように下がって見えるので短く
+    front = ss(0.2, 0.8, n[:, 2]) * ss(0.36, 0.52, Y)
+    low = ss(0.26, 0.16, Y)                                   # 脚の付け根へ向かって短くし、すそを作らない
+    belly = ss(0.0, 0.6, n[:, 2]) * ss(0.50, 0.40, Y)
+    b0, b1, b2, b3 = g['body']
+    body = b0 + b1 * front - b2 * low - b3 * belly * (1 - low)
+    hang = 1 - 0.55 * ss(-0.15, -0.70, n[:, 1]) * ss(0.30, 0.22, Y)   # 下を向いた面の毛は、すだれのように下がって見えるので短く
     L += w.get('body', 0) * body * hang
-    L += w.get('neck', 0) * 0.062
-    L += w.get('tail', 0) * 0.030
-    L += w.get('leg', 0) * (0.0125 + 0.012 * ss(0.075, 0.18, p[:, 1])) * hang
-    L += w.get('foot', 0) * (0.0044 + 0.0080 * ss(0.055, 0.095, p[:, 1]))
+    L += w.get('neck', 0) * g['neck']
+    L += w.get('tail', 0) * g['tail']
+    L += w.get('leg', 0) * (g['leg'][0] + g['leg'][1] * ss(0.075, 0.18, Y)) * hang
+    L += w.get('foot', 0) * (g['foot'][0] + g['foot'][1] * ss(0.055, 0.095, Y))
     arm = np.zeros(len(p))
+    a0, a1, a2 = g['arm']
     for m, d in SIDES:
         a, b = rig.pos[f'arm1_{m}'], rig.pos[f'hand_{m}']
         t = np.clip((p - a) @ (b - a) / np.dot(b - a, b - a), 0, 1)
-        arm = np.where(p[:, 0] * d > 0, 0.040 - 0.026 * t + 0.014 * np.exp(-((t - 0.52) / 0.16) ** 2) * ss(0.35, -0.5, n[:, 2]), arm)  # ひじの後ろは飾り毛
+        arm = np.where(p[:, 0] * d > 0, a0 - a1 * t + a2 * np.exp(-((t - 0.52) / 0.16) ** 2) * ss(0.35, -0.5, n[:, 2]), arm)  # ひじの後ろは飾り毛
     L += w.get('arm', 0) * arm
-    L += w.get('hand', 0) * 0.0046
+    L += w.get('hand', 0) * g['hand']
     # 頭: 鼻づらと目のまわりは短く、頬から首へ長く
     face = np.sqrt((q[:, 0] / 0.120) ** 2 + ((q[:, 1] - 0.010) / 0.090) ** 2 + ((q[:, 2] - 0.150) / 0.110) ** 2)
-    hl = 0.0065 + 0.0115 * ss(0.75, 1.35, face) + 0.008 * ss(0.085, 0.120, q[:, 1]) * ss(0.075, 0.040, ax)   # 頭のてっぺんは少し立つ
+    h0, h1, h2 = g['head']
+    hl = h0 + h1 * ss(0.75, 1.35, face) + h2 * ss(0.085, 0.120, q[:, 1]) * ss(0.075, 0.040, ax)   # 頭のてっぺんは少し立つ
     ruff = ss(0.075, 0.150, ax) * ss(0.050, -0.045, q[:, 1]) * ss(0.110, 0.040, q[:, 2])
     under = ss(-0.070, -0.110, q[:, 1]) * ss(0.110, 0.030, q[:, 2])
-    hl = hl + 0.064 * np.maximum(ruff, under)
+    hl = hl + g['ruff'] * np.maximum(ruff, under)
+    if g['brow']:
+        hl = hl + g['brow']['add'] * brow_at(sp, q)
     # 目のふちには毛をかぶせない。毛が目へ向かって流れる内側は、とくに短く
     from sculpt import eye_fit
     clear = np.ones(len(p))
@@ -123,8 +149,9 @@ def length(sp, rig, p, n, w):
         clear = np.minimum(clear, ss(1.02 * r, (1.22 + 0.25 * inner) * r, l))
     hl = hl * (0.10 + 0.90 * clear)
     L += w.get('head', 0) * hl
-    L += w.get('muzzle', 0) * 0.0060 * (0.15 + 0.85 * clear)
-    L += w.get('jaw', 0) * (0.0060 + 0.030 * under)
+    L += w.get('muzzle', 0) * g['muzzle'] * (0.15 + 0.85 * clear)
+    L += w.get('jaw', 0) * (g['jaw'][0] + g['jaw'][1] * under)
+    e0, e1, e2, e3 = g['ear']
     for m, d in SIDES:
         e = ear_local(sp, p, d)[0]
         u = e[:, 1] / sp['ear']['L']
@@ -132,21 +159,22 @@ def length(sp, rig, p, n, w):
         side = (e[:, 0] * (-d)) / sp['ear']['w']
         R_ = ear_frame(sp, d)
         face = ss(0.05, 0.45, n @ R_[:, 2]) * ss(0.95, 0.60, side) * ss(-1.0, -0.80, side)
-        L += w.get(f'ear_{m}', 0) * (0.0125 + 0.020 * ss(0.25, 0.85, side) * ss(0.85, 0.25, u) + 0.006 * ss(0.4, 0.95, np.abs(side)) + 0.022 * ss(0.20, 0.0, u)) * (1 - 0.80 * face)
+        L += w.get(f'ear_{m}', 0) * (e0 + e1 * ss(0.25, 0.85, side) * ss(0.85, 0.25, u) + e2 * ss(0.4, 0.95, np.abs(side)) + e3 * ss(0.20, 0.0, u)) * (1 - 0.80 * face)
     return L
 
 
 def tuft_size(sp, p, w):
     """毛束の幅(m)"""
-    q = head_local(sp, p)
-    s = np.full(len(p), 0.0080)
+    q, t = head_local(sp, p), sp['tuft']
+    b = t['body']
+    s = np.full(len(p), b)
     hd = w.get('head', 0) + w.get('muzzle', 0) + w.get('jaw', 0)
     face = np.sqrt((q[:, 0] / 0.120) ** 2 + ((q[:, 1] - 0.010) / 0.095) ** 2 + ((q[:, 2] - 0.140) / 0.120) ** 2)
-    s += hd * (0.0050 + 0.0030 * ss(0.8, 1.6, face) - 0.0080)
+    s += hd * (t['head'][0] + t['head'][1] * ss(0.8, 1.6, face) - b)
     ruff = np.maximum(ss(0.085, 0.150, np.abs(q[:, 0])) * ss(0.030, -0.055, q[:, 1]) * ss(0.110, 0.040, q[:, 2]), ss(-0.070, -0.120, q[:, 1]) * ss(0.110, 0.030, q[:, 2]))
-    s += hd * 0.0085 * ruff + w.get('neck', 0) * 0.0060
-    s += (w.get('ear_L', 0) + w.get('ear_R', 0)) * (0.0062 - 0.0080)
-    s += w.get('arm', 0) * (0.0074 - 0.0080) + (w.get('hand', 0) + w.get('foot', 0)) * (0.0056 - 0.0080) + w.get('leg', 0) * (0.0074 - 0.0080)
+    s += hd * t['ruff'] * ruff + w.get('neck', 0) * t['neck']
+    s += (w.get('ear_L', 0) + w.get('ear_R', 0)) * (t['ear'] - b)
+    s += w.get('arm', 0) * (t['arm'] - b) + (w.get('hand', 0) + w.get('foot', 0)) * (t['paw'] - b) + w.get('leg', 0) * (t['leg'] - b)
     return s
 
 
@@ -173,10 +201,10 @@ def flow(sp, rig, p, n, w):
         lo = ss(0.22, 0.02, e[:, 1] / sp['ear']['L'])[:, None]      # 付け根の下では、頬の毛に合わせて下と外へ流す
         F += w.get(f'ear_{m}', np.zeros(len(p)))[:, None] * ((1 - lo) * (Re[:, 1] + Re[:, 0] * (k * 0.5)[:, None]) + lo * np.array([d * 0.45, -0.85, -0.10]))
     # 顔: 鼻先から外へ。頬は下と後ろへ流れる
-    v = q - np.array([0, 0.004, 0.225])
+    v = q - np.array(sp['whorl'])
     v = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-6)
     ch = ss(0.030, -0.060, q[:, 1]) * ss(0.050, 0.120, np.abs(q[:, 0]) + np.maximum(0, -q[:, 1] - 0.05))
-    v = v + ch[:, None] * np.stack([0.28 * np.sign(q[:, 0]), np.full(len(q), -0.90), np.full(len(q), -0.10)], 1)
+    v = v + ch[:, None] * np.stack([sp['fur']['cheek'][0] * np.sign(q[:, 0]), np.full(len(q), -0.90), np.full(len(q), -0.10)], 1)
     F += (w.get('head', np.zeros(len(p))) + w.get('muzzle', 0) + w.get('jaw', 0))[:, None] * v
     F = F - n * np.sum(F * n, 1, keepdims=True)
     m = np.linalg.norm(F, axis=1, keepdims=True)
@@ -206,8 +234,8 @@ def white(sp, rig, p, n, w, j):
     r = np.sqrt(((np.abs(p[:, 0]) - 0.076) / 0.058) ** 2 + ((p[:, 1] - 0.158) / 0.072) ** 2)
     pants = ss(1.25, 0.70, r + j * 0.16) * ss(-0.03, -0.09, p[:, 2]) * c.get('pants', 0.0)
     W += (w.get('body', 0) + w.get('neck', 0)) * np.maximum(bib, pants)
-    sock = ss(0.016, -0.016, p[:, 1] - c['sock'] - j * 0.026 - 0.060 * ss(125, 35, th))
-    W += w.get('leg', 0) * np.maximum(sock, bib * ss(0.10, 0.2, p[:, 1]))
+    sock = ss(0.016, -0.016, p[:, 1] - c['sock'] - j * 0.026 - c['sock_rise'] * ss(125, 35, th))
+    W += w.get('leg', 0) * np.maximum(sock, bib * ss(0.10, 0.2, level(sp, p[:, 1])))
     W += w.get('foot', 0)
     for m, d in SIDES:
         on = p[:, 0] * d > 0
@@ -220,18 +248,63 @@ def white(sp, rig, p, n, w, j):
         if c.get('white_tip') == m:
             e = ear_local(sp, p, d)[0]
             W += w.get(f'ear_{m}', 0) * ss(-0.05, 0.05, e[:, 1] / sp['ear']['L'] - 0.79 - j * 0.060)
-    return np.clip(W, 0, 1)
+    W = np.clip(W, 0, 1)
+    return sp['white'](Place(sp, rig, p, n, w, j), W) if 'white' in sp else W
+
+
+class Place:
+    """犬ごとの柄の関数（設計書の white と marks）に渡す、毛の生えている場所。どれも、まっすぐ立った姿勢で考える。
+
+    p 位置 / n 皮の向き / q 頭の座標 / w 部位の重み{'body','neck','leg','foot','arm','hand','tail','head','muzzle','jaw','ear_L','ear_R'}
+    j 境目を毛束で乱す値(-1..1)。境目の式に足すと、毛のぎざぎざになる
+    W 白い毛の範囲 0..1（marks のときだけ）。白い所に塗りたくない柄は、(1 - P.W) を掛ける
+    """
+    def __init__(self, sp, rig, p, n, w, j, W=None):
+        self.sp, self.rig, self.p, self.n, self.w, self.j, self.W, self.q = sp, rig, p, n, w, j, W, head_local(sp, p)
+
+    def part(self, *names):
+        """部位の重みの合計"""
+        return sum(self.w.get(k, np.zeros(len(self.p))) for k in names)
+
+    @property
+    def around(self):
+        """体のまわりの角度(度)。0=正面 180=背中"""
+        return np.degrees(np.abs(np.arctan2(self.p[:, 0], self.p[:, 2] + 0.03)))
+
+    @property
+    def cheek(self):
+        """顔のまわりの角度(度)。0=正面 180=うしろ"""
+        return np.degrees(np.arctan2(np.abs(self.q[:, 0]), self.q[:, 2] + 0.02))
+
+    def eye(self):
+        """目の中心から見た位置 (外, 上, 前)。眼球の半径を 1 とする"""
+        from sculpt import eye_fit
+        out = np.zeros_like(self.p)
+        for _, d in SIDES:
+            c, R, r = eye_fit(self.sp, d)
+            on = self.p[:, 0] * d > 0
+            out[on] = ((self.p[on] - c) @ R / r) * np.array([d, 1, 1])
+        return out
+
+    def ear(self):
+        """耳の (付け根 0 → 先 1, 内側のふち -1 → 外側のふち +1)"""
+        u, s = np.zeros(len(self.p)), np.zeros(len(self.p))
+        for _, d in SIDES:
+            e, on = ear_local(self.sp, self.p, d)[0], self.p[:, 0] * d > 0
+            u[on], s[on] = e[on, 1] / self.sp['ear']['L'], e[on, 0] * d / self.sp['ear']['w']
+        return u, s
 
 
 def ear_inside(sp, p, n, w, j):
     """耳の内側の桃色の範囲"""
     I = np.zeros(len(p))
+    (a0, a1), (b0, b1) = sp['coat']['ear_in']
     for m, d in SIDES:
         e, R = ear_local(sp, p, d)
         u = e[:, 1] / sp['ear']['L']
         from implicit import ear_width
         W = np.array([ear_width(float(x), 1.0) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
         s = e[:, 0] * d / np.maximum(W, 1e-4)      # +1 が外側のふち
-        band = ss(0.68, 0.40, s + j * 0.12) * ss(-0.66, -0.20, s + j * 0.22 + 0.20 * ss(0.5, 0.1, u))
+        band = ss(a0, a1, s + j * 0.12) * ss(b0, b1, s + j * 0.22 + 0.20 * ss(0.5, 0.1, u))
         I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, n @ R[:, 2]) * ss(0.02, 0.14, u + j * 0.06) * ss(0.93, 0.80, u + j * 0.05)
     return np.clip(I, 0, 1)

@@ -5,65 +5,8 @@ import { CASTER_LAYER, Dog, type DogId, type Mood } from './dog';
 import { makeEyeball, type EyeballUniforms } from './eyes';
 import { growFur, type Fur } from './fur';
 import { FL, FR, HL, HR, Stepper, type FootIx, type Rest, type UprightFoot } from './gait';
+import { facesOf, LOOKS, type Face, type Look } from './looks';
 import { makeHardMaterial } from './materials';
-
-/** 顔。角度は度、まゆの高さは mm */
-interface Face {
-  /** 上まぶた・下まぶたの縁の仰角 */
-  up: number;
-  down: number;
-  /** まぶたの傾き。+できりっと、-でしょんぼり */
-  slant: number;
-  /** 1 で、にっこり閉じた目（⌒） */
-  happy: number;
-  pupil: number;
-  /** 何も見ていないときの視線 */
-  gx: number;
-  gy: number;
-  /** まゆ: 高さ、傾き(+で怒り、-で困り)、曲がり。odd は左右の差（+で、本人の左目を丸く開き、右のまゆを下げる） */
-  by: number;
-  bt: number;
-  bc: number;
-  odd: number;
-  jaw: number;
-  /** 口角。+で上がる */
-  smile: number;
-  /** 口をすぼめて「お」の形にする */
-  round: number;
-  /** 舌を出す */
-  tongue: number;
-  /** 耳: -1=外へ寝る 0=ふだん 1=ぴん */
-  ear: number;
-  /** 耳の先が前へ折れて垂れる 0..1。本人の左と右 */
-  foldL: number;
-  foldR: number;
-}
-const F = (o: Partial<Face>): Face => ({ up: 47, down: -44, slant: -7, happy: 0, pupil: 0.57, gx: 0, gy: 0.08, by: 2, bt: -9, bc: 9, odd: 0, jaw: 0, smile: 0.35, round: 0, tongue: 0, ear: 0.1, foldL: 0, foldR: 0, ...o });
-
-const FACES: Record<Mood, Face> = {
-  normal: F({}),
-  smile: F({ up: 47, down: -42, by: 5, bt: -10, bc: 10, jaw: 8, smile: 0.8, tongue: 0.45, ear: 0.25 }),
-  grin: F({ up: 47, down: -41, by: 6, bt: -10, bc: 10, jaw: 13, smile: 1, tongue: 1, ear: 0.5 }),
-  joy: F({ up: 46, down: -39, happy: 1, by: 7, bt: -10, bc: 10, jaw: 19, smile: 1, tongue: 0.8, ear: 0.4 }),
-  surprise: F({ up: 57, down: -52, pupil: 0.46, by: 14, bt: -11, bc: 12, jaw: 16, smile: -0.5, round: 1, tongue: 0, ear: 1 }),
-  sad: F({ up: 36, down: -44, slant: -22, gy: -0.26, by: 3, bt: -30, bc: 1, smile: -1.4, ear: -0.7, foldL: 1, foldR: 1 }),
-  think: F({ up: 38, down: -44, slant: 3, gx: 0.24, gy: -0.12, by: 0, bt: 2, bc: 5, odd: 1, smile: -0.15, ear: 0, foldR: 1 }),
-  bold: F({ up: 25, down: -33, slant: 16, pupil: 0.5, by: -9, bt: 22, bc: 2, jaw: 5, smile: 1, ear: 0.7 }),
-  proud: F({ up: 26, down: -38, slant: 3, by: 5, bt: 2, jaw: 3, smile: 0.8, ear: 0.4 }),
-  worry: F({ up: 50, down: -46, slant: -9, pupil: 0.5, by: 7, bt: -23, bc: 3, jaw: 3, smile: -0.5, ear: -0.4 }),
-  sleepy: F({ up: 2, down: -34, by: -2, bt: -5, smile: 0.2, ear: -0.2, gy: -0.1 }),
-};
-const KEYS = Object.keys(FACES.normal) as (keyof Face)[];
-
-interface Spec {
-  /** 虹彩: 色・縁・下側の光 */
-  iris: [string, string, string];
-  earStiff: number;
-}
-const SPECS: Record<DogId, Spec> = {
-  frank: { iris: ['#8f4112', '#2b0f05', '#f09a34'], earStiff: 150 },
-  daniele: { iris: ['#3f9bd6', '#123a66', '#9fe0ff'], earStiff: 230 },
-};
 
 interface Joint {
   p: [number, number, number];
@@ -109,10 +52,6 @@ interface Limb {
 }
 
 const D = Math.PI / 180, TAU = Math.PI * 2;
-/** 手足が伸びてよい限度。ふだんの駆け足で伸びるのは、これより少し手前まで */
-const STRETCH = 1.5;
-/** 足を着く所と、着いたままでいる所は、付け根からここまで（骨の長さの倍率）。体のはずみで離れる分を残しておく。前は、駆け足で胸が大きくはずむ */
-const STRIDE = { hind: [1.4, 1.46], fore: [1.25, 1.42] } as const;
 const V = () => new THREE.Vector3(), Q = () => new THREE.Quaternion();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 const _q = Q(), _r = Q(), _s = Q(), _i = Q(), _e = new THREE.Euler(), _v = V(), _w = V(), _u = V(), _k = V(), _o = V(), _t = V(), _pole = V(), _s2 = Q(), _f = new Frame(), _g = new Frame();
@@ -132,7 +71,9 @@ export class FurDog extends Dog {
   private x: Extras;
   private hard: THREE.Mesh;
   private eyes: { s: 1 | -1; u: EyeballUniforms; p: THREE.Vector3; q: THREE.Quaternion; qi: THREE.Quaternion; aim: THREE.Quaternion; up: THREE.Object3D; down: THREE.Object3D }[] = [];
-  private face: Face = { ...FACES.normal };
+  private taste: Look;
+  private faces: Record<Mood, Face>;
+  private face: Face;
   private look = { yaw: 0, pitch: 0 };
   private at = { root: new Frame(), hips: new Frame(), spine: new Frame(), chest: new Frame(), neck: new Frame(), head: new Frame() };
   private quad: Record<Part, { p: THREE.Vector3; q: THREE.Quaternion; pitch: number }>;
@@ -156,8 +97,10 @@ export class FurDog extends Dog {
   private px = 0;
 
   constructor(id: DogId, gltf: GLTF) {
-    super(id, gltf, SPECS[id].earStiff);
-    const x = (this.x = this.model.userData as Extras), B = this.bones, sp = SPECS[id], k = this.height;
+    super(id, gltf, LOOKS[id].earStiff);
+    const x = (this.x = this.model.userData as Extras), B = this.bones, sp = (this.taste = LOOKS[id]), k = this.height;
+    this.faces = facesOf(sp);
+    this.face = { ...this.faces.normal };
     // ---- 材質
     const mesh = (n: string) => this.meshes.find((m) => m.name === n)!;
     const skin = mesh('body') as THREE.SkinnedMesh, sm = skin.material as THREE.MeshStandardMaterial;
@@ -175,13 +118,15 @@ export class FurDog extends Dog {
       mouth: home(B.lip_L),
       eye: { p: home(left), q: left.quaternion, r: x.eye.r, open: x.eye.open, low: x.eye.low },
       lids: (['lidU_L', 'lidD_L', 'lidU_R', 'lidD_R'] as const).map((n) => skin.skeleton.bones.indexOf(B[n] as THREE.Bone)) as [number, number, number, number],
+      chin: home(B.neck).y - 0.04 * k,
+      tint: sp.fur,
     });
     sm.dispose();
     this.hard = mesh('accessory');
     (this.hard.material as THREE.Material).dispose();
     this.hard.material = makeHardMaterial(this.sunVis, true);
     for (const [n, s] of [['L', 1], ['R', -1]] as const) {
-      const m = mesh(`eye_${n}`), e = makeEyeball(...sp.iris, x.eye.open);
+      const m = mesh(`eye_${n}`), e = makeEyeball(...sp.iris, x.eye.open, sp.irisSize);
       (m.material as THREE.Material).dispose();
       m.material = e;
       m.layers.disable(CASTER_LAYER);
@@ -218,9 +163,9 @@ export class FurDog extends Dog {
       return { x, z, under: { x: j.x, z: j.z, land: reach(land), hold: reach(hold) } };
     };
     c.on(c, { position: this.quad.hips.p, quaternion: this.quad.hips.q });
-    const hind = rest(this.legs[0], q.hind.p, STRIDE.hind);
+    const hind = rest(this.legs[0], q.hind.p, sp.stride.hind);
     for (const n of ['spine', 'chest'] as const) c.on(c, { position: this.quad[n].p, quaternion: this.quad[n].q });
-    this.step = new Stepper({ hind, fore: rest(this.arms[0], q.fore.p, STRIDE.fore), scale: k });
+    this.step = new Stepper({ hind, fore: rest(this.arms[0], q.fore.p, sp.stride.fore), scale: k });
     // 駒の下がる位置を、胸の骨から見た位置に直しておく
     this.pend.quad.fromArray(q.pendant).sub(c.p).applyQuaternion(c.q.clone().invert());
     this.step.onLand = (i: FootIx) => {
@@ -451,13 +396,13 @@ export class FurDog extends Dog {
 
   /**
    * 付け根 o から先 t まで、2本の骨を pole の向きへ曲げてつなぐ。par は付け根の親の向き。
-   * 中の関節の位置を _k に、先の骨の向きを _s2 に残す。届かない分は骨を伸ばすが、STRETCH 倍まで。
+   * 中の関節の位置を _k に、先の骨の向きを _s2 に残す。届かない分は骨を伸ばすが、歩幅の限り（looks.ts の stretch）まで。
    * それでも届かなければ、先 t のほうを引き寄せる（t を書きかえる）。
    */
   private solve(L: Limb, par: THREE.Quaternion, o: THREE.Vector3, t: THREE.Vector3, pole: THREE.Vector3): void {
     const { l1, l2 } = L;
     _u.subVectors(t, o);
-    const full = l1 + l2, far = Math.max(_u.length(), 1e-6), d = Math.min(far, full * STRETCH);
+    const full = l1 + l2, far = Math.max(_u.length(), 1e-6), d = Math.min(far, full * this.taste.stride.stretch);
     _u.divideScalar(far);
     if (d < far) t.copy(o).addScaledVector(_u, d);
     if (d >= full * 0.9995) _k.copy(o).addScaledVector(_u, (d * l1) / full);
@@ -518,12 +463,12 @@ export class FurDog extends Dog {
   }
 
   private updateFace(dt: number, w: number): void {
-    const f = this.face, m = FACES[this.mood], B = this.bones, k = this.height, st = this.step, e = damp(13, dt);
-    for (const n of KEYS) if (n !== 'jaw' && n !== 'gx' && n !== 'gy') f[n] += (m[n] - f[n]) * e;
-    // 走っている間は、口を開けて舌を出す
-    const pant = w * st.mix[2];
+    const f = this.face, m = this.faces[this.mood], B = this.bones, k = this.height, st = this.step, e = damp(13, dt);
+    for (const n of Object.keys(f) as (keyof Face)[]) if (n !== 'jaw' && n !== 'gx' && n !== 'gy') f[n] += (m[n] - f[n]) * e;
+    // 走っている間は、口を開けて舌を出す（出さない犬もいる）
+    const pant = w * st.mix[2] * this.taste.pant, brow = this.taste.fur.brow.at;
     const talk = this.talking ? 4 + 11 * Math.abs(Math.sin(this.t * 13.5) * Math.sin(this.t * 7.3 + 0.6)) : 0;
-    const jaw = Math.max(m.jaw * (this.talking ? 0.45 : 1), 13 * pant) + talk + pant * 1.5 * Math.sin(this.t * 17);
+    const jaw = Math.max(m.jaw * (this.talking ? 0.45 : 1), Math.min(0, m.jaw) * (1 - pant) + 13 * pant) + talk + pant * 1.5 * Math.sin(this.t * 17);
     f.jaw += (jaw - f.jaw) * damp(this.talking ? 26 : 12, dt);
     const open = clamp(f.jaw / 7, 0, 1), out = Math.max(f.tongue * (this.talking ? 0.2 : 1), pant) * open;
     this.add('jaw', f.jaw * D, 0, 0);
@@ -575,7 +520,7 @@ export class FurDog extends Dog {
       y.u.uLight.value.setRGB(l, l, lerp(1, l, 0.6));
       // ---- まゆ
       const er = (this.x.eye.r / k) * 1000; // 眼球の半径(mm)
-      (i ? U.uBrowR : U.uBrowL).value.set(0.40, 1.46 + (f.by + odd * 8) / er, (f.bt - 15 - odd * 11) * D, f.bc / er);
+      (i ? U.uBrowR : U.uBrowL).value.set(brow[0], brow[1] + (f.by + odd * 8) / er, (f.bt + brow[2] - odd * 11) * D, f.bc / er);
     });
     this.fur.uniforms.uFold.value.set(f.foldL, f.foldR);
     this.fur.uniforms.uPout.value.w = smooth(0.7, 1.2, -f.smile);

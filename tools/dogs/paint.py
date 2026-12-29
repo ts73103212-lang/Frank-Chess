@@ -47,7 +47,8 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     for k, at, to, _ in shut_lids(sp, a, lid):
         a[k], na[k], tc[k] = at(a[k]), to(na[k]), at(tc[k])
     names, D = S.nearest(p, 5)
-    w = G.soft_parts(names, D, 0.010, a)
+    Y = G.level(sp, a[:, 1])
+    w = G.soft_parts(names, D, 0.010, Y)
     q = G.head_local(sp, a)
     fl = G.flow(sp, rig, a, na, w)
     af, ff = a.astype(F32), fl.astype(F32)
@@ -77,6 +78,11 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     wt = 0.66 + 0.17 * hair + 0.05 * tuft + 0.09 * big + 0.04 * (tid - 0.5)
     whi = mix(np.broadcast_to(srgb(c['white_dark']), (N, 3)), srgb(c['white']), np.clip(wt, 0, 1))
     col = mix(org, whi, wh)
+    # 3つ目からの色（目のまわりの濃い毛、黒い背中、そばかすなど）。設計書の marks が [(範囲 0..1, 色, 濃い色, 明るい色)] を返す
+    for m, *hexes in (sp['marks'](G.Place(sp, rig, ac, na, w, jt, wh)) if 'marks' in sp else ()):
+        mid, dark, light = (np.broadcast_to(srgb(x), (N, 3)) for x in hexes)
+        col = mix(col, np.where((tone < 0)[:, None], mix(mid, dark, np.clip(-tone * 3.0, 0, 1)), mix(mid, light, np.clip(tone * 3.0, 0, 1))), m)
+        wh = wh * (1 - m) + m * (srgb(hexes[0]).mean() > 0.6)
     coat = col
     # 耳の内側
     ins = G.ear_inside(sp, a + (tc - a) * 0.6, na, w, 0.35 * (tid * 2 - 1) + 0.7 * h2 + 0.4 * h1)
@@ -89,15 +95,15 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     pink = mix(np.broadcast_to(srgb(c['ear_dark']), (N, 3)), srgb(c['ear']), np.clip(0.70 * ss(0.0, 0.55, u) + 0.42 * lat + 0.18 + 0.20 * h2 + 0.08 * h1, 0, 1))
     col = mix(col, pink, ins)
     # 大きな陰。白い毛は光を通すので、陰を薄く暖かく
-    shade = np.where(wh[:, None] > 0.5, mix(np.array([[0.90, 0.80, 0.72]]), np.ones(3), ao), mix(np.array([[0.62, 0.46, 0.36]]), np.ones(3), ao))
+    shade = np.where(wh[:, None] > 0.5, mix(np.array([c['shade'][0]]), np.ones(3), ao), mix(np.array([c['shade'][1]]), np.ones(3), ao))
     body = np.clip(1 - hd - ear - w.get('hand', 0) - w.get('foot', 0), 0, 1)
     for m, d in G.SIDES:  # 目のくぼみの陰は、まぶたの輪で隠れるので塗らない
         ec, _, er = eye_fit(sp, d)
         body = np.maximum(body, 1.8 * ss(2.5 * er, 1.6 * er, np.linalg.norm(a - ec, axis=1)))
     col = col * (1 - (1 - shade) * np.clip(1 - 0.55 * body, 0, 1)[:, None])
     # 頭の下に落ちる、やわらかい陰。頭と胸の境目が見えるようになる
-    under = (w.get('body', 0) + w.get('neck', 0)) * ss(0.560, 0.680, a[:, 1] + 0.006 * h2) * (0.35 + 0.65 * ss(-0.35, 0.25, na[:, 2]))
-    col = col * mix(np.ones((N, 3)), np.where(wh[:, None] > 0.5, np.array([[0.92, 0.84, 0.77]]), np.array([[0.70, 0.55, 0.45]])), 0.80 * under)
+    under = (w.get('body', 0) + w.get('neck', 0)) * ss(0.560, 0.680, Y + 0.006 * h2) * (0.35 + 0.65 * ss(-0.35, 0.25, na[:, 2]))
+    col = col * mix(np.ones((N, 3)), np.where(wh[:, None] > 0.5, np.array([c['under'][0]]), np.array([c['under'][1]])), 0.80 * under)
     # 指の間のくぼみ
     paw = w.get('hand', np.zeros(N)) + w.get('foot', 0)
     k = np.flatnonzero(paw > 0.3)
@@ -112,15 +118,18 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     qs, wide = G.head_local(sp, a), lip_band(sp, a)
     lip = np.clip(ss(wide + 0.0010, wide - 0.0008, lip_far(sp, S, p, a) + 0.0004 * fine), 0, 1) * near
     inside = near & (m < 0.0013)
-    deep = ss(0.004, 0.011, depth)
-    lipc = np.broadcast_to(srgb(c.get('lip', '#3A231E')), (N, 3))
+    deep = ss(*sp['lip']['deep'], depth)
+    lipc = np.broadcast_to(srgb(c['lip']), (N, 3))
     mc = mix(mix(lipc, srgb('#8E3A36'), deep), srgb('#350D0E'), ss(0.020, 0.055, depth))
-    phil = np.exp(-(qs[:, 0] / 0.0011) ** 2) * ss(0.188, 0.200, qs[:, 2]) * near * (qs[:, 1] < sp['nose'][1] - 0.012)   # 鼻から口への縦の線
+    phil = np.exp(-(qs[:, 0] / 0.0011) ** 2) * ss(*sp['lip']['split'], qs[:, 2]) * near * (qs[:, 1] < sp['nose'][1] - 0.012)   # 鼻から口への縦の線
+    if not sp['lip']['chin']:
+        from skin import lip_surface
+        phil = phil * (qs[:, 1] > lip_surface(sp, qs[:, 0], qs[:, 2]))
     col = mix(col, lipc, np.maximum(lip, 0.85 * phil))
     col = np.where(inside[:, None], mc, col)
     # 肉球: 縁は濃く、まんなかはふっくら明るく
     pd = G.pads(sp, rig, a, na, w) + 0.0005 * fine
-    pc = srgb(c.get('pad', '#4A2E26'))
+    pc = srgb(c['pad'])
     col = col * (1 - 0.28 * ss(0.0050, 0.0, pd))[:, None]
     col = mix(col, mix(np.broadcast_to(pc * 0.66, (N, 3)), np.minimum(pc * 1.22, 1), ss(-0.0005, -0.0085, pd) * (0.86 + 0.14 * big)), ss(0.0007, -0.0007, pd))
     # まぶた: 陰は付けず、毛の色だけ
@@ -141,13 +150,13 @@ def lip_band(sp, a):
     q, ax = G.head_local(sp, a), sp['lip']['ax']
     x = np.abs(q[:, 0])
     side = ss(0.18 * ax, 0.44 * ax, x) * ss(0.94 * ax, 0.66 * ax, x)
-    return 0.0024 + 0.0060 * side * ss(0.004, -0.004, q[:, 1] - lip_surface(sp, q[:, 0], q[:, 2]))
+    return 0.0024 + sp['lip']['band'] * side * ss(0.004, -0.004, q[:, 1] - lip_surface(sp, q[:, 0], q[:, 2]))
 
 
-def under_cord(a, L, w):
+def under_cord(sp, a, L, w):
     """革ひもの下の毛を押さえ、上の毛はひもにかぶさらない長さで止める"""
-    from sculpt import CORD_Z, cord_height
-    dy = a[:, 1] - cord_height(np.arctan2(a[:, 0], a[:, 2] - CORD_Z))
+    from sculpt import cord_height
+    dy = a[:, 1] - cord_height(sp, np.arctan2(a[:, 0], a[:, 2] - sp['cord']['z']))
     lim = np.where(dy > 0, 0.008 + 0.88 * np.maximum(dy - 0.003, 0), 0.010 + 2.6 * np.maximum(-dy - 0.005, 0))
     on = np.clip(w.get('body', 0) + w.get('neck', 0) + w.get('head', 0), 0, 1) * (np.abs(dy) < 0.09)
     return L + (np.minimum(L, lim) - L) * on
@@ -156,7 +165,8 @@ def under_cord(a, L, w):
 def fur(sp, rig, S, p, a, na, lid):
     """頂点ごとの毛の長さ(m)と流れ(作図の姿勢, 長さ=寝かせ具合)"""
     names, D = S.nearest(p, 5)
-    w = G.soft_parts(names, D, 0.014, a)
+    Y = G.level(sp, a[:, 1])
+    w = G.soft_parts(names, D, 0.014, Y)
     L = G.length(sp, rig, a, na, w)
     big = fbm3(a.astype(F32), 26.0, 2, 9.0) * 2 - 1
     L = L * (1 + 0.36 * big * ss(0.012, 0.03, L))
@@ -165,12 +175,13 @@ def fur(sp, rig, S, p, a, na, lid):
     hd = w.get('head', 0) + w.get('muzzle', 0) + w.get('jaw', 0)
     L = L * np.where((hd > 0.4) & (q[:, 2] > -0.02), ss(0, 1, (m - lip_band(sp, a) - 0.0012) / 0.012), 1) * np.where(hd > 0.4, ss(0.0025, 0.012, s), 1)
     # 鼻の下じき
-    nose = np.linalg.norm((q - np.array(sp['nose']) - np.array([0, -0.004, -0.004])) / np.array([0.033, 0.024, 0.030]), axis=1)
+    nose = np.linalg.norm((q - np.array(sp['nose']) - np.array([0, -0.004, -0.004])) / (np.array([0.033, 0.024, 0.030]) * sp['nose_k']), axis=1)
     L = L * ss(0.95, 1.25, nose)
-    L = under_cord(a, L, w) * ss(0.0, 0.008, G.pads(sp, rig, a, na, w))
+    L = under_cord(sp, a, L, w) * ss(0.0, 0.008, G.pads(sp, rig, a, na, w))
     for k, _, _, th in shut_lids(sp, a, lid):  # まぶた: 閉じたとき、まわりの輪に接する所は短く
         L[k] = 0.0024 * (1 - 0.58 * ss(-16, 1, th))
     fl = G.flow(sp, rig, a, na, w)
     lean = 0.86 + 0.05 * w.get('body', 0) - 0.12 * w.get('neck', 0) - 0.42 * w.get('tail', 0) + 0.04 * ss(0.02, 0.008, L)
-    lean -= 0.12 * w.get('body', 0) * ss(0.2, 0.8, na[:, 2]) * ss(0.38, 0.55, a[:, 1]) + 0.12 * hd * ss(0.02, 0.045, L)
+    lean -= 0.12 * w.get('body', 0) * ss(0.2, 0.8, na[:, 2]) * ss(0.38, 0.55, Y) + 0.12 * hd * ss(0.02, 0.045, L)
+    lean -= sp['fur']['cheek'][1] * hd * ss(0.02, 0.045, L)
     return np.where(L < 0.0008, 0, L), fl * lean[:, None]

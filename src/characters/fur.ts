@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { FurTint } from './looks';
 import { dogLook } from './materials';
 
 /**
@@ -121,6 +122,9 @@ export interface FurOptions {
   eye: { p: THREE.Vector3; q: THREE.Quaternion; r: number; open: number; low: number };
   /** まぶたの骨の番号 */
   lids: [number, number, number, number];
+  /** 作図の姿勢で、これより上だけを顔として扱う高さ(m) */
+  chin: number;
+  tint: FurTint;
 }
 
 export interface Fur {
@@ -137,7 +141,7 @@ export interface Fur {
 
 /** 目の開きの縁からの角度(度)。d は目の正面から見た向きの単位ベクトル。tools/dogs/sculpt.py の eye_open と同じ式 */
 const EYE_RIM = /* glsl */ `
-uniform vec4 uEyeP; uniform mat3 uEyeM; uniform vec2 uEyeOpen, uShut;
+uniform vec4 uEyeP; uniform mat3 uEyeM; uniform vec2 uEyeOpen, uShut; uniform float uChin;
 float eyeRim( vec3 d ) {
   return degrees( acos( clamp( d.z, -1.0, 1.0 ) ) ) - uEyeOpen.x + uEyeOpen.y * pow( max( - d.y / max( length( d.xy ), 1e-4 ), 0.0 ), 1.5 );
 }`;
@@ -154,6 +158,7 @@ uniform float uTile, uTuft, uCount, uSolid;
 uniform vec3 uRimColor, uSunView; uniform float uRimStrength, uWrap, uSunVis;
 varying float vH; varying float vLen; varying float vLid; varying vec3 vStrand; varying vec3 vBind; varying vec2 vStep;
 uniform vec4 uBrowL, uBrowR, uLidL, uLidR, uEar, uPout; uniform vec2 uFold;
+uniform vec3 uRootTint, uRootWhite, uBrowTint, uEarFur, uLine, uMouthFur; uniform vec4 uBrowSize, uBrowPaint;
 float gH, gRel, gLong, gLine = 0.0; vec3 gT; vec2 gCv;
 // 長い毛と短い毛の柄を、毛の長さでつなぐ。x=高さ y=毛ごとの乱数
 vec2 strandAt( vec2 p, float k ) {
@@ -165,8 +170,8 @@ float brow( vec2 p, vec4 b ) {
   vec2 q = p - b.xy;
   float c = cos( b.z ), s = sin( b.z );
   q = vec2( c * q.x + s * q.y, c * q.y - s * q.x );
-  float u = q.x / 0.86, y = q.y + b.w * u * u;   // u: -1=目頭 1=目尻
-  float th = 0.36 * smoothstep( -1.15, -0.40, u ) * mix( 1.0, 0.22, smoothstep( -0.30, 1.10, u ) );
+  float u = q.x / uBrowSize.x, y = q.y + b.w * u * u;   // u: -1=目頭 1=目尻
+  float th = uBrowSize.y * smoothstep( -1.15, uBrowSize.w, u ) * mix( 1.0, uBrowSize.z, smoothstep( -0.30, 1.10, u ) );
   return ( 1.0 - smoothstep( 0.30, 1.30, abs( y ) / max( th, 0.03 ) ) ) * ( 1.0 - smoothstep( 0.80, 1.15, abs( u ) ) );
 }`;
 
@@ -182,7 +187,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
         /* glsl */ `#include <beginnormal_vertex>
         vec3 sink = vec3( 0.0 );
         float shut = position.x > 0.0 ? uShut.x : uShut.y;
-        if ( shut > 0.0 && position.y > 0.6 && position.z > 0.0 ) {
+        if ( shut > 0.0 && position.y > uChin && position.z > 0.0 ) {
           vec3 ev = vec3( abs( position.x ), position.yz ) - uEyeP.xyz, out1 = normalize( ev );
           float er = length( ev ) / uEyeP.w, th = eyeRim( out1 * uEyeM );
           float on = shut * step( 1.0, er ) * ( 1.0 - smoothstep( 1.08, 1.12, er ) ) * ( 1.0 - smoothstep( 12.0, 26.0, th ) );
@@ -258,11 +263,22 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
           gH = uSolid * ( 0.30 + 0.60 * cl.r );   // 層を重ねないときは、束の陰だけを付ける
         #endif
         vec4 tx = texture2D( map, vMapUv + shift );
+        // まゆ: 毛そのものを濃く染めるか、別の色の毛に塗りかえる。塗りかえるときは、根もとの陰も新しい色に合わせるので、明るさを読む前に塗る
+        vec3 ed = vec3( 0.0, 0.0, -1.0 );
+        float bw = 0.0;
+        if ( vBind.y > uChin && vBind.z > 0.0 ) {
+          ed = ( ( vec3( abs( vBind.x ), vBind.yz ) - uEyeP.xyz ) * uEyeM ) / uEyeP.w;
+          bw = brow( ed.xy, vBind.x > 0.0 ? uBrowL : uBrowR ) * step( 0.0, ed.z );
+          if ( uBrowPaint.a > 0.0 ) {
+            bw = smoothstep( 0.30, 0.70, bw + ( st.y - 0.5 ) * 0.55 + ( cl.r - 0.5 ) * 0.35 );
+            tx.rgb = mix( tx.rgb, uBrowPaint.rgb, bw * uBrowPaint.a );
+          }
+        }
         // 毛の短い所や口の中は、柄の影響を受けない
         float has = smoothstep( 0.0006, 0.0030, vLen );
         float lum = dot( tx.rgb, vec3( 0.30, 0.55, 0.15 ) );
         // 根もとほど濃く、毛先ほど明るい。長い毛では、下の毛の並びと、上に乗った毛先の差をはっきり出す
-        vec3 root = mix( vec3( 0.66, 0.46, 0.33 ), vec3( 0.91, 0.82, 0.75 ), smoothstep( 0.30, 0.75, lum ) );
+        vec3 root = mix( uRootTint, uRootWhite, smoothstep( 0.30, 0.75, lum ) );
         float gapS = smoothstep( -0.10, 0.75, gH ), deep = smoothstep( -0.05, 0.80, gH );
         gapS = mix( gapS, 0.70 + 0.30 * gapS, max( fine, 0.35 ) );
         gRel = mix( 0.92, mix( 0.74 + 0.26 * gapS, mix( deep, 0.55 + 0.45 * deep, 0.55 * fine ), gLong ), has );
@@ -273,13 +289,10 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
         if ( fold > 0.01 && vBind.y > uEar.y ) {
           float eu = dot( vec2( abs( vBind.x ), vBind.y ) - uEar.xy, uEar.zw );   // 0=付け根 1=折れ目
           float pink = smoothstep( 0.40, 0.75, tx.b / max( tx.g, 0.01 ) ) * smoothstep( 1.3, 1.9, tx.r / max( tx.g, 0.01 ) );
-          tx.rgb = mix( tx.rgb, vec3( 0.66, 0.215, 0.030 ), fold * pink * ( 1.0 - smoothstep( 0.95, 1.30, eu ) ) );
+          tx.rgb = mix( tx.rgb, uEarFur, fold * pink * ( 1.0 - smoothstep( 0.95, 1.30, eu ) ) );
         }
-        if ( vBind.y > 0.6 && vBind.z > 0.0 ) {
-          vec3 ev = vec3( abs( vBind.x ), vBind.yz ) - uEyeP.xyz, ed = ( ev * uEyeM ) / uEyeP.w;
-          // まゆ: 毛そのものを濃く染める
-          float bw = brow( ed.xy, vBind.x > 0.0 ? uBrowL : uBrowR ) * step( 0.0, ed.z );
-          tone *= mix( vec3( 1.0 ), vec3( 0.42, 0.27, 0.20 ), bw * 0.88 );
+        if ( vBind.y > uChin && vBind.z > 0.0 ) {
+          tone *= mix( vec3( 1.0 ), uBrowTint, bw );
           // 目のまわりの線。まぶたの縁は上が太く、下は細い。輪には、上下のまぶたの間だけに引く
           float er = length( ed ), line = 0.0, gone = 1.0 - ( vBind.x > 0.0 ? uShut.x : uShut.y );   // gone: 目を開いている度合い
           if ( er < 1.12 ) {
@@ -309,11 +322,11 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
             }
           }
           gLine = line;
-          tx.rgb = mix( tx.rgb, vec3( 0.021, 0.009, 0.006 ), line );
+          tx.rgb = mix( tx.rgb, uLine, line );
           tone = mix( tone, vec3( 1.0 ), line );
           if ( uPout.w > 0.0 ) {
             float md = distance( vec3( abs( vBind.x ), vBind.yz ), uPout.xyz );
-            tx.rgb = mix( tx.rgb, vec3( 0.80, 0.70, 0.62 ), uPout.w * ( 1.0 - smoothstep( 0.028, 0.040, md ) ) * ( 1.0 - smoothstep( 0.12, 0.35, lum ) ) );
+            tx.rgb = mix( tx.rgb, uMouthFur, uPout.w * ( 1.0 - smoothstep( 0.028, 0.040, md ) ) * ( 1.0 - smoothstep( 0.12, 0.35, lum ) ) );
           }
         }
         diffuseColor.rgb *= tx.rgb * tone;`,
@@ -385,12 +398,16 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
     uPout: { value: new THREE.Vector4(o.mouth.x, o.mouth.y, o.mouth.z, 0) },
   };
   const count = { value: 1 }, solid = { value: 1 }, base = { value: 0.55 }, max = { value: o.max };
+  const T = o.tint, b3 = T.brow, rgb = (c: [number, number, number]): { value: THREE.Vector3 } => ({ value: new THREE.Vector3(...c) });
+  const dye = b3.tint.map((v) => 1 + (v - 1) * (b3.paint ? 0 : b3.amount)) as [number, number, number];
   const ex = o.ear.fold.x - o.ear.base.x, ey = o.ear.fold.y - o.ear.base.y, e2 = ex * ex + ey * ey;
   const uniforms = {
     ...own,
     uEar: { value: new THREE.Vector4(o.ear.base.x, o.ear.base.y, ex / e2, ey / e2) },
     uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) },
     uEyeM: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(o.eye.q)) },
+    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uMouthFur: rgb(T.mouth),
+    uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) },
     uStrandMap: { value: furStrands() }, uTuftMap: { value: o.tufts }, uTuft: { value: o.tuft * o.per },
     uLids: { value: new THREE.Vector4(...o.lids) }, uTile: { value: 1 / (o.per * TILE) }, uFlow: { value: 2 * o.per }, uMax: max, uCount: count, uSolid: solid, uBase: base,
     uRimColor: dogLook.rimColor, uRimStrength: dogLook.rimStrength, uWrap: dogLook.wrap, uSunView: dogLook.sunView, uSunVis: o.sunVis,

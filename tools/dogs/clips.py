@@ -33,7 +33,10 @@ class Actor(Pose):
         return self.feet('L', yaw=9).feet('R', yaw=9)
 
     def hang(self, n, x=0.0, out=0.0):
-        """腕を体の横へ垂らす。x: 前後, out: 外へ開く角度"""
+        """腕を体の横へ垂らす。x: 前後, out: 外へ開く角度。設計書の limb.palm だけ、手のひらを体の側へ回す"""
+        turn = self.rig.sp['limb']['palm']
+        if turn:
+            self.rot(f'hand_{n}', 0, turn if n == 'L' else -turn, 0)
         return self.rot(f'arm1_{n}', x, 0, out if n == 'L' else -out)
 
     def hands(self, l, r=None, **k):
@@ -50,7 +53,7 @@ class Actor(Pose):
         return self.rot('tail1', lift * 0.5, wag, 0)
 
 
-REST = np.array([0.210, 0.376, 0.064])      # 体の横に垂らした手首の位置（作図の姿勢と同じ）
+rest = lambda g: g.pos['hand_L']            # noqa: E731  体の横に垂らした手首の位置（作図の姿勢と同じ）
 READY = np.array([0.246, 0.452, 0.098])
 
 
@@ -84,11 +87,17 @@ def talk(g, t, T):
 CHIN = ((-0.30, 1, 0.22), (0.16, 0.05, 1))                  # 手をあごに添える。指先は上、手の甲は正面
 
 
+def chin(g, x, y, z):
+    """あごに添える手の位置。フランクの頭で決めた数字を、その犬の頭の高さと前後に合わせる"""
+    _, hy, hz = g.sp['HC']
+    return x, y + (hy - 0.848), z + (hz - 0.052)
+
+
 def think(g, t, T):
     p = base(g, t, T, 0.6)
     u = TAU * t / T
     p.rot('head', 5 + 1.5 * sin(u), 9 + 3 * sin(u), -8 + 1.5 * sin(u)).rot('chest', 3, -4, 0).stand()
-    p.hand('R', (-0.046, 0.664 + 0.005 * sin(2 * u), 0.196), elbow=(0.9, -0.55, 0.1), face=CHIN)
+    p.hand('R', chin(g, -0.046, 0.664 + 0.005 * sin(2 * u), 0.196), elbow=(0.9, -0.55, 0.1), face=CHIN)
     p.hand('L', (0.030, 0.505, 0.186), elbow=(0.9, -0.5, 0.0))
     return p.tail(5 * sin(u))
 
@@ -115,7 +124,7 @@ def cheer(g, t, T):
     p.rot('hips', -4 * j + 6 * crouch).rot('head', -12 * j + 6 * crouch, 0, 5 * sin(TAU * u))
     k = smooth(0.10, 0.32, u) * (1 - smooth(0.82, 1.0, u))
     p.feet('L', 0.02 * j, -0.020 * j, -0.05 * j, 38 * j).feet('R', -0.02 * j, -0.020 * j, 0.03 * j, 26 * j)
-    p.hands(REST + (np.array([0.252, 0.742, 0.062]) - REST) * k)
+    p.hands(rest(g) + (np.array([0.252, 0.742, 0.062]) - rest(g)) * k)
     p.ears(-10 * j + 8 * crouch, -8 * j + 14 * crouch, -10 * j + 16 * crouch)
     return p.tail(26 * sin(TAU * u * 3), 14 * j)
 
@@ -136,7 +145,7 @@ def surprise(g, t, T):
     p.move('root', 0, 0.085 * j, 0)
     p.rot('spine', -6 * k).rot('chest', -6 * k).rot('head', -7 * k)
     p.feet('L', 0, 0, 0, 16 * j).feet('R', 0, 0, 0, 16 * j)
-    p.hands(REST + (np.array([0.180, 0.600, 0.160]) - REST) * k)
+    p.hands(rest(g) + (np.array([0.180, 0.600, 0.160]) - rest(g)) * k)
     return p.ears(-8 * k, -10 * k, -12 * k).tail(0, 26 * k)
 
 
@@ -236,7 +245,7 @@ def sit_think(g, t, T):
     u = TAU * t / T
     p.rot('hips', 5).rot('chest', 8, -3).rot('head', 6 + 1.2 * sin(u), 6 + 5 * sin(u), -7)
     sit(p, t, T, 0.7)
-    p.hand('R', (-0.040, 0.610 + 0.005 * sin(2 * u), 0.262), elbow=(0.9, -0.55, 0.1), face=CHIN)
+    p.hand('R', chin(g, -0.040, 0.610 + 0.005 * sin(2 * u), 0.262), elbow=(0.9, -0.55, 0.1), face=CHIN)
     p.hand('L', (0.060, 0.456, 0.240), elbow=(0.9, -0.4, 0.0))
     return p.tail(4 * sin(u))
 
@@ -332,6 +341,8 @@ def add_clip(g, node, rig, k, name, fn, T, loop):
 
 def export(g, node, rig, sp, ex):
     k = sp['scale']
+    if sp['id'] not in SPECIAL:
+        raise SystemExit(f"リフティングの得意技が無い。clips.py の SPECIAL に「{sp['id']}」を足す（作るまでは 'frank' と同じ行を写してよい）")
     sx = SPECIAL[sp['id']]
     for name, fn, T, loop in CLIPS + [sx[:4]]:
         add_clip(g, node, rig, k, name, fn, T, loop)

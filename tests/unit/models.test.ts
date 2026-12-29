@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { DOGS } from './kennel';
 
 /**
  * 3Dモデルの約束。仮モデルを本番のモデルへ差し替えたとき、足りない骨や動きをここで知らせる。
@@ -33,7 +34,7 @@ const V2 = ['root', 'hips', 'spine', 'belly', 'chest', 'tongue', 'tongue2', 'tee
 type Joint = { p: number[]; q: number[] };
 interface Look { v?: number; height: number; fur: { max: number; per: number; tuft: number }; eye: { r: number; open: number; low: number }; brow: number[]; quad: { body: Record<string, Joint>; hind: Joint; fore: Joint; pendant: number[]; nose: [number, number] } }
 
-describe.each(['frank', 'daniele'])('犬のモデル: %s', (id) => {
+describe.each(DOGS)('犬のモデル: %s', (id) => {
   const g = open(id), root = g.nodes[g.scenes[0].nodes[0]], v2 = (root.extras as { v?: number }).v === 2;
 
   it('骨と動きがそろっている', () => {

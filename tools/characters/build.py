@@ -1,6 +1,6 @@
-"""犬の3Dモデル(GLB)を生成する。
-使い方: python build.py frank daniele [--tex 1024] [--draft]
-出力  : public/assets/models/<id>.glb
+"""仮モデル(版1)の犬を生成する。作り直した犬(版2)は tools/dogs/build.py で作る。
+使い方: python build.py daniele [--tex 1024] [--draft]
+出力  : public/assets/models/<id>.glb（版2のモデルがあるときは、上書きせずに止まる）
 """
 import io
 import os
@@ -89,6 +89,9 @@ def hard_parts(cg):
 
 def build(name, tex=1024, draft=False):
     t0 = time.time()
+    new = os.path.join(OUT, f'{name}.glb')
+    if os.path.exists(new) and b'"v":2' in open(new, 'rb').read().replace(b' ', b''):
+        raise SystemExit(f'{name}.glb は、作り直したモデル(版2)。仮モデルで上書きしない。直すときは python tools/dogs/build.py {name}')
     cg = Corgi(SPECS[name])
     sp = cg.spec
     v, f, field = M.polygonize(cg.fur, 0.0070 if draft else 0.0048)
@@ -193,7 +196,7 @@ def build(name, tex=1024, draft=False):
     except ImportError:
         pass
     os.makedirs(OUT, exist_ok=True)
-    size = G.save(os.path.join(OUT, f'{name}.glb'))
+    size = G.save(new)
     tris = len(tri) + len(hf) + 2 * len(ef)
     print(f'[{name}] total {tris} tris, glb {size/1024:.0f} KB (tex {len(bio.getvalue())/1024:.0f} KB)  {time.time()-t0:.1f}s')
 

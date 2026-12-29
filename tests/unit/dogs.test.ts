@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDog } from '../../src/characters/create';
 import type { Dog, DogId } from '../../src/characters/dog';
 import type { FurDog } from '../../src/characters/furDog';
+import { facesOf, LOOKS } from '../../src/characters/looks';
 import { rng } from '../../src/core/math';
+import { FURRY } from './kennel';
 
 /** 絵を外したモデルを読む。骨と動きだけを使うので、画面のない所でも本物の犬を動かせる */
 async function load(id: DogId): Promise<GLTF> {
@@ -28,23 +30,23 @@ beforeEach(() => {
   // 1つの値に固定すると、three が付ける識別番号まで同じになり、動きが混ざる
   vi.spyOn(Math, 'random').mockImplementation(rng(7));
 });
-/** 骨組みは犬ごとに要るので、そのつど読む */
-async function frank(): Promise<FurDog> {
-  const d = createDog('frank', await load('frank')) as FurDog;
+/** 本番の造形の犬を立たせる。骨組みは1匹ごとに要るので、そのつど読む */
+async function furry(id: DogId = 'frank'): Promise<FurDog> {
+  const d = createDog(id, await load(id)) as FurDog;
   d.place(0, 0, 0);
   d.setPose('idle', 0);
   for (let t = 0; t < 0.4; t += H) d.update(H);
   return d;
 }
 const at = (d: Dog, bone: string): THREE.Vector3 => d.bone(bone).getWorldPosition(new THREE.Vector3());
-/** 進む。turn は1秒に回る角度(rad) */
+/** 進む。速さ v は、1秒に身長の何倍か。turn は1秒に回る角度(rad) */
 function go(d: Dog, sec: number, v: number, o: { dt?: number; turn?: number; each?: () => void } = {}): void {
   const dt = o.dt ?? H;
   for (let t = 0; t < sec - 1e-9; t += dt) {
     d.yaw += (o.turn ?? 0) * dt;
-    d.root.position.x += Math.sin(d.yaw) * v * dt;
-    d.root.position.z += Math.cos(d.yaw) * v * dt;
-    d.speed = v;
+    d.root.position.x += Math.sin(d.yaw) * v * d.height * dt;
+    d.root.position.z += Math.cos(d.yaw) * v * d.height * dt;
+    d.speed = v * d.height;
     d.update(dt);
     o.each?.();
   }
@@ -52,16 +54,16 @@ function go(d: Dog, sec: number, v: number, o: { dt?: number; turn?: number; eac
 const LIMBS = [['leg1_L', 'leg2_L', 'foot_L'], ['leg1_R', 'leg2_R', 'foot_R'], ['arm1_L', 'arm2_L', 'hand_L'], ['arm1_R', 'arm2_R', 'hand_R']];
 const lengths = (d: Dog): number[] => LIMBS.map(([a, b, c]) => at(d, a).distanceTo(at(d, b)) + at(d, b).distanceTo(at(d, c)));
 
-describe('フランクの体', () => {
+describe.each(FURRY)('%s の体', (id) => {
   it('駆けている途中で1こま長く止まっても、急に向きが変わっても、手足が間のびしない', async () => {
-    const d = await frank(), rest = lengths(d);
+    const d = await furry(id), rest = lengths(d);
     let worst = 0;
     const each = (): void => lengths(d).forEach((l, i) => (worst = Math.max(worst, l / rest[i])));
     // 止まる瞬間が、足運びのどこに当たっても同じであること
     for (let k = 0; k < 24; k++) {
       d.place(0, 0, 0);
       go(d, 1 + k * 0.013, 2.6);
-      d.root.position.z += 2.6 * 0.1;
+      d.root.position.z += 2.6 * d.height * 0.1;
       d.update(0.1);
       each();
       go(d, 0.3, 2.6, { each });
@@ -76,26 +78,26 @@ describe('フランクの体', () => {
     expect(worst, '向きが急に変わったあと').toBeLessThan(1.6);
   });
 
-  /** 床にぴたりと着いた足が、置いた点からずれている量(m)。かかとが上がっている間は、つま先を軸に足首が動くので数えない */
+  /** 床にぴたりと着いた足が、置いた点からずれている量（身長 1 あたり）。かかとが上がっている間は、つま先を軸に足首が動くので数えない */
   const drags = (d: FurDog): number[] => d.step.feet.map((f, i) => {
     const p = at(d, LIMBS[i][2]);
-    return f.down && f.pitch === 0 && (i < 2 || d.step.low) ? Math.hypot(p.x - f.x, p.z - f.z) : 0;
+    return f.down && f.pitch === 0 && (i < 2 || d.step.low) ? Math.hypot(p.x - f.x, p.z - f.z) / d.height : 0;
   });
   it('急に曲がりながら駆けても、床に着いた足は、着いた瞬間から動かない', async () => {
-    const d = await frank(), bad: string[] = [];
+    const d = await furry(id), bad: string[] = [];
     for (const v of [0.6, 1.2, 1.9, 2.6])
       for (const turn of [0, 3, -3, 6, -6, 8, -8]) {
         let worst = 0;
         d.place(0, 0, 0);
         go(d, 0.8, v, { turn });
         go(d, 1.6, v, { turn, each: () => (worst = Math.max(worst, ...drags(d))) });
-        if (worst > 0.001) bad.push(`毎秒${v}m・${turn}rad: ${(worst * 1000).toFixed(1)}mm`);
+        if (worst > 0.001) bad.push(`毎秒${v}身長・${turn}rad: ${(worst * 1000).toFixed(1)}mm`);
       }
     expect(bad).toEqual([]);
   });
 
   it('駆け足から遅くなるときも、床に着いた足を引きずらない', async () => {
-    const d = await frank(), off: number[] = [];
+    const d = await furry(id), off: number[] = [];
     // 遅くなり始める瞬間が、足運びのどこに当たっても同じであること
     for (let k = 0; k < 24; k++) {
       d.place(0, 0, 0);
@@ -109,7 +111,7 @@ describe('フランクの体', () => {
   });
 
   it('よろこぶ・びっくりを途中でやめても、手や頭が一瞬で飛ばない', async () => {
-    const d = await frank();
+    const d = await furry(id);
     for (const shot of ['cheer', 'surprise'] as const)
       for (const sec of [0.2, 0.35, 0.5, 0.7]) {
         go(d, 0.6, 0);
@@ -118,14 +120,32 @@ describe('フランクの体', () => {
         const was = ['hand_L', 'hand_R', 'head'].map((b) => at(d, b));
         d.stopShot();
         d.update(H);
-        ['hand_L', 'hand_R', 'head'].forEach((b, i) => expect(at(d, b).distanceTo(was[i]), `${shot} を ${sec} 秒でやめたときの ${b}(m)`).toBeLessThan(0.05));
+        ['hand_L', 'hand_R', 'head'].forEach((b, i) => expect(at(d, b).distanceTo(was[i]), `${shot} を ${sec} 秒でやめたときの ${b}(m)`).toBeLessThan(0.05 * d.height));
       }
+  });
+
+  it('目を閉じたときだけ、目のまわりの輪を沈める。開いた目では、形を変えない', async () => {
+    const d = await furry(id), faces = facesOf(LOOKS[id]), shut = (): number[] => d.fur.uniforms.uShut.value.toArray();
+    const settle = (mood: Dog['mood']): number[] => {
+      d.mood = mood;
+      let least = [1, 1];
+      // まばたきの間は閉じるので、いちばん開いている時をとる
+      for (let t = 0; t < 2; t += H) {
+        d.update(H);
+        if (t > 1) least = shut().map((v, i) => Math.min(v, least[i]));
+      }
+      return least;
+    };
+    for (const [mood, f] of Object.entries(faces) as [Dog['mood'], (typeof faces)['normal']][]) {
+      if (f.happy === 1) for (const v of settle(mood)) expect(v, `${mood} にっこり閉じた目`).toBeGreaterThan(0.95);
+      else if (f.up - f.down > 55) expect(settle(mood), `${mood} 開いた目`).toEqual([0, 0]);
+    }
   });
 });
 
 describe('2匹の視線', () => {
   it('兄は、立ち上がったフランクの顔を見る。4本足のときの高さを見つづけない', async () => {
-    const f = await frank(), d = createDog('daniele', await load('daniele'));
+    const f = await furry(), d = createDog('daniele', await load('daniele'));
     d.place(0, 1.1, Math.PI);
     d.setPose('idle', 0);
     /** 兄の頭の、うつむき具合(rad) */
@@ -144,21 +164,5 @@ describe('2匹の視線', () => {
     }
     expect(f.fours).toBe(0);
     expect(Math.abs(tilt() - standing), '立ち姿を見たときとの差').toBeLessThan(0.04);
-  });
-
-  it('目を閉じたときだけ、目のまわりの輪を沈める。開いた目や半目では、形を変えない', async () => {
-    const d = await frank(), shut = (): number[] => d.fur.uniforms.uShut.value.toArray();
-    const settle = (mood: Dog['mood']): number[] => {
-      d.mood = mood;
-      let least = [1, 1];
-      // まばたきの間は閉じるので、いちばん開いている時をとる
-      for (let t = 0; t < 2; t += H) {
-        d.update(H);
-        if (t > 1) least = shut().map((v, i) => Math.min(v, least[i]));
-      }
-      return least;
-    };
-    for (const m of ['normal', 'sad', 'think', 'bold', 'surprise'] as const) expect(settle(m), m).toEqual([0, 0]);
-    for (const v of settle('joy')) expect(v).toBeGreaterThan(0.95);
   });
 });

@@ -1,4 +1,8 @@
-"""粘土の絵で造形を見る: python clay.py frank out.png [stand,quad] [views]"""
+"""粘土の絵で造形だけを見る（毛・顔の動き・骨は入らない。数秒）。
+
+使い方: python tools/dogs/clay.py <犬> <出力.png> [stand,quad,closed,bind] [front,ref,side,back] [網の細かさ 0.006] [head] [fur]
+head で顔を大きく、fur で毛の長さと色分けも大まかに付ける
+"""
 import importlib, sys, time
 import numpy as np
 from implicit import polygonize
@@ -24,7 +28,6 @@ for w in which:
     if 'fur' in sys.argv[6:]:
         import groom as G
         from noise import fbm3
-        A = sculpt.build(sp, rig, Pose0, jaw=0) if False else None
         M = rig.matrices(p)
         names, D = S.nearest(v, 4)
         Wb = np.exp(-(D - D.min(1, keepdims=True)) / 0.02); Wb /= Wb.sum(1, keepdims=True)
@@ -33,7 +36,7 @@ for w in which:
         a = np.einsum('ikl,il->ik', np.linalg.inv(Rb), v - tb)
         na = np.einsum('ilk,il->ik', Rb, n)
         pn, Dp = S.nearest(v, 5)
-        w = G.soft_parts(pn, Dp)
+        w = G.soft_parts(pn, Dp, y=G.level(sp, a[:, 1]))
         L = G.length(sp, rig, a, na, w)
         c = sp['coat']
         j = (fbm3(a.astype(np.float32), 60.0, 2, 3.0) - 0.5) * 3

@@ -2,6 +2,7 @@
 from __future__ import annotations
 import numpy as np
 import hard as H
+import pendant
 from groom import srgb, ss
 from implicit import polygonize
 from mesh import decimate
@@ -153,12 +154,13 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
     n = N.grad(v)
     dark = np.clip(1 - N.carve(v, 'nostril') / 0.004, 0, 1)
     lit = np.clip(0.5 + 0.5 * n[:, 1], 0, 1)[:, None]
-    col = np.concatenate([(srgb('#2B2322') + (srgb('#5A4E4B') - srgb('#2B2322')) * lit ** 1.5) * (1 - 0.88 * dark)[:, None], (0.26 * (1 - dark))[:, None]], 1)
+    base, top = (srgb(x) for x in sp['coat']['nose'])
+    col = np.concatenate([(base + (top - base) * lit ** 1.5) * (1 - 0.88 * dark)[:, None], (0.26 * (1 - dark))[:, None]], 1)
     C.add(v, n, col, f, 'head')
     # 舌: まんなかに溝。先は tongue2 で、下くちびるの上から前へ垂れる。口の中にある間は、先を縮めておく（src/characters/furDog.ts）
     # 奥は、上あごに届く厚い山にする。山の上は tongueB に付け、舌を出すときは上あごに残して縦に伸ばす。薄い板だと、真横から口の向こう側が透けて見える
     T = sp['tongue']
-    z0, zj, z1 = T[0][2] - 0.035, T[1][2], T[1][2] + sp.get('tongue_tip', 0.058)
+    z0, zj, z1 = T[0][2] - 0.035, T[1][2], T[1][2] + sp['tongue_tip']
     tj = (zj - z0) / (z1 - z0)
     ts = [*np.linspace(0, 0.72, 11), *(0.72 + 0.28 * np.sin(np.linspace(0, np.pi / 2, 8)[1:]))]   # 先の丸みに合わせて、先ほど細かく刻む
     nz, nx = len(ts), 11
@@ -230,34 +232,23 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
             L = np.stack([rr * np.sin(P), np.zeros_like(P), rr * np.cos(P)], 1)
             taper = np.clip(1.10 - (np.abs(P) / np.radians(ph)) ** 3, 0.25, 1)
             v, n, f = ribbon(L, wd * taper, np.full(len(P), th), L / np.linalg.norm(L, axis=1, keepdims=True), 6)
-            C.add(v @ R.T + cc, n @ R.T, (*srgb('#1C100D'), 0.03), f, bone)
+            C.add(v @ R.T + cc, n @ R.T, (*srgb(sp['coat']['lash']), 0.03), f, bone)
     # ひげ: 鼻づらの横から2本ずつ。背景があるときだけ見えるくらい細く、白い毛の上では消えるよう上向きの法線で明るくする
     for s in (1, -1):
-        for y, z, a, b, ln in ((-0.008, 0.206, 22, -18, 0.052), (-0.017, 0.206, 8, -12, 0.058)):
+        for x, y, z, a, b, ln in sp['whisker']:
             t = np.linspace(0, 1, 6)
             e, g = np.radians(a), np.radians(b)
             dr = np.array([s * np.cos(e) * np.cos(g), np.sin(e), -np.cos(e) * np.sin(g)])
-            o_ = np.array([s * 0.0520, y, z])
+            o_ = np.array([s * x, y, z])
             L = o_ + dr * (ln * t)[:, None] + np.array([0, -1.0, 0]) * (0.018 * t ** 2)[:, None]
             wd = (0.00055 * (1 - 0.85 * t)) * k
             v, n, f = ribbon(np.array([h(*q) for q in L]), wd, wd, np.tile([0.0, 1.0, 0.1], (6, 1)), 3)
             C.add(v, n * 0.05 + np.array([0, 0.75, 0.65]), (*srgb('#FFF9F2'), 0.0), f, 'head')
     # 革ひも
     seg = 6
-    v, n, f = H.tube(cord, sp.get('cord', 0.0062), seg)
+    v, n, f = H.tube(cord, sp['cord']['r'], seg)
     a = C.k
     C.add(v, n, (*srgb('#5E3820'), 0.20), f, None, np.repeat(cord_w, seg, 0), cord_b)
     C.span['cord'] = (a, C.k, seg)
-    # 金具とペンダント
-    gold = (*srgb('#E6B04A'), 0.95)
-    v, n, f = H.torus(ring + np.array([0, 0, 0.002]), (1, 0, 0), 0.0135, 0.0034, seg=16, side=6)
-    C.add(v, n, gold, f, 'pendant')
-    s = sp.get('pawn', 0.84)
-    prof = [(a * s * 1.16, b * s) for a, b, *_ in H.PAWN]
-    top = max(b for _, b in prof)
-    base_ = ring + np.array([0, -0.0205, 0.004])
-    v, n, f, _ = H.lathe(prof, base_ - np.array([0, top, 0]), seg=16)
-    C.add(v, n, (*srgb('#F6D69B'), 0.42), f, 'pendant')
-    v, n, f = H.torus(base_ + np.array([0, 0.0055, -0.001]), (0, 0, 1), 0.0070, 0.0026, seg=12, side=6)
-    C.add(v, n, gold, f, 'pendant')
+    pendant.hang(C, ring, sp['charm'])
     return C

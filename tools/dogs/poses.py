@@ -45,12 +45,13 @@ def quad(rig, sp, jaw=0.0):
         p.rot(b, a - a0)
         a0 = a
     p.move('belly', 0, 0, -q['tuck'])
+    ankle, wrist = sp['leg'][2][1], 0.058 * sp['limb']['hand']      # 床に付けたときの、足首と手首の高さ
     if jaw:
         p.rot('jaw', jaw)
     for n, d in (('L', 1), ('R', -1)):
         for b, k in (('leg1', 'leg'), ('arm1', 'arm')):       # 付け根のずれは床から見た向きで決め、親の骨の向きに直す
             R = p.world(rig.parent[f'{b}_{n}'])[0]
             p.move(f'{b}_{n}', *(R.T @ (d * q[k][0], q[k][1], 0)))
-        p.foot(n, (d * q['hind'][0], 0.058, q['hind'][1]), knee=(0.1, 0.1, 1))
-        p.hand(n, (d * q['fore'][0], 0.058, q['fore'][1]), elbow=(0.1, 0.0, -1), face=((0, -0.50, 1), (0, 1, 0.50)))     # 手首を上げ、指を床に付ける
+        p.foot(n, (d * q['hind'][0], ankle, q['hind'][1]), knee=(0.1, 0.1, 1))
+        p.hand(n, (d * q['fore'][0], wrist, q['fore'][1]), elbow=(0.1, 0.0, -1), face=((0, -0.50, 1), (0, 1, 0.50)))     # 手首を上げ、指を床に付ける
     return p

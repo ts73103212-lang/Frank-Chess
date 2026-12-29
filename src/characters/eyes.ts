@@ -14,7 +14,8 @@ export interface EyeballUniforms {
   uView: { value: number };
 }
 
-export function makeEyeball(iris: string, dark: string, glow: string, open: number): THREE.ShaderMaterial & { uniforms: EyeballUniforms } {
+/** open: 目の開き(度)。size: 黒目の大きさ（目の開きに対する割合） */
+export function makeEyeball(iris: string, dark: string, glow: string, open: number, size: number): THREE.ShaderMaterial & { uniforms: EyeballUniforms } {
   const m = new THREE.ShaderMaterial({
     uniforms: {
       uGaze: { value: new THREE.Vector2(0, 0) },
@@ -26,7 +27,7 @@ export function makeEyeball(iris: string, dark: string, glow: string, open: numb
       uDark: { value: new THREE.Color(dark) },
       uGlow: { value: new THREE.Color(glow) },
       uSun: dogLook.sunView,
-      uSize: { value: Math.sin((open * Math.PI) / 180) * 0.83 },
+      uSize: { value: Math.sin((open * Math.PI) / 180) * size },
       uRim: { value: Math.cos((open * Math.PI) / 180) },
     },
     vertexShader: /* glsl */ `

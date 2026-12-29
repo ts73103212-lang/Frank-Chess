@@ -17,7 +17,7 @@ def bones(sp):
     s, e, w = sp['arm']
     out = [
         ('root', None, (0, 0, 0)),
-        ('hips', 'root', sp['hips']), ('spine', 'hips', sp['spine']), ('belly', 'spine', (0, 0.345, 0.110)), ('chest', 'spine', sp['chest']),
+        ('hips', 'root', sp['hips']), ('spine', 'hips', sp['spine']), ('belly', 'spine', sp['belly']), ('chest', 'spine', sp['chest']),
         ('neck', 'chest', sp['neck']), ('head', 'neck', sp['head']),
         ('jaw', 'head', H(0, *sp['jaw_axis'])), ('tongue', 'jaw', H(*sp['tongue'][0])), ('tongue2', 'tongue', H(*sp['tongue'][1])),
         ('tongueB', 'head', H(0, *sp['jaw_axis'])),  # 舌の奥の山。舌を出すと上あごに、出さないと下あごに付いて動く

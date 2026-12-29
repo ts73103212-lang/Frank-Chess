@@ -43,6 +43,8 @@ export abstract class Dog {
   readonly gait: Gait;
   /** 動きの中でボールに触れる・駒を放す時刻(秒) */
   readonly contact: Record<string, number>;
+  /** 仮モデルのままか。題名画面と設定の「仮のモデルです」は、これを見て出す */
+  readonly placeholder: boolean;
   readonly sunVis = { value: 1 };
   yaw = 0;
   /** 進む速さ(m/s)。OldDog は歩幅をこの値から決める。FurDog は実際に動いた距離から決める */
@@ -86,10 +88,11 @@ export abstract class Dog {
     earStiff: number,
   ) {
     this.model = gltf.scene.children[0];
-    const ex = this.model.userData as { height: number; gait: Gait; contact: Record<string, number> };
+    const ex = this.model.userData as { height: number; gait: Gait; contact: Record<string, number>; placeholder?: boolean };
     this.height = ex.height;
     this.gait = ex.gait;
     this.contact = ex.contact;
+    this.placeholder = !!ex.placeholder;
     this.root.name = id;
     this.root.add(this.model);
     this.model.traverse((o) => {

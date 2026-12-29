@@ -27,7 +27,7 @@ test('見本: 横向きの電話でも、犬が操作の板に隠れず、ボタ
     const where = () =>
       p.evaluate(() => {
         const px = (v: any) => [((v.project(viewer.cam).x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; // eslint-disable-line @typescript-eslint/no-explicit-any
-        const f = viewer.frank, foot = px(f.root.position.clone()), head = px(f.root.position.clone().setY(f.height)), k = document.querySelector('.v-panel')!.getBoundingClientRect();
+        const f = viewer.dog, foot = px(f.root.position.clone()), head = px(f.root.position.clone().setY(f.height)), k = document.querySelector('.v-panel')!.getBoundingClientRect();
         const looks = document.querySelector('.v-look')!.getBoundingClientRect(), half = (foot[1] - head[1]) * 0.4;
         return { 板まで: k.left - head[0] > half, 左端から: head[0] > half, 上: head[1] > looks.bottom - 2, 足もと: foot[1] < innerHeight, 大きさ: foot[1] - head[1] > innerHeight * 0.45, 板: k.top >= 0 && k.bottom <= innerHeight && k.right <= innerWidth };
       });
@@ -44,7 +44,7 @@ test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをは
   expect(await layout(p)).toEqual({ wide: 0, small: [] });
 
   // 細かさは毛の層の上限を決める。犬が小さく映る間は、見た目が変わらない範囲で、それより少なく描く
-  const limit = () => p.evaluate(() => viewer.frank.limit), drawn = () => p.evaluate(() => viewer.frank.fur.layers);
+  const limit = () => p.evaluate(() => viewer.dog.limit), drawn = () => p.evaluate(() => viewer.dog.fur.layers);
   // はじめは、ゲームの標準と同じ「きれい」
   await expect(p.getByRole('radio', { name: 'きれい' })).toBeChecked();
   await expect.poll(limit).toBe(24);
@@ -58,7 +58,7 @@ test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをは
   await p.getByRole('radiogroup', { name: '毛の長さ' }).getByText('ふわふわ').tap();
 
   // 動くと4本足、止まると立つ
-  const fours = () => p.evaluate(() => viewer.frank.fours);
+  const fours = () => p.evaluate(() => viewer.dog.fours);
   await p.getByRole('button', { name: '歩く' }).tap();
   await expect.poll(fours, { timeout: 20_000 }).toBe(1);
   await p.getByRole('button', { name: '立つ' }).tap();

@@ -1,7 +1,9 @@
 """犬の3Dモデル(GLB)を作る。
 
-使い方: python build.py frank [--draft]
+使い方: python build.py frank [--draft] [--check]
 出力  : public/assets/models/<id>.glb と、確認用の .cache/<id>_*.png
+--draft 粗い下書き（約15秒）。形と色を決める間はこちらで足りる
+--check 作り直して、いまの GLB と1バイトも違わないかだけを調べる（置きかえない）。共通の道具を直したら、決定済みの犬でこれを回す
 """
 from __future__ import annotations
 import importlib
@@ -40,6 +42,7 @@ def quat(R):
 
 def build(name, draft=False):
     t0 = time.time()
+    os.makedirs(CACHE, exist_ok=True)
     log = lambda s: print(f'[{name}] {time.time()-t0:5.1f}s {s}', flush=True)  # noqa: E731
     sp = importlib.import_module(name).SPEC
     rig = sculpt.ready(sp)
@@ -52,7 +55,11 @@ def build(name, draft=False):
     HC, HS = np.array(sp['HC']), sp['HS']
     head = lambda v: ((v - th) @ Rh - HC) / HS  # noqa: E731
 
-    v, f = polygonize(S, (-0.36, -0.03, -0.40), (0.36, 1.30, 0.46), 0.0060 if draft else 0.0040)
+    lo, hi = sp.get('box', ((-0.36, -0.03, -0.40), (0.36, 1.30, 0.46)))      # 皮を探す範囲
+    v, f = polygonize(S, lo, hi, 0.0060 if draft else 0.0040)
+    edge = [n for n, gap in zip(('右(-X)', '下', '後ろ', '左(+X)', '上', '前'), (*(v.min(0) - lo), *(hi - v.max(0)))) if gap < 0.008]
+    if edge:
+        raise SystemExit(f'皮が、探す範囲の外へはみ出して切れている: {edge}。設計書に box=((x,y,z),(x,y,z)) を足して広げる')
     v, f = M.keep_largest(v, f)
     # 顔・耳の縁・指先ほど細かく
     q = head(v)
@@ -175,7 +182,7 @@ def build(name, draft=False):
     # 毛の長さは頂点の間でつながるので、くちびるの縁や肉球にかかる三角形ごと 0 にする。残すと、黒い縁から黒い毛が生える
     def sole(p, a, na):
         nm, D = S.nearest(p, 5)
-        return G.pads(sp, rig, a, na, G.soft_parts(nm, D, 0.010, a))
+        return G.pads(sp, rig, a, na, G.soft_parts(nm, D, 0.010, G.level(sp, a[:, 1])))
     rim = (paint.lip_far(sp, S, v, A) < paint.lip_band(sp, A) + 0.0008) | (S.carve(v, 'mouth') < 0.0013) | (sole(v, A, NA) < 0.0008)
     L[np.isin(src, np.unique(src[tri[rim[tri].any(1)]]))] = 0
     comb = np.einsum('ikl,il->ik', MX, comb)
@@ -200,8 +207,8 @@ def build(name, draft=False):
 
     def grain(p, a, na):
         nm, D = S.nearest(p, 5)
-        w = G.soft_parts(nm, D, 0.010, a)
-        return G.flow(sp, rig, a, na, w), G.tuft_size(sp, a, w), G.limb(nm, D, a)
+        w = G.soft_parts(nm, D, 0.010, G.level(sp, a[:, 1]))
+        return G.flow(sp, rig, a, na, w), G.tuft_size(sp, a, w), G.limb(sp, nm, D, a)
     fq, sq, lq = grain(Q[:, :3], Q[:, 6:9], unit(Q[:, 9:12]))
     fur_side = Q[:, 12] < 0.5
     dens = np.full(len(Q), 1.0 / (per * tex / 2) ** 2) / np.maximum(scale(Q[:, :3]), 0.1) ** 2
@@ -238,7 +245,6 @@ def build(name, draft=False):
     img[mask] = col
     img = M.dilate(img, mask)
     im = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8))
-    os.makedirs(CACHE, exist_ok=True)
     im.save(os.path.join(CACHE, f'{name}_tex.png'))
     bio = io.BytesIO()
     im.save(bio, 'WEBP', quality=84, method=4)
@@ -309,7 +315,7 @@ def build(name, draft=False):
     cordq = sculpt.wrap(o_, dr_, height, -0.016 + (0.0235 + 0.005 * np.maximum(0, ca_) ** 2) * G.ss(-0.80, -0.35, ca_))
     i0, i1, seg = C.span['cord']
     dv = np.zeros_like(hv)
-    dv[i0:i1] = skin.undo(rig, qp, bind, names, hj[i0:i1], hw[i0:i1], parts.H.tube(cordq, sp.get('cord', 0.0062), seg)[0]) - hv[i0:i1]
+    dv[i0:i1] = skin.undo(rig, qp, bind, names, hj[i0:i1], hw[i0:i1], parts.H.tube(cordq, sp['cord']['r'], seg)[0]) - hv[i0:i1]
     at_ = np.flatnonzero(np.abs(dv).max(1) > 1e-7)
     p2['targets'] = [{'POSITION': g.sparse(len(hv), at_, dv[at_] * k)}]
     m2 = g.mesh('hard', [p2])
@@ -336,7 +342,16 @@ def build(name, draft=False):
     g.j['nodes'][top]['extras'] = ex
     g.j['scenes'][0]['nodes'] = [top]
     os.makedirs(OUT, exist_ok=True)
-    size = g.save(os.path.join(OUT, f'{name}.glb'))
+    now = os.path.join(OUT, f'{name}.glb')
+    if '--check' in sys.argv:
+        new = os.path.join(CACHE, f'{name}_check.glb')
+        g.save(new)
+        same = open(new, 'rb').read() == open(now, 'rb').read()
+        log('いまの GLB と同じ' if same else f'違う: いまの GLB と一致しない（新しいほうは {new}）')
+        if not same:
+            sys.exit(1)
+        return
+    size = g.save(now)
     log(f'合計 {len(tri) + len(hf) + et} 面 (毛 {len(tri)}, 部品 {len(hf)}, 目 {et}), {size//1024} KB')
     if '--dump' in sys.argv:
         np.savez(os.path.join(CACHE, f'{name}.npz'), v=v, n=n, f=tri, a=A, na=NA, J=J, W=W, uv=uv, L=L, hv=hv, hn=hn, hf=hf, hc=hc, hj=hj, hw=hw, qv=qv, qn=qn, dv=dv, span=np.array([i0, i1, seg]))

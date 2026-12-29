@@ -1,7 +1,7 @@
 """皮の重み。骨ごとの部品までの距離から求め、口・耳・背骨は位置から直接決めて、最後に面に沿ってなじませる。"""
 from __future__ import annotations
 import numpy as np
-from groom import ear_local, ss
+from groom import ear_local, level, ss
 from mesh import adjacency
 from rig import SIDES
 
@@ -48,15 +48,15 @@ def weights(sp, rig, S, v, f, a, qh, names, smooth=10):
     # 背骨: 高さでなめらかに分ける
     ts = [I[b] for b in ('hips', 'spine', 'chest', 'neck')]
     tot = W[:, ts].sum(1)
-    y = a[:, 1]
-    c = [0.325, 0.425, 0.545, 0.665]
+    y, Y = a[:, 1], level(sp, a[:, 1])
+    c = sp['bend']
     h = np.zeros((n, 4))
     h[:, 0] = 1 - ss(c[0], c[1], y)
     h[:, 1] = ss(c[0], c[1], y) - ss(c[1], c[2], y)
     h[:, 2] = ss(c[1], c[2], y) - ss(c[2], c[3], y)
     h[:, 3] = ss(c[2], c[3], y)
     # おなか: 4本足のときに引っこめ、息づかいでふくらませる
-    g = 0.9 * ss(-0.01, 0.10, a[:, 2]) * ss(0.17, 0.26, y) * ss(0.56, 0.44, y)
+    g = 0.9 * ss(-0.01, 0.10, a[:, 2]) * ss(0.17, 0.26, Y) * ss(0.56, 0.44, Y)
     for j, i in enumerate(ts):
         W[:, i] = tot * h[:, j] * (1 - g)
     W[:, I['belly']] = tot * g
@@ -72,7 +72,7 @@ def weights(sp, rig, S, v, f, a, qh, names, smooth=10):
     for m, _ in SIDES:
         A_, E_ = rig.pos[f'hand_{m}'], rig.pos[f'arm2_{m}']
         u = (A_ - E_) / np.linalg.norm(A_ - E_)
-        for src, dst, g in ((f'leg2_{m}', f'foot_{m}', ss(0.100, 0.062, y)), (f'arm2_{m}', f'hand_{m}', ss(-0.020, 0.020, (a - A_) @ u))):
+        for src, dst, g in ((f'leg2_{m}', f'foot_{m}', ss(0.100, 0.062, Y)), (f'arm2_{m}', f'hand_{m}', ss(-0.020, 0.020, (a - A_) @ u))):
             t = W[:, I[src]] * g
             W[:, I[src]] -= t
             W[:, I[dst]] += t
