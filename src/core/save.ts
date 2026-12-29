@@ -16,6 +16,7 @@ export type StoryStep =
 
 export type Experience = 'new' | 'rules' | 'skilled';
 export type OpponentId = 'daniele';
+const OPPONENTS: readonly OpponentId[] = ['daniele'];
 
 export interface Tally {
   win: number;
@@ -162,7 +163,7 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   d.settings = s;
   d.v = SAVE_VERSION;
   const g = d.game as unknown;
-  if (g !== null && !(isObj(g) && Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string') && isObj(g.options))) d.game = null;
+  if (g !== null && !(isObj(g) && Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string') && isObj(g.options) && OPPONENTS.includes(g.opponent as OpponentId))) d.game = null;
   return d;
 }
 

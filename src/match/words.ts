@@ -49,7 +49,7 @@ export function turningText(t: TurningPoint, n: number, total: number): string {
     fork: 'この後、2つの駒をいっぺんに狙われた。',
     positional: 'ここから、流れが変わっていった。',
   }[t.theme];
-  return `${head}\n${why} 別の手を、試してごらん。`;
+  return `${head}\n${why}\n別の手を、試してごらん。`;
 }
 
 export const GRADE_TEXT: Record<TryGrade, string> = {

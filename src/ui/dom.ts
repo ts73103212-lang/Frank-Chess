@@ -84,6 +84,31 @@ export function button(label: Child, o: { class?: string; icon?: IconName; onTap
   return b;
 }
 
+/** 現れたばかりの窓に付ける印。guardTaps が、ごく短い間だけ押しても効かないようにする */
+export const fresh = (): Record<string, string> => ({ born: String(Math.round(performance.now())) });
+const GRACE = 260;
+
+/**
+ * 誤タップよけ。指を離したあとに届くクリックが、いま現れたばかりのボタンまで押してしまうのを防ぐ。
+ * （盤のマスを押した指の真下に窓が開くと、同じ一押しで窓の中まで押されてしまう）
+ */
+export function guardTaps(win: Window = window): void {
+  let path: EventTarget[] = [], at = 0;
+  win.addEventListener('pointerdown', (e) => {
+    path = e.composedPath();
+    at = performance.now();
+  }, true);
+  win.addEventListener('click', (e) => {
+    // キーボードからの決定（detail 0）と、プログラムからのクリックはそのまま通す
+    if (!e.isTrusted || e.detail === 0 || !(e.target instanceof Element)) return;
+    const hit = e.target.closest('button, a, input, textarea') ?? e.target;
+    const born = Number(e.target.closest<HTMLElement>('[data-born]')?.dataset.born ?? -1e9);
+    if (path.includes(hit) && at - born > GRACE) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
+}
+
 /** 画面の部品から音を鳴らす口。app.ts が本物の音に差し替える */
 export let uiSound: (name: string) => void = () => undefined;
 export const setUiSound = (f: (name: string) => void): void => {

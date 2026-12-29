@@ -1,3 +1,7 @@
+/* 書体: Zen Maru Gothic（SIL OFL 1.1）から、使う文字だけを抜き出したもの。作り直しは tools/fonts/build.py */
+@font-face { font-family: "Zen Maru Gothic"; font-weight: 700; font-display: swap; src: url("/assets/fonts/zenmaru-700.woff2") format("woff2"); }
+@font-face { font-family: "Zen Maru Gothic"; font-weight: 900; font-display: swap; src: url("/assets/fonts/zenmaru-900.woff2") format("woff2"); }
+
 /* 白い大理石・緑の鎧戸・オレンジの実。ローマの庭の色だけで組む */
 :root {
   --ink: #2b2545;
@@ -195,7 +199,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .plate { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 14px 4px 6px; border-radius: 24px; background: #fffaf0f2; box-shadow: 0 3px 12px #20123a26; font-size: 14px; line-height: 1.25; pointer-events: none; }
 .plate img { width: 44px; height: 44px; object-fit: contain; margin: -4px 0; }
 .plate img.swap { animation: pop 0.25s; }
-.plate .nm { font-weight: 900; font-size: 15px; }
+.plate .nm { font-weight: 900; font-size: 15px; white-space: nowrap; }
 .plate .cap { display: flex; flex-wrap: wrap; align-items: center; min-height: 18px; }
 .plate .cap:empty { display: none; }
 .plate .cap i { width: 17px; height: 17px; margin-right: -6px; }
@@ -216,7 +220,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .tool.on { background: var(--gold); }
 .mt-say { position: absolute; left: 50%; translate: -50% 0; max-width: min(330px, calc(100% - 40px)); width: max-content; padding: 9px 18px; border-radius: 18px; background: #fffaf0f8; font-size: 15px; line-height: 1.5; box-shadow: 0 4px 16px #20123a36; animation: pop 0.2s; pointer-events: none; }
 .mt-say.leave { opacity: 0; transition: opacity 0.2s; }
-.mt-state { padding: 6px 14px; border-radius: 16px; background: #2b2545e0; color: #fff; font-size: 14px; pointer-events: none; }
+.mt-state { white-space: nowrap; padding: 6px 14px; border-radius: 16px; background: #2b2545e0; color: #fff; font-size: 14px; pointer-events: none; }
 .mt-state.check { background: var(--red); }
 .b2 { position: absolute; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 7px #6b4430, 0 0 0 9px #4a2d20, 0 14px 30px #20123a59; touch-action: manipulation; }
 .b2 .sq { position: relative; background: #f1dfbd; }
@@ -239,7 +243,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .b2 .pcs i.lift { z-index: 3; filter: drop-shadow(0 6px 5px #1a103066); scale: 1.12; }
 .b2 svg { position: absolute; inset: 0; pointer-events: none; width: 100%; height: 100%; }
 .promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.promo button { display: grid; justify-items: center; gap: 2px; padding: 6px 2px 8px; border: 0; border-radius: 18px; background: var(--cream); box-shadow: 0 3px 0 #d3bf98; font-size: 13px; font-weight: 900; cursor: pointer; }
+.promo button { display: grid; justify-items: center; gap: 2px; padding: 6px 2px 8px; border: 0; border-radius: 18px; background: var(--cream); box-shadow: 0 3px 0 #d3bf98; font-size: 13px; font-weight: 900; cursor: pointer; white-space: nowrap; letter-spacing: -0.05em; padding-inline: 2px; }
 .promo .pc { width: 62px; height: 62px; }
 .cut { position: absolute; left: 0; right: 0; top: 24%; height: 190px; pointer-events: none; overflow: hidden; animation: cut 1.45s both; z-index: 4; }
 .cut::before { content: ""; position: absolute; inset: 14px -20px; rotate: -3deg; background: var(--cc, var(--orange)); box-shadow: 0 8px 24px #1a103066; }
@@ -350,17 +354,47 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 @media (min-aspect-ratio: 1/1) {
   .title { align-items: flex-start; justify-content: center; gap: 34px; padding-left: max(6vw, calc(24px + var(--l))); }
   .logo { font-size: clamp(40px, 9.5vh, 92px); text-align: left; }
-  .title-menu { width: min(420px, 44vw); }
+  .title-menu { width: min(420px, 38vw); }
   .title-foot { text-align: left; }
   .sheet-back { place-items: center; }
   .sheet { border-radius: 28px; max-height: calc(100% - 40px); }
   .sheet.full { height: min(760px, calc(100% - 40px)); }
   .talk-choices { left: auto; right: max(6vw, 20px); bottom: calc(190px + var(--b)); margin: 0; width: min(380px, 44vw); }
-  .mt-bottom { left: auto; width: min(320px, 34vw); }
-  .mt-top { right: auto; width: min(320px, 34vw); flex-wrap: wrap; }
+  /* 盤は左いっぱい、道具と会話は右の欄にまとめる */
+  .mt { --col: clamp(232px, 27vw, 340px); }
+  .mt-top, .mt-bottom, .coach { left: auto; width: var(--col); }
+  .coach { margin: 0; grid-template-columns: 68px 1fr; }
+  .coach img { width: 72px; height: 72px; }
+  .coach p { font-size: 15px; }
+  .coach .acts { grid-auto-flow: row; }
+  .mt-say { left: auto; right: calc(10px + var(--r)); translate: 0 0; max-width: var(--col); }
   .mt-tools { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .ls-bottom { justify-content: stretch; grid-auto-columns: 1fr; }
+  .lf-hint { bottom: calc(14px + var(--b)); }
   .result { align-items: flex-end; justify-content: center; padding-right: max(5vw, 20px); }
   .result .card { width: min(420px, 44vw); }
+}
+/* 高さに余裕のある横長では、兄の表情を大きく出す（立体の盤のときは、本人が画面に入らないため） */
+@media (min-aspect-ratio: 1/1) and (min-height: 640px) {
+  .mt.v3d .mt-top .plate { flex: 1; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 12px 14px 14px; border-radius: 28px; font-size: 15px; }
+  .mt.v3d .mt-top .plate img { width: 148px; height: 148px; }
+  .mt.v3d .mt-top .plate .nm { text-align: center; font-size: 18px; }
+  .mt.v3d .mt-top .plate .cap { justify-content: center; }
+  .mt.v3d .mt-top .plate .clk { margin: 4px 0 0; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 460px) {
+  .mt:has(.coach) .mt-bottom { visibility: hidden; }
+  .tool { min-height: 50px; }
+  .mt-bottom { gap: 7px; }
+  .coach { grid-template-columns: 1fr; padding: 10px 14px; }
+  .coach img { display: none; }
+  .coach .acts { padding-left: 0; gap: 7px; }
+  .coach .acts .btn { min-height: 44px; }
+  .plate { padding-right: 10px; gap: 5px; min-height: 42px; }
+  .plate img { width: 36px; height: 36px; }
+  .mt-state { padding: 5px 10px; font-size: 12px; }
+  .mt-me .plate .nm { display: none; }
+  .lf-hint { left: auto; right: calc(20px + var(--r)); bottom: calc(18px + var(--b)); translate: 0 0; }
 }
 @media (max-height: 460px) {
   .logo small, .title-foot { display: none; }

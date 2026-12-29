@@ -2,7 +2,7 @@ import { Game, parseUci } from '../chess/rules';
 import type { Square, TurningPoint } from '../chess/types';
 import type { App, Mode } from '../game/app';
 import { button, h, leave, wait } from '../ui/dom';
-import { seatDogs, seatedShot, type MatchEnd } from './match';
+import { meetEyes, seatDogs, seatedShot, watchBoard, type MatchEnd } from './match';
 import { Table } from './table';
 import { Coach, pickPromotion } from './ui';
 import { GRADE_TEXT, turningText } from './words';
@@ -27,7 +27,7 @@ export class ReviewMode implements Mode {
   ) {
     this.coach = new Coach(this.ui, () => {
       const t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
-      return app.gfx.portrait ? { top: `${t.bottom + 10}px` } : { bottom: '30px', left: '20px', right: 'auto', margin: '0', width: 'min(360px, 34vw)' };
+      return { top: `${t.bottom + 10}px` };
     });
     this.ui.append(
       h('div', { class: 'mt-top' }, h('div', { class: 'ls-head' }, h('b', { class: 'ls-name' }, 'ふり返り')), button('おわる', { class: 'chip', icon: 'skip', onTap: () => this.finish() })),
@@ -54,6 +54,9 @@ export class ReviewMode implements Mode {
     };
     this.layout();
     this.app.stage.rig.to(T.shot(), 0.9);
+    void this.app.stage.rig.settle().then(() => !this.closed && meetEyes(this.app));
+    this.app.stage.daniele.setPose('sit_think', 0.4);
+    this.app.stage.daniele.mood = 'think';
     const prog = h('div', { class: 'prog' }, this.bar);
     this.coach.show({ text: '一局を、はじめから見直している。\n少しだけ待っててくれ。', face: 'thinking', steps: prog });
     try {
@@ -72,7 +75,7 @@ export class ReviewMode implements Mode {
   private layout(): void {
     if (!this.table) return;
     const t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
-    this.table.inset = this.app.gfx.portrait ? { top: t.bottom + 4, bottom: 96 } : { top: 14, bottom: 14 };
+    this.table.inset = this.app.gfx.portrait ? { top: t.bottom + 4, bottom: 96, right: 0 } : { top: 14, bottom: 14, right: this.app.gfx.width - t.left + 10 };
     this.table.layout();
     this.app.stage.rig.to(this.table.shot(), 0);
   }
@@ -87,6 +90,10 @@ export class ReviewMode implements Mode {
       face: 'thinking',
       actions: [{ label: '答えを見る', tone: 'paper', run: () => void this.answer() }],
     });
+    const d = this.app.stage.daniele;
+    d.setPose('sit_idle', 0.4);
+    d.mood = 'smile';
+    watchBoard(this.app, this.table, played.to);
     this.busy = false;
     this.table.enabled = true;
   }
@@ -130,6 +137,9 @@ export class ReviewMode implements Mode {
     }
     if (this.closed) return;
     this.app.audio.sfx(good ? 'idea' : 'illegal', { gain: good ? 1 : 0.5 });
+    meetEyes(this.app);
+    this.app.stage.daniele.setPose(good ? 'sit_happy' : 'sit_idle', 0.35);
+    this.app.stage.daniele.mood = good ? 'grin' : 'think';
     const again = { label: 'もう一度', tone: good ? ('paper' as const) : ('green' as const), run: () => this.load() };
     this.coach.show({ text: GRADE_TEXT[grade], face: good ? 'win' : 'thinking', actions: good ? [this.nextAction(), again] : [again, { label: '答えを見る', tone: 'paper', run: () => void this.answer() }] });
   }
@@ -154,6 +164,7 @@ export class ReviewMode implements Mode {
       await wait(520);
     }
     if (this.closed) return;
+    meetEyes(this.app);
     this.coach.show({ text: 'こういう道も、あったわけだ。\n次に出会ったら、思い出せばいい。', face: 'smile', actions: [this.nextAction(), { label: 'もう一度', tone: 'paper', run: () => this.load() }] });
   }
 
@@ -181,6 +192,8 @@ export class ReviewMode implements Mode {
     this.app.gfx.onResize = undefined;
     this.table?.dispose();
     void leave(this.ui, 0);
+    const d = this.app.stage.daniele;
+    d.lookAt = d.gaze = null;
     this.app.stage.frank.setVisible(true);
     this.app.stage.ball.visible = true;
     this.app.stage.shadowFocus = null;

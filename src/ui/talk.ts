@@ -1,4 +1,4 @@
-import { button, h, icon, leave, wait } from './dom';
+import { button, fresh, h, icon, leave, wait } from './dom';
 import { phrase } from './phrase';
 
 export type Who = 'frank' | 'daniele';
@@ -156,7 +156,7 @@ export class Talk {
     return new Promise<T>((resolve) => {
       const list = h(
         'div',
-        { class: 'talk-choices' },
+        { class: 'talk-choices', data: fresh() },
         options.map((o, i) =>
           button([h('b', null, o.label), o.sub ? h('small', null, o.sub) : null], {
             class: i === 0 ? 'choice first' : 'choice',

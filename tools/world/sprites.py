@@ -11,7 +11,8 @@ from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 CACHE = os.path.join(HERE, '.cache/sprites')
-OUT = os.path.abspath(os.path.join(HERE, 'src', 'foliage.png'))
+OUT = os.path.abspath(os.path.join(HERE, 'src', 'foliage.png'))   # 焼き込み用の原寸
+WEB = os.path.abspath(os.path.join(HERE, '../../public/assets/textures/foliage.webp'))
 RES, CELL, GRID = 512, 256, 4
 
 # 名前 → アトラスの升。rome.py からも使う
@@ -257,8 +258,8 @@ def pack():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     img = Image.fromarray((at * 255 + 0.5).astype(np.uint8), 'RGBA')
     img.save(OUT)
-    img.save(OUT.replace('.png', '.webp'), quality=88, method=6, exact=True)
-    print('atlas', os.path.getsize(OUT) // 1024, 'KB png /', os.path.getsize(OUT.replace('.png', '.webp')) // 1024, 'KB webp')
+    img.save(WEB, quality=88, method=6, exact=True)
+    print('atlas', os.path.getsize(OUT) // 1024, 'KB png /', os.path.getsize(WEB) // 1024, 'KB webp')
 
 
 if __name__ == '__main__':

@@ -102,6 +102,8 @@ export class MatchMode implements Mode {
   lastThink: ThinkResult | null = null;
   thinkMs: number[] = [];
   private foeSince = 0;
+  /** いま流れている表情の大写し。助言の窓と重ねない */
+  private cut: Promise<void> = Promise.resolve();
 
   constructor(
     private app: App,
@@ -196,7 +198,11 @@ export class MatchMode implements Mode {
       const g = this.app.gfx;
       const top = this.table.b2.screen(this.table.flip ? 0 : 56).y / g.height;
       return (portrait: boolean) => {
-        if (!portrait) return shot(5.4 - 0.75, 1.35, -3.1, 5.4 - 0.75, 1.05, -5.5, 40);
+        if (!portrait) {
+          // 右の欄のまんなかに、兄の顔が来るように
+          const x = 5.4 - (1 - this.table.inset.right / g.width) * 2.4 * Math.tan((20 * Math.PI) / 180) * (g.width / g.height);
+          return shot(x, 1.35, -3.1, x, 1.05, -5.5, 40);
+        }
         const f = 44, T = Math.tan((f * Math.PI) / 360), d = 2.35, y = 0.98; // 頭の中心
         const want = 1 - 2 * (0.12 + top * 0.33); // 画面上での高さ
         return shot(5.4, y - want * T * d + 0.1, -5.45 + d, 5.4, y - want * T * d, -5.45, f);
@@ -209,17 +215,15 @@ export class MatchMode implements Mode {
     if (!this.table) return;
     const { width: w, height: ht, portrait } = this.app.gfx;
     const b = this.ui.querySelector<HTMLElement>('.mt-bottom')!.getBoundingClientRect(), t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
-    this.table.inset = portrait ? { top: t.bottom + 4, bottom: Math.max(120, ht - b.top + 4) } : { top: 14, bottom: 14 };
+    this.table.inset = portrait ? { top: t.bottom + 4, bottom: Math.max(120, ht - b.top + 4), right: 0 } : { top: 14, bottom: 14, right: w - t.left + 10 };
     this.table.layout();
-    this.say.top = portrait ? Math.round(Math.max(t.bottom + 10, this.table.view === '2d' ? this.table.b2.screen(this.table.flip ? 0 : 56).y - this.table.b2.screen(0).size / 2 - 58 : ht * 0.318)) : 22;
+    this.say.top = portrait ? Math.round(Math.max(t.bottom + 10, this.table.view === '2d' ? this.table.b2.screen(this.table.flip ? 0 : 56).y - this.table.b2.screen(0).size / 2 - 58 : ht * 0.318)) : Math.round(t.bottom + 12);
     if (!this.intro || !this.ui.hidden) this.app.stage.rig.to(this.playShot(), 0);
-    void w;
   }
 
   /** 助言の窓は、画面の上側（兄の顔の下）に出して盤を隠さない */
   private coachPlace(): Partial<CSSStyleDeclaration> {
     const t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
-    if (!this.app.gfx.portrait) return { bottom: '20px', left: '20px', right: 'auto', margin: '0', width: 'min(360px, 34vw)' };
     return { top: `${t.bottom + 8}px` };
   }
 
@@ -290,7 +294,7 @@ export class MatchMode implements Mode {
         else this.showMove(e.move);
         break;
       case 'warn':
-        this.warn(e.judge, e.move);
+        void this.warn(e.judge, e.move);
         break;
       case 'undo': {
         this.extra = {};
@@ -352,7 +356,7 @@ export class MatchMode implements Mode {
     if (m.check && !m.mate) {
       this.checks++;
       a.sfx('check');
-      if (this.checks === 1) void cutIn(this.app.ui, { who: mine ? 'frank' : 'daniele', face: 'check', text: 'チェック！', color: mine ? '#ee7f1a' : '#313a68', calm: this.app.save.data.settings.calm, rev: !mine });
+      if (this.checks === 1) this.cut = cutIn(this.app.ui, { who: mine ? 'frank' : 'daniele', face: 'check', text: 'チェック！', color: mine ? '#ee7f1a' : '#313a68', calm: this.app.save.data.settings.calm, rev: !mine });
       else if (!mine && Math.random() < 0.6) this.speak(MATCH_SAY.check);
       else if (mine && Math.random() < 0.5) this.speak(MATCH_SAY.checked);
     } else if (m.captured && VALUES[m.captured] >= 3) {
@@ -393,7 +397,7 @@ export class MatchMode implements Mode {
       this.app.audio.sfx('turnaround', { delay: 0.5 });
       const up = side > 0;
       setTimeout(() => {
-        if (!this.closed && this.s.phase !== 'over') void cutIn(this.app.ui, { who: up ? 'frank' : 'daniele', face: up ? 'win' : 'check', text: up ? '形勢逆転！' : '流れが\n変わった！', color: up ? '#1d6b4b' : '#313a68', calm: this.app.save.data.settings.calm, rev: !up });
+        if (!this.closed && this.s.phase !== 'over') this.cut = cutIn(this.app.ui, { who: up ? 'frank' : 'daniele', face: up ? 'win' : 'check', text: up ? '形勢逆転！' : '流れが\n変わった！', color: up ? '#1d6b4b' : '#313a68', calm: this.app.save.data.settings.calm, rev: !up });
       }, 500);
       this.spoke = 3;
     } else if (side !== 0 && this.turned === 0 && this.spoke <= 0) {
@@ -422,6 +426,7 @@ export class MatchMode implements Mode {
     this.tools.threat.disabled = this.tools.hint.disabled = !mine;
     this.tools.undo.disabled = !s.canUndo;
     const v = this.table.view;
+    this.ui.classList.toggle('v3d', v === '3d');
     this.tools.view.replaceChildren(icon(v === '3d' ? 'grid' : 'cube'), h('span', null, v === '3d' ? '真上から' : '3Dで'));
   }
 
@@ -484,13 +489,15 @@ export class MatchMode implements Mode {
     this.refresh();
   }
 
-  private warn(j: import('../chess/types').MoveJudge, move: Move): void {
+  private async warn(j: import('../chess/types').MoveJudge, move: Move): Promise<void> {
+    await this.cut; // 「チェック！」の大写しが終わってから、声をかける
+    if (this.closed || this.s.phase !== 'ask') return;
     const d = this.app.stage.daniele;
     d.mood = 'worry';
     this.foeP.face = 'thinking';
     this.app.audio.sfx('blip_daniele', { gain: 0.9 });
     const again = { label: '考えなおす', run: () => this.s.answerWarn(true), tone: 'green' as const };
-    const go = { label: 'このままいく', run: () => this.s.answerWarn(false), tone: 'paper' as const };
+    const go = { label: 'このまま', run: () => this.s.answerWarn(false), tone: 'paper' as const };
     const reveal = () => {
       let r: Parameters<typeof warnText>[1] = null;
       if (j.replyUci) {

@@ -1,5 +1,5 @@
 import type { Color, PieceType, PromotionType } from '../chess/types';
-import { button, h, leave, wait } from '../ui/dom';
+import { button, fresh, h, leave, wait } from '../ui/dom';
 import { phrase } from '../ui/phrase';
 import { faceUrl, type FaceName, type Who } from '../ui/talk';
 import { PIECE_NAME, pieceIcon } from './board2d';
@@ -103,7 +103,7 @@ export class Coach {
         },
       }),
     );
-    const el = h('div', { class: 'coach', role: 'dialog', 'aria-live': 'polite' }, this.img, h('div', null, o.steps ?? null, this.text), acts.length ? h('div', { class: 'acts' }, acts) : null);
+    const el = h('div', { class: 'coach', data: fresh(), role: 'dialog', 'aria-live': 'polite' }, this.img, h('div', null, o.steps ?? null, this.text), acts.length ? h('div', { class: 'acts' }, acts) : null);
     Object.assign(el.style, this.place());
     this.el?.remove();
     this.el = el;
@@ -132,7 +132,7 @@ export function pickPromotion(host: HTMLElement, color: Color, first: boolean): 
     };
     const back = h(
       'div',
-      { class: 'sheet-back mid', role: 'dialog', 'aria-label': 'どの駒になる？', on: { click: (e) => e.target === back && done(null) } },
+      { class: 'sheet-back mid', data: fresh(), role: 'dialog', 'aria-label': 'どの駒になる？', on: { click: (e) => e.target === back && done(null) } },
       h(
         'div',
         { class: 'dialog' },

@@ -5,10 +5,10 @@ import {
   AFTER, BEFORE_FIRST, LIFT_AFTER, LIFT_FIRST, MEET_NEW, MEET_RULES, MEET_SKILLED, OPENING, OPENING_TALK, RETURN_TO_MATCH, TICKET, CHATS,
 } from '../data/rome';
 import { LessonMode } from '../match/lesson';
-import { MatchMode, type MatchEnd } from '../match/match';
+import { MatchMode, seatDogs, seatedShot, type MatchEnd } from '../match/match';
 import { ReviewMode } from '../match/review';
 import { DRAW_TEXT, newGame } from '../match/session';
-import { button, h, leave, wait } from '../ui/dom';
+import { button, fresh, h, leave, wait } from '../ui/dom';
 import { confirmBox, openClass, openFree, openLift, openNotebook, openSettings, sheet } from '../ui/menus';
 import { faceUrl } from '../ui/talk';
 import { shot } from '../world/camera';
@@ -71,7 +71,7 @@ export class Story {
 
   title(): void {
     const { app, d } = this;
-    app.setMode(
+    app.setMode(() =>
       new TitleMode(app, {
         onContinue: d.started ? () => this.resume() : null,
         where: this.where(),
@@ -86,7 +86,7 @@ export class Story {
   }
   private settings(): void {
     openSettings(this.app, {
-      onBench: () => void this.go(() => void this.app.setMode(new BenchMode(this.app, () => void this.go(() => this.title())))),
+      onBench: () => void this.go(() => void this.app.setMode(() => new BenchMode(this.app, () => void this.go(() => this.title())))),
       onErase: () => {
         this.app.save.reset();
         void this.go(() => this.title());
@@ -128,7 +128,7 @@ export class Story {
     await app.veil(true, 500);
     const walker = new Walker(daniele, rome.colliders, nav);
     let going = false;
-    app.setMode(
+    app.setMode(() =>
       new SceneMode(
         (dt) => {
           if (going) walker.update(dt, 0, 0);
@@ -194,7 +194,7 @@ export class Story {
     const first = d.step === 'meet' || d.step === 'lesson' || d.step === 'match';
     const lifted = !!d.flags.lifted, ticket = !!d.flags.ticket;
     const goal = first ? 'ぶどう棚の兄に話しかけよう' : !lifted ? '列車が出るまで、兄とボールで遊ぼう' : ticket ? '遊び終わったら、東の駅へ' : '兄に勝って、切符をもらおう';
-    const m = new WalkMode(app, {
+    app.setMode(() => new WalkMode(app, {
       goal,
       tutorial,
       brother: first ? UNDER_PERGOLA : BY_BOARD,
@@ -202,8 +202,7 @@ export class Story {
       onStation: ticket ? () => this.station() : undefined,
       onMenu: () => this.pause(),
       onNotebook: () => openNotebook(app),
-    });
-    app.setMode(m);
+    }));
   }
 
   private pause(): void {
@@ -237,17 +236,14 @@ export class Story {
   private async lessons(): Promise<void> {
     const left = BASIC.filter((l) => !this.d.lessons[l.id]);
     if (!left.length) return this.afterLessons();
-    const m = new LessonMode(this.app, { lessons: left, skipLabel: '入門をとばす', onDone: () => void this.go(() => this.afterLessons()) });
-    this.app.setMode(m);
-    void m.begin();
+    void this.app.setMode(() => new LessonMode(this.app, { lessons: left, skipLabel: '入門をとばす', onDone: () => void this.go(() => this.afterLessons()) })).begin();
   }
-  private async afterLessons(): Promise<void> {
+  private afterLessons(): void {
     const { app } = this;
     this.d.step = 'match';
     app.save.save();
     // すわったまま、ひとこと交わしてから始める
-    const { seatDogs, seatedShot } = await import('../match/match');
-    app.setMode(new SceneMode(() => undefined));
+    app.setMode(() => new SceneMode(() => undefined));
     seatDogs(app);
     app.stage.rig.to(seatedShot(), 0);
     void (async () => {
@@ -267,14 +263,13 @@ export class Story {
   // ---------------------------------------------------------------- 対局
 
   private async match(saved: SavedGame, resumed: boolean): Promise<void> {
-    const m = new MatchMode(this.app, {
+    const m = this.app.setMode(() => new MatchMode(this.app, {
       saved,
       resumed,
       onOver: (r) => this.record(r),
       onEnd: (r) => void this.result(saved, r),
       onQuit: () => void this.go(() => (saved.mode === 'story' ? this.walk() : this.title())),
-    });
-    this.app.setMode(m);
+    }));
     void m.begin();
   }
 
@@ -304,7 +299,7 @@ export class Story {
       const next = button(story ? 'つぎへ' : 'おわる', { class: 'orange', onTap: () => done('next'), id: 'result-next' });
       const card = h(
         'div',
-        { class: 'result' },
+        { class: 'result', data: fresh() },
         h(
           'div',
           { class: 'card' },
@@ -325,9 +320,7 @@ export class Story {
   }
 
   private async review(saved: SavedGame, r: MatchEnd): Promise<void> {
-    const m = new ReviewMode(this.app, r, () => void (saved.mode === 'story' ? this.afterMatch(r) : this.go(() => this.title())));
-    this.app.setMode(m);
-    void m.begin();
+    void this.app.setMode(() => new ReviewMode(this.app, r, () => void (saved.mode === 'story' ? this.afterMatch(r) : this.go(() => this.title())))).begin();
   }
 
   private async afterMatch(r: MatchEnd): Promise<void> {
@@ -340,7 +333,7 @@ export class Story {
     app.save.save();
     await this.go(async () => {
       const { frank, daniele } = app.stage;
-      app.setMode(new SceneMode(() => undefined));
+      app.setMode(() => new SceneMode(() => undefined));
       frank.setVisible(true);
       daniele.place(BY_BOARD.x, BY_BOARD.z, -1.3);
       frank.place(BY_BOARD.x - 1.05, BY_BOARD.z + 0.18, 1.45);
@@ -370,7 +363,7 @@ export class Story {
     await new Promise<void>((resolve) => {
       const el = h(
         'div',
-        { class: 'endcard' },
+        { class: 'endcard', data: fresh() },
         h('div', { class: 'tick big' }, h('div', null, h('small', null, 'ROMA → BARI'), h('b', null, 'ローマ発\nバーリ行き')), h('div', null, h('small', null, '1マスめ'), h('b', null, 'Do'))),
         button('受けとる', { class: 'orange', icon: 'ticket', onTap: () => void leave(el, 200).then(resolve) }),
       );
@@ -406,13 +399,12 @@ export class Story {
   }
 
   private async lift(level: 'easy' | 'normal' | 'hard', from: 'walk' | 'title'): Promise<void> {
-    const m = new LiftMode(this.app, {
+    this.app.setMode(() => new LiftMode(this.app, {
       level,
       tutorial: !this.d.flags.lifted,
       onEnd: (r) => void this.liftEnd(r, level, from),
       onQuit: () => void this.go(() => (from === 'walk' ? this.walk() : this.title())),
-    });
-    this.app.setMode(m);
+    }));
   }
   private async liftEnd(r: LiftEnd, level: 'easy' | 'normal' | 'hard', from: 'walk' | 'title'): Promise<void> {
     const { app, d } = this;
@@ -430,7 +422,7 @@ export class Story {
       };
       const card = h(
         'div',
-        { class: 'result' },
+        { class: 'result', data: fresh() },
         h(
           'div',
           { class: 'card' },
@@ -451,12 +443,11 @@ export class Story {
   }
 
   private async klass(l: LessonDef): Promise<void> {
-    const m = new LessonMode(this.app, {
+    const m = this.app.setMode(() => new LessonMode(this.app, {
       lessons: [l],
       skipLabel: 'やめる',
       onDone: () => void this.go(() => this.title()).then(() => openClass(this.app, (n) => void this.go(() => this.klass(n)))),
-    });
-    this.app.setMode(m);
+    }));
     void m.begin();
   }
 
@@ -484,7 +475,7 @@ export class Story {
       const close = () => void leave(el, 240).then(resolve);
       const el = h(
         'div',
-        { class: 'endcard', role: 'dialog', 'aria-label': '試作版はここまで' },
+        { class: 'endcard', data: fresh(), role: 'dialog', 'aria-label': '試作版はここまで' },
         h(
           'div',
           { class: 'card' },

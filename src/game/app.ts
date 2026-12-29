@@ -4,7 +4,7 @@ import { EngineClient } from '../chess/engine/client';
 import { Gfx } from '../core/gfx';
 import { clamp, damp } from '../core/math';
 import { SaveManager, type SavedGame } from '../core/save';
-import { h, leave, setUiSound, wait } from '../ui/dom';
+import { guardTaps, h, leave, setUiSound, wait } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { phrase } from '../ui/phrase';
 import { preloadFaces, Talk, type Line } from '../ui/talk';
@@ -62,6 +62,7 @@ export class App {
     };
     this.ui.append(this.veilEl, this.fpsEl);
     setUiSound((n) => this.audio.sfx(n));
+    guardTaps();
     const unlock = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlock, { capture: true });
     window.addEventListener('pointerup', unlock, { capture: true });
@@ -139,10 +140,18 @@ export class App {
     this.gfx.renderer.compile(this.stage.scene, this.stage.rig.cam);
   }
 
-  setMode(m: Mode): void {
+  /**
+   * 場面を替える。前の場面を片づけてから、次の場面を組み立てる。
+   * （先に組み立てると、前の片づけが次の場面の配置を壊してしまう）
+   */
+  setMode<T extends Mode>(make: () => T): T {
+    this.mode?.suspend?.();
     this.mode?.exit();
+    this.mode = null;
+    const m = make();
     this.mode = m;
     this.persist();
+    return m;
   }
 
   private setHidden(on: boolean): void {

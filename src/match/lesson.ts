@@ -75,15 +75,15 @@ export class LessonMode implements Mode {
 
   private layout(): void {
     if (!this.table) return;
-    const { height: ht, portrait } = this.app.gfx;
+    const { width: w, height: ht, portrait } = this.app.gfx;
     const b = this.ui.querySelector<HTMLElement>('.ls-bottom')!.getBoundingClientRect(), t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
-    this.table.inset = portrait ? { top: t.bottom + 4, bottom: Math.max(80, ht - b.top + 10) } : { top: 14, bottom: 14 };
+    this.table.inset = portrait ? { top: t.bottom + 4, bottom: Math.max(80, ht - b.top + 10), right: 0 } : { top: 14, bottom: 14, right: w - t.left + 10 };
     this.table.layout();
     if (!this.ui.hidden) this.app.stage.rig.to(this.table.shot(), 0);
   }
   private place(): Partial<CSSStyleDeclaration> {
     const t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
-    return this.app.gfx.portrait ? { top: `${t.bottom + 10}px` } : { bottom: '86px', left: '20px', right: 'auto', margin: '0', width: 'min(360px, 34vw)' };
+    return { top: `${t.bottom + 10}px` };
   }
 
   private load(quiet = false): void {

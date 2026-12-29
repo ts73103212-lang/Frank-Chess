@@ -5,7 +5,7 @@ import { LESSONS, type LessonDef } from '../data/lessons';
 import { FINDS } from '../data/rome';
 import type { MatchOptions, Settings } from '../core/save';
 import type { App } from '../game/app';
-import { button, h, icon, leave, uiSound, type IconName } from './dom';
+import { button, fresh, h, icon, leave, uiSound, type IconName } from './dom';
 import { faceUrl } from './talk';
 
 export interface Sheet {
@@ -33,7 +33,7 @@ export function sheet(app: App, title: string, o: { onClose?: () => void; full?:
   const body = h('div', { class: 'body' }), foot = h('footer'), head = h('header', null, h('h2', null, title), button(null, { class: 'paper round', icon: 'close', aria: '閉じる', onTap: close, sfx: 'none' }));
   const el = h('section', { class: `sheet ${o.full ? 'full' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, head, body, foot);
   let downOut = false;
-  const back: HTMLElement = h('div', { class: 'sheet-back', on: { pointerdown: (e) => (downOut = e.target === back), click: (e) => e.target === back && downOut && close() } }, el);
+  const back: HTMLElement = h('div', { class: 'sheet-back', data: fresh(), on: { pointerdown: (e) => (downOut = e.target === back), click: (e) => e.target === back && downOut && close() } }, el);
   document.addEventListener('keydown', key);
   uiSound('ui_open');
   app.ui.append(back);
@@ -48,7 +48,7 @@ export function confirmBox(app: App, o: { title: string; text?: string; yes: str
     };
     const back = h(
       'div',
-      { class: 'sheet-back mid', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': o.title },
+      { class: 'sheet-back mid', data: fresh(), role: 'alertdialog', 'aria-modal': 'true', 'aria-label': o.title },
       h('div', { class: 'dialog' }, h('h2', null, o.title), o.text ? h('p', null, o.text) : null, h('div', { class: 'two' }, button(o.no, { class: 'paper', onTap: () => done(false) }), button(o.yes, { class: o.danger ? 'red' : '', onTap: () => done(true) }))),
     );
     app.ui.append(back);
@@ -255,7 +255,7 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip'):
 function cast(): HTMLElement {
   return h('div', { class: 'cast', role: 'radiogroup', 'aria-label': '相手' }, CITIES.map((c) => {
     if (c.id === 'roma') return h('button', { type: 'button', role: 'radio', 'aria-checked': 'true' }, h('img', { src: faceUrl('daniele', 'smile'), alt: '' }), c.friend);
-    return h('button', { type: 'button', disabled: true, 'aria-label': `${c.name}でまだ会っていない相手` }, h('span', { class: 'shade', style: { '--m': `url("./assets/portraits/${c.shade}_shade.webp")` } }), '？？？');
+    return h('button', { type: 'button', disabled: true, 'aria-label': `${c.name}でまだ会っていない相手` }, h('span', { class: 'shade', style: { '--m': `url("${new URL(`./assets/portraits/${c.shade}_shade.webp`, document.baseURI).href}")` } }), '？？？');
   }));
 }
 

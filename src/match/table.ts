@@ -29,10 +29,10 @@ export const TABLE = new THREE.Vector3(5.4, 0.578 + 0.3 * SQ, -4.45);
 const DEG = Math.PI / 180;
 
 /** 画面に合わせて、手前の辺が横幅いっぱい・下の道具に隠れない位置になるカメラを解く */
-export function boardShot(o: { flat: boolean; bottom: number; top: number; h: number }): ShotFn {
+export function boardShot(o: { flat: boolean; bottom: number; top: number; right: number; h: number }): ShotFn {
   let key = '', eye = new THREE.Vector3(), at = new THREE.Vector3(), fov = 50;
   return (portrait, aspect) => {
-    const k = `${aspect.toFixed(3)}|${o.h}|${o.bottom}|${o.flat}`;
+    const k = `${aspect.toFixed(3)}|${o.h}|${o.bottom}|${o.right}|${o.flat}`;
     if (k !== key) {
       key = k;
       fov = portrait ? 62 : 46;
@@ -42,21 +42,24 @@ export function boardShot(o: { flat: boolean; bottom: number; top: number; h: nu
       const pitch = (o.flat ? 38 : portrait ? 64 : 58) * DEG;
       const half = 4.24 * SQ; // 8マスと、ふちを少し
       const inBoard = 4.3 * SQ;
-      let D = 2, tilt = pitch;
+      // 横は、右の道具の欄を除いた範囲(-1..1)に収める
+      const lo = -0.985, hi = 0.985 - (2 * o.right) / (o.h * aspect);
+      let D = 2, tilt = pitch, dx = 0;
       for (let i = 0; i < 40; i++) {
         const ey = D * Math.sin(pitch), ez = D * Math.cos(pitch);
         // 手前の辺を見下ろす角度から、軸の向きを決める
         const a = Math.atan2(ey, ez - inBoard);
         tilt = a - Math.atan(-near * T);
         const depth = (ez - inBoard) * Math.cos(tilt) + ey * Math.sin(tilt);
-        const wide = half / (depth * T * aspect); // 横の占める割合
+        const wide = (2 * half) / (depth * T * aspect); // 横の占める割合
+        dx = (-(lo + hi) / 2) * depth * T * aspect;
         const far = Math.atan2(ey, ez + inBoard), top = Math.tan(tilt - far) / T, room = 1 - (2 * o.top) / o.h;
-        const fit = Math.max(wide / 0.985, (top - near) / (room - near));
+        const fit = Math.max(wide / (hi - lo), (top - near) / (room - near));
         D *= 1 + (fit - 1) * 0.7;
       }
       const ey = Math.min(D * Math.sin(pitch), 2.5 - TABLE.y), ez = D * Math.cos(pitch);
-      eye = new THREE.Vector3(TABLE.x, TABLE.y + ey, TABLE.z + ez);
-      at = new THREE.Vector3(TABLE.x, TABLE.y + ey - Math.sin(tilt) * 2, TABLE.z + ez - Math.cos(tilt) * 2);
+      eye = new THREE.Vector3(TABLE.x + dx, TABLE.y + ey, TABLE.z + ez);
+      at = new THREE.Vector3(TABLE.x + dx, TABLE.y + ey - Math.sin(tilt) * 2, TABLE.z + ez - Math.cos(tilt) * 2);
     }
     return { eye, at, fov };
   };
@@ -76,8 +79,8 @@ export class Table {
   private view_: '3d' | '2d' = '3d';
   private down: { id: number; x: number; y: number; from: Square | null; was: Square | null; drag: boolean } | null = null;
   private off: (() => void)[] = [];
-  /** 画面の下と上で、道具に使う高さ(px) */
-  inset = { top: 60, bottom: 150 };
+  /** 画面の上下と右で、道具に使う幅(px)。横長の画面では右の欄に道具をまとめる */
+  inset = { top: 60, bottom: 150, right: 0 };
 
   static async create(app: App): Promise<Table> {
     return new Table(app, await app.pieces());
@@ -130,14 +133,13 @@ export class Table {
   layout(): void {
     const { width: w, height: h } = this.app.gfx, portrait = this.app.gfx.portrait;
     this.b3.view = { w, h };
-    const room = h - this.inset.top - this.inset.bottom;
-    const size = Math.floor(Math.min(portrait ? w - 22 : w * 0.6, room - 12) / 8) * 8;
-    const x = portrait ? (w - size) / 2 : Math.min((w - size) / 2, w * 0.62 - size);
-    this.b2.layout(Math.round(Math.max(12, x)), Math.round(portrait ? h - this.inset.bottom - size - 10 : (h - size) / 2), size);
+    const room = h - this.inset.top - this.inset.bottom, wide = w - this.inset.right;
+    const size = Math.floor(Math.min(wide - (portrait ? 22 : 36), room - 12) / 8) * 8;
+    this.b2.layout(Math.round(Math.max(portrait ? 11 : 18, (wide - size) / 2)), Math.round(portrait ? h - this.inset.bottom - size - 10 : (h - size) / 2), size);
   }
   shot(): ShotFn {
     const portrait = this.app.gfx.portrait;
-    return boardShot({ flat: false, bottom: portrait ? this.inset.bottom + 6 : 26, top: portrait ? 60 : 30, h: this.app.gfx.height });
+    return boardShot({ flat: false, bottom: portrait ? this.inset.bottom + 6 : 26, top: portrait ? 60 : 30, right: this.inset.right, h: this.app.gfx.height });
   }
 
   set(board: readonly (Piece | null)[]): void {

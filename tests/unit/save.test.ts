@@ -124,6 +124,9 @@ describe('自動保存', () => {
     expect(d.settings.bgm).toBe(0.1);
     expect(d.settings.master).toBe(newSave().settings.master);
     expect(d.game).toBeNull();
+    // 知らない相手の対局は開かない（開くと、相手の手番で止まってしまう）
+    expect(normalize({ v: 1, game: { ...game(['e2e4']), opponent: 'luca' } })!.game).toBeNull();
+    expect(normalize({ v: 1, game: game(['e2e4']) })!.game!.moves).toEqual(['e2e4']);
     expect('extra' in d).toBe(false);
     expect(normalize({ v: 99 })).toBeNull();
     expect(normalize(null)).toBeNull();

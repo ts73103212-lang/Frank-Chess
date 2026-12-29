@@ -57,7 +57,7 @@ export interface Gait {
   run: { speed: number; cycle: number; duty: number };
 }
 
-const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _q2 = new THREE.Quaternion(), _up = new THREE.Vector3(0, 1, 0);
 
 /** 影だけを描く層。実行時の影は犬とボールだけが落とす */
 export const CASTER_LAYER = 1;
@@ -111,6 +111,11 @@ export class Dog {
   private prevYaw = 0;
   private fresh = true;
   private meshes: THREE.Mesh[] = [];
+  /** 接地した足を留めている床の位置(x,z)と向き、動きの位置からのずれ */
+  private plant = {
+    L: { on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, rest: new THREE.Vector3() },
+    R: { on: false, x: 0, z: 0, yaw: 0, ox: 0, oz: 0, oy: 0, rest: new THREE.Vector3() },
+  };
 
   constructor(
     readonly id: DogId,
@@ -160,6 +165,7 @@ export class Dog {
     }
     const mk = () => ({ p: new Spring(sp.earStiff, 11), r: new Spring(sp.earStiff, 11) });
     this.ear = { L: mk(), R: mk() };
+    for (const s of ['L', 'R'] as const) this.plant[s].rest.copy(this.bones[`foot_${s}`].position);
     this.setPose('idle', 0);
   }
 
@@ -288,9 +294,13 @@ export class Dog {
     }
     // 前のこまの「ゆれ」を取り除いてから骨を動かす
     if (!this.fresh || this.clean.length) for (let i = 0; i < this.boneList.length; i++) this.boneList[i].quaternion.copy(this.clean[i]);
+    for (const s of ['L', 'R'] as const) this.bones[`foot_${s}`].position.copy(this.plant[s].rest);
     this.mixer.update(0);
     for (let i = 0; i < this.boneList.length; i++) this.clean[i].copy(this.boneList[i].quaternion);
+    for (const s of ['L', 'R'] as const) this.plant[s].rest.copy(this.bones[`foot_${s}`].position);
+    const first = this.fresh;
     this.secondary(dt, k);
+    this.plantFeet(dt, k, first);
     this.updateFace(dt);
   }
 
@@ -361,6 +371,62 @@ export class Dog {
     for (let i = 1; i <= 3; i++) this.add(`tail${i}`, tx * (0.3 + 0.2 * i), tyw * 0.6 + Math.sin(this.t * wf - i * 0.55) * wag * (0.4 + 0.2 * i), 0);
     this.add('pendant', this.pendant.x.step(clamp(acc * 0.03 + hv * 0.06, -0.5, 0.5) - this.model.rotation.x * 0.8, dt), 0, this.pendant.z.step(clamp(yr * 0.05, -0.4, 0.4), dt));
     this.fresh = false;
+  }
+
+  /**
+   * 接地した足を、床のその場所に留める。まっすぐ歩くぶんには足の運びだけで滑らないが、
+   * 走りながら曲がったり、その場で向き直ったりすると、体の回転につられて足が床を滑るため。
+   */
+  private plantFeet(dt: number, k: number, reset: boolean): void {
+    const g = this.gait, ww = this.weights.get('walk')!, wr = this.weights.get('run')!;
+    const duty = wr < 0.1 ? g.walk.duty : ww < 0.1 ? g.run.duty : Math.min(g.walk.duty, g.run.duty);
+    const max = 0.09 * k, fade = Math.exp(-15 * dt);
+    for (const s of ['L', 'R'] as const) {
+      const q = this.plant[s], b = this.bones[`foot_${s}`], par = b.parent!;
+      if (reset) {
+        q.on = false;
+        q.ox = q.oz = q.oy = 0;
+      }
+      const down = ww + wr > 0.55 && !this.shot && (this.phase + (s === 'R' ? 0.5 : 0)) % 1 < duty;
+      if (!down) {
+        q.on = false;
+        if (Math.abs(q.ox) + Math.abs(q.oz) + Math.abs(q.oy) < 1e-4) {
+          q.ox = q.oz = q.oy = 0;
+          continue;
+        }
+        q.ox *= fade;
+        q.oz *= fade;
+        q.oy *= fade;
+      }
+      par.updateWorldMatrix(true, false);
+      _v.copy(b.position).applyMatrix4(par.matrixWorld);
+      if (down) {
+        if (!q.on) {
+          q.on = true;
+          q.x = _v.x + q.ox;
+          q.z = _v.z + q.oz;
+          q.yaw = this.yaw + q.oy;
+        }
+        q.ox = q.x - _v.x;
+        q.oz = q.z - _v.z;
+        // 足が伸びきらないよう、離れすぎた分だけは引きずる
+        const d = Math.hypot(q.ox, q.oz);
+        if (d > max) {
+          q.ox *= max / d;
+          q.oz *= max / d;
+          q.x = _v.x + q.ox;
+          q.z = _v.z + q.oz;
+        }
+        q.oy = clamp(((q.yaw - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -0.75, 0.75);
+      }
+      _v.x += q.ox;
+      _v.z += q.oz;
+      b.position.copy(_v.applyMatrix4(_m.copy(par.matrixWorld).invert()));
+      // 向きも床に合わせたまま: 親の座標で見た、縦軸まわりの回転
+      par.getWorldQuaternion(_q);
+      _q2.setFromAxisAngle(_up, q.oy).multiply(_q);
+      b.quaternion.premultiply(_q.invert().multiply(_q2));
+    }
   }
 
   private updateFace(dt: number): void {
