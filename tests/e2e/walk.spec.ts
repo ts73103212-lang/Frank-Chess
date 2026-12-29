@@ -1,0 +1,93 @@
+import type { Page } from '@playwright/test';
+import { expect, mode, seed, test } from './helpers';
+
+declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+const here = (p: Page): Promise<number[]> => p.evaluate(() => [fc.stage.frank.root.position.x, fc.stage.frank.root.position.z]);
+async function enter(p: Page, place: { x: number; z: number; yaw: number }): Promise<void> {
+  await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place });
+  await p.locator('#continue').tap();
+  await p.waitForFunction(() => fc.mode?.name === 'walk', null, { timeout: 15_000 });
+  await p.waitForTimeout(800);
+}
+async function goTo(p: Page, x: number, z: number): Promise<void> {
+  await p.evaluate(([a, b]) => fc.mode.walker.goTo(a, b), [x, z]);
+  await p.waitForFunction(() => !fc.mode.walker.walking, null, { timeout: 25_000 });
+}
+async function readOut(p: Page): Promise<void> {
+  for (let i = 0; i < 40 && (await p.evaluate(() => fc.talk.open || fc.mode.busy)); i++) {
+    await p.touchscreen.tap(195, 700);
+    await p.waitForTimeout(220);
+  }
+}
+
+test('床を押した所まで歩き、指をすべらせた向きへ動き、離すと止まる', async ({ game: p }) => {
+  await enter(p, { x: -3, z: 2.4, yaw: 1.57 });
+  const a = await here(p);
+  const spot = await p.evaluate(() => {
+    const v = fc.stage.frank.root.position.clone();
+    v.x += 1.1;
+    v.z -= 0.6;
+    const to = [v.x, v.z];
+    v.y = 0;
+    v.project(fc.stage.rig.cam);
+    return { px: [((v.x + 1) / 2) * fc.gfx.width, ((1 - v.y) / 2) * fc.gfx.height], to };
+  });
+  await p.touchscreen.tap(spot.px[0], spot.px[1]);
+  await p.waitForTimeout(300);
+  await p.waitForFunction(() => !fc.mode.walker.walking, null, { timeout: 15_000 });
+  const b = await here(p);
+  expect(Math.hypot(b[0] - spot.to[0], b[1] - spot.to[1]), '押した所との差(m)').toBeLessThan(0.45);
+  expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeGreaterThan(0.6);
+
+  const cdp = await p.context().newCDPSession(p);
+  const touch = (type: string, x?: number, y?: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: x === undefined ? [] : [{ x, y: y! }] });
+  await touch('touchStart', 110, 640);
+  for (let i = 1; i <= 6; i++) {
+    await touch('touchMove', 110 + i * 10, 640);
+    await p.waitForTimeout(40);
+  }
+  await p.waitForTimeout(700);
+  const c = await here(p);
+  await touch('touchEnd');
+  await p.waitForTimeout(700);
+  const d = await here(p);
+  await p.waitForTimeout(500);
+  const e = await here(p);
+  expect(Math.hypot(c[0] - b[0], c[1] - b[1]), '指をすべらせている間に進んだ距離').toBeGreaterThan(0.3);
+  expect(Math.hypot(e[0] - d[0], e[1] - d[1]), '離したあとは動かない').toBeLessThan(0.02);
+});
+
+test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける', async ({ game: p }) => {
+  test.setTimeout(150_000);
+  await enter(p, { x: 6.2, z: 1.6, yaw: 1.5 });
+  const load: number[][] = [];
+  const see = async () => load.push(await p.evaluate(() => [fc.gfx.renderer.info.render.calls, fc.gfx.renderer.info.render.triangles]));
+  await goTo(p, 10.3, 1.0);
+  await p.waitForTimeout(400);
+  await see();
+  await p.locator('#action').tap();
+  await p.waitForTimeout(700);
+  await readOut(p);
+  await goTo(p, 17, 1.2);
+  await see();
+  await goTo(p, 24.6, -1.1);
+  await p.waitForTimeout(400);
+  await see();
+  await p.locator('#action').tap();
+  await p.waitForTimeout(900);
+  await readOut(p);
+  await goTo(p, 30.6, 1.6);
+  await p.waitForTimeout(400);
+  await see();
+  await p.locator('#action').tap();
+  await expect(p.locator('.endcard')).toContainText('試作', { timeout: 10_000 });
+  await p.waitForTimeout(400);
+  await p.locator('.endcard .btn.orange').tap();
+  await p.waitForTimeout(700);
+  expect(await mode(p)).toMatch(/walk|title/);
+  expect(await p.evaluate(() => [fc.save.data.step, Object.keys(fc.save.data.found).length])).toEqual(['done', expect.any(Number)]);
+  console.log(`  描画: ${load.map((x) => `${x[0]}回/${(x[1] / 1000).toFixed(0)}k三角形`).join('、')}`);
+  expect(Math.max(...load.map((x) => x[0]))).toBeLessThan(45);
+  expect(Math.max(...load.map((x) => x[1]))).toBeLessThan(150_000);
+});

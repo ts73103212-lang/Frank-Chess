@@ -209,7 +209,7 @@ export class Table {
     const was = this.sel;
     // 選んだ後は、動ける先を最優先に見る。重なった自分の駒を選び直してしまわない
     const t = was !== null ? this.target(x, y) : null;
-    const from = typeof t === 'number' ? null : pickPiece(x, y, this.rules.mine().map((s) => this.spot(s, true)));
+    const from = typeof t === 'number' ? null : this.piece(x, y);
     this.down = { id: e.pointerId, x, y, from, was, drag: false };
     if (from !== null && from !== was) {
       if (this.rules.targets(from).length) {
@@ -221,6 +221,9 @@ export class Table {
         this.down.from = null;
       }
     }
+  }
+  private piece(x: number, y: number): Square | null {
+    return this.rules ? pickPiece(x, y, this.rules.mine().map((s) => this.spot(s, true))) : null;
   }
   private target(x: number, y: number): Square | 'unsure' | null {
     if (this.sel === null || !this.rules) return null;

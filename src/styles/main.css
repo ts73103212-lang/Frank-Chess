@@ -306,7 +306,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .lf-grade { position: absolute; left: 0; top: 0; pointer-events: none; }
 .lf-grade b { position: absolute; translate: -50% -100%; white-space: nowrap; font-size: 34px; font-weight: 900; line-height: 1; color: var(--c); -webkit-text-stroke: 8px #fff; paint-order: stroke fill; animation: grade 0.75s both; }
 .lf-grade small { display: block; margin-top: 6px; font-size: 14px; text-align: center; -webkit-text-stroke: 5px #fff; paint-order: stroke fill; color: var(--ink); }
-.lf-big { position: absolute; left: 0; right: 0; top: 27%; text-align: center; color: #fff; font-size: 54px; font-weight: 900; line-height: 1.15; -webkit-text-stroke: 11px var(--ink); paint-order: stroke fill; animation: pop 0.35s; pointer-events: none; white-space: pre-line; }
+.lf-big { position: absolute; left: 0; right: 0; top: 27%; text-align: center; color: #fff; font-size: 54px; font-weight: 900; line-height: 1.15; -webkit-text-stroke: 11px var(--ink); paint-order: stroke fill; animation: pop 0.35s; pointer-events: none; white-space: pre-line; word-break: keep-all; }
 .lf-big.leave { opacity: 0; transition: opacity 0.2s; }
 .lf-big small { display: block; font-size: 19px; -webkit-text-stroke: 7px var(--ink); margin-top: 6px; }
 .lf-hint { position: absolute; left: 50%; bottom: calc(34px + var(--b)); translate: -50% 0; width: max-content; max-width: calc(100% - 32px); padding: 11px 22px; border-radius: 24px; background: #fffaf0f2; font-size: 16px; text-align: center; box-shadow: 0 4px 14px #20123a33; pointer-events: none; }

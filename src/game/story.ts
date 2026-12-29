@@ -25,6 +25,8 @@ const OPT: Record<'new' | 'rules' | 'skilled', MatchOptions> = {
   rules: { ...NEW, teacher: true },
   skilled: { ...NEW, level: 'normal', teacher: false },
 };
+/** 物語の一局が決着してから、その後の場面を見終わるまでの印。結果の画面で閉じても、続きの場面から始める */
+const OUTCOME = ['win', 'loss', 'draw'] as const;
 const REASON: Record<string, string> = { checkmate: 'チェックメイト', resign: '投了', timeout: '時間切れ' };
 /** 兄の立ち位置。前半はぶどう棚の下、一局のあとは床の盤のそば */
 const UNDER_PERGOLA = { x: 4.95, z: -1.95, yaw: -0.95 };
@@ -114,6 +116,7 @@ export class Story {
   resume(): void {
     const { d } = this;
     if (d.game) return void this.go(() => this.match(d.game!, true));
+    if (d.flags.outcome) return void this.afterMatch(OUTCOME[d.flags.outcome - 1] ?? 'draw');
     if (d.step === 'opening') return void this.opening(); // 幕は opening が自分で引く
     void this.go(() => (d.step === 'lesson' ? this.lessons() : this.walk()));
   }
@@ -266,7 +269,7 @@ export class Story {
     const m = this.app.setMode(() => new MatchMode(this.app, {
       saved,
       resumed,
-      onOver: (r) => this.record(r),
+      onOver: (r) => this.record(r, saved.mode === 'story'),
       onEnd: (r) => void this.result(saved, r),
       onQuit: () => void this.go(() => (saved.mode === 'story' ? this.walk() : this.title())),
     }));
@@ -274,7 +277,8 @@ export class Story {
   }
 
   /** 決着と同じ瞬間に戦績を書く。結果の画面が出る前に閉じても失われない */
-  private record(r: MatchEnd): void {
+  private record(r: MatchEnd, story: boolean): void {
+    if (story) this.d.flags.outcome = OUTCOME.indexOf(r.result) + 1;
     const t: Tally = (this.d.tally.daniele ??= { win: 0, loss: 0, draw: 0 });
     t[r.result]++;
     if (r.result === 'win') {
@@ -312,24 +316,24 @@ export class Story {
     if (choice === 'review') return void this.go(() => this.review(saved, r));
     if (choice === 'again') return void this.go(() => this.match(this.rematch(saved), false));
     if (!story) return void this.go(() => this.title());
-    return this.afterMatch(r);
+    return this.afterMatch(r.result);
   }
   private rematch(s: SavedGame): SavedGame {
+    delete this.d.flags.outcome;
     if (s.mode === 'story') return this.firstGame();
     return newGame('daniele', 'free', s.options, (Math.random() * 1e9) | 0);
   }
 
   private async review(saved: SavedGame, r: MatchEnd): Promise<void> {
-    void this.app.setMode(() => new ReviewMode(this.app, r, () => void (saved.mode === 'story' ? this.afterMatch(r) : this.go(() => this.title())))).begin();
+    void this.app.setMode(() => new ReviewMode(this.app, r, () => void (saved.mode === 'story' ? this.afterMatch(r.result) : this.go(() => this.title())))).begin();
   }
 
-  private async afterMatch(r: MatchEnd): Promise<void> {
+  private async afterMatch(result: MatchEnd['result']): Promise<void> {
     const { app, d } = this;
     d.step = d.step === 'done' ? 'done' : 'after';
     const t = d.tally.daniele!, games = t.win + t.loss + t.draw;
     // 勝てば切符。初心者が行き止まらないよう、三局がんばっても渡す
-    const give = !d.flags.ticket && (r.result === 'win' || games >= 3);
-    if (give) d.flags.ticket = 1;
+    const give = !d.flags.ticket && (result === 'win' || games >= 3);
     app.save.save();
     await this.go(async () => {
       const { frank, daniele } = app.stage;
@@ -347,13 +351,18 @@ export class Story {
       app.stage.rig.to(app.talkShot(frank.root.position, daniele.root.position), 0);
       app.audio.bgm('talk_warm');
     });
-    await app.converse(AFTER[r.result], { close: !give });
+    await app.converse(AFTER[result], { close: !give });
     if (give) {
       await app.converse(TICKET.slice(0, 1), { close: true });
       app.jingle('ticket');
       await this.showTicket();
+      // 切符は、受けとった瞬間に自分のものになる。その前に閉じたら、この場面をもう一度
+      d.flags.ticket = 1;
+      delete d.flags.outcome;
+      app.save.save();
       await app.converse(TICKET.slice(1));
     } else if (!d.flags.lifted) await app.converse([{ who: 'daniele', face: 'smile', text: 'ずっと座ってたら、足がうずうずしてきたな。\nほら。ボール、持ってきたぞ。' }]);
+    delete d.flags.outcome;
     d.place = { x: app.stage.frank.root.position.x, z: app.stage.frank.root.position.z, yaw: 1.45 };
     app.save.save();
     this.walk();

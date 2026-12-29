@@ -4,6 +4,7 @@ import { clamp, damp, lerp, smooth } from '../core/math';
 import { ballPose, LiftMatch, STREAK, TARGET, type Flight, type Grade, type LiftEvent, type LiftLevel, type Side } from '../lifting/core';
 import { button, h, leave } from '../ui/dom';
 import { confirmBox, openSettings, sheet } from '../ui/menus';
+import { phrase } from '../ui/phrase';
 import { faceUrl } from '../ui/talk';
 import { BALL_R } from '../world/ball';
 import { shot, type ShotFn } from '../world/camera';
@@ -456,13 +457,13 @@ export class LiftMode implements Mode {
         audio.sfx('kick_whiff', { pan: -0.3 });
         this.act.player.swung = false;
         this.dog('player').play(`kick_${SPOT.player.foot}`, { from: 0.1, speed: 1.25 });
-        this.pop('からぶり', 'まだ早い', '#7b6f95', true);
+        this.pop('からぶり', 'まだ早い', '#7b6f95');
         break;
       case 'miss': {
         const me = e.side === 'player', d = this.dog(e.side);
         if (me) {
           d.play('miss');
-          this.pop('MISS', null, '#d33d2c', true);
+          this.pop('MISS', null, '#d33d2c');
         }
         d.mood = 'sad';
         if (!this.loose) {
@@ -555,11 +556,11 @@ export class LiftMode implements Mode {
       [...this.dots[s].children].forEach((x, i) => x.classList.toggle('on', i < n));
     }
   }
-  private pop(text: string, sub: string | null, color: string, low = false): void {
-    const { stage, gfx } = this.app, v = _a.copy(this.pos);
-    v.y = low ? 1.25 : Math.min(this.pos.y + 0.35, 1.5);
-    v.project(stage.rig.cam);
-    const x = clamp(((v.x + 1) / 2) * gfx.width, 78, gfx.width - 78), y = ((1 - v.y) / 2) * gfx.height;
+  private pop(text: string, sub: string | null, color: string): void {
+    const { stage, gfx } = this.app;
+    // フランクの頭の上。顔にも、飛んでいく球にも重ねない
+    const v = _a.copy(stage.frank.root.position).setY(1.27).project(stage.rig.cam);
+    const x = clamp(((v.x + 1) / 2) * gfx.width, 88, gfx.width - 88), y = ((1 - v.y) / 2) * gfx.height;
     this.ui.querySelectorAll('.lf-grade').forEach((e) => e.remove());
     const el = h('div', { class: 'lf-grade', style: { transform: `translate(${x}px, ${y}px)` } }, h('b', { style: { '--c': color } }, text, sub ? h('small', null, sub) : null));
     this.ui.append(el);
@@ -567,7 +568,7 @@ export class LiftMode implements Mode {
   }
   private setBig(text: string, sub: string | null, ms: number): void {
     this.clearBig();
-    const el = h('div', { class: 'lf-big' }, text, sub ? h('small', null, sub) : null);
+    const el = h('div', { class: 'lf-big' }, phrase(text), sub ? h('small', null, sub) : null);
     this.big = el;
     this.ui.append(el);
     setTimeout(() => void leave(el, 200), ms);
