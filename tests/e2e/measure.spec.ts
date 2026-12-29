@@ -16,8 +16,9 @@ test('歩行の滑り: 接地した足は、1歩のあいだ床の上でほと�
   // 60分の1秒の固定きざみで、描画とは切り離して進める
   const r = await p.evaluate(() => {
     fc.paused = true;
-    const m = fc.mode, st = fc.stage, f = st.frank, dt = 1 / 60, g = f.gait;
-    const feet = ['L', 'R'].map((s) => f.bone('foot_' + s)), out: Record<string, { steps: number; median: number; p95: number; ratio: number }> = {};
+    const m = fc.mode, st = fc.stage, f = st.frank, dt = 1 / 60;
+    // 後ろ足の2本と、前足（立っているときは手）の2本
+    const feet = ['foot_L', 'foot_R', 'hand_L', 'hand_R'].map((n) => f.bone(n)), out: Record<string, { steps: number; median: number; p95: number; ratio: number }> = {};
     const at = (b: { matrixWorld: { elements: number[] } }) => [b.matrixWorld.elements[12], b.matrixWorld.elements[14]];
     const key = (c: string, on: boolean) => window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { code: c, bubbles: true }));
     const all = ['KeyW', 'KeyD', 'KeyS', 'KeyA'];
@@ -25,7 +26,7 @@ test('歩行の滑り: 接地した足は、1歩のあいだ床の上でほと�
       m.walker.halt();
       f.place(x, z, yaw);
       let prev: number[][] | null = null, slide = 0, body = 0;
-      const acc = [0, 0], on = [false, false], slides: number[] = [];
+      const acc = [0, 0, 0, 0], on = [false, false, false, false], slides: number[] = [];
       for (let i = 0; i < sec * 60; i++) {
         drive(i * dt);
         const x0 = f.root.position.x, z0 = f.root.position.z;
@@ -33,13 +34,16 @@ test('歩行の滑り: 接地した足は、1歩のあいだ床の上でほと�
         st.update(dt);
         f.root.updateMatrixWorld(true);
         const moved = Math.hypot(f.root.position.x - x0, f.root.position.z - z0), q = feet.map(at);
-        if (prev && f.weights.get('walk') + f.weights.get('run') > 0.98)
-          for (let k = 0; k < 2; k++) {
-            const ph = (f.phase + (k ? 0.5 : 0)) % 1, down = ph > 0.02 && ph < Math.min(g.walk.duty, g.run.duty) - 0.02, d = Math.hypot(q[k][0] - prev[k][0], q[k][1] - prev[k][1]);
+        if (prev)
+          for (let k = 0; k < 4; k++) {
+            // 足の裏がぴたりと床についている間だけ。かかとが上がると、足首は つま先を軸に動く
+            const s = f.step.feet[k], down = s.down && s.pitch === 0 && (k < 2 || f.step.low), d = Math.hypot(q[k][0] - prev[k][0], q[k][1] - prev[k][1]);
             if (down) {
-              acc[k] += d;
-              slide += d;
-              body += moved;
+              if (on[k]) {
+                acc[k] += d;
+                slide += d;
+                body += moved;
+              }
               on[k] = true;
             } else if (on[k]) {
               slides.push(acc[k] * 1000);
@@ -63,8 +67,8 @@ test('歩行の滑り: 接地した足は、1歩のあいだ床の上でほと�
   for (const [k, v] of Object.entries(r)) console.log(`  ${k}: ${v.steps}歩、滑り 中央値 ${v.median.toFixed(1)}mm・95% ${v.p95.toFixed(1)}mm、体の進みの ${v.ratio.toFixed(1)}%`);
   for (const [k, v] of Object.entries(r)) {
     expect(v.steps, k).toBeGreaterThan(4);
-    expect(v.median, k).toBeLessThan(10);
-    expect(v.p95, k).toBeLessThan(45);
+    expect(v.median, k).toBeLessThan(1);
+    expect(v.p95, k).toBeLessThan(5);
   }
 });
 

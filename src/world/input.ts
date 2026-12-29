@@ -9,10 +9,13 @@ export interface MoveInput {
 export const TAP_MS = 320;
 export const TAP_PX = 12;
 export const STICK_PX = 58;
+/** 操作が戻ってから、この間(ms)に始まったタップは受けない。会話を送っていた指の余りで、歩き出したり話しかけたりしないため */
+export const SETTLE_MS = 450;
 
 export class WalkInput {
   readonly move: MoveInput = { x: 0, y: 0, active: false };
-  enabled = true;
+  private on = true;
+  private since = performance.now();
   onTap?: (x: number, y: number) => void;
   onAction?: () => void;
   /** スティックの表示用: 起点と現在地。null なら隠す */
@@ -35,6 +38,18 @@ export class WalkInput {
     window.addEventListener('keyup', (e) => this.key(e, false), o);
     window.addEventListener('blur', () => this.release(), o);
     el.addEventListener('contextmenu', (e) => e.preventDefault(), o);
+  }
+
+  get enabled(): boolean {
+    return this.on;
+  }
+  set enabled(v: boolean) {
+    if (v && !this.on) this.since = performance.now();
+    this.on = v;
+  }
+  /** 操作が戻った直後。なぞって歩くのはすぐ効くが、タップはまだ受けない */
+  get settling(): boolean {
+    return performance.now() - this.since < SETTLE_MS;
   }
 
   private down(e: PointerEvent): void {
@@ -74,7 +89,7 @@ export class WalkInput {
 
   private up(e: PointerEvent, ok: boolean): void {
     if (e.pointerId !== this.id) return;
-    const tap = ok && !this.dragging && e.timeStamp - this.t0 < TAP_MS;
+    const tap = ok && !this.dragging && e.timeStamp - this.t0 < TAP_MS && this.t0 - this.since >= SETTLE_MS;
     const { sx, sy } = this;
     this.release();
     if (tap && this.enabled) this.onTap?.(sx, sy);

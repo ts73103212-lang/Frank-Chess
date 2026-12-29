@@ -142,11 +142,8 @@ class Corgi:
             S.add(Ellipsoid(hp(s * 0.031, -0.045, 0.083 + 0.114 * ml), hr(0.043, 0.036, 0.046), bone='head', part='muzzle'), 0.02)
         self._ears(S)
         # しっぽ
-        T = [(0, 0.262, -0.150), (0, 0.288, -0.235), (0, 0.358, -0.298), (0, 0.446, -0.302), (0, 0.512, -0.250)]
-        R = [0.044, 0.064, 0.076, 0.068, 0.030]
-        B = ['tail1', 'tail2', 'tail2', 'tail3']
-        for i in range(4):
-            S.add(RoundCone(T[i], T[i + 1], R[i], R[i + 1], bone=B[i], part='tail'), 0.03)
+        # コーギーなので、ほとんど無いに等しい短さ。骨 tail2・tail3 は動きの互換のために残すが、皮は付かない
+        S.add(RoundCone((0, 0.262, -0.150), (0, 0.274, -0.186), 0.042, 0.026, bone='tail1', part='tail'), 0.03)
         self.smooth_body = Shape()  # 房を足す前の形（位置決め用）
         self.smooth_body.ops = list(S.ops)
         self._tufts(S)
@@ -224,14 +221,10 @@ class Corgi:
             p, _ = march(body, (s * 0.10, 0.232, 0), (s, -0.05, -0.75), 0.4)
             tuft(p, (s * 0.32, -1, -0.30), 0.080, 0.038, 'hips', 'body')
         # しっぽ
-        tail = [((0, 0.316, -0.272), 'tail2'), ((0, 0.394, -0.304), 'tail2'), ((0, 0.464, -0.292), 'tail3')]
-        dirs = [(0, 0.55, -0.85), (0, 0.95, -0.45), (0, 0.95, 0.35)]
-        for (c, b), dv in zip(tail, dirs):
-            for a in (0, 52, -52, 104, -104):
-                ax = np.radians(a)
-                o = np.array([np.sin(ax), 0, 0], F) + np.array([0, -0.55, -0.85], F) * np.cos(ax)
-                p, _ = march(body, c, o, 0.16)
-                tuft(p, np.asarray(dv) * 1.0 + o * 0.50, 0.066, 0.036, b, 'tail', k=0.014)
+        for a in (0, 60, -60):
+            o = np.array([np.sin(np.radians(a)), 0.25, -np.cos(np.radians(a))], F)
+            p, _ = march(body, (0, 0.268, -0.170), o, 0.16)
+            tuft(p, np.array([0, 0.10, -1.0]) + o * 0.45, 0.034, 0.022, 'tail1', 'tail', k=0.012)
         # 太い眉（兄）
         if self.spec.get('brow_tufts'):
             for s in (1, -1):
@@ -336,7 +329,7 @@ class Corgi:
             q = (p[m] - base) @ R
             f[m] = R[:, 1] + R[:, 0] * (q[:, :1] * 2.4)
         m = part == PART['tail']
-        f[m] = np.array([0, 0.8, 0.15], F) + np.stack([p[m, 0] * 3, 0 * p[m, 0], -1.0 * (p[m, 1] < 0.36)], 1)
+        f[m] = np.array([0, 0.15, -1.0], F) + np.stack([p[m, 0] * 6, 0 * p[m, 0], 0 * p[m, 0]], 1)
         for s, nme in ((1, 'L'), (-1, 'R')):
             m = np.isin(part, [PART['arm'], PART['hand']]) & (np.sign(p[:, 0]) == s)
             f[m] = np.array([s * 0.45, -0.85, 0.2], F)

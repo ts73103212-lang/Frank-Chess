@@ -28,7 +28,7 @@ for (const [w, h] of [[320, 568], [360, 600], [390, 844], [360, 780], [820, 1180
       const { frank, rig } = fc.stage, menu = Math.max(...[...document.querySelectorAll('.title-menu button')].map((e) => box(e).right));
       const body = frank.meshes.find((m: { name: string }) => m.name === 'body');
       let left = Infinity;
-      for (const n of ['arm1_R', 'arm1_L', 'hand_R', 'leg_R', 'ear2_R', 'ear2_L', 'tail3']) {
+      for (const n of ['arm1_R', 'arm1_L', 'hand_R', 'leg1_R', 'foot_R', 'ear2_R', 'ear2_L', 'tail1']) {
         const v = frank.bone(n)?.getWorldPosition(body.position.clone())?.project(rig.cam);
         if (v) left = Math.min(left, ((v.x + 1) / 2) * innerWidth);
       }

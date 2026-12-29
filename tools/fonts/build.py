@@ -20,9 +20,10 @@ CHARS = os.path.join(ROOT, 'tools/fonts/chars.txt')
 
 
 def used() -> set:
-    text = open(os.path.join(ROOT, 'index.html'), encoding='utf-8').read()
-    for f in glob.glob(os.path.join(ROOT, 'src/**/*.ts'), recursive=True):
-        text += open(f, encoding='utf-8').read()
+    text = ''
+    for f in ('index.html', 'viewer/index.html', 'viewer/*.ts', 'src/**/*.ts'):
+        for p in glob.glob(os.path.join(ROOT, f), recursive=True):
+            text += open(p, encoding='utf-8').read()
     # かな・英数字・よく使う記号は、いま使っていなくても入れておく
     base = ''.join(chr(c) for r in ((0x20, 0x7F), (0x3041, 0x3097), (0x3099, 0x3100), (0xFF10, 0xFF1A), (0xFF21, 0xFF3B), (0xFF41, 0xFF5B)) for c in range(*r))
     base += '　、。・…―‐–—「」『』（）【】〈〉！？：；／～〜＋－×÷＝％＆＃＠♪♭♯→←↑↓○●◎△▲▽▼□■◇◆☆★“”‘’¥°'

@@ -149,8 +149,8 @@ export class Story {
       new SceneMode(
         (dt) => {
           if (going) walker.update(dt, 0, 0);
-          frank.lookAt = daniele.headPosition();
-          if (!going) daniele.lookAt = frank.headPosition();
+          frank.lookAt = daniele;
+          if (!going) daniele.lookAt = frank;
         },
         () => {
           walker.halt();
@@ -368,8 +368,8 @@ export class Story {
         x.setPose('idle', 0);
         x.mood = 'smile';
       }
-      frank.lookAt = daniele.headPosition();
-      daniele.lookAt = frank.headPosition();
+      frank.lookAt = daniele;
+      daniele.lookAt = frank;
       app.stage.rig.to(app.talkShot(frank.root.position, daniele.root.position), 0);
       app.audio.bgm('talk_warm');
     });

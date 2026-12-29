@@ -53,8 +53,8 @@ export function seatDogs(app: App, frank = true): void {
   f.setPose('sit_idle', 0);
   f.mood = 'smile';
   f.setVisible(frank);
-  d.lookAt = f.headPosition();
-  f.lookAt = d.headPosition();
+  d.lookAt = f;
+  f.lookAt = d;
   app.stage.ball.visible = false;
   app.stage.shadowFocus = TABLE;
 }

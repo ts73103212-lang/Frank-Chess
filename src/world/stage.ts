@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { AssetScope } from '../core/assets';
-import type { Gfx } from '../core/gfx';
+import type { Gfx, Quality } from '../core/gfx';
 import { damp } from '../core/math';
-import { Dog, CASTER_LAYER } from '../characters/dog';
+import { createDog } from '../characters/create';
+import { type Dog, CASTER_LAYER } from '../characters/dog';
 import { dogLook } from '../characters/materials';
 import { BALL_R, ballTexture } from './ball';
 import { CameraRig, FollowCamera } from './camera';
@@ -11,6 +12,9 @@ import { Rome } from './rome';
 import { floorShared, shared } from './shaders';
 import { DropShadow } from './shadow';
 import { DOG_RADIUS } from './walker';
+
+/** 毛の細かさ（重ねる層の数）。画質の設定ごとの上限で、小さく映る間はさらに減る */
+export const FUR: Record<Quality, number> = { low: 0, mid: 12, auto: 12, high: 24 };
 
 /** 街・犬・光をまとめ、毎こま描く舞台。場面ごとの処理(歩く・指す・蹴る)は外から操作する */
 export class Stage {
@@ -58,8 +62,8 @@ export class Stage {
       this.common.model('models/frank.glb').then((g) => (tick(1, 1), g)),
       this.common.model('models/daniele.glb').then((g) => (tick(2, 1), g)),
     ]);
-    this.frank = new Dog('frank', gf);
-    this.daniele = new Dog('daniele', gd);
+    this.frank = createDog('frank', gf);
+    this.daniele = createDog('daniele', gd);
     this.scene.background = this.rome.skyColor;
     this.sun.position.copy(this.rome.sun).multiplyScalar(10);
     this.scene.add(this.rome.group, this.frank.root, this.daniele.root);
@@ -152,6 +156,9 @@ export class Stage {
     for (const d of [this.frank, this.daniele]) {
       this.reach.center.copy(d.root.position).setY(d.root.position.y + 0.6);
       d.setOutside(!this.view.intersectsSphere(this.reach));
+      // 自動調整で描く細かさが下がったら、毛の層も同じ割合で減らす
+      d.setFur(Math.round(FUR[gfx.quality] * gfx.fineness));
+      d.fit((gfx.height * gfx.scale) / (2 * Math.tan(THREE.MathUtils.degToRad(rig.cam.fov / 2)) * Math.max(0.5, c.distanceTo(this.reach.center))));
     }
     const f = this.shadowFocus ?? this.frank.root.position;
     // 影は太陽と反対側へ伸びるので、絵の中心も少しそちらへずらす

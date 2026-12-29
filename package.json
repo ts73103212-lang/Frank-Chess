@@ -8,6 +8,8 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "build:artifact": "tsc --noEmit && vite build --mode artifact --outDir dist-artifact --emptyOutDir",
+    "viewer": "vite --host --config viewer/vite.config.ts",
+    "build:viewer": "tsc --noEmit && vite build --config viewer/vite.config.ts --mode artifact",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

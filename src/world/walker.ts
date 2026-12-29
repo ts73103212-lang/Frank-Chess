@@ -4,6 +4,12 @@ import { resolve, type Collider } from './collision';
 import type { NavGrid, P2 } from './nav';
 
 export const DOG_RADIUS = 0.3;
+/** 4本足のときの頭の円。体の円より前に出る鼻先を、壁や鉢に入れないために使う。背の高さを 1 とする */
+const HEAD = { z: 0.19, r: 0.25 };
+/** 鼻がつかえたら、ここまで近ければ着いたことにする(m) */
+const NOSE_STOP = 0.24;
+/** 壁などにつかえたときに、残しておく速さ(m/s) */
+const SHUFFLE = 0.25;
 
 /** 主人公を歩かせる。足の運びは「実際に進んだ距離」から決めるので、壁に当たっても足だけが滑ることはない */
 export class Walker {
@@ -15,6 +21,8 @@ export class Walker {
   private stop = 0.06;
   private stuck = 0;
   private r = { x: 0, z: 0, hit: false };
+  private nosed = false;
+  private face: number | null = null;
   /** 目的地の印を出す位置 */
   target: P2 | null = null;
 
@@ -46,10 +54,23 @@ export class Walker {
     this.onArrive = null;
   }
 
+  private arrive(): void {
+    const f = this.onArrive;
+    this.cancel();
+    this.speed *= 0.4;
+    f?.();
+  }
+
   halt(): void {
     this.cancel();
     this.speed = this.vx = this.vz = 0;
     this.dog.speed = 0;
+    this.dog.going = false;
+  }
+
+  /** その場で向きを変える。歩き出したら、そちらが先 */
+  turnTo(yaw: number): void {
+    this.face = yaw;
   }
 
   /** dx, dz: 進みたい向き(世界座標)、長さ 0..1 が力の入れ具合 */
@@ -62,28 +83,29 @@ export class Walker {
       const ex = n.x - p.x, ez = n.z - p.z, e = Math.hypot(ex, ez);
       let left = e;
       for (let i = 1; i < this.path.length; i++) left += Math.hypot(this.path[i].x - this.path[i - 1].x, this.path[i].z - this.path[i - 1].z);
-      if (e < (last ? this.stop : 0.16)) {
+      if (e < Math.max(last ? this.stop : 0.16, this.nosed ? NOSE_STOP : 0)) {
         this.path.shift();
-        if (!this.path.length) {
-          const f = this.onArrive;
-          this.cancel();
-          this.speed *= 0.4;
-          f?.();
-        }
+        if (!this.path.length) this.arrive();
       } else {
         // 遠ければ駆け足、着く前にゆるめる
         const want = left > 2.4 ? 1 : clamp(0.2 + (left - this.stop) * 0.42, 0.14, 0.62);
         dx = (ex / e) * want;
         dz = (ez / e) * want;
         m = want;
-        this.stuck = this.speed > 0.4 && Math.hypot(this.vx, this.vz) < 0.12 ? this.stuck + dt : 0;
-        if (this.stuck > 0.7) this.cancel();
+        // 道をふさがれて進めなければ、あきらめる。用事が届く距離かどうかは、頼んだ側が決める
+        this.stuck = Math.hypot(this.vx, this.vz) < 0.12 ? this.stuck + dt : 0;
+        if (this.stuck > 0.7) {
+          this.arrive();
+          m = 0;
+        }
       }
     }
     m = clamp(m, 0, 1);
     const want = m < 0.02 ? 0 : m < 0.6 ? lerp(0.35, g.walk.speed * 1.12, m / 0.6) : lerp(g.walk.speed * 1.12, g.run.speed, (m - 0.6) / 0.4);
     let turn = 0;
-    if (m > 0.02) {
+    d.going = m > 0.02;
+    if (d.going) {
+      this.face = null;
       const ty = Math.atan2(dx, dz), df = angDiff(d.yaw, ty);
       const rate = lerp(11, 7.5, clamp(this.speed / g.run.speed, 0, 1));
       turn = clamp(df * 12, -rate, rate) * dt;
@@ -96,10 +118,25 @@ export class Walker {
     } else {
       this.speed += (0 - this.speed) * damp(13, dt);
       if (this.speed < 0.05) this.speed = 0;
+      if (this.face !== null) {
+        const df = angDiff(d.yaw, this.face);
+        turn = clamp(df * 12, -8, 8) * dt;
+        if (Math.abs(df) < 0.01 || Math.abs(turn) > Math.abs(df)) [turn, this.face] = [df, null];
+        d.yaw = angDiff(0, d.yaw + turn);
+      }
     }
     const sx = Math.sin(d.yaw), sz = Math.cos(d.yaw);
     const nx = p.x + sx * this.speed * dt, nz = p.z + sz * this.speed * dt;
     const q = resolve(nx, nz, DOG_RADIUS, this.cs, this.r);
+    this.nosed = false;
+    if (d.fours > 0) {
+      const f = HEAD.z * d.height * d.fours, bx = q.x, bz = q.z;
+      resolve(bx + sx * f, bz + sz * f, HEAD.r * d.height, this.cs, q);
+      this.nosed = q.hit;
+      // 頭を戻した分だけ下がったら、体がほかの物に入っていないかをもう一度みる
+      resolve(q.x - sx * f, q.z - sz * f, DOG_RADIUS, this.cs, q);
+      q.hit ||= this.nosed || bx !== nx || bz !== nz;
+    }
     const mx = q.x - p.x, mz = q.z - p.z;
     p.x = q.x;
     p.z = q.z;
@@ -107,7 +144,8 @@ export class Walker {
     this.vx = mx / h;
     this.vz = mz / h;
     const along = (mx * sx + mz * sz) / h;
-    if (q.hit) this.speed = Math.min(this.speed, Math.max(0.25, Math.hypot(this.vx, this.vz) * 1.25));
+    // 進めなかった分だけ速さを落とす。落ち方は経過時間で決め、こまの間隔では変えない
+    if (q.hit && this.speed > SHUFFLE) this.speed = Math.max(SHUFFLE, this.speed * Math.min(1, (Math.hypot(this.vx, this.vz) * 1.25) / this.speed) ** (h * 60));
     // その場で向きを変えるときは、小さく足踏みさせる
     const pivot = Math.abs(turn / h) * 0.055;
     d.speed = Math.abs(along) > 0.03 ? Math.max(along, pivot) : pivot > 0.12 ? pivot : 0;

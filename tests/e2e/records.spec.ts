@@ -157,6 +157,8 @@ test('保存が使えないブラウザーでも、断りを出して遊べる',
   await p.locator('.sheet .btn', { hasText: '引き継ぎコード' }).tap();
   await p.waitForTimeout(350);
   await p.locator('textarea').fill(code);
+  // 庭の自動保存は4秒おき。毎こま来るようにして、入れ替えた直後に重なっても、前の居場所で上書きしないことを見る
+  await p.evaluate(() => Object.defineProperty(fc.mode, 'saveT', { get: () => 99, set: () => undefined }));
   await p.locator('.btn', { hasText: '読み込む' }).tap();
   await p.waitForTimeout(350);
   await p.locator('.dialog .btn', { hasText: '置きかえる' }).tap();

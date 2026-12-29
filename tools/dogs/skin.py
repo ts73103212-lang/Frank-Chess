@@ -1,0 +1,127 @@
+"""皮の重み。骨ごとの部品までの距離から求め、口・耳・背骨は位置から直接決めて、最後に面に沿ってなじませる。"""
+from __future__ import annotations
+import numpy as np
+from groom import ear_local, ss
+from mesh import adjacency
+from rig import SIDES
+
+
+def lip_surface(sp, x, z):
+    """閉じた口の線の高さ（頭の座標）。implicit._lip と同じ式"""
+    q = sp['lip']
+    t = np.clip((z - q['z0']) / (q['z1'] - q['z0']), 0, 1)
+    t = t * t * (3 - 2 * t)
+    s = np.minimum(1.3, np.abs(x) / q['ax'])
+    return q['y0'] + (q['y1'] - q['y0']) * t + q['curl'] * s * s - q['wave'] * np.sin(np.minimum(1.0, np.abs(x) / (q['ax'] * 0.62)) * np.pi) * t
+
+
+def jaw_weight(sp, q, th):
+    """q: 口を th 度開けた姿勢での、頭の座標。上くちびるより下で、あごの前にある所ほど 1"""
+    y, z = sp['jaw_axis']
+    c, s = np.cos(np.radians(th)), np.sin(np.radians(th))
+    up = lip_surface(sp, q[:, 0], q[:, 2])
+    # 下くちびるの高さ: 上の面を軸で回したもの（z を数回合わせ直す）
+    zz = q[:, 2].copy()
+    for _ in range(4):
+        yl = lip_surface(sp, q[:, 0], zz) - y
+        zz = (q[:, 2] - z - yl * s) / c + z  # 回した点の z = yl*sin + (zz-z)*cos
+    yl = lip_surface(sp, q[:, 0], zz) - y
+    lo = y + yl * c - (zz - z) * s
+    gap = np.maximum(up - lo, 0.010)
+    a = ss(0.0, 1.0, (up - q[:, 1]) / gap)
+    b = ss(0.000, 0.062, q[:, 2]) * ss(0.128, 0.082, np.abs(q[:, 0])) * ss(-0.175, -0.120, q[:, 1])
+    return a * b
+
+
+def weights(sp, rig, S, v, f, a, qh, names, smooth=10):
+    """v: 皮を張る姿勢, a: 作図の姿勢, qh: 皮を張る姿勢での頭の座標"""
+    bn, D = S.nearest(v, 4)
+    n = len(v)
+    W = np.zeros((n, len(names)))
+    k = np.full(len(bn), 0.018)
+    d = D - D.min(1, keepdims=True)
+    w = np.exp(-d / k)
+    w /= w.sum(1, keepdims=True)
+    for i, b in enumerate(bn):
+        W[:, names.index(b)] = w[:, i]
+    I = {b: i for i, b in enumerate(names)}
+    # 背骨: 高さでなめらかに分ける
+    ts = [I[b] for b in ('hips', 'spine', 'chest', 'neck')]
+    tot = W[:, ts].sum(1)
+    y = a[:, 1]
+    c = [0.325, 0.425, 0.545, 0.665]
+    h = np.zeros((n, 4))
+    h[:, 0] = 1 - ss(c[0], c[1], y)
+    h[:, 1] = ss(c[0], c[1], y) - ss(c[1], c[2], y)
+    h[:, 2] = ss(c[1], c[2], y) - ss(c[2], c[3], y)
+    h[:, 3] = ss(c[2], c[3], y)
+    # おなか: 4本足のときに引っこめ、息づかいでふくらませる
+    g = 0.9 * ss(-0.01, 0.10, a[:, 2]) * ss(0.17, 0.26, y) * ss(0.56, 0.44, y)
+    for j, i in enumerate(ts):
+        W[:, i] = tot * h[:, j] * (1 - g)
+    W[:, I['belly']] = tot * g
+    # あごは後で位置から決めるので、いったん頭へ
+    W[:, I['head']] += W[:, I['jaw']]
+    W[:, I['jaw']] = 0
+    # なじませる
+    A = adjacency(f, n)
+    deg = np.asarray(A.sum(1)).ravel()
+    for _ in range(smooth):
+        W = 0.5 * W + 0.5 * (A @ W) / deg[:, None]
+    # 耳: 根もと → 先
+    for m, s in SIDES:
+        e, _ = ear_local(sp, a, s)
+        u = e[:, 1] / sp['ear']['L']
+        t = W[:, I[f'ear1_{m}']] + W[:, I[f'ear2_{m}']]
+        g = ss(0.26, 0.58, u)
+        W[:, I[f'ear1_{m}']] = t * (1 - g)
+        W[:, I[f'ear2_{m}']] = t * g
+    H = I['head']
+    j = jaw_weight(sp, qh, sp['jaw_open'])
+    head = W[:, H].copy()
+    W[:, H] = head * (1 - j)
+    W[:, I['jaw']] = head * j
+    # 口の角と眉: 上から重ねる
+    for m, s in SIDES:
+        c = np.array([s * sp['lip_corner'][0], *sp['lip_corner'][1:]])
+        r = np.linalg.norm((qh - c) / np.array([0.034, 0.034, 0.042]), axis=1)
+        g = 0.85 * np.exp(-r * r)
+        x, yy = sp['eye']['c']
+        rb = np.linalg.norm((qh - np.array([s * x, yy + 0.059, 0.09])) / np.array([0.042, 0.022, 0.07]), axis=1)
+        gb = 0.60 * np.exp(-rb * rb)
+        on = ss(0.3, 0.9, W[:, H] + W[:, I['jaw']])
+        for src, dst, gg in ((H, f'brow_{m}', gb), (H, f'lip_{m}', g), (I['jaw'], f'lipj_{m}', g)):
+            t = W[:, src] * gg * on
+            W[:, src] -= t
+            W[:, I[dst]] += t
+    return top4(W)
+
+
+def top4(W):
+    ji = np.argsort(-W, 1)[:, :4]
+    w = np.take_along_axis(W, ji, 1)
+    w[w < 0.004] = 0
+    w /= w.sum(1, keepdims=True)
+    return np.where(w > 0, ji, 0).astype(np.uint8), w
+
+
+def deform(rig, pose, bind, names, ji, w, v, n=None):
+    """皮を姿勢 pose へ動かす（ゲームの中と同じ計算）"""
+    B, P = rig.matrices(bind), rig.matrices(pose)
+    R = np.array([P[b][0] @ B[b][0].T for b in names])
+    t = np.array([P[b][1] - P[b][0] @ B[b][0].T @ B[b][1] for b in names])
+    M = np.einsum('ij,ijkl->ikl', w, R[ji])
+    o = np.einsum('ikl,il->ik', M, v) + np.einsum('ij,ijk->ik', w, t[ji])
+    if n is None:
+        return o
+    m = np.einsum('ikl,il->ik', M, n)
+    return o, m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
+
+
+def undo(rig, pose, bind, names, ji, w, v):
+    """姿勢 pose での位置から、皮を張る姿勢での位置へ戻す"""
+    B, P = rig.matrices(bind), rig.matrices(pose)
+    R = np.array([P[b][0] @ B[b][0].T for b in names])
+    t = np.array([P[b][1] - P[b][0] @ B[b][0].T @ B[b][1] for b in names])
+    M = np.einsum('ij,ijkl->ikl', w, R[ji])
+    return np.einsum('ikl,il->ik', np.linalg.inv(M), v - np.einsum('ij,ijk->ik', w, t[ji]))

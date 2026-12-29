@@ -188,7 +188,7 @@ export class WalkMode implements Mode {
     if (this.busy) return;
     this.walker.halt();
     const f = this.app.stage.frank, p = f.root.position;
-    f.yaw = Math.atan2(s.x - p.x, s.z - p.z);
+    this.walker.turnTo(Math.atan2(s.x - p.x, s.z - p.z));
     this.app.audio.sfx('ui_open', { gain: 0.7 });
     await s.run();
   }
@@ -361,9 +361,9 @@ export class WalkMode implements Mode {
     if (!this.busy) follow.update(dt, p, this.walker.vx, this.walker.vz);
     this.moved += sp * dt;
 
-    // 近くにある調べられる物
+    // 近くにある調べられる物。会話の窓と同じ所にボタンが出るので、窓が消えた直後は出さない
     let near: Spot | null = null, nd = 1e9;
-    if (!this.busy)
+    if (!this.busy && !this.input.settling)
       for (const q of this.spots) {
         if (q.when && !q.when()) continue;
         const d = Math.hypot(q.x - p.x, q.z - p.z);
@@ -390,13 +390,13 @@ export class WalkMode implements Mode {
     if (!this.busy) {
       const b = this.toys.ball.pos, bd = Math.hypot(b.x - p.x, b.z - p.z), dd = Math.hypot(daniele.root.position.x - p.x, daniele.root.position.z - p.z);
       if (near && near.id !== 'daniele') frank.lookAt = this.look.set(near.x, near.h * 0.6, near.z);
-      else if (dd < 3.2) frank.lookAt = daniele.headPosition(this.look);
+      else if (dd < 3.2) frank.lookAt = daniele;
       else if (bd < 2.6) frank.lookAt = this.look.copy(b);
       else frank.lookAt = null;
       frank.lookWeight = sp > 0.5 ? 0.45 : 1;
       if (this.idleT > 0) frank.mood = sp > 1.8 ? 'grin' : sp > 0.2 ? 'smile' : 'normal';
       const see = dd < 6.5;
-      daniele.lookAt = see ? (this.brotherLook ??= new THREE.Vector3()).copy(frank.headPosition()) : null;
+      daniele.lookAt = see ? frank : null;
       if (dd < 4.2 && !this.greeted && this.moved > 0.5) {
         this.greeted = true;
         daniele.play('wave1');
@@ -428,11 +428,9 @@ export class WalkMode implements Mode {
     this.saveT += dt;
     if (this.saveT > 4 && sp < 0.1 && !this.busy) {
       this.saveT = 0;
-      this.suspend();
-      this.app.save.soon();
+      this.app.persist(true);
     }
   }
-  private brotherLook: THREE.Vector3 | null = null;
   private turnT = 0;
 
   suspend(): void {

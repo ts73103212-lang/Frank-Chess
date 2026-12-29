@@ -1,0 +1,95 @@
+import { expect, test, type Page } from '@playwright/test';
+
+declare const viewer: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** 見本ページ（viewer/）。ゲームとは別の小さなページなので、開く所から自前で行う */
+async function open(p: Page): Promise<string[]> {
+  const bad: string[] = [];
+  p.on('pageerror', (e) => bad.push(`例外: ${e.message}`));
+  p.on('console', (m) => m.type() === 'error' && bad.push(`記録: ${m.text()}`));
+  p.on('requestfailed', (r) => bad.push(`読めない: ${r.url()}`));
+  await p.goto('http://localhost:4173/viewer/index.html?debug');
+  await p.waitForFunction(() => !document.getElementById('boot') && typeof viewer !== 'undefined', null, { timeout: 45_000 });
+  return bad;
+}
+/** 横はみ出しと、小さすぎる・画面の外にあるボタン */
+const layout = (p: Page) =>
+  p.evaluate(() => ({
+    wide: document.documentElement.scrollWidth - innerWidth,
+    small: [...document.querySelectorAll('button')].map((b) => ({ t: b.textContent, r: b.getBoundingClientRect() })).filter(({ r }) => r.width < 44 || r.height < 44 || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight).map(({ t }) => t),
+  }));
+
+test('見本: 横向きの電話でも、犬が操作の板に隠れず、ボタンが切れない', async ({ page: p }) => {
+  const bad = await open(p);
+  for (const [width, height] of [[667, 375], [844, 340], [568, 320]]) {
+    await p.setViewportSize({ width, height });
+    // 頭のてっぺん・足もとが、板とボタンの列をよけた所に収まるまで待つ
+    const where = () =>
+      p.evaluate(() => {
+        const px = (v: any) => [((v.project(viewer.cam).x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; // eslint-disable-line @typescript-eslint/no-explicit-any
+        const f = viewer.frank, foot = px(f.root.position.clone()), head = px(f.root.position.clone().setY(f.height)), k = document.querySelector('.v-panel')!.getBoundingClientRect();
+        const looks = document.querySelector('.v-look')!.getBoundingClientRect(), half = (foot[1] - head[1]) * 0.4;
+        return { 板まで: k.left - head[0] > half, 左端から: head[0] > half, 上: head[1] > looks.bottom - 2, 足もと: foot[1] < innerHeight, 大きさ: foot[1] - head[1] > innerHeight * 0.45, 板: k.top >= 0 && k.bottom <= innerHeight && k.right <= innerWidth };
+      });
+    await expect.poll(where, { message: `${width}x${height}`, timeout: 20_000 }).toEqual({ 板まで: true, 左端から: true, 上: true, 足もと: true, 大きさ: true, 板: true });
+    expect(await layout(p), `${width}x${height}`).toEqual({ wide: 0, small: [] });
+  }
+  expect(bad, '画面のエラーや、読めなかった資源').toEqual([]);
+});
+
+test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをはかれる', async ({ page: p }) => {
+  const bad = await open(p);
+  expect(await layout(p)).toEqual({ wide: 0, small: [] });
+
+  const fur = () => p.evaluate(() => viewer.frank.fur.layers);
+  for (const [name, layers] of [['軽い', 0], ['きれい', 24], ['ふつう', 12]] as const) {
+    await p.getByRole('radiogroup', { name: '細かさ' }).getByText(name, { exact: true }).tap();
+    await expect.poll(fur, { message: name }).toBe(layers);
+  }
+  await p.getByRole('radiogroup', { name: '毛の長さ' }).getByText('ふわふわ').tap();
+
+  // 動くと4本足、止まると立つ
+  const fours = () => p.evaluate(() => viewer.frank.fours);
+  await p.getByRole('button', { name: '歩く' }).tap();
+  await expect.poll(fours, { timeout: 20_000 }).toBe(1);
+  await p.getByRole('button', { name: '立つ' }).tap();
+  await expect.poll(fours, { timeout: 20_000 }).toBe(0);
+
+  // 1本指で回り、2本指で近づく。ページそのものは拡大されない
+  const goal = () => p.evaluate(() => ({ yaw: viewer.goal.yaw, zoom: viewer.goal.zoom }));
+  const cdp = await p.context().newCDPSession(p), a = await goal();
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at: [number, number][]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+  await touch('touchStart', [[200, 300]]);
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [[200 + i * 12, 300]]);
+  await touch('touchEnd', []);
+  const b = await goal();
+  expect(Math.abs(b.yaw - a.yaw)).toBeGreaterThan(0.3);
+  await touch('touchStart', [[170, 300], [230, 300]]);
+  for (let i = 1; i <= 6; i++) await touch('touchMove', [[170 - i * 6, 300], [230 + i * 6, 300]]);
+  await touch('touchEnd', []);
+  const c = await goal();
+  expect(c.zoom / b.zoom).toBeGreaterThan(1.5);
+  expect(await p.evaluate(() => visualViewport!.scale)).toBe(1);
+  // 3本目の指が触れて2本に戻っても、大きさが飛ばない
+  await touch('touchStart', [[140, 300], [260, 300]]);
+  await touch('touchStart', [[140, 300], [260, 300], [140, 480]]);
+  // touchEnd には、離す指だけを渡す
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: 260, y: 300, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 140, y: 300, id: 0 }, { x: 140, y: 482, id: 2 }] });
+  await touch('touchEnd', []);
+  expect((await goal()).zoom / c.zoom).toBeCloseTo(1, 1);
+  // ブラウザーの拡大のキーは奪わない
+  const eaten = (init: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }) => p.evaluate((o) => !document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...o })), init);
+  expect([await eaten({ key: '-', ctrlKey: true }), await eaten({ key: ';', metaKey: true }), await eaten({ key: 'ArrowLeft', altKey: true }), await eaten({ key: '-' })]).toEqual([false, false, false, true]);
+
+  await p.getByRole('button', { name: '原画とならべる' }).tap();
+  await expect(p.getByAltText('原画のフランク', { exact: false })).toBeVisible();
+  await p.getByRole('button', { name: '速さをはかる' }).tap();
+  // はかっている間は切り替えられない。終わったら、選んでいた細かさに戻る
+  await expect(p.getByRole('status')).toHaveText('はかっています…');
+  expect(await p.evaluate(() => document.querySelector<HTMLElement>('.v-keys')!.inert)).toBe(true);
+  await expect(p.getByRole('status')).toHaveText(/軽い [\d.]+.*ふつう [\d.]+.*きれい [\d.]+/, { timeout: 40_000 });
+  expect(await p.evaluate(() => document.querySelector<HTMLElement>('.v-keys')!.inert)).toBe(false);
+  await expect.poll(fur).toBe(12);
+  expect(bad, '画面のエラーや、読めなかった資源').toEqual([]);
+});

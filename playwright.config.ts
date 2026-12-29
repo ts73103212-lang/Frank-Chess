@@ -21,7 +21,7 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] },
   },
   webServer: {
-    command: 'npx vite build --base ./ --outDir .e2e/game --emptyOutDir && npx vite preview --base / --outDir .e2e --port 4173 --strictPort',
+    command: 'npx vite build --base ./ --outDir .e2e/game --emptyOutDir && npx vite build --config viewer/vite.config.ts --mode artifact --outDir ../.e2e/viewer && npx vite preview --base / --outDir .e2e --port 4173 --strictPort',
     url: 'http://localhost:4173/game/index.html',
     reuseExistingServer: false,
     timeout: 60_000,

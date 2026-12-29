@@ -168,7 +168,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
   }
   sh.body.append(
     keptNote(app, '記録はこの端末のブラウザーの中だけに保存されます。'),
-    note('フランクとダニエレの3Dモデルは、試作用の仮モデルです。'),
+    note('ダニエレの3Dモデルは、試作用の仮モデルです。'),
     note('書体: Zen Maru Gothic（SIL Open Font License 1.1）／描画: three.js（MIT License）'),
   );
 }

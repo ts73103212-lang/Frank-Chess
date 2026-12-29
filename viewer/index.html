@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>フランクの見本</title>
+    <meta
+      name="claude:search"
+      content="フランクの見本。ゲーム「フランクチェス」の主人公、オレンジと白のコーギーを3Dで眺めるページです。指で回したり近づけたりしながら、毛のきめ細かさ3段階と毛の長さ、立つ・歩く・走るなどの動きを切り替えて見くらべられます。背景は、オレンジの木と大きな床の盤があるローマの庭です。"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#5e9be9" />
+    <style>
+      html, body { height: 100%; margin: 0; background: #5e9be9; overscroll-behavior: none; }
+      #boot { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; color: #fff; font: 700 16px/1.6 "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Meiryo UI", "Meiryo", sans-serif; background: linear-gradient(#4d8fe6, #bfe0fb 70%, #ffe9cf); transition: opacity 0.5s; z-index: 50; }
+      #boot.done { opacity: 0; pointer-events: none; }
+      #boot p { margin: 0; padding: 0 24px; text-align: center; text-shadow: 0 1px 4px #1c3d6a80; }
+      #boot .bar { width: 208px; height: 12px; border-radius: 6px; background: #fff7e680; overflow: hidden; }
+      #boot .bar i { display: block; width: 0; height: 100%; background: #ee7f1a; transition: width 0.2s; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="boot" role="status"><p id="boot-text">フランクを呼んでいます…</p><div class="bar"><i id="boot-bar"></i></div></div>
+    <noscript>このページには JavaScript が必要です。</noscript>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

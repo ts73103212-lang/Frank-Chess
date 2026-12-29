@@ -120,6 +120,11 @@ export class Gfx {
     return this.height > this.width * 0.95;
   }
 
+  /** 画質「自動」が、いま何割の細かさで描いているか */
+  get fineness(): number {
+    return this.quality === 'auto' ? this.auto.scale : 1;
+  }
+
   setQuality(q: Quality): void {
     this.quality = q;
     this.auto = new AutoScale();

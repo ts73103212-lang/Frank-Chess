@@ -10,7 +10,7 @@ const visible = (s: string): string => s.replace(/\/\*[\s\S]*?\*\//g, '').replac
 describe('抜き出した書体', () => {
   it('台詞や表示に使う文字が、すべて入っている（足りなければ tools/fonts/build.py を実行）', () => {
     const have = new Set(readFileSync(join(ROOT, 'tools/fonts/chars.txt'), 'utf8'));
-    const text = files(join(ROOT, 'src')).map((f) => visible(readFileSync(f, 'utf8'))).join('') + readFileSync(join(ROOT, 'index.html'), 'utf8');
+    const text = ['src', 'viewer'].flatMap((d) => files(join(ROOT, d))).map((f) => visible(readFileSync(f, 'utf8'))).join('') + ['index.html', 'viewer/index.html'].map((f) => readFileSync(join(ROOT, f), 'utf8')).join('');
     const miss = [...new Set(text)].filter((c) => c.charCodeAt(0) > 0x7f && !/[\u0300-\u036f\u200b]/.test(c) && !have.has(c));
     expect(miss.join('')).toBe('');
   });

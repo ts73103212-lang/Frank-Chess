@@ -73,7 +73,7 @@ export class TitleMode implements Mode {
         button('はじめから', { class: a.onContinue ? 'paper' : 'orange', onTap: a.onNew, id: 'new-game' }),
         h('div', { class: 'sub' }, tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
         app.save.status === 'ok'
-          ? h('p', { class: 'title-foot' }, phrase('ローマ編・試作版。3Dの犬たちは仮のモデルです'))
+          ? h('p', { class: 'title-foot' }, phrase('ローマ編・試作版。ダニエレの3Dは仮のモデルです'))
           : h('p', { class: 'title-foot warn', role: 'status' }, phrase(NOT_KEPT)),
       ),
     );
@@ -111,8 +111,8 @@ export class TitleMode implements Mode {
     this.fit();
     const { frank, daniele, rig } = this.app.stage;
     const e = this.eye.copy(rig.cam.position);
-    frank.lookAt = Math.sin(this.t * 0.45) > -0.35 ? e : daniele.headPosition();
-    daniele.lookAt = Math.sin(this.t * 0.4 + 2) > -0.2 ? e : frank.headPosition();
+    frank.lookAt = Math.sin(this.t * 0.45) > -0.35 ? e : daniele;
+    daniele.lookAt = Math.sin(this.t * 0.4 + 2) > -0.2 ? e : frank;
     this.next -= dt;
     if (this.next < 0 && !frank.busy && !daniele.busy) {
       this.next = 5 + Math.random() * 5;

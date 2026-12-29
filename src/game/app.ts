@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GameAudio, type JingleName } from '../audio/audio';
 import { EngineClient } from '../chess/engine/client';
 import { Gfx } from '../core/gfx';
-import { clamp, damp } from '../core/math';
+import { angDiff, clamp, damp } from '../core/math';
 import { SaveManager, type SavedGame } from '../core/save';
 import { guardTaps, h, leave, setUiSound, wait } from '../ui/dom';
 import { Hud } from '../ui/hud';
@@ -164,10 +164,11 @@ export class App {
     else this.last = performance.now();
   }
 
-  /** いまの状態をすべて書く */
-  persist(): void {
+  /** いまの状態をすべて書く。遊んでいる途中の自動保存は soon で、少し後にまとめて書く */
+  persist(soon = false): void {
     if (!this.swapped) this.mode?.suspend?.();
-    this.save.save();
+    if (soon) this.save.soon();
+    else this.save.save();
   }
 
   /** 記録が別のものに入れ替わった。前の場面の続きを、新しい記録へ書き込ませない */
@@ -184,6 +185,7 @@ export class App {
   }
 
   setGame(mode: SavedGame['mode'], g: SavedGame | null): void {
+    if (this.swapped) return;
     this.save.data[mode === 'free' ? 'free' : 'game'] = g;
     this.save.save();
   }
@@ -311,12 +313,14 @@ export class App {
   /** 2匹をなめらかに向き合わせる */
   async face(a: Dog, b: Dog, sec = 0.35): Promise<void> {
     const ya = Math.atan2(b.root.position.x - a.root.position.x, b.root.position.z - a.root.position.z);
-    const t0 = performance.now();
-    a.lookAt = b.headPosition();
-    while (performance.now() - t0 < sec * 1000) {
-      const d = ((ya - a.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      a.yaw += d * damp(14, 0.016);
+    const t0 = performance.now(), left = (): number => angDiff(a.yaw, ya);
+    a.lookAt = b;
+    // 真後ろからでも一瞬で回らないよう、回る速さに限度を置く。向き終わるまで、sec の倍までは待つ
+    for (let last = t0; last - t0 < sec * 1000 || (Math.abs(left()) > 0.03 && last - t0 < sec * 2000); ) {
       await wait(16);
+      const now = performance.now(), dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      a.yaw += clamp(left() * damp(14, dt), -9 * dt, 9 * dt);
     }
     a.yaw = ya;
   }

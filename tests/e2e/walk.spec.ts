@@ -58,11 +58,43 @@ test('床を押した所まで歩き、指をすべらせた向きへ動き、�
   expect(Math.hypot(e[0] - d[0], e[1] - d[1]), '離したあとは動かない').toBeLessThan(0.02);
 });
 
+test('会話を早く送りすぎて余ったタップでは、歩き出さず、話しかけ直しもしない', async ({ game: p }) => {
+  await enter(p, { x: -0.15, z: -0.72, yaw: 1.45 });
+  await expect(p.locator('#action')).toHaveText('話す');
+  const a = await here(p);
+  // 会話が終わったその瞬間に押す。外から押すと、描画の重さで遅れて届くことがあるので、画面の中で起こす
+  const early = await p.evaluate(async () => {
+    const talk = fc.mode.speak([{ who: 'daniele', text: 'いい天気だな。' }]);
+    fc.talk.skip();
+    await talk;
+    const end = performance.now();
+    for (const type of ['pointerdown', 'pointerup']) fc.gfx.canvas.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 9, pointerType: 'touch', clientX: 195, clientY: 700 }));
+    let seen = false;
+    while (performance.now() - end < 400) {
+      await new Promise(requestAnimationFrame);
+      seen ||= performance.now() - end < 400 && !!document.getElementById('action');
+    }
+    return seen;
+  });
+  expect(early, '会話の窓と同じ場所に「話す」がすぐ出る').toBe(false);
+  await p.waitForTimeout(800);
+  const b = await here(p);
+  expect(Math.hypot(b[0] - a[0], b[1] - a[1]), '余ったタップで進んだ距離').toBeLessThan(0.02);
+  // 少したてば、いつもどおり話しかけられる
+  await p.locator('#action').tap();
+  await expect(p.locator('.talk-text')).toBeVisible({ timeout: 10_000 });
+});
+
 test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける', async ({ game: p }) => {
   test.setTimeout(150_000);
   await enter(p, { x: 6.2, z: 1.6, yaw: 1.5 });
   const load: number[][] = [];
-  const see = async () => load.push(await p.evaluate(() => [fc.gfx.renderer.info.render.calls, fc.gfx.renderer.info.render.triangles]));
+  // 毛は、同じ皮を層の数だけ重ねて描く。層の数は端末の速さで変わるので、毛とそれ以外を分けて数える
+  const see = async () =>
+    load.push(await p.evaluate(() => {
+      const { calls, triangles } = fc.gfx.renderer.info.render, { layers, shells } = fc.stage.frank.fur, one = shells.geometry.index.count / 3;
+      return [calls, triangles - (shells.visible ? layers * one : 0), one, layers];
+    }));
   await goTo(p, 10.3, 1.0);
   await p.waitForTimeout(400);
   await see();
@@ -87,10 +119,13 @@ test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける'
   await p.waitForTimeout(700);
   expect(await mode(p)).toMatch(/walk|title/);
   expect(await p.evaluate(() => [fc.save.data.step, Object.keys(fc.save.data.found).length])).toEqual(['done', expect.any(Number)]);
-  console.log(`  描画: ${load.map((x) => `${x[0]}回/${(x[1] / 1000).toFixed(0)}k三角形`).join('、')}`);
-  // 目安は 25 回・10万三角形。物や犬を足して大きく超えたら、ここで気づく
+  console.log(`  描画: ${load.map((x) => `${x[0]}回/${(x[1] / 1000).toFixed(0)}k三角形 + 毛${(x[2] / 1000).toFixed(1)}k×${x[3]}層`).join('、')}`);
+  // 毛を除いた目安は 25 回・10万三角形。物や犬を足して大きく超えたら、ここで気づく
   expect(Math.max(...load.map((x) => x[0]))).toBeLessThan(36);
   expect(Math.max(...load.map((x) => x[1]))).toBeLessThan(120_000);
+  // 毛は、標準の12層で18万三角形まで（1層1.5万まで）。標準の層数は、それより増やさない
+  expect(Math.max(...load.map((x) => x[2]))).toBeLessThan(15_000);
+  expect(Math.max(...load.map((x) => x[3]))).toBeLessThanOrEqual(12);
 });
 
 test('フランクの白い毛は、本人の右耳の先だけにある。画面でも左右が入れ替わらない', async ({ game: p }) => {
