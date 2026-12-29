@@ -10,6 +10,7 @@ import { ReviewMode } from '../match/review';
 import { DRAW_TEXT, newGame } from '../match/session';
 import { button, fresh, h, leave, note, wait } from '../ui/dom';
 import { confirmBox, keptNote, openClass, openFree, openLift, openNotebook, openSettings, sheet } from '../ui/menus';
+import { phrase } from '../ui/phrase';
 import { faceUrl } from '../ui/talk';
 import { shot } from '../world/camera';
 import { Walker } from '../world/walker';
@@ -417,6 +418,20 @@ export class Story {
       onQuit: () => void this.go(() => (from === 'walk' ? this.walk() : this.title())),
     }));
   }
+  /** いつも遅め（早め）に押していたら、判定のほうを合わせられるようにする */
+  private tune(offset: number): HTMLElement {
+    const { app } = this, s = app.save.data.settings, late = offset > s.offset;
+    const text = h('p', null, phrase(`いつも少し${late ? '遅' : '早'}めに押していました。`));
+    const b = button('判定を合わせる', {
+      class: 'paper', id: 'tune', onTap: () => {
+        s.offset = offset;
+        app.save.save();
+        b.remove();
+        text.textContent = phrase('合わせました。設定でいつでも直せます。');
+      },
+    });
+    return h('div', { class: 'tune' }, text, b);
+  }
   private async liftEnd(r: LiftEnd, level: 'easy' | 'normal' | 'hard', from: 'walk' | 'title'): Promise<void> {
     const { app, d } = this;
     const t = (d.lift.daniele ??= { win: 0, loss: 0, rally: 0, perfect: 0 });
@@ -439,6 +454,7 @@ export class Story {
           { class: 'card' },
           h('div', { class: 'top' }, h('img', { src: faceUrl('frank', r.win ? 'win' : 'loss'), alt: '' }), h('div', null, h('h2', null, r.win ? 'フランクの勝ち！' : 'ダニエレの勝ち'), h('p', null, `${r.me} - ${r.foe}・${Math.round(r.sec)}秒`))),
           h('div', { class: 'nums' }, h('div', null, h('b', null, r.rally), '最長ラリー'), h('div', null, h('b', null, r.perfect), 'PERFECT'), h('div', null, h('b', null, r.specials), '得意技')),
+          r.offset === null ? null : this.tune(r.offset),
           h('div', { class: 'two' }, button('もう一回', { class: 'paper', onTap: () => done(true) }), button(from === 'walk' ? '庭にもどる' : 'おわる', { class: 'orange', onTap: () => done(false), id: 'result-next' })),
         ),
       );

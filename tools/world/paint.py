@@ -7,7 +7,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIR = os.path.join(HERE, '.cache/paint')
 TEX = os.path.abspath(os.path.join(HERE, '../../public/assets/textures'))
-FONTS = os.environ.get('FC_FONTS', '/tmp/claude-0/s/755778272904/scratchpad/fonts')
+# 看板の文字だけに使う書体（すべて SIL OFL。ゲームには絵として入る）。置き場所は FC_FONTS か、この隣の .cache/fonts
+#   Limelight / Caveat Brush / Playfair Display SC Bold / Zen Maru Gothic Bold … https://github.com/google/fonts の ofl/ から
+FONTS = os.environ.get('FC_FONTS', os.path.join(HERE, '.cache/fonts'))
 os.makedirs(DIR, exist_ok=True)
 rng = np.random.default_rng(6)
 

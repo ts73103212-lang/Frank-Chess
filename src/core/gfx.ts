@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { clamp } from './math';
+import { AutoScale } from './autoscale';
 
 export type Quality = 'auto' | 'high' | 'mid' | 'low';
 
@@ -79,15 +79,12 @@ export class Gfx {
   height = 1;
   /** 画面1pxあたりの描画px */
   scale = 1;
-  /** 自動調整の目標。リフティング中は 60 を狙う */
-  targetFps = 60;
+  /** 自動調整の目標。街歩きや対局は 45、リフティング中は 60 を狙う */
+  targetFps = 45;
   quality: Quality;
-  private auto = 1;
+  private auto = new AutoScale();
   private acc = 0;
   private count = 0;
-  private slow = 0;
-  private calm = 0;
-  private holdUp = 0;
   private dirty = false;
   onResize?: (w: number, h: number) => void;
 
@@ -125,13 +122,13 @@ export class Gfx {
 
   setQuality(q: Quality): void {
     this.quality = q;
-    this.auto = 1;
+    this.auto = new AutoScale();
     this.dirty = true;
   }
 
   private resize(): void {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
-    const s = Math.min(window.devicePixelRatio || 1, CAP[this.quality]) * this.auto;
+    const s = Math.min(window.devicePixelRatio || 1, CAP[this.quality]) * this.auto.scale;
     const moved = w !== this.width || h !== this.height;
     if (!moved && Math.abs(s - this.scale) < 1e-3) return;
     this.width = w;
@@ -148,27 +145,9 @@ export class Gfx {
     this.acc += intervalMs;
     this.count++;
     if (this.acc < 900) return;
-    const avg = this.acc / this.count;
+    const before = this.auto.scale;
+    if (this.auto.next(this.acc / this.count, this.targetFps) !== before) this.resize();
     this.acc = 0;
     this.count = 0;
-    this.holdUp = Math.max(0, this.holdUp - 1);
-    const goal = 1000 / this.targetFps;
-    if (avg > goal * 1.22) {
-      this.calm = 0;
-      if (++this.slow >= 2 && this.auto > 0.5) {
-        this.auto = clamp(this.auto * (avg > goal * 1.7 ? 0.8 : 0.9), 0.5, 1);
-        this.slow = 0;
-        this.holdUp = 24; // 下げた直後にすぐ戻して、ゆらゆらさせない
-        this.resize();
-      }
-    } else {
-      this.slow = 0;
-      if (this.auto < 1 && this.holdUp === 0 && ++this.calm > 8) {
-        this.auto = Math.min(1, this.auto * 1.08);
-        this.calm = 0;
-        this.holdUp = 12;
-        this.resize();
-      }
-    }
   }
 }

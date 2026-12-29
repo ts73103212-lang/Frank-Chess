@@ -113,7 +113,6 @@ export class WalkMode implements Mode {
     ]);
     app.hud.setGoal(o.goal ?? null);
     app.audio.bgm('rome_walk');
-    app.gfx.targetFps = 60;
     if (o.tutorial) this.tutorial();
   }
   private brotherBox: { t: 'cyl'; c: [number, number]; r: number };

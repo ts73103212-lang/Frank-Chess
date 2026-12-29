@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CASTER_LAYER, type Dog } from '../characters/dog';
 import { clamp, damp, lerp, smooth } from '../core/math';
-import { ballPose, LiftMatch, STREAK, TARGET, type Flight, type Grade, type LiftEvent, type LiftLevel, type Side } from '../lifting/core';
+import { ballPose, LiftMatch, STREAK, suggestOffset, TARGET, type Flight, type Grade, type LiftEvent, type LiftLevel, type Side } from '../lifting/core';
 import { button, h, leave, note } from '../ui/dom';
 import { confirmBox, openSettings, sheet } from '../ui/menus';
 import { phrase } from '../ui/phrase';
@@ -21,9 +21,8 @@ export interface LiftEnd {
   perfect: number;
   specials: number;
   sec: number;
-  /** 押した時刻の平均のずれ(ミリ秒)。正なら遅め */
-  drift: number;
-  kicks: number;
+  /** 判定の補正のおすすめ値(ミリ秒)。直すほどでなければ null */
+  offset: number | null;
 }
 export interface LiftOptionsUi {
   level: LiftLevel;
@@ -540,10 +539,10 @@ export class LiftMode implements Mode {
       else d.play('wave1');
       this.crowd.cheer(1);
     }, 420);
-    const st = m.stats, mean = this.deltas.length ? this.deltas.reduce((a, b) => a + b, 0) / this.deltas.length : 0;
+    const st = m.stats, offset = this.o.auto ? null : suggestOffset(this.deltas, this.app.save.data.settings.offset);
     setTimeout(() => {
       if (this.gone) return;
-      this.o.onEnd({ win, me: m.score.player, foe: m.score.rival, rally: st.bestRally, perfect: st.perfect, specials: st.specials, sec: t - this.started, drift: Math.round(mean * 1000), kicks: this.deltas.length });
+      this.o.onEnd({ win, me: m.score.player, foe: m.score.rival, rally: st.bestRally, perfect: st.perfect, specials: st.specials, sec: t - this.started, offset });
     }, 2700);
   }
 

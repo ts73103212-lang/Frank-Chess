@@ -87,6 +87,21 @@ export function gradeOf(delta: number, ease = 1): Grade | null {
   return null;
 }
 
+/**
+ * 押すのがいつも遅い（早い）ときの、設定「リフティングの判定」のおすすめ値(ミリ秒)。直すほどでなければ null。
+ * 端末の音や画面の遅れも、本人のくせも、同じ1つの補正で合わせられる。
+ */
+export function suggestOffset(deltas: readonly number[], current: number): number | null {
+  const n = deltas.length;
+  if (n < 8) return null;
+  const mean = deltas.reduce((a, b) => a + b, 0) / n;
+  const sd = Math.sqrt(deltas.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1));
+  // たまたまの偏りと見分けがつくときだけ
+  if (Math.abs(mean) < 0.022 || Math.abs(mean) < (2.2 * sd) / Math.sqrt(n)) return null;
+  const to = clamp(Math.round((current + mean * 1000) / 5) * 5, -100, 100);
+  return to === current ? null : to;
+}
+
 export class LiftMatch {
   state: LiftState = 'serve';
   readonly score: Record<Side, number> = { player: 0, rival: 0 };

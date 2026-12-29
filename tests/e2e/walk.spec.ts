@@ -88,6 +88,35 @@ test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける'
   expect(await mode(p)).toMatch(/walk|title/);
   expect(await p.evaluate(() => [fc.save.data.step, Object.keys(fc.save.data.found).length])).toEqual(['done', expect.any(Number)]);
   console.log(`  描画: ${load.map((x) => `${x[0]}回/${(x[1] / 1000).toFixed(0)}k三角形`).join('、')}`);
-  expect(Math.max(...load.map((x) => x[0]))).toBeLessThan(45);
-  expect(Math.max(...load.map((x) => x[1]))).toBeLessThan(150_000);
+  // 目安は 25 回・10万三角形。物や犬を足して大きく超えたら、ここで気づく
+  expect(Math.max(...load.map((x) => x[0]))).toBeLessThan(36);
+  expect(Math.max(...load.map((x) => x[1]))).toBeLessThan(120_000);
+});
+
+test('フランクの白い毛は、本人の右耳の先だけにある。画面でも左右が入れ替わらない', async ({ game: p }) => {
+  const r = await p.evaluate(() => {
+    const dog = fc.stage.frank, body = dog.meshes.find((m: any) => m.name === 'body'); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const img = body.material.map.image, c = document.createElement('canvas');
+    c.width = img.width;
+    c.height = img.height;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0);
+    const P = body.geometry.attributes.position, U = body.geometry.attributes.uv;
+    // 休んでいる姿の、左右それぞれの耳のいちばん上。本人の右は x がマイナス
+    const tip = (side: number) => {
+      const v = [...Array(P.count).keys()].filter((i) => P.getX(i) * side > 0.02), top = Math.max(...v.map((i) => P.getY(i)));
+      const px = v.filter((i) => P.getY(i) > top - 0.025).map((i) => g.getImageData(Math.min(c.width - 1, U.getX(i) * c.width), Math.min(c.height - 1, U.getY(i) * c.height), 1, 1).data);
+      return [0, 1, 2].map((k) => Math.round(px.reduce((s, d) => s + d[k], 0) / px.length));
+    };
+    // 骨の位置でも確かめる: 右耳の骨は、本人の右側にある
+    const at = (n: string) => dog.root.worldToLocal(dog.bone(n).getWorldPosition(dog.root.position.clone())).x;
+    return { right: tip(-1), left: tip(1), boneR: at('ear2_R'), boneL: at('ear2_L'), det: body.matrixWorld.determinant() };
+  });
+  console.log(`  耳の先の色 右 ${r.right}・左 ${r.left}`);
+  expect(r.boneR).toBeLessThan(0);
+  expect(r.boneL).toBeGreaterThan(0);
+  expect(r.det, '鏡写しになっていない').toBeGreaterThan(0);
+  // 白は青みまで明るく、オレンジは青みが暗い
+  expect(r.right[2]).toBeGreaterThan(170);
+  expect(r.left[2]).toBeLessThan(120);
 });

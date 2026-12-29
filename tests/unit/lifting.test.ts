@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ballPose, gradeOf, LiftMatch, LOCK, STREAK, TARGET, WINDOW, type LiftEvent, type LiftLevel } from '../../src/lifting/core';
+import { ballPose, gradeOf, LiftMatch, LOCK, STREAK, suggestOffset, TARGET, WINDOW, type LiftEvent, type LiftLevel } from '../../src/lifting/core';
 import { rng } from '../../src/core/math';
 
 /** 決まったずれで蹴り返す人。毎回の予定を球ごとに一度だけ決める */
@@ -198,5 +198,25 @@ describe('リフティングの判定', () => {
     expect(table.初めて).toBeGreaterThan(0.3);
     expect(table.うまい).toBeGreaterThan(table.ふつう);
     expect(table.強敵).toBeLessThan(table.ふつう);
+  });
+});
+
+describe('判定の合わせ直し: 端末の遅れや押すくせを、試合の後にひと押しで直す', () => {
+  const around = (mean: number, n = 14, spread = 0.03): number[] => Array.from({ length: n }, (_, i) => mean + (i % 2 ? spread : -spread) * (0.4 + (i % 5) * 0.15));
+
+  it('いつも遅め・早めなら、そのぶんの補正をすすめる', () => {
+    expect(suggestOffset(around(0.04), 0)).toBe(40);
+    expect(suggestOffset(around(-0.035), 0)).toBe(-35);
+    expect(suggestOffset(around(0.03), 20)).toBe(50);
+  });
+  it('ずれが小さい・ばらついている・回数が少ないときは、何も言わない', () => {
+    expect(suggestOffset(around(0.012), 0)).toBeNull();
+    expect(suggestOffset(around(0.03, 14, 0.16), 0)).toBeNull();
+    expect(suggestOffset(around(0.05, 5), 0)).toBeNull();
+    expect(suggestOffset([], 0)).toBeNull();
+  });
+  it('設定できる幅(±100)を超えない', () => {
+    expect(suggestOffset(around(0.06), 80)).toBe(100);
+    expect(suggestOffset(around(0.06), 100)).toBeNull();
   });
 });

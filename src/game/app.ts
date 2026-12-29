@@ -63,10 +63,9 @@ export class App {
     this.ui.append(this.veilEl, this.fpsEl);
     setUiSound((n) => this.audio.sfx(n));
     guardTaps();
+    // 端末によって、音を始めてよい合図が違う（iPhone は指を離したとき）。どれで来ても始められるようにする
     const unlock = () => this.audio.unlock();
-    window.addEventListener('pointerdown', unlock, { capture: true });
-    window.addEventListener('pointerup', unlock, { capture: true });
-    window.addEventListener('keydown', unlock, { capture: true });
+    for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const) window.addEventListener(e, unlock, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => this.setHidden(document.hidden));
     window.addEventListener('pagehide', () => this.persist());
     window.addEventListener('keydown', (e) => {
@@ -124,8 +123,10 @@ export class App {
 
   async load(onProgress: (k: number) => void): Promise<void> {
     void this.audio.init();
-    preloadFaces(['frank', 'daniele']);
     await this.stage.load(onProgress);
+    // 題名画面に要らないものは、題名を出してから読む。遅い回線で待たせないため
+    void this.audio.preload('title');
+    preloadFaces(['frank', 'daniele']);
     // 路地は後から静かに読み込む
     window.setTimeout(() => void this.stage.rome.loadChunk('alley').then(() => this.warm()).catch(() => undefined), 900);
     this.warm();
@@ -149,6 +150,7 @@ export class App {
     this.mode?.exit();
     this.mode = null;
     this.swapped = false;
+    this.gfx.targetFps = 45; // リフティングだけは、自分で 60 に上げる
     const m = make();
     this.mode = m;
     this.persist();

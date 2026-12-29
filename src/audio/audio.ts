@@ -69,14 +69,25 @@ export class GameAudio {
   private hidden = false;
   private ready: Promise<void> | null = null;
 
-  /** 目録だけ先に読む。音源は最初の操作のあとに展開する */
-  async init(): Promise<void> {
-    try {
-      this.man = (await (await fetch(`${ASSET_BASE}audio/manifest.json`)).json()) as Manifest;
-      for (const s of Object.values(this.man.sfx)) for (const f of s.src) void this.fetch(f).catch(() => undefined);
-    } catch {
-      this.man = null;
-    }
+  private inited: Promise<void> | null = null;
+
+  /** 目録だけ先に読む。音源は preload で取り寄せ、最初の操作のあとに展開する */
+  init(): Promise<void> {
+    return (this.inited ??= (async () => {
+      try {
+        this.man = (await (await fetch(`${ASSET_BASE}audio/manifest.json`)).json()) as Manifest;
+      } catch {
+        this.man = null;
+      }
+      // 目録より先に最初のタップが来ていたら、待たせていた曲をここで始める
+      if (this.ctx) this.startWanted();
+    })());
+  }
+  /** 効果音と、はじめに流す曲を取り寄せておく */
+  async preload(...names: BgmName[]): Promise<void> {
+    await this.init();
+    for (const s of Object.values(this.man?.sfx ?? {})) for (const f of s.src) void this.fetch(f).catch(() => undefined);
+    this.prefetch(...names);
   }
 
   private fetch(src: string): Promise<ArrayBuffer> {
@@ -118,17 +129,14 @@ export class GameAudio {
       this.applyVolumes(0);
       void c.resume().catch(() => undefined);
       this.ready = this.decodeAll();
-      if (this.wantBgm) {
-        const w = this.wantBgm;
-        this.wantBgm = null;
-        this.startBgm(w.names, w.fade);
-      }
+      this.startWanted();
     } catch {
       this.ctx = null;
     }
   }
 
   private async decodeAll(): Promise<void> {
+    await this.init();
     if (!this.man || !this.ctx) return;
     const c = this.ctx;
     for (const [name, d] of Object.entries(this.man.sfx)) {
@@ -175,11 +183,18 @@ export class GameAudio {
   }
 
   private setBgm(names: string[], fade: number): void {
-    if (!this.ctx) {
+    // まだ鳴らせないうちは、最後に頼まれた曲を覚えておく
+    if (!this.ctx || !this.man) {
       this.wantBgm = { names, fade };
       return;
     }
     this.startBgm(names, fade);
+  }
+  private startWanted(): void {
+    const w = this.wantBgm;
+    if (!w || !this.ctx || !this.man) return;
+    this.wantBgm = null;
+    this.startBgm(w.names, w.fade);
   }
 
   private levelOf(name: string): number {

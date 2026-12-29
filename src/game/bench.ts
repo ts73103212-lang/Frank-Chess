@@ -44,7 +44,6 @@ export class BenchMode implements Mode {
     stage.follow.snap(stage.frank.root.position);
     stage.rig.to(stage.follow.fn, 0);
     this.next();
-    gfx.targetFps = 60;
     await wait(1200);
     gfx.meter.reset();
     await wait(10500);

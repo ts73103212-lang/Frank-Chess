@@ -112,7 +112,7 @@ async function layout(p: Page): Promise<void> {
     await p.waitForTimeout(500);
   }
 }
-for (const [w, h] of [[360, 640], [390, 844], [844, 390], [1280, 720], [820, 1180]] as const)
+for (const [w, h] of [[360, 600], [360, 640], [390, 844], [844, 390], [1280, 720], [820, 1180]] as const)
   test.describe(`配置 ${w}x${h}`, () => {
     test.use({ viewport: { width: w, height: h } });
     test('盤のマスが何にも隠れない', async ({ game: p }) => layout(p));

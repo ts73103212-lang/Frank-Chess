@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import { AutoScale } from '../../../src/core/autoscale';
+
+/** 端末のまね。描く画素の数に比例する時間と、画素に関係ない時間を足し、画面の書きかえ間隔に合わせて待つ */
+const device = (perPixel: number, fixed: number, vsync = 1000 / 60) => (scale: number): number => {
+  const cost = Math.max(fixed, perPixel * scale * scale + fixed * 0.3);
+  return Math.max(1, Math.ceil(cost / vsync - 0.02)) * vsync;
+};
+/** 約0.9秒ごとの判断を n 回。使った細かさの履歴を返す */
+function run(a: AutoScale, d: (s: number) => number, n: number, fps = 60): number[] {
+  const seen: number[] = [];
+  for (let i = 0; i < n; i++) seen.push(a.next(d(a.scale), fps));
+  return seen;
+}
+const last = (v: number[], n = 60): number[] => v.slice(-n);
+
+describe('画質「自動」の細かさ', () => {
+  it('余裕のある端末では、いちばん細かいまま変えない', () => {
+    expect(new Set(run(new AutoScale(), device(8, 4), 200))).toEqual(new Set([1]));
+  });
+
+  it('画素の多さで重い端末では、目標に届くところまで下げて落ち着く', () => {
+    const d = device(26, 6), a = new AutoScale(), v = run(a, d, 300);
+    expect(d(a.scale)).toBeLessThan(17);
+    expect(a.scale).toBeGreaterThanOrEqual(0.5);
+    // 何度も行き来して、画面をちらつかせない
+    const flips = v.filter((x, i) => i > 60 && x !== v[i - 1]).length;
+    expect(flips).toBeLessThanOrEqual(6);
+  });
+
+  it('省電力などで30fpsに抑えられた端末では、下げても速くならないので、細かさを元へ戻す', () => {
+    const a = new AutoScale(), v = run(a, device(6, 4, 1000 / 30), 400);
+    expect(a.scale).toBe(1);
+    // 試しに下げてぼやける時間は、全体のごくわずか。失敗したら、しばらく試さない
+    expect(v.filter((x) => x < 1).length / v.length).toBeLessThan(0.05);
+  });
+
+  it('画素と関係なく重い端末でも、むだにぼかさない', () => {
+    const a = new AutoScale();
+    run(a, () => 40, 200);
+    expect(a.scale).toBe(1);
+  });
+
+  it('一度だけの引っかかりでは動かない', () => {
+    const a = new AutoScale();
+    a.next(90, 60);
+    expect(a.scale).toBe(1);
+    run(a, device(6, 4), 5);
+    expect(a.scale).toBe(1);
+  });
+
+  it('軽い場面に移れば、少しずつ元の細かさへ戻る', () => {
+    const a = new AutoScale();
+    run(a, device(30, 5), 40);
+    expect(a.scale).toBeLessThan(1);
+    expect(last(run(a, device(5, 4), 200), 20).every((x) => x === 1)).toBe(true);
+  });
+
+  it('街歩きの目標(45fps)では、40fps出ていれば下げない', () => {
+    const a = new AutoScale();
+    run(a, () => 25, 100, 45);
+    expect(a.scale).toBe(1);
+  });
+
+  it('下げても目標に届かない端末では、いちばん軽いところで止まる', () => {
+    const d = (s: number): number => 90 * s * s + 12, a = new AutoScale();
+    run(a, d, 100);
+    expect(a.scale).toBe(0.5);
+  });
+});

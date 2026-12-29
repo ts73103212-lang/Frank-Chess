@@ -56,6 +56,7 @@ export class AssetScope {
     let src: ImageBitmap | HTMLImageElement;
     const shrink = this.lowRes && o.shrink;
     try {
+      if (oldWebKit()) throw new Error('img で読む');
       // 展開をメインの処理から切り離し、読み込み中もカクつかせない
       const probe = shrink ? await createImageBitmap(blob) : null;
       src = await createImageBitmap(blob, {
@@ -143,6 +144,15 @@ async function retry<T>(f: () => Promise<T>, times = 3): Promise<T> {
       await new Promise((r) => setTimeout(r, 400 * 2 ** i));
     }
   }
+}
+
+/**
+ * Safari 16 以前は、createImageBitmap が「透明を色に掛けない」指定を守らず、葉のふちが黒ずむ。
+ * three.js の GLTFLoader と同じく、17 より前では使わない。
+ */
+export function oldWebKit(ua = navigator.userAgent): boolean {
+  const m = /\bOS (\d+)_\d+(?:_\d+)? like Mac OS X/.exec(ua) ?? (/^((?!chrome|android).)*safari/i.test(ua) ? /Version\/(\d+)/.exec(ua) : null);
+  return !!m && Number(m[1]) < 17;
 }
 
 function imageElement(blob: Blob): Promise<HTMLImageElement> {
