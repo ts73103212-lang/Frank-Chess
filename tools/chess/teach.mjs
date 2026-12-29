@@ -3,7 +3,7 @@
 //   ボット: random（でたらめ。取れる駒は半分くらい取る） greedy（目先の駒得だけ） careful（ただで取られる手は避ける）
 //           novice（1手先だけを、見落としだらけで読む。ルールを覚えて数局の人に近い）
 //           child（novice よりさらに見落としが多い。今日はじめて駒に触った人に近い）
-import { capOf, legalMoves, loadLine, makeMove, promoOf, see, toUci, unmakeMove, checkers } from '../../src/chess/engine/board.ts';
+import { capOf, checkers, fromUci, legalMoves, loadLine, makeMove, promoOf, see, toUci, unmakeMove } from '../../src/chess/engine/board.ts';
 import { createEngine } from '../../src/chess/engine/engine.ts';
 import { seeded } from '../../src/chess/engine/random.ts';
 import { PROFILES } from '../../src/chess/profiles.ts';
@@ -56,10 +56,16 @@ const lengths = [];
 const reasons = {};
 let maxLead = 0;
 let earliestLoss = Infinity;
+// 不自然さの目安: 動かした駒がその場でただ取られる手の数と、大差がついてから詰むまでの手数
+let thrown = 0;
+let teacherMoves = 0;
+const wins = [];
+const finishing = [];
 for (let g = 0; g < games; g++) {
   const random = seeded(g * 977 + 5);
   const game = new Game();
   let lead = -9999;
+  let decided = 0;
   let text = '';
   while (!game.status().over && game.ply < 400) {
     const botTurn = (game.ply % 2 === 0) === botWhite;
@@ -70,6 +76,11 @@ for (let g = 0; g < games; g++) {
     else {
       const r = engine.think({ moves: game.uciMoves(), profile, seed: g * 31 + game.ply });
       uci = r.uci;
+      teacherMoves++;
+      loadLine(START_FEN, game.uciMoves());
+      if (see(fromUci(uci)) <= -150) thrown++;
+      if (r.scoreCp < -900 && decided === 0) decided = game.ply;
+      if (r.scoreCp > -600) decided = 0;
       lead = Math.max(lead, r.scoreCp);
       note = r.fromBook ? '' : `{${(r.scoreCp / 100).toFixed(1)}}`;
     }
@@ -82,10 +93,14 @@ for (let g = 0; g < games; g++) {
   const outcome = status.winner === null ? 'draw' : status.winner === botColor ? 'win' : 'loss';
   total[outcome]++;
   lengths.push(game.ply);
+  if (outcome === 'win') {
+    wins.push(game.ply);
+    finishing.push(game.ply - decided);
+  }
   if (outcome === 'loss') earliestLoss = Math.min(earliestLoss, game.ply);
   reasons[`${outcome}:${status.reason ?? '長すぎ'}`] = (reasons[`${outcome}:${status.reason ?? '長すぎ'}`] ?? 0) + 1;
   if (lead < 90000) maxLead += lead;
   if (show) console.log(`--- ${outcome} ${status.reason} ${game.ply}\n${text}\n`);
 }
-lengths.sort((x, y) => x - y);
-console.log(JSON.stringify({ id, bot, games, ...total, median: lengths[games >> 1], shortest: lengths[0], longest: lengths[games - 1], earliestLoss, averageBestLead: Math.round(maxLead / games), reasons }));
+for (const list of [lengths, wins, finishing]) list.sort((x, y) => x - y);
+console.log(JSON.stringify({ id, bot, games, ...total, median: lengths[games >> 1], shortest: lengths[0], longest: lengths[games - 1], earliestLoss, winLength: wins[wins.length >> 1], fromDecidedToMate: finishing[finishing.length >> 1], thrownPer100: +((100 * thrown) / teacherMoves).toFixed(1), averageBestLead: Math.round(maxLead / games), reasons }));

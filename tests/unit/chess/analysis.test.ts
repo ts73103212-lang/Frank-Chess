@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { type Engine, createEngine } from '../../../src/chess/engine/engine';
-import { Game, parseSquare, squareName } from '../../../src/chess/rules';
+import { Game, START_FEN, parseSquare, squareName } from '../../../src/chess/rules';
 import type { Threat } from '../../../src/chess/types';
+import './helpers';
 
 let engine: Engine;
 beforeAll(() => {
@@ -204,7 +205,7 @@ describe('review: 負けた対局の分岐点', () => {
     expect(points.find((p) => p.ply === 60)!.theme).toBe('hung-piece');
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
     expect(steps[steps.length - 1]).toBe(total);
-  }, 15000);
+  });
 
   it('詰みを許した手は「詰み」として教える', () => {
     const moves = line('e2e4 e7e5 f1c4 b8c6 d1h5 g8f6 h5f7');
@@ -228,11 +229,18 @@ describe('tryMove: 分岐点での指し直し', () => {
   it('最善手・悪くない手・同じ失敗を見分ける', () => {
     const best = engine.judge({ startFen: fen, moves: ['h5e5'] }).bestUci;
     expect(engine.tryMove({ fen, uci: best, best, playedUci: 'h5e5' })).toMatchObject({ grade: 'best', lossCp: 0 });
-    expect(['best', 'good']).toContain(engine.tryMove({ fen, uci: 'g1f3', best, playedUci: 'h5e5' }).grade);
+    // 早いクイーンを追われて少し損をするが、前の失敗とは比べものにならない
+    const calm = engine.tryMove({ fen, uci: 'g1f3', best, playedUci: 'h5e5' });
+    expect(['best', 'good', 'okay']).toContain(calm.grade);
+    expect(calm.lossCp).toBeLessThan(150);
     const again = engine.tryMove({ fen, uci: 'h5e5', best, playedUci: 'h5e5' });
     expect(again).toMatchObject({ grade: 'same-mistake', reply: 'c6e5' });
     expect(again.lossCp).toBeGreaterThan(500);
     expect(['same-mistake', 'worse']).toContain(engine.tryMove({ fen, uci: 'h5h7', best, playedUci: 'h5e5' }).grade);
+  });
+
+  it('最善と互角の別の手は good 以上', () => {
+    expect(['best', 'good']).toContain(engine.tryMove({ fen: START_FEN, uci: 'd2d4', best: 'e2e4', playedUci: 'g2g4' }).grade);
   });
 
   it('前の失敗よりずっとひどい手は worse', () => {

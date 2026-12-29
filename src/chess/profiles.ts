@@ -55,15 +55,15 @@ const LEVELS: Record<CharacterId, Record<'easy' | 'normal' | 'hard', StrengthCon
   daniele: {
     easy: { ...power(2, 1500, 60, 0.35, 70, 'simple'), mercyLeadCp: 250 },
     normal: power(3, 3000, 55, 0.24, 45, 'simple'),
-    hard: power(5, 9000, 34, 0.12, 35, 'simple'),
+    hard: power(4, 7000, 40, 0.15, 38, 'simple'),
   },
   luca: {
-    easy: power(1, 900, 85, 0.5, 110, 'none'),
+    easy: power(1, 700, 125, 0.62, 110, 'none'),
     normal: power(2, 1500, 75, 0.38, 95, 'none'),
     hard: power(3, 3000, 55, 0.24, 75, 'none'),
   },
   fabio: {
-    easy: power(2, 1500, 75, 0.38, 70, 'simple'),
+    easy: power(2, 1200, 95, 0.48, 70, 'simple'),
     normal: power(3, 2500, 60, 0.28, 55, 'simple'),
     hard: power(4, 5000, 42, 0.17, 45, 'simple'),
   },
@@ -80,17 +80,17 @@ const LEVELS: Record<CharacterId, Record<'easy' | 'normal' | 'hard', StrengthCon
   rino: {
     easy: power(4, 5000, 46, 0.18, 50, 'simple'),
     normal: power(5, 12000, 29, 0.09, 42, 'simple'),
-    hard: power(7, 22000, 22, 0.06, 35, 'full'),
+    hard: power(6, 17000, 24, 0.07, 35, 'full'),
   },
   gianluigi: {
     easy: power(5, 9000, 36, 0.12, 35, 'simple'),
     normal: power(6, 18000, 26, 0.08, 30, 'full'),
-    hard: power(8, 40000, 16, 0.03, 25, 'full', 1500),
+    hard: power(7, 28000, 20, 0.05, 26, 'full', 1500),
   },
   andrea: {
     easy: power(6, 16000, 28, 0.08, 35, 'full'),
     normal: power(7, 24000, 22, 0.06, 28, 'full', 1500),
-    hard: power(10, 90000, 10, 0.01, 22, 'full', 2000),
+    hard: power(9, 55000, 14, 0.025, 22, 'full', 2000),
   },
 };
 
@@ -107,7 +107,7 @@ const EX: Record<Exclude<CharacterId, 'daniele'>, StrengthConfig> = {
 /** 第0章。はじめて駒に触る弟のために、勝ちすぎず、考える時間と隙を残す */
 const FIRST: AiProfile = {
   id: 'daniele-first',
-  strength: { maxDepth: 2, nodes: 2500, timeMs: 800, noiseCp: 30, oversight: 0.4, marginCp: 50, mercyLeadCp: 130, book: 'simple' },
+  strength: { maxDepth: 2, nodes: 2500, timeMs: 800, noiseCp: 30, oversight: 0.55, marginCp: 50, mercyLeadCp: 130, book: 'simple' },
   style: { development: 1, center: 0.6, kingSafety: 0.5, coordination: 0.4, queenEarly: -0.8, checks: -0.3 },
 };
 

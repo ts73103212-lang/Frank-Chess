@@ -25,11 +25,11 @@ export const BOOK_SIMPLE: readonly string[] = [
   // ギャンビット（攻めの好きな相手向け）
   'e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nge7 cxd4 d5 exd5 Nxd5',
   'e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Be7 d4 Na5 Bd3 exd4 cxd4 d5',
-  'e4 e5 f4 exf4 Nf3 d6 d4 g5 h4 g4 Ng1 Bh6 Nc3 Nf6',
+  'e4 e5 f4 exf4 Nf3 d6 d4 g5 h4 g4 Ng1 Bh6 Nc3 c6',
   'e4 e5 f4 exf4 Nf3 d5 exd5 Nf6 Bc4 Nxd5 O-O Be7',
   'e4 e5 f4 Bc5 Nf3 d6 c3 Nf6 d4 exd4 cxd4 Bb6 Nc3 O-O',
   'e4 e5 Nf3 Nc6 d4 exd4 Bc4 Nf6 O-O Bc5 e5 d5 exf6 dxc4 Re1+ Be6 Ng5 Qd5 Nc3 Qf5',
-  'e4 e5 Nf3 Nc6 d4 exd4 c3 Nf6 e5 Nd5 Qxd4 Nb6 Bb5 a6',
+  'e4 e5 Nf3 Nc6 d4 exd4 c3 d5 exd5 Qxd5 cxd4 Bg4 Be2 Nf6 Nc3 Bb4 O-O',
   // ペトロフ・フィリドール
   'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Be7 O-O O-O Re1',
   'e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3 Be7 Be2 O-O O-O',
@@ -170,7 +170,7 @@ export const BOOK_EXTRA: readonly string[] = [
   'd4 Nf6 Nf3 g6 Bf4 Bg7 e3 O-O Be2 d6 h3 c5 O-O Nc6',
   'd4 Nf6 Nf3 g6 Bg5 Bg7 Nbd2 O-O c3 d6 e4 Nbd7 Be2 e5',
   'd4 Nf6 Nf3 e6 Bf4 c5 e3 Nc6 Nbd2 d5 c3 Bd6 Bg3 O-O Bd3 b6',
-  'd4 d5 Bf4 c5 e3 Nc6 c3 Qb6 Qb3 c4 Qc2 Bf5 Qc1 Nf6 Nd2 e6',
+  'd4 d5 Bf4 c5 e3 Nc6 c3 Qb6 Qb3 c4 Qc2 g6',
   // イングリッシュ・レティ
   'c4 e5 Nc3 Nf6 Nf3 Nc6 g3 Bb4 Bg2 O-O O-O e4 Ng5 Bxc3 bxc3 Re8',
   'c4 e5 g3 Nf6 Bg2 d5 cxd5 Nxd5 Nc3 Nb6 Nf3 Nc6 O-O Be7 d3 O-O a3 Be6 b4 f6',
