@@ -1,0 +1,642 @@
+import * as THREE from 'three';
+import { CASTER_LAYER, type Dog } from '../characters/dog';
+import { clamp, damp, lerp, smooth } from '../core/math';
+import { ballPose, LiftMatch, STREAK, TARGET, type Flight, type Grade, type LiftEvent, type LiftLevel, type Side } from '../lifting/core';
+import { button, h, leave } from '../ui/dom';
+import { confirmBox, openSettings, sheet } from '../ui/menus';
+import { faceUrl } from '../ui/talk';
+import { BALL_R } from '../world/ball';
+import { shot, type ShotFn } from '../world/camera';
+import { Crowd } from '../world/crowd';
+import { Sparks, TimingMark, Trail } from '../world/fx';
+import { floorSquare } from '../world/rome';
+import type { App, Mode } from './app';
+
+export interface LiftEnd {
+  win: boolean;
+  me: number;
+  foe: number;
+  rally: number;
+  perfect: number;
+  specials: number;
+  sec: number;
+  /** 押した時刻の平均のずれ(ミリ秒)。正なら遅め */
+  drift: number;
+  kicks: number;
+}
+export interface LiftOptionsUi {
+  level: LiftLevel;
+  tutorial?: boolean;
+  onEnd: (r: LiftEnd) => void;
+  onQuit: () => void;
+  /** 計測用: 自動で蹴る。ずれ(秒)を返す */
+  auto?: () => number;
+}
+
+/** 絵が目に届くまでのおよその遅れ(秒)。端末ごとの差は設定の「リフティングの判定」で合わせる */
+const LAG = 0.03;
+
+/** 2匹の立ち位置。床の盤のまん中、フランクが手前の左 */
+const C = new THREE.Vector3(-1.0, 0, -0.95);
+const SPOT: Record<Side, { x: number; z: number; yaw: number; foot: 'R' | 'L' }> = {
+  player: { x: C.x - 1.02, z: C.z + 0.4, yaw: 1.56, foot: 'R' },
+  rival: { x: C.x + 1.02, z: C.z - 0.4, yaw: -1.08, foot: 'L' },
+};
+const LANE = new THREE.Vector3(SPOT.rival.x - SPOT.player.x, 0, SPOT.rival.z - SPOT.player.z).normalize();
+/** 盤の手前(カメラ側)へ向く横の軸 */
+const SIDE = new THREE.Vector3(-LANE.z, 0, LANE.x);
+
+const LOOK: Record<Grade, { text: string; color: string; trail: string; sfx: string; sub?: string }> = {
+  perfect: { text: 'PERFECT!', color: '#f08a00', trail: '#ffe08a', sfx: 'kick_perfect' },
+  great: { text: 'GREAT', color: '#1f8fd6', trail: '#9fdcff', sfx: 'kick_great' },
+  good: { text: 'GOOD', color: '#2f9a57', trail: '#c9f2c4', sfx: 'kick_good' },
+  bad: { text: 'BAD', color: '#7b6f95', trail: '#cfc6df', sfx: 'kick_bad' },
+};
+const SPECIAL_NAME: Record<Side, string> = { player: 'くるくるボール！', rival: '兄の緩急！' };
+const SEATS: [number, number][] = [[-2.9, 0.62], [0.75, 0.5], [-0.35, 0.92], [-2.2, 0.98], [1.35, 0.05], [-3.25, -0.35], [0.2, 0.62], [-1.5, 0.9], [-3.5, 0.35], [1.75, -0.95], [-3.35, -1.5], [1.2, 0.9], [1.95, 0.5], [-0.95, 1.15]];
+
+const _a = new THREE.Vector3(), _q = new THREE.Quaternion();
+
+/** リフティング対決。決まりは lifting/core.ts、ここは見た目と音と指だけ */
+export class LiftMode implements Mode {
+  readonly name = 'lift';
+  readonly match: LiftMatch;
+  private ui = h('div', { class: 'layer lf' });
+  private num: Record<Side, HTMLElement>;
+  private face: Record<Side, HTMLImageElement>;
+  private dots: Record<Side, HTMLElement>;
+  private rallyEl = h('span', null, `${TARGET}点先取`);
+  private hint = h('div', { class: 'lf-hint', hidden: true });
+  private hintKey = '';
+  private big: HTMLElement | null = null;
+  /** 試合の時計(秒)。描画のこま数ではなく、端末の時計から進める */
+  clock = 0;
+  private anchor = performance.now();
+  private started = 0;
+  private ended = false;
+  private halted = false;
+  private pos = new THREE.Vector3();
+  private vel = new THREE.Vector3();
+  private spin = new THREE.Vector3(0, 0, 0);
+  /** 飛んでいる球の出発点と到着点 */
+  private from = new THREE.Vector3();
+  private dest = new THREE.Vector3();
+  private cur: Flight | null = null;
+  /** 地面に落ちたあとの転がり */
+  private loose = true;
+  private toss: { t: number; from: THREE.Vector3; to: THREE.Vector3; dur: number } | null = null;
+  private act: Record<Side, { shift: number; want: number; hopT: number; hopA: number; swung: boolean }> = {
+    player: { shift: 0, want: 0, hopT: 9, hopA: 0, swung: false },
+    rival: { shift: 0, want: 0, hopT: 9, hopA: 0, swung: false },
+  };
+  private mark = new TimingMark();
+  private trail = new Trail();
+  private sparks = new Sparks(110);
+  private crowd = new Crowd(SEATS);
+  private focus = new THREE.Vector3();
+  private taught = 0;
+  private deltas: number[] = [];
+  private bounceQuiet = 0;
+
+  constructor(
+    private app: App,
+    private o: LiftOptionsUi,
+  ) {
+    const { stage } = app, off = app.save.data.settings.offset / 1000;
+    this.match = new LiftMatch({ level: o.level, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off) });
+    this.app.gfx.targetFps = 60;
+    this.app.gfx.meter.reset();
+    const mk = (s: Side, who: 'frank' | 'daniele', label: string) => {
+      const img = h('img', { src: faceUrl(who, 'smile'), alt: label }), b = h('b', { 'aria-label': `${label}の得点` }, '0');
+      const sp = h('div', { class: 'lf-sp', 'aria-hidden': 'true' }, ...Array.from({ length: STREAK }, () => h('i')));
+      return { img, b, sp, el: h('div', { class: `lf-side ${s === 'rival' ? 'r' : ''}` }, img, h('div', null, b, sp)) };
+    };
+    const a = mk('player', 'frank', 'フランク'), b = mk('rival', 'daniele', 'ダニエレ');
+    this.num = { player: a.b, rival: b.b };
+    this.face = { player: a.img, rival: b.img };
+    this.dots = { player: a.sp, rival: b.sp };
+    this.ui.append(
+      h('div', { class: 'lf-top' }, a.el, h('div', { class: 'lf-mid', role: 'status' }, this.rallyEl), b.el),
+      this.hint,
+      button(null, { class: 'paper round lf-pause', icon: 'menu', aria: '一時停止', onTap: () => this.pause(), id: 'lift-menu' }),
+    );
+    app.ui.prepend(this.ui);
+
+    for (const s of ['player', 'rival'] as const) {
+      const d = this.dog(s), p = SPOT[s];
+      d.stopShot();
+      d.place(p.x, p.z, p.yaw);
+      d.setPose('ready', 0);
+      d.setVisible(true);
+      d.speed = 0;
+      d.mood = s === 'player' ? 'smile' : 'smile';
+      d.lookAt = this.pos;
+      d.lookWeight = 1;
+    }
+    stage.ball.visible = true;
+    stage.ball.scale.setScalar(1);
+    // 太陽の影は横へ流れて紛らわしいので、球の影は真下の1つだけにする
+    stage.ball.layers.disable(CASTER_LAYER);
+    stage.shadowFocus = C;
+    stage.scene.add(this.mark.group, this.trail.mesh, this.sparks.points, this.crowd.group);
+    this.contact('player', _a);
+    this.pos.set(_a.x + 0.05, BALL_R, _a.z);
+    this.focus.copy(C);
+    this.crowd.gather(2, true);
+    this.crowd.onFlap = (n) => app.audio.sfx('pigeons', { gain: Math.min(0.5, 0.12 * n + 0.1), rate: 1.1 });
+    stage.rig.to(this.view, 0);
+    app.hud.setButtons([]);
+    app.hud.setGoal(null);
+    app.hud.clearPins();
+    app.hud.show(true);
+    app.audio.bgm('lifting', 0.6);
+    window.addEventListener('pointerdown', this.onDown);
+    window.addEventListener('keydown', this.onKey);
+    this.setBig(`${TARGET}点先取`, '画面のどこかを、ワンタップで蹴る', 1900);
+    app.audio.sfx('whistle_start', { delay: 0.5 });
+  }
+
+  private dog(s: Side): Dog {
+    return s === 'player' ? this.app.stage.frank : this.app.stage.daniele;
+  }
+
+  /** 蹴る足が球に触れる位置(球の中心)。shift を入れると、いま立っている場所での位置になる */
+  private contact(s: Side, out: THREE.Vector3, shift = 0): THREE.Vector3 {
+    const p = SPOT[s], k = this.dog(s).height, lx = (p.foot === 'R' ? -0.112 : 0.112) * k, lz = 0.3 * k;
+    const c = Math.cos(p.yaw), n = Math.sin(p.yaw);
+    return out.set(p.x + lx * c + lz * n + LANE.x * shift, 0.47 * k, p.z - lx * n + lz * c + LANE.z * shift);
+  }
+
+  private view: ShotFn = (portrait, aspect) => {
+    const f = this.focus, tilt = clamp((this.pos.y - 1.6) * 0.12, 0, 0.3);
+    if (portrait) {
+      const fov = 50, d = clamp(1.44 / (Math.tan((fov * Math.PI) / 360) * aspect), 4.6, 7.6);
+      return shot(C.x + 0.3 + (f.x - C.x) * 0.1, 1.95, C.z + d, C.x + (f.x - C.x) * 0.1, 1.62 + tilt, C.z, fov);
+    }
+    return shot(C.x + 0.5 + (f.x - C.x) * 0.12, 1.75, C.z + 6.1, C.x + (f.x - C.x) * 0.12, 1.52 + tilt, C.z, 38);
+  };
+
+  // ---------------------------------------------------------------- 指
+
+  private onDown = (e: PointerEvent): void => {
+    if ((e.target as Element).closest?.('button, a, input, .sheet-back, .result')) return;
+    this.tapAt(e.timeStamp);
+  };
+  private onKey = (e: KeyboardEvent): void => {
+    if (e.repeat || !['Space', 'Enter'].includes(e.code) || (e.target as Element).closest?.('.sheet-back, button')) return;
+    e.preventDefault();
+    this.tapAt(e.timeStamp);
+  };
+  /** 押した瞬間の時刻(performance.now と同じ基準)で判定する */
+  private tapAt(stamp: number): void {
+    if (this.halted || this.ended || this.o.auto) return;
+    const now = performance.now(), at = Math.abs(now - stamp) < 700 ? stamp : now;
+    if (this.clock < 0.9) return; // 始まりの合図の間は受け付けない
+    const t = this.clock + ((at - this.anchor) / 1000) * this.app.timeScale - LAG - this.app.save.data.settings.offset / 1000;
+    this.handle(this.match.tap(t));
+  }
+
+  // ---------------------------------------------------------------- 毎こま
+
+  update(dt: number): void {
+    const now = performance.now();
+    let gap = (now - this.anchor) / 1000;
+    // 処理が長く止まったあとに、いきなり失点させない
+    if (gap > 0.3) gap = 0.034;
+    this.anchor = now;
+    if (this.halted) return;
+    this.clock += gap * this.app.timeScale;
+    if (!this.ended) {
+      if (this.o.auto) this.autoPlay();
+      this.handle(this.match.advance(this.clock));
+    }
+    this.swing('rival');
+    this.swing('player');
+    this.moveBall(dt);
+    this.moveDogs(dt);
+    this.cues(dt);
+    const { stage, gfx } = this.app;
+    this.trail.update(dt, this.pos, stage.rig.cam.position);
+    this.sparks.update(dt, (gfx.height * gfx.scale) / (2 * Math.tan((stage.rig.cam.fov * Math.PI) / 360)));
+    this.crowd.update(dt, this.pos);
+    this.focus.lerp(this.pos, damp(2.2, dt));
+    this.bounceQuiet -= dt;
+  }
+
+  private autoNext: number | null = null;
+  private autoPlay(): void {
+    const m = this.match;
+    if (m.state === 'serve' && m.server === 'player') {
+      if (this.clock > 1.2) this.handle(m.tap(this.clock));
+      return;
+    }
+    if (m.state !== 'rally' || m.flight?.to !== 'player') {
+      this.autoNext = null;
+      return;
+    }
+    this.autoNext ??= m.arrival + this.o.auto!();
+    if (this.clock >= this.autoNext) {
+      this.autoNext = null;
+      this.handle(m.tap(this.clock));
+    }
+  }
+
+  /** 球が来る前に足を引き、蹴る瞬間に合わせて振りはじめる */
+  private swing(s: Side): void {
+    const m = this.match, d = this.dog(s), a = this.act[s], clip = `kick_${SPOT[s].foot}` as const, hit = d.contact[clip] ?? 0.2;
+    if (s === 'rival') {
+      const serve = m.rivalServeAt, n = serve !== null ? { at: serve, hit: true, special: false } : m.state === 'rally' && m.flight?.to === 'rival' ? m.rivalNext : null;
+      if (!n || a.swung) return;
+      const name = !n.hit ? 'miss' : n.special ? 'special' : clip, lead = !n.hit ? 0.12 : n.special ? (d.contact.special ?? 0.6) : hit;
+      if (this.clock < n.at - lead) return;
+      a.swung = true;
+      d.play(name, { from: Math.max(0.001, this.clock - (n.at - lead)) });
+      if (n.special) {
+        d.mood = 'bold';
+        this.app.audio.sfx('special_daniele', { pan: 0.4 });
+      }
+      return;
+    }
+    const f = m.flight;
+    if (m.state !== 'rally' || f?.to !== 'player') return;
+    const left = m.arrival - this.clock;
+    if (left < 0.3 && !a.swung) d.hold(m.armed.player ? 'special' : clip, m.armed.player ? smooth(0.3, 0.02, left) * 0.09 + 0.001 : smooth(0.3, 0.02, left) * 0.085 + 0.001);
+  }
+
+  private moveDogs(dt: number): void {
+    for (const s of ['player', 'rival'] as const) {
+      const a = this.act[s], d = this.dog(s), p = SPOT[s], b = a.shift;
+      a.shift += (a.want - a.shift) * damp(8.5, dt);
+      if (Math.abs(a.want - a.shift) < 0.004) a.shift = a.want;
+      // 前後へ動いた分だけ足を運ぶので、滑って見えない
+      const v = (a.shift - b) / Math.max(dt, 1e-3);
+      d.speed = Math.abs(v) > 0.05 ? v * (s === 'player' ? 1 : -1) : 0;
+      a.hopT += dt;
+      const hop = a.hopT < 0.42 ? Math.sin(clamp((a.hopT + 0.07) / 0.49, 0, 1) * Math.PI) * a.hopA : 0;
+      d.root.position.set(p.x + LANE.x * a.shift, hop, p.z + LANE.z * a.shift);
+    }
+  }
+
+  private moveBall(dt: number): void {
+    const m = this.match, f = m.flight, was = _a.copy(this.pos), st = this.app.stage;
+    if (f && m.state === 'rally') {
+      if (f !== this.cur) this.launch(f);
+      if (!this.loose) {
+        const b = ballPose(f, this.clock);
+        this.pos.lerpVectors(this.from, this.dest, b.k).addScaledVector(SIDE, b.bend);
+        this.pos.y += b.arc;
+        if (dt > 1e-4) this.vel.subVectors(this.pos, was).divideScalar(dt);
+        if (this.pos.y < BALL_R) {
+          // 蹴りそこねた球は、地面ではねる
+          this.pos.y = BALL_R;
+          this.loose = true;
+          this.vel.set(clamp(this.vel.x, -2.4, 2.4), clamp(-this.vel.y * 0.55, 1.6, 3.4), clamp(this.vel.z, -1.6, 1.6));
+          this.app.audio.sfx('ball_bounce', { gain: 0.6 });
+        }
+      } else this.roll(dt);
+    } else {
+      this.cur = null;
+      if (this.toss) {
+        const q = this.toss;
+        q.t += dt;
+        const k = clamp(q.t / q.dur, 0, 1);
+        this.pos.lerpVectors(q.from, q.to, k);
+        this.pos.y = lerp(q.from.y, q.to.y, k) + Math.sin(k * Math.PI) * 0.75;
+        if (k >= 1) this.toss = null;
+      } else if (m.state === 'serve') {
+        // 始める側の足もとで静かに待つ
+        this.contact(m.server, _a);
+        this.pos.set(_a.x, BALL_R, _a.z);
+        this.vel.set(0, 0, 0);
+      } else this.roll(dt);
+    }
+    // 回転
+    const w = this.spin.length();
+    if (w > 0.1) st.ball.quaternion.premultiply(_q.setFromAxisAngle(_a.copy(this.spin).divideScalar(w), w * dt));
+    if (this.loose) this.spin.multiplyScalar(Math.exp(-1.6 * dt));
+    st.ball.position.copy(this.pos);
+    this.mark.ball(this.pos.x, this.pos.z, this.pos.y - BALL_R, BALL_R);
+    const sq = floorSquare(this.pos.x, this.pos.z);
+    if (sq && f && m.state === 'rally' && this.trail.strength > 0) st.glow(sq[0], sq[1], this.trail.color, 0.3 + this.trail.strength * 0.35);
+  }
+
+  private launch(f: Flight): void {
+    this.cur = f;
+    this.loose = false;
+    this.toss = null;
+    this.from.copy(this.pos);
+    // BAD の乱れは前後へ。受ける側は、その分だけ足を運ぶ
+    const d = f.to === 'player' ? -f.off : f.off;
+    this.contact(f.to, this.dest, d);
+    this.act[f.to].want = d;
+    this.act[f.from].want = 0;
+    this.act[f.to].swung = false;
+    const dir = f.from === 'player' ? 1 : -1;
+    if (f.special === 'spin') this.spin.set(0, 34, 0);
+    else this.spin.set(SIDE.x, 0, SIDE.z).multiplyScalar(-dir * (f.grade === 'perfect' ? 15 : f.grade === 'bad' ? 4 : 8));
+  }
+
+  private roll(dt: number): void {
+    const v = this.vel, p = this.pos;
+    v.y -= 9.8 * dt;
+    p.addScaledVector(v, dt);
+    if (p.y < BALL_R) {
+      p.y = BALL_R;
+      if (v.y < -0.7) {
+        if (this.bounceQuiet <= 0) this.app.audio.sfx('ball_bounce', { gain: clamp(-v.y / 6, 0.08, 0.6) });
+        this.bounceQuiet = 0.08;
+        v.y *= -0.52;
+      } else v.y = 0;
+      const e = Math.exp(-1.5 * dt);
+      v.x *= e;
+      v.z *= e;
+    }
+    p.x = clamp(p.x, C.x - 1.75, C.x + 1.75);
+    p.z = clamp(p.z, C.z - 1.6, C.z + 1.5);
+  }
+
+  /** 足もとの輪。球の到着までの時間を、近づく輪で見せる */
+  private cues(dt: number): void {
+    const m = this.match, f = m.flight, mine = m.state === 'rally' && f?.to === 'player' && !this.ended;
+    const serve = m.state === 'serve' && m.server === 'player' && this.clock > 0.9 && !this.toss;
+    if (mine) {
+      const left = m.arrival - this.clock, near = left / Math.min(0.85, f.dur * 0.8);
+      const hot = Math.abs(left) < 0.075;
+      this.mark.target(this.dest.x, this.dest.z, near, Math.min(1, (this.clock - f.t0) / 0.12), this.o.level === 'hard' ? 0 : 1, hot ? '#ffcf4a' : '#fffaf0');
+    } else if (serve) {
+      this.contact('player', _a);
+      this.mark.target(_a.x, _a.z, 0, 0.8, 0, '#ffcf4a');
+    } else this.mark.target(0, 0, 0, 0, 0, '#fff');
+    // 案内
+    if (serve) this.setHint('go', 'タップで、キックオフ！');
+    else if (mine && m.armed.player) this.setHint('sp', '次のひと蹴りが、得意技になる！');
+    else if (m.state === 'rally' && f?.special === 'tempo') this.setHint('tempo', 'はじめはゆっくり、あとから速い！');
+    else if (this.o.tutorial && this.taught < 3 && m.state !== 'over') this.setHint('ring', '影が輪に重なったら、タップ！');
+    else this.setHint('', '');
+    this.trail.strength *= Math.exp(-0.9 * dt);
+    if (m.state !== 'rally') this.trail.strength = 0;
+  }
+  private setHint(key: string, text: string): void {
+    if (this.hintKey === key) return;
+    this.hintKey = key;
+    this.hint.hidden = !text;
+    this.hint.textContent = text;
+    this.hint.classList.toggle('go', key === 'go' || key === 'sp');
+  }
+
+  // ---------------------------------------------------------------- 出来事
+
+  private handle(ev: LiftEvent[]): void {
+    for (const e of ev) this.on(e);
+  }
+  private on(e: LiftEvent): void {
+    const { audio, stage } = this.app, m = this.match, calm = this.app.save.data.settings.calm;
+    switch (e.type) {
+      case 'serve': {
+        if (!this.started) this.started = e.t;
+        this.clearBig();
+        const d = this.dog(e.side), clip = `kick_${SPOT[e.side].foot}` as const;
+        if (e.side === 'player') d.play(clip, { from: 0.13 });
+        this.act.player.swung = false;
+        audio.sfx('kick_good', { pan: e.side === 'player' ? -0.3 : 0.3 });
+        this.trail.color.set('#fff3cf');
+        this.trail.strength = 0.35;
+        this.rallyEl.textContent = 'ラリー 0';
+        break;
+      }
+      case 'kick': {
+        const L = LOOK[e.grade], me = e.side === 'player', d = this.dog(e.side), a = this.act[e.side];
+        if (me) {
+          a.swung = true;
+          const clip = e.special ? 'special' : (`kick_${SPOT.player.foot}` as const);
+          // 球が高いうちに押したら、跳んで届かせる
+          a.hopA = clamp(this.pos.y - 0.62, 0, 0.45);
+          a.hopT = a.hopA > 0.03 ? 0 : 9;
+          d.play(clip, { from: e.special ? 0.4 : 0.145 });
+          this.deltas.push(e.delta);
+          this.app.vibrate(e.grade === 'perfect' ? 22 : 10);
+          this.pop(L.text, e.special ? null : e.grade === 'perfect' ? null : e.delta < 0 ? 'はやい' : 'おそい', L.color);
+          if (e.grade !== 'bad') this.taught++;
+          d.mood = e.grade === 'perfect' ? 'grin' : e.grade === 'bad' ? 'worry' : 'smile';
+        } else d.mood = e.grade === 'perfect' ? 'proud' : 'smile';
+        audio.sfx(L.sfx, { pan: me ? -0.3 : 0.3, gain: me ? 1 : 0.7, rate: me ? 1 : 0.94 });
+        this.trail.color.set(L.trail);
+        this.trail.strength = { perfect: 1, great: 0.6, good: 0.35, bad: 0.25 }[e.grade];
+        this.trail.life = e.grade === 'perfect' ? 0.34 : 0.24;
+        if (e.grade === 'perfect') {
+          this.sparks.burst(this.pos, calm ? 6 : 14, ['#ffd45e', '#fff6d8', '#ff9d2e'], { speed: 2.1, size: 0.2 });
+          stage.rig.shake(0.014);
+          this.crowd.cheer(0.5);
+        } else if (e.grade === 'great') this.sparks.burst(this.pos, 6, ['#bfe8ff', '#ffffff'], { speed: 1.5, size: 0.14 });
+        if (e.special) this.special(e.side);
+        this.rallyEl.textContent = `ラリー ${e.rally}`;
+        this.refreshDots();
+        // ラリーが続くほど、見物の鳩と歓声が増える
+        this.crowd.gather(2 + Math.floor(e.rally * 0.9));
+        audio.ambience('crowd_loop_small', clamp((e.rally - 2) / 6, 0, 0.9));
+        audio.ambience('crowd_loop_big', clamp((e.rally - 8) / 8, 0, 1));
+        if (e.rally === 10 || e.rally === 20) {
+          audio.sfx('cheer', { gain: 0.8 });
+          this.crowd.cheer(1);
+        }
+        break;
+      }
+      case 'armed':
+        audio.sfx('special_ready', { pan: e.side === 'player' ? -0.2 : 0.3, gain: e.side === 'player' ? 1 : 0.7 });
+        this.refreshDots();
+        if (e.side === 'player') {
+          this.dog('player').perk();
+          this.face.player.src = faceUrl('frank', 'check');
+        } else {
+          this.face.rival.src = faceUrl('daniele', 'check');
+          this.say('次は、ひと味ちがうぞ。');
+        }
+        break;
+      case 'whiff':
+        audio.sfx('kick_whiff', { pan: -0.3 });
+        this.act.player.swung = false;
+        this.dog('player').play(`kick_${SPOT.player.foot}`, { from: 0.1, speed: 1.25 });
+        this.pop('からぶり', 'まだ早い', '#7b6f95', true);
+        break;
+      case 'miss': {
+        const me = e.side === 'player', d = this.dog(e.side);
+        if (me) {
+          d.play('miss');
+          this.pop('MISS', null, '#d33d2c', true);
+        }
+        d.mood = 'sad';
+        if (!this.loose) {
+          this.loose = true;
+          this.vel.set(clamp(this.vel.x, -2, 2), clamp(this.vel.y, -4, 2), clamp(this.vel.z, -1.2, 1.2));
+        }
+        audio.ambience('crowd_loop_small', 0);
+        audio.ambience('crowd_loop_big', 0);
+        break;
+      }
+      case 'point': {
+        const me = e.side === 'player';
+        this.num.player.textContent = String(e.player);
+        this.num.rival.textContent = String(e.rival);
+        const n = this.num[e.side];
+        n.classList.remove('hit');
+        void n.offsetWidth;
+        n.classList.add('hit');
+        this.face.player.src = faceUrl('frank', me ? 'win' : 'loss');
+        this.face.rival.src = faceUrl('daniele', me ? 'loss' : 'win');
+        audio.sfx('point', { delay: 0.12 });
+        audio.sfx(me ? 'cheer' : 'aww', { gain: 0.7, delay: 0.1 });
+        this.refreshDots();
+        const w = this.dog(e.side);
+        w.mood = 'joy';
+        w.play(e.side === 'player' ? 'cheer' : 'wave1');
+        this.crowd.cheer(me ? 1 : 0.3);
+        const last = Math.max(e.player, e.rival);
+        if (last < TARGET) this.setBig(me ? 'フランクに 1点！' : 'ダニエレに 1点', last === TARGET - 1 ? 'あと1点で決着' : `ラリー ${e.rally}`, 1250);
+        break;
+      }
+      case 'ready': {
+        this.contact(e.side, _a);
+        this.toss = { t: 0, from: this.pos.clone(), to: new THREE.Vector3(_a.x, BALL_R, _a.z), dur: 0.5 };
+        this.act.player.want = this.act.rival.want = 0;
+        this.act.player.swung = this.act.rival.swung = false;
+        for (const s of ['player', 'rival'] as const) this.dog(s).mood = s === 'player' ? 'smile' : 'smile';
+        this.face.player.src = faceUrl('frank', 'smile');
+        this.face.rival.src = faceUrl('daniele', 'smile');
+        this.rallyEl.textContent = m.score.player === TARGET - 1 || m.score.rival === TARGET - 1 ? 'マッチポイント' : `${TARGET}点先取`;
+        break;
+      }
+      case 'over':
+        this.finish(e.winner === 'player', e.t);
+        break;
+    }
+  }
+
+  private special(s: Side): void {
+    const me = s === 'player', c = me ? ['#ff9a1f', '#ffe08a', '#ffffff'] : ['#7fb0ff', '#cfe0ff', '#ffffff'];
+    if (me) this.app.audio.sfx('special_frank', { pan: -0.2 });
+    this.trail.color.set(c[0]);
+    this.trail.strength = 1.25;
+    this.trail.life = 0.55;
+    this.sparks.burst(this.pos, 22, c, { speed: 2.6, size: 0.22, life: 0.7 });
+    this.setBig(SPECIAL_NAME[s], null, 900);
+    this.app.stage.rig.shake(0.02);
+    this.face[s].src = faceUrl(me ? 'frank' : 'daniele', me ? 'smile' : 'smile');
+  }
+
+  private finish(win: boolean, t: number): void {
+    this.ended = true;
+    const { audio } = this.app, m = this.match, f = this.dog('player'), d = this.dog('rival');
+    audio.bgm(null, 0.5);
+    this.setHint('', '');
+    this.setBig(win ? 'フランクの\n勝ち！' : 'ダニエレの\n勝ち', `${m.score.player} - ${m.score.rival}`, 2600);
+    setTimeout(() => {
+      audio.jingle(win ? 'lift_win' : 'lift_lose');
+      if (win) this.sparks.burst(_a.copy(C).setY(2.6), 60, ['#ee7f1a', '#f4b63f', '#1d9b63', '#ffffff', '#d33d2c'], { speed: 1.6, up: 1.8, gravity: 2.2, life: 1.8, size: 0.16, spread: 2.2 });
+      f.mood = win ? 'joy' : 'sad';
+      d.mood = win ? 'smile' : 'grin';
+      f.setPose(win ? 'idle' : 'sad');
+      if (win) f.play('cheer');
+      else d.play('wave1');
+      this.crowd.cheer(1);
+    }, 420);
+    const st = m.stats, mean = this.deltas.length ? this.deltas.reduce((a, b) => a + b, 0) / this.deltas.length : 0;
+    setTimeout(() => {
+      if (this.gone) return;
+      this.o.onEnd({ win, me: m.score.player, foe: m.score.rival, rally: st.bestRally, perfect: st.perfect, specials: st.specials, sec: t - this.started, drift: Math.round(mean * 1000), kicks: this.deltas.length });
+    }, 2700);
+  }
+
+  // ---------------------------------------------------------------- 表示
+
+  private refreshDots(): void {
+    for (const s of ['player', 'rival'] as const) {
+      const n = this.match.armed[s] ? STREAK : this.match.streak[s];
+      this.dots[s].classList.toggle('full', this.match.armed[s]);
+      [...this.dots[s].children].forEach((x, i) => x.classList.toggle('on', i < n));
+    }
+  }
+  private pop(text: string, sub: string | null, color: string, low = false): void {
+    const { stage, gfx } = this.app, v = _a.copy(this.pos);
+    v.y = low ? 1.25 : Math.min(this.pos.y + 0.35, 1.5);
+    v.project(stage.rig.cam);
+    const x = clamp(((v.x + 1) / 2) * gfx.width, 78, gfx.width - 78), y = ((1 - v.y) / 2) * gfx.height;
+    this.ui.querySelectorAll('.lf-grade').forEach((e) => e.remove());
+    const el = h('div', { class: 'lf-grade', style: { transform: `translate(${x}px, ${y}px)` } }, h('b', { style: { '--c': color } }, text, sub ? h('small', null, sub) : null));
+    this.ui.append(el);
+    setTimeout(() => el.remove(), 800);
+  }
+  private setBig(text: string, sub: string | null, ms: number): void {
+    this.clearBig();
+    const el = h('div', { class: 'lf-big' }, text, sub ? h('small', null, sub) : null);
+    this.big = el;
+    this.ui.append(el);
+    setTimeout(() => void leave(el, 200), ms);
+  }
+  private clearBig(): void {
+    if (this.big) void leave(this.big, 120);
+    this.big = null;
+  }
+  private say(text: string): void {
+    const d = this.app.stage.daniele;
+    this.app.hud.bubble(text, () => d.headPosition().add(new THREE.Vector3(0, 0.45, 0)), 1.5);
+  }
+
+  // ---------------------------------------------------------------- 中断
+
+  private pause(): void {
+    if (this.halted || this.ended) return;
+    this.halted = true;
+    this.app.paused = true;
+    let next: 'on' | 'quit' = 'on';
+    const sh = sheet(this.app, 'ひと休み', {
+      onClose: () => {
+        this.app.paused = false;
+        this.halted = false;
+        this.anchor = performance.now();
+        if (next === 'quit') this.o.onQuit();
+      },
+    });
+    sh.body.append(h('p', { class: 'note' }, `いま ${this.match.score.player} - ${this.match.score.rival}。落とした側の相手に1点、先に${TARGET}点で勝ちです。`));
+    sh.foot.append(
+      button('つづける', { class: 'orange', icon: 'play', onTap: () => sh.close() }),
+      button('設定', { class: 'paper', icon: 'gear', onTap: () => openSettings(this.app) }),
+      button('やめる', {
+        class: 'paper',
+        icon: 'back',
+        onTap: () =>
+          void confirmBox(this.app, { title: '勝負をやめますか？', text: 'この試合の得点は残りません。', yes: 'やめる', no: 'つづける', danger: true }).then((y) => {
+            if (!y) return;
+            next = 'quit';
+            sh.close();
+          }),
+      }),
+    );
+  }
+  suspend(): void {
+    if (document.hidden && !this.o.auto) this.pause();
+  }
+
+  private gone = false;
+  exit(): void {
+    this.gone = true;
+    window.removeEventListener('pointerdown', this.onDown);
+    window.removeEventListener('keydown', this.onKey);
+    const { stage, audio, hud } = this.app;
+    audio.silenceAmbience();
+    stage.ball.layers.enable(CASTER_LAYER);
+    stage.shadowFocus = null;
+    for (const d of [stage.frank, stage.daniele]) {
+      d.stopShot();
+      d.lookAt = null;
+      d.speed = 0;
+      d.root.position.y = 0;
+      d.setPose('idle', 0);
+    }
+    this.mark.dispose();
+    this.trail.dispose();
+    this.sparks.dispose();
+    this.crowd.dispose();
+    hud.show(false);
+    void leave(this.ui, 0);
+  }
+}

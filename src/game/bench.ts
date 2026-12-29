@@ -1,0 +1,154 @@
+import { profileFor } from '../chess/profiles';
+import type { FrameReport } from '../core/gfx';
+import { button, h, leave, wait } from '../ui/dom';
+import { Walker } from '../world/walker';
+import type { App, Mode } from './app';
+import { LiftMode } from './lift';
+
+const ROUTE: [number, number][] = [[-5.6, -1.2], [-1, 1.6], [2.8, -0.4], [6.2, 1.2], [9.6, 1.8], [12.6, 1.6], [18.5, 1.4], [24.4, -0.2], [27.5, 0.4], [18, 1.6], [7.8, 1.4], [0, 0]];
+
+/** この端末の速さをはかる。結果はその場で見え、文字としてコピーできる */
+export class BenchMode implements Mode {
+  readonly name = 'scene';
+  private walker: Walker;
+  private i = 1;
+  private on = true;
+  private lift: LiftMode | null = null;
+  private ui = h('div', { class: 'layer' });
+  private label = h('div', { class: 'toast gold through' });
+  report = '';
+
+  constructor(
+    private app: App,
+    private done: () => void,
+  ) {
+    const { stage } = app;
+    this.walker = new Walker(stage.frank, stage.rome.colliders, stage.nav);
+    this.ui.append(this.label);
+    app.ui.prepend(this.ui);
+    app.hud.show(false);
+    app.audio.bgm('rome_walk');
+    void this.run();
+  }
+
+  private async run(): Promise<void> {
+    const { app } = this, { stage, gfx } = app;
+    // 1) 街歩き: 庭から路地の奥まで駆け抜けて戻る
+    this.label.textContent = '計測中 1/3 街歩き';
+    await stage.rome.loadChunk('alley').catch(() => undefined);
+    stage.frank.setVisible(true);
+    stage.frank.setPose('idle', 0);
+    stage.frank.place(ROUTE[0][0], ROUTE[0][1], 1.2);
+    stage.daniele.place(4, -3, -0.9);
+    stage.daniele.setPose('idle', 0);
+    stage.follow.snap(stage.frank.root.position);
+    stage.rig.to(stage.follow.fn, 0);
+    this.next();
+    gfx.targetFps = 60;
+    await wait(1200);
+    gfx.meter.reset();
+    await wait(10500);
+    const walk = gfx.meter.report(gfx);
+    if (!this.on) return;
+    // 2) リフティング: 自動で打ち合う
+    this.label.textContent = '計測中 2/3 リフティング';
+    this.walker.halt();
+    this.lift = new LiftMode(app, { level: 'normal', auto: () => (Math.random() - 0.5) * 0.12, onEnd: () => undefined, onQuit: () => undefined });
+    await wait(1500);
+    gfx.meter.reset();
+    await wait(6000);
+    const lift = gfx.meter.report(gfx);
+    this.lift.exit();
+    this.lift = null;
+    if (!this.on) return;
+    // 3) AI: 同じ局面を決まった設定で考えさせる
+    this.label.textContent = '計測中 3/3 AIの考える速さ';
+    stage.follow.snap(stage.frank.root.position);
+    stage.rig.to(stage.follow.fn, 0);
+    gfx.meter.reset();
+    const ai: string[] = [];
+    for (const [name, lv] of [['やさしい', 'easy'], ['ふつう', 'normal'], ['つよい', 'hard']] as const) {
+      const t0 = performance.now();
+      try {
+        const r = await app.engine.think({ moves: 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 c2c3 d7d6 e1g1 e8g8 h2h3 a7a6'.split(' '), profile: profileFor('daniele', lv), seed: 7 });
+        ai.push(`${name} ${Math.round(performance.now() - t0)}ms 深さ${r.depth} ${Math.round(r.nodes / Math.max(1, r.timeMs))}千局面/秒`);
+      } catch {
+        ai.push(`${name} 失敗`);
+      }
+      if (!this.on) return;
+    }
+    const think = gfx.meter.report(gfx);
+    this.show(walk, lift, think, ai);
+  }
+
+  private next(): void {
+    if (!this.on) return;
+    const [x, z] = ROUTE[this.i++ % ROUTE.length];
+    if (!this.walker.goTo(x, z, { stop: 0.7, onArrive: () => this.next() })) setTimeout(() => this.next(), 200);
+  }
+
+  private show(walk: FrameReport, lift: FrameReport, think: FrameReport, ai: string[]): void {
+    const g = this.app.gfx, gl = g.renderer.getContext(), ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '不明';
+    const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+    const line = (n: string, r: FrameReport) =>
+      `${n}: 平均 ${r.fpsAvg.toFixed(1)}fps / 遅い1% ${r.fps1Low.toFixed(1)}fps / 30fps未満のこま ${(r.over33 * 100).toFixed(1)}% / 60fps未満 ${(r.over17 * 100).toFixed(1)}% / CPU ${r.cpuAvg.toFixed(1)}ms(最大${r.cpuMax.toFixed(0)}) / 描画${r.calls}回 ${(r.tris / 1000).toFixed(0)}千面 / ${r.width}x${r.height}(x${r.scale.toFixed(2)})`;
+    this.report = [
+      `フランクチェス ローマ試作 計測 ${new Date().toISOString().slice(0, 16)}`,
+      `端末: ${navigator.userAgent}`,
+      `GPU: ${gpu}`,
+      `画面: ${innerWidth}x${innerHeight} 倍率${devicePixelRatio} / 画質 ${this.app.save.data.settings.quality} / CPU ${navigator.hardwareConcurrency ?? '?'}コア${mem ? ` / JSメモリ ${Math.round(mem.usedJSHeapSize / 1048576)}MB` : ''}`,
+      line('街歩き', walk),
+      line('リフティング', lift),
+      line('AI思考中', think),
+      `AI: ${ai.join(' / ')}`,
+    ].join('\n');
+    this.label.remove();
+    const row = (n: string, r: FrameReport) => h('div', null, h('b', null, r.fpsAvg.toFixed(0)), `${n} fps`);
+    const msg = h('p', { class: 'note' }, 'この文字を開発者に送ってください。名前などの個人情報は入っていません。');
+    const area = h('textarea', { readonly: true, 'aria-label': '計測結果' });
+    area.value = this.report;
+    const card = h(
+      'div',
+      { class: 'endcard' },
+      h(
+        'div',
+        { class: 'card' },
+        h('h2', null, '計測が終わりました'),
+        h('div', { class: 'nums' }, row('街歩き', walk), row('リフティング', lift), row('AI思考中', think)),
+        area,
+        msg,
+        h(
+          'div',
+          { class: 'two' },
+          button('コピー', {
+            class: 'paper',
+            icon: 'copy',
+            onTap: () => {
+              area.select();
+              navigator.clipboard?.writeText(this.report).then(
+                () => (msg.textContent = 'コピーしました。'),
+                () => (msg.textContent = '文字を選んで、コピーしてください。'),
+              );
+            },
+          }),
+          button('おわる', { class: 'orange', onTap: () => void leave(card, 200).then(() => this.done()) }),
+        ),
+      ),
+    );
+    this.app.ui.append(card);
+  }
+
+  update(dt: number): void {
+    if (this.lift) return this.lift.update(dt);
+    const { frank } = this.app.stage;
+    this.walker.update(dt, 0, 0);
+    this.app.stage.follow.update(dt, frank.root.position, this.walker.vx, this.walker.vz);
+  }
+  exit(): void {
+    this.on = false;
+    this.lift?.exit();
+    this.walker.halt();
+    void leave(this.ui, 0);
+  }
+}

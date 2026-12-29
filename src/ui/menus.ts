@@ -1,0 +1,329 @@
+import type { Color } from '../chess/types';
+import type { Level } from '../chess/profiles';
+import { CITIES, mapSvg } from '../data/cities';
+import { LESSONS, type LessonDef } from '../data/lessons';
+import { FINDS } from '../data/rome';
+import type { MatchOptions, Settings } from '../core/save';
+import type { App } from '../game/app';
+import { button, h, icon, leave, uiSound, type IconName } from './dom';
+import { faceUrl } from './talk';
+
+export interface Sheet {
+  el: HTMLElement;
+  body: HTMLElement;
+  foot: HTMLElement;
+  head: HTMLElement;
+  close(): void;
+}
+
+/** 下から出る紙。外側を押すか × で閉じる */
+export function sheet(app: App, title: string, o: { onClose?: () => void; full?: boolean } = {}): Sheet {
+  let open = true;
+  const close = () => {
+    if (!open) return;
+    open = false;
+    document.removeEventListener('keydown', key);
+    uiSound('ui_back');
+    void leave(back, 170);
+    o.onClose?.();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && back === app.ui.querySelector('.sheet-back:last-of-type')) close();
+  };
+  const body = h('div', { class: 'body' }), foot = h('footer'), head = h('header', null, h('h2', null, title), button(null, { class: 'paper round', icon: 'close', aria: '閉じる', onTap: close, sfx: 'none' }));
+  const el = h('section', { class: `sheet ${o.full ? 'full' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, head, body, foot);
+  let downOut = false;
+  const back: HTMLElement = h('div', { class: 'sheet-back', on: { pointerdown: (e) => (downOut = e.target === back), click: (e) => e.target === back && downOut && close() } }, el);
+  document.addEventListener('keydown', key);
+  uiSound('ui_open');
+  app.ui.append(back);
+  return { el, body, foot, head, close };
+}
+
+export function confirmBox(app: App, o: { title: string; text?: string; yes: string; no: string; danger?: boolean }): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (v: boolean) => {
+      void leave(back, 160);
+      resolve(v);
+    };
+    const back = h(
+      'div',
+      { class: 'sheet-back mid', role: 'alertdialog', 'aria-modal': 'true', 'aria-label': o.title },
+      h('div', { class: 'dialog' }, h('h2', null, o.title), o.text ? h('p', null, o.text) : null, h('div', { class: 'two' }, button(o.no, { class: 'paper', onTap: () => done(false) }), button(o.yes, { class: o.danger ? 'red' : '', onTap: () => done(true) }))),
+    );
+    app.ui.append(back);
+  });
+}
+
+// ---------------------------------------------------------------- 部品
+
+export function segRow<T extends string | number | boolean>(label: string, opts: [T, string][], value: T, on: (v: T) => void, note?: string): HTMLElement {
+  const bs = opts.map(([v, t]) =>
+    h('button', {
+      type: 'button',
+      role: 'radio',
+      'aria-checked': String(v === value),
+      on: {
+        click: () => {
+          uiSound('ui_toggle');
+          bs.forEach((b, i) => b.setAttribute('aria-checked', String(opts[i][0] === v)));
+          on(v);
+        },
+      },
+    }, t),
+  );
+  return h('div', { class: 'row col' }, h('span', null, label, note ? h('small', null, note) : null), h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, bs));
+}
+export function switchRow(label: string, value: boolean, on: (v: boolean) => void, note?: string): HTMLElement {
+  const b = h('button', {
+    class: 'sw',
+    type: 'button',
+    role: 'switch',
+    'aria-checked': String(value),
+    'aria-label': label,
+    on: {
+      click: () => {
+        const v = b.getAttribute('aria-checked') !== 'true';
+        b.setAttribute('aria-checked', String(v));
+        uiSound('ui_toggle');
+        on(v);
+      },
+    },
+  });
+  return h('div', { class: 'row' }, h('span', null, label, note ? h('small', null, note) : null), b);
+}
+function rangeRow(label: string, value: number, min: number, max: number, step: number, fmt: (v: number) => string, on: (v: number, end: boolean) => void, note?: string): HTMLElement {
+  const out = h('b', null, fmt(value));
+  const set = () => i.style.setProperty('--v', `${((+i.value - min) / (max - min)) * 100}%`);
+  const i = h('input', { type: 'range', min: String(min), max: String(max), step: String(step), 'aria-label': label });
+  i.value = String(value);
+  set();
+  i.addEventListener('input', () => {
+    set();
+    out.textContent = fmt(+i.value);
+    on(+i.value, false);
+  });
+  i.addEventListener('change', () => on(+i.value, true));
+  return h('div', { class: 'row col' }, h('div', { class: 'row-h' }, h('span', null, label, note ? h('small', null, note) : null), out), i);
+}
+
+// ---------------------------------------------------------------- 設定
+
+export function openSettings(app: App, o: { onBench?: () => void; onErase?: () => void } = {}): void {
+  const s = app.save.data.settings;
+  const sh = sheet(app, '設定', { full: true, onClose: () => app.save.save() });
+  const set = <K extends keyof Settings>(k: K, v: Settings[K]) => {
+    s[k] = v;
+    app.applySettings();
+    app.save.soon();
+  };
+  const pct = (v: number) => `${Math.round(v * 100)}`;
+  sh.body.append(
+    h('h3', null, '音'),
+    rangeRow('ぜんたい', s.master, 0, 1, 0.05, pct, (v) => set('master', v)),
+    rangeRow('音楽', s.bgm, 0, 1, 0.05, pct, (v) => set('bgm', v)),
+    rangeRow('効果音', s.sfx, 0, 1, 0.05, pct, (v, end) => {
+      set('sfx', v);
+      if (end) app.audio.sfx('kick_perfect');
+    }),
+    h('h3', null, '対局'),
+    segRow('盤の見え方', [['3d', '立体'], ['2d', '真上から']], s.view, (v) => set('view', v), '対局中のボタンでも切り替えられます'),
+    switchRow('指す前に、もう一度押して決める', s.confirm, (v) => set('confirm', v), '押しまちがいが気になるときに'),
+    h('h3', null, '読みやすさ・操作'),
+    segRow('会話の速さ', [[0, 'ゆっくり'], [1, 'ふつう'], [2, 'はやい'], [3, '一度に']], s.text, (v) => set('text', v)),
+    switchRow('画面のゆれや点滅を減らす', s.calm, (v) => set('calm', v)),
+    switchRow('振動', s.haptics, (v) => {
+      set('haptics', v);
+      if (v) app.vibrate(30);
+    }, '対応している端末だけで動きます'),
+    rangeRow('リフティングの判定', s.offset, -100, 100, 5, (v) => (v === 0 ? 'ふつう' : v > 0 ? `${v} 遅め` : `${-v} 早め`), (v) => set('offset', v), '音や画面が遅れて感じる端末では「遅め」に'),
+    h('h3', null, '画質'),
+    segRow('描画のきめ細かさ', [['auto', '自動'], ['high', 'きれい'], ['mid', 'ふつう'], ['low', '軽い']], s.quality, (v) => set('quality', v), '自動は、重いときだけ細かさを下げます。「軽い」は次に開いたときから絵も小さくなります'),
+    switchRow('表示の速さ(fps)を出す', s.fps, (v) => set('fps', v)),
+  );
+  if (o.onBench) {
+    const run = o.onBench;
+    sh.body.append(
+      h('div', { class: 'row col' }, h('span', null, 'この端末の速さをはかる', h('small', null, '約20秒。街歩きの描画と、AIの考える速さを調べます')), button('計測をはじめる', { class: 'paper wide', icon: 'gauge', onTap: () => { sh.close(); run(); } })),
+    );
+  }
+  sh.body.append(h('h3', null, '記録'), h('div', { class: 'row col' }, h('span', null, '記録の引っこし', h('small', null, '別の端末やブラウザーへ移すときに')), button('引き継ぎコード', { class: 'paper wide', icon: 'copy', onTap: () => openTransfer(app) })));
+  if (o.onErase) {
+    const erase = o.onErase;
+    sh.body.append(
+      button('記録を消して、はじめに戻す', {
+        class: 'text wide',
+        onTap: () =>
+          void confirmBox(app, { title: '記録を消しますか？', text: '章の進み・戦績・手帳がすべて消えます。\n設定は残ります。', yes: '消す', no: 'やめる', danger: true }).then((y) => {
+            if (!y) return;
+            sh.close();
+            erase();
+          }),
+      }),
+    );
+  }
+  sh.body.append(
+    h('p', { class: 'note' }, '記録はこの端末のブラウザーの中だけに保存されます。フランクとダニエレの3Dモデルは、試作用の仮モデルです。'),
+    h('p', { class: 'note' }, '書体: Zen Maru Gothic（SIL Open Font License 1.1）／描画: three.js（MIT License）'),
+  );
+}
+
+function openTransfer(app: App): void {
+  const sh = sheet(app, '引き継ぎコード');
+  const area = h('textarea', { spellcheck: false, 'aria-label': '引き継ぎコード' });
+  const msg = h('p', { class: 'note' }, '「書き出す」で、いまの記録をコードにします。別の端末では、コードを貼り付けて「読み込む」を押してください。');
+  sh.body.append(
+    area,
+    msg,
+    h('div', { class: 'two' },
+      button('書き出す', {
+        class: 'paper',
+        onTap: () => {
+          area.value = app.save.export();
+          area.select();
+          navigator.clipboard?.writeText(area.value).then(
+            () => (msg.textContent = 'コードをコピーしました。メモなどに貼り付けて、保管してください。'),
+            () => (msg.textContent = 'コードを選んで、コピーしてください。'),
+          );
+        },
+      }),
+      button('読み込む', {
+        class: '',
+        onTap: () => {
+          if (!area.value.trim()) return void (msg.textContent = 'コードを貼り付けてください。');
+          void confirmBox(app, { title: '記録を置きかえますか？', text: 'いまの記録は、コードの記録に置きかわります。', yes: '置きかえる', no: 'やめる' }).then((y) => {
+            if (!y) return;
+            if (app.save.import(area.value)) location.reload();
+            else msg.textContent = 'コードを読み取れませんでした。途中で切れていないか確かめてください。';
+          });
+        },
+      }),
+    ),
+  );
+}
+
+// ---------------------------------------------------------------- 手帳
+
+const FIND_ICON: Record<'gourmet' | 'story' | 'play', IconName> = { gourmet: 'paw', story: 'eye', play: 'ball' };
+
+export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip'): void {
+  const d = app.save.data;
+  const sh = sheet(app, '旅の手帳', { full: true });
+  const names = { trip: '旅', score: '戦績', find: '見つけた物' } as const;
+  const body = sh.body;
+  const show = (t: keyof typeof names) => {
+    body.replaceChildren();
+    body.scrollTop = 0;
+    [...tabs.children].forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.t === t)));
+    if (t === 'trip') {
+      body.append(h('div', { html: mapSvg('roma', d.visited) }), h('p', { class: 'note', style: { marginTop: '10px' } }, '白いポーンが、8つの街を1マスずつ歩いていきます。この試作版で歩けるのはローマです。'));
+      for (const c of CITIES) {
+        const on = d.visited.includes(c.id), here = c.id === 'roma';
+        body.append(
+          h('div', { class: `city ${on ? 'on' : 'off'}` }, h('span', { class: 'no' }, c.no), h('div', null, c.name, h('small', null, on ? `${c.friend}のいる街` : '？？？')), here ? h('img', { class: 'mini', src: faceUrl('daniele', 'smile'), alt: 'ダニエレ' }) : icon('lock')),
+        );
+      }
+    } else if (t === 'score') {
+      const m = d.tally.daniele ?? { win: 0, loss: 0, draw: 0 }, l = d.lift.daniele ?? { win: 0, loss: 0, rally: 0, perfect: 0 };
+      const n = (v: number | string, s: string) => h('div', null, h('b', null, v), s);
+      const hr = Math.floor(d.playSec / 3600), mi = Math.floor((d.playSec % 3600) / 60);
+      body.append(
+        h('h3', null, 'ダニエレとの対局'),
+        h('div', { class: 'nums' }, n(m.win, '勝ち'), n(m.loss, '負け'), n(m.draw, '引き分け')),
+        h('p', null, m.best ? `いちばん早い勝ち: ${m.best}手` : 'まだ勝ちはありません。'),
+        h('h3', null, 'ダニエレとのリフティング'),
+        h('div', { class: 'nums' }, n(l.win, '勝ち'), n(l.loss, '負け'), n(l.rally, '最長ラリー')),
+        h('p', null, `PERFECT: ${l.perfect}回`),
+        h('h3', null, 'ローマの庭'),
+        h('div', { class: 'nums' }, n(d.goals, 'ゴール'), n(`${Object.keys(d.found).length}/${FINDS.length}`, '見つけた物'), n(hr ? `${hr}:${String(mi).padStart(2, '0')}` : `${mi}分`, '遊んだ時間')),
+      );
+    } else {
+      for (const f of FINDS) {
+        const on = !!d.found[f.id];
+        body.append(h('div', { class: `find ${on ? '' : 'off'}` }, h('div', { class: 'pic' }, icon(on ? FIND_ICON[f.kind] : 'search')), h('div', null, h('b', null, on ? f.name : '？？？'), h('p', null, on ? f.text : `手がかり: ${f.hint}`))));
+      }
+    }
+  };
+  const tabs = h('div', { class: 'tabs', role: 'tablist' }, (Object.keys(names) as (keyof typeof names)[]).map((k) => h('button', { type: 'button', role: 'tab', data: { t: k }, on: { click: () => { uiSound('page_turn'); show(k); } } }, names[k])));
+  sh.head.after(tabs);
+  sh.foot.remove();
+  show(tab);
+}
+
+// ---------------------------------------------------------------- 相手えらび
+
+function cast(): HTMLElement {
+  return h('div', { class: 'cast', role: 'radiogroup', 'aria-label': '相手' }, CITIES.map((c) => {
+    if (c.id === 'roma') return h('button', { type: 'button', role: 'radio', 'aria-checked': 'true' }, h('img', { src: faceUrl('daniele', 'smile'), alt: '' }), c.friend);
+    return h('button', { type: 'button', disabled: true, 'aria-label': `${c.name}でまだ会っていない相手` }, h('span', { class: 'shade', style: { '--m': `url("./assets/portraits/${c.shade}_shade.webp")` } }), '？？？');
+  }));
+}
+
+export function openFree(app: App, start: (o: MatchOptions) => void): void {
+  const p: MatchOptions = { ...app.save.data.prefs.match };
+  const sh = sheet(app, 'フリーバトル', { full: true });
+  let side: Color | 'r' = p.side;
+  const clock = `${p.base}+${p.inc}`;
+  sh.body.append(
+    cast(),
+    segRow<Level>('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], p.level, (v) => (p.level = v)),
+    segRow<string>('先手・後手', [['w', '先手（白）'], ['b', '後手（黒）'], ['r', 'おまかせ']], side, (v) => (side = v as Color | 'r')),
+    segRow('兄のハンデ', [['none', 'なし'], ['rook', 'ルーク落ち'], ['queen', 'クイーン落ち']], p.handicap, (v) => (p.handicap = v)),
+    segRow('持ち時間', [['0+0', 'なし'], ['900+5', '15分'], ['300+3', '5分'], ['180+2', '3分']], clock, (v) => ([p.base, p.inc] = v.split('+').map(Number)), '1手指すごとに、少しずつ増えます'),
+    switchRow('先生モード', p.teacher, (v) => (p.teacher = v), '危ない手のとき、兄が一度だけ待ってくれます'),
+    switchRow('ヒント', p.hints, (v) => (p.hints = v)),
+    switchRow('待った', p.undo, (v) => (p.undo = v)),
+  );
+  sh.foot.append(
+    button('対局をはじめる', {
+      class: 'orange',
+      icon: 'pawn',
+      onTap: () => {
+        p.side = side === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
+        app.save.data.prefs.match = { ...p };
+        app.save.save();
+        sh.close();
+        start(p);
+      },
+    }),
+  );
+}
+
+export function openLift(app: App, start: (level: 'easy' | 'normal' | 'hard') => void): void {
+  const d = app.save.data;
+  const sh = sheet(app, 'リフティング対決');
+  sh.body.append(
+    cast(),
+    segRow('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], d.prefs.lift, (v) => (d.prefs.lift = v)),
+    h('p', { class: 'note', style: { marginTop: '12px' } }, '落とした側の相手に1点。先に5点で勝ち。画面のどこを押しても蹴れます。'),
+  );
+  sh.foot.append(
+    button('はじめる', {
+      class: 'orange',
+      icon: 'ball',
+      onTap: () => {
+        app.save.save();
+        sh.close();
+        start(d.prefs.lift);
+      },
+    }),
+  );
+}
+
+// ---------------------------------------------------------------- チェス教室
+
+export function openClass(app: App, start: (l: LessonDef) => void): void {
+  const sh = sheet(app, 'チェス教室', { full: true });
+  sh.foot.remove();
+  const group = (title: string, l: LessonDef[]) => {
+    sh.body.append(h('h3', null, title));
+    for (const x of l) {
+      const ok = !!app.save.data.lessons[x.id];
+      sh.body.append(
+        h('button', { class: 'lesson', type: 'button', on: { click: () => { uiSound('ui_tap'); sh.close(); start(x); } } }, h('span', { class: `mk ${ok ? 'ok' : ''}` }, icon(ok ? 'check' : 'play')), h('span', null, h('b', null, x.name), h('small', null, x.about))),
+      );
+    }
+  };
+  group('はじめての一歩', LESSONS.filter((l) => l.group === 'basic'));
+  group('特別な手と、引き分け', LESSONS.filter((l) => l.group === 'special'));
+}

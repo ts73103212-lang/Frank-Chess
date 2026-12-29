@@ -1,0 +1,278 @@
+import * as THREE from 'three';
+import type { Move, Piece, Square } from '../chess/types';
+import type { App } from '../game/app';
+import { uiSound } from '../ui/dom';
+import type { ShotFn } from '../world/camera';
+import { Board2D } from './board2d';
+import { Board3D, SQ, type BoardView, type Marks } from './board3d';
+import { pickPiece, pickTarget, type Spot } from './pick';
+
+export interface Target {
+  to: Square;
+  capture: boolean;
+}
+/** 盤の持ち主（対局・教室・ふり返り）が答える、いま動かせるもの */
+export interface TableRules {
+  /** 押せる駒。動けない駒も含める（押したら理由を伝えるため） */
+  mine(): Square[];
+  targets(from: Square): Target[];
+  onMove(from: Square, to: Square): void;
+  /** 動けない駒を押した */
+  onStuck?(sq: Square): void;
+  /** どちらのマスか決めきれない押し方だった */
+  onUnsure?(): void;
+  onSelect?(sq: Square | null): void;
+}
+
+/** 盤の置き場所: 石のテーブルの上 */
+export const TABLE = new THREE.Vector3(5.4, 0.578 + 0.3 * SQ, -4.45);
+const DEG = Math.PI / 180;
+
+/** 画面に合わせて、手前の辺が横幅いっぱい・下の道具に隠れない位置になるカメラを解く */
+export function boardShot(o: { flat: boolean; bottom: number; top: number; h: number }): ShotFn {
+  let key = '', eye = new THREE.Vector3(), at = new THREE.Vector3(), fov = 50;
+  return (portrait, aspect) => {
+    const k = `${aspect.toFixed(3)}|${o.h}|${o.bottom}|${o.flat}`;
+    if (k !== key) {
+      key = k;
+      fov = portrait ? 62 : 46;
+      const T = Math.tan((fov * DEG) / 2);
+      // 手前の辺の、画面での高さ(-1..1)
+      const near = -(1 - (2 * o.bottom) / o.h);
+      const pitch = (o.flat ? 38 : portrait ? 64 : 58) * DEG;
+      const half = 4.24 * SQ; // 8マスと、ふちを少し
+      const inBoard = 4.3 * SQ;
+      let D = 2, tilt = pitch;
+      for (let i = 0; i < 40; i++) {
+        const ey = D * Math.sin(pitch), ez = D * Math.cos(pitch);
+        // 手前の辺を見下ろす角度から、軸の向きを決める
+        const a = Math.atan2(ey, ez - inBoard);
+        tilt = a - Math.atan(-near * T);
+        const depth = (ez - inBoard) * Math.cos(tilt) + ey * Math.sin(tilt);
+        const wide = half / (depth * T * aspect); // 横の占める割合
+        const far = Math.atan2(ey, ez + inBoard), top = Math.tan(tilt - far) / T, room = 1 - (2 * o.top) / o.h;
+        const fit = Math.max(wide / 0.985, (top - near) / (room - near));
+        D *= 1 + (fit - 1) * 0.7;
+      }
+      const ey = Math.min(D * Math.sin(pitch), 2.5 - TABLE.y), ez = D * Math.cos(pitch);
+      eye = new THREE.Vector3(TABLE.x, TABLE.y + ey, TABLE.z + ez);
+      at = new THREE.Vector3(TABLE.x, TABLE.y + ey - Math.sin(tilt) * 2, TABLE.z + ez - Math.cos(tilt) * 2);
+    }
+    return { eye, at, fov };
+  };
+}
+
+/**
+ * 盤と駒と指の操作。3Dの盤と真上の盤を同時に持ち、見せ方だけを切り替える。
+ * 何が合法かは知らず、持ち主に尋ねる。
+ */
+export class Table {
+  readonly b3: Board3D;
+  readonly b2 = new Board2D();
+  private marks: Marks = {};
+  sel: Square | null = null;
+  enabled = false;
+  rules: TableRules | null = null;
+  private view_: '3d' | '2d' = '3d';
+  private down: { id: number; x: number; y: number; from: Square | null; was: Square | null; drag: boolean } | null = null;
+  private off: (() => void)[] = [];
+  /** 画面の下と上で、道具に使う高さ(px) */
+  inset = { top: 60, bottom: 150 };
+
+  static async create(app: App): Promise<Table> {
+    return new Table(app, await app.pieces());
+  }
+
+  private constructor(
+    private app: App,
+    pieces: Awaited<ReturnType<App['pieces']>>,
+  ) {
+    const s = app.save.data;
+    this.b3 = new Board3D(pieces, TABLE, { skin: s.cosmetics.board, low: s.settings.quality === 'low', sun: app.stage.rome.sun });
+    this.b3.camera = app.stage.rig.cam;
+    app.stage.scene.add(this.b3.group);
+    this.b3.group.updateMatrixWorld(true);
+    app.ui.prepend(this.b2.root);
+    const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement, n: K, f: (e: HTMLElementEventMap[K]) => void) => {
+      el.addEventListener(n, f as EventListener);
+      this.off.push(() => el.removeEventListener(n, f as EventListener));
+    };
+    for (const el of [app.gfx.canvas, this.b2.root]) {
+      on(el, 'pointerdown', (e) => this.onDown(e, el));
+      on(el, 'pointermove', (e) => this.onDrag(e));
+      on(el, 'pointerup', (e) => this.onUp(e));
+      on(el, 'pointercancel', () => this.cancelDrag());
+    }
+    this.view = s.settings.view;
+    this.layout();
+  }
+
+  get v(): BoardView {
+    return this.view_ === '3d' ? this.b3 : this.b2;
+  }
+  get view(): '3d' | '2d' {
+    return this.view_;
+  }
+  set view(v: '3d' | '2d') {
+    this.view_ = v;
+    this.b2.root.hidden = v !== '2d';
+    this.b3.group.visible = v === '3d';
+    this.layout();
+  }
+  get flip(): boolean {
+    return this.b2.flip;
+  }
+  set flip(f: boolean) {
+    this.b2.flip = f;
+    this.b3.flip = f;
+  }
+
+  layout(): void {
+    const { width: w, height: h } = this.app.gfx, portrait = this.app.gfx.portrait;
+    this.b3.view = { w, h };
+    const room = h - this.inset.top - this.inset.bottom;
+    const size = Math.floor(Math.min(portrait ? w - 22 : w * 0.6, room - 12) / 8) * 8;
+    const x = portrait ? (w - size) / 2 : Math.min((w - size) / 2, w * 0.62 - size);
+    this.b2.layout(Math.round(Math.max(12, x)), Math.round(portrait ? h - this.inset.bottom - size - 10 : (h - size) / 2), size);
+  }
+  shot(): ShotFn {
+    const portrait = this.app.gfx.portrait;
+    return boardShot({ flat: false, bottom: portrait ? this.inset.bottom + 6 : 26, top: portrait ? 60 : 30, h: this.app.gfx.height });
+  }
+
+  set(board: readonly (Piece | null)[]): void {
+    this.sel = null;
+    this.b3.set(board);
+    this.b2.set(board);
+    this.apply();
+  }
+  move(m: Move): number {
+    this.sel = null;
+    const a = this.b3.move(m), b = this.b2.move(m);
+    this.apply();
+    return this.view_ === '3d' ? a : b;
+  }
+  hop(from: Square, to: Square, eat: boolean): number {
+    this.sel = null;
+    const a = this.b3.hop(from, to, eat), b = this.b2.hop(from, to);
+    this.apply();
+    return this.view_ === '3d' ? a : b;
+  }
+  treats(at: readonly Square[]): void {
+    this.b3.treats(at);
+    this.b2.treats(at);
+  }
+
+  /** 下地の印。選択と合法手は Table が重ねる */
+  mark(m: Marks): void {
+    this.marks = m;
+    this.apply();
+  }
+  private apply(): void {
+    const t = this.sel !== null && this.rules ? this.rules.targets(this.sel) : [];
+    const m: Marks = this.sel === null ? this.marks : { ...this.marks, sel: this.sel, dots: t.filter((x) => !x.capture).map((x) => x.to), rings: t.filter((x) => x.capture).map((x) => x.to), arrow: null };
+    this.b3.mark(m);
+    this.b2.mark(m);
+  }
+  select(sq: Square | null): void {
+    if (this.sel === sq) return;
+    this.sel = sq;
+    this.apply();
+    this.rules?.onSelect?.(sq);
+  }
+
+  private spot(sq: Square, top: boolean): Spot {
+    const c = this.v.screen(sq), t = top ? this.v.screenTop(sq) : c;
+    return { sq, x: c.x, y: c.y, size: c.size, tx: t.x, ty: t.y };
+  }
+  /** テスト用: マスの中心の画面位置 */
+  locate(sq: Square): { x: number; y: number; size: number } {
+    return this.v.screen(sq);
+  }
+
+  // ---------------------------------------------------------------- 指
+
+  private pos(e: PointerEvent): [number, number] {
+    const r = this.app.gfx.canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+  private onDown(e: PointerEvent, el: HTMLElement): void {
+    if (!e.isPrimary || this.down || !this.enabled || !this.rules || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const [x, y] = this.pos(e);
+    try {
+      el.setPointerCapture(e.pointerId);
+    } catch {
+      /* 取り込めない環境でも、押し方の判定はできる */
+    }
+    const was = this.sel;
+    // 選んだ後は、動ける先を最優先に見る。重なった自分の駒を選び直してしまわない
+    const t = was !== null ? this.target(x, y) : null;
+    const from = typeof t === 'number' ? null : pickPiece(x, y, this.rules.mine().map((s) => this.spot(s, true)));
+    this.down = { id: e.pointerId, x, y, from, was, drag: false };
+    if (from !== null && from !== was) {
+      if (this.rules.targets(from).length) {
+        this.select(from);
+        uiSound('piece_lift');
+      } else {
+        this.select(null);
+        this.rules.onStuck?.(from);
+        this.down.from = null;
+      }
+    }
+  }
+  private target(x: number, y: number): Square | 'unsure' | null {
+    if (this.sel === null || !this.rules) return null;
+    return pickTarget(x, y, this.rules.targets(this.sel).map((t) => this.spot(t.to, t.capture)));
+  }
+  private onDrag(e: PointerEvent): void {
+    const d = this.down;
+    if (!d || e.pointerId !== d.id) return;
+    const [x, y] = this.pos(e);
+    if (!d.drag && d.from !== null && this.sel === d.from && Math.hypot(x - d.x, y - d.y) > 14) d.drag = true;
+    if (d.drag) this.v.drag(d.from!, x, y);
+  }
+  private onUp(e: PointerEvent): void {
+    const d = this.down;
+    if (!d || e.pointerId !== d.id) return;
+    this.down = null;
+    if (!this.enabled || !this.rules) return void (d.drag && this.v.drop(d.from!));
+    const [x, y] = this.pos(e);
+    if (d.drag) {
+      const t = this.target(x, y);
+      if (typeof t === 'number') {
+        this.go(d.from!, t);
+        return;
+      }
+      this.v.drop(d.from!);
+      return;
+    }
+    // 押してから指が大きくずれたら、迷って離したとみなして何もしない
+    if (Math.hypot(x - d.x, y - d.y) > 26) return;
+    if (d.from !== null) {
+      if (d.from === d.was) this.select(null); // 同じ駒をもう一度押すと、選ぶのをやめる
+      return;
+    }
+    if (d.was === null) return;
+    const t = this.target(d.x, d.y);
+    if (typeof t === 'number') this.go(this.sel!, t);
+    else if (t === 'unsure') this.rules.onUnsure?.();
+    else this.select(null);
+  }
+  private go(from: Square, to: Square): void {
+    this.rules!.onMove(from, to);
+  }
+  private cancelDrag(): void {
+    const d = this.down;
+    this.down = null;
+    if (d?.drag) this.v.drop(d.from!);
+  }
+
+  update(dt: number): void {
+    this.b3.update(dt);
+  }
+  dispose(): void {
+    this.off.forEach((f) => f());
+    this.b3.dispose();
+    this.b2.dispose();
+  }
+}
