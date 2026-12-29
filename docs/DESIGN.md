@@ -43,8 +43,9 @@
 
 ### 遊べるページの更新
 
-遊べるページ（Claude のアーティファクト。はじめは本人だけが開ける）は `npm run build:artifact` で作った `dist-artifact/` の中身。この公開先は `.glb` を受け付けないので、モデルを JSON の glTF に変えて配る（`src/core/gltfjson.ts`）。
-直したら、同じページへ重ねて公開する。リンクは変わらず、遊んだ人の記録もその人のブラウザーに残る。ファイル名に印が付くもの（`assets/index-*.js` など）は毎回変わるので、前の版の古いファイルは一緒に消す。
+遊べるページは <https://claude.ai/artifact/6m3GxXbGUebFb5f6tMvF5W>（Claude のアーティファクト。はじめは本人だけが開ける）。
+中身は `npm run build:artifact` で作った `dist-artifact/`。この置き場所は `.glb` を受け付けないので、モデルを JSON の glTF に変えて置く（`src/core/gltfjson.ts`）。
+直したら、同じページを更新する。リンクは変わらず、遊んだ人の記録もその人のブラウザーに残る。ファイル名に印が付くもの（`assets/index-*.js` など）は毎回変わるので、前の版の古いファイルは一緒に消す。
 
 ## 3. 体験の柱
 
