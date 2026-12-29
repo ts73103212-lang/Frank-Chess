@@ -21,8 +21,8 @@ export interface Snap {
   view?: string | [number, number];
   w?: number;
   h?: number;
-  /** 画面の中心に来る点(足もとから)。書かなければ全身、head なら顔 */
-  at?: [number, number, number] | 'head';
+  /** 画面の中心に来る点(足もとから)。書かなければ全身、head なら顔、ほかの名前ならその骨（ear2_R pendant tail1 など） */
+  at?: [number, number, number] | string;
   dist?: number;
   fov?: number;
   /** 写る高さ。書くと、遠くから撮って、近いほど大きく写るゆがみを無くす（手本の絵と同じ写り方） */
@@ -140,13 +140,13 @@ async function drive(s: Snap): Promise<Dog> {
   return d;
 }
 
-/** 1枚撮る。url は PNG、slide は着いた足のずれ(mm) */
-async function snap(s: Snap): Promise<{ url: string; slide: number }> {
+/** 1枚撮る。url は PNG、slide は着いた足のずれ(mm)、face は顔のまん中が写った所(画素) */
+async function snap(s: Snap): Promise<{ url: string; slide: number; face: [number, number] }> {
   const d = await drive(s), w = s.w ?? 480, h = s.h ?? w, head = s.at === 'head', p = d.root.position, H = d.height;
   d.setFur(s.layers ?? 24);
   d.fit(0);
   const [yaw, pitch] = Array.isArray(s.view) ? s.view : (VIEWS[s.view ?? 'q'] ?? [0, 0]);
-  const target = head ? d.headPosition().add(new THREE.Vector3(0, 0.15 * H, 0.02 * H)) : new THREE.Vector3(...((s.at as [number, number, number] | undefined) ?? [0, 0.6, 0])).multiplyScalar(H).add(p);
+  const target = head ? d.headPosition().add(new THREE.Vector3(0, 0.15 * H, 0.02 * H)) : typeof s.at === 'string' ? d.bone(s.at).getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(...(s.at ?? [0, 0.6, 0])).multiplyScalar(H).add(p);
   const y = yaw * D + (s.follow ? d.yaw : 0), e = pitch * D;
   const far = s.span ? 12 : (s.dist ?? (head ? 1.6 : 3.25));
   cam.fov = s.span ? (2 * Math.atan(s.span / 2 / far)) / D : (s.fov ?? 24);
@@ -166,7 +166,11 @@ async function snap(s: Snap): Promise<{ url: string; slide: number }> {
   scene.background = new THREE.Color(s.bg ?? '#a9bccb');
   renderer.setSize(w, h);
   renderer.render(scene, cam);
-  return { url: renderer.domElement.toDataURL('image/png'), slide: +(worst * 1000).toFixed(3) };
+  // 顔のまん中は、左右の口角の間から少し上。前の版の犬には口角の骨が無いので、頭の骨から
+  const lips = ['lip_L', 'lip_R'].map((n) => d.root.getObjectByName(n)?.getWorldPosition(new THREE.Vector3())), f = lips[0] && lips[1] ? lips[0].lerp(lips[1], 0.5) : d.headPosition();
+  f.y += 0.055 * H;
+  f.project(cam);
+  return { url: renderer.domElement.toDataURL('image/png'), slide: +(worst * 1000).toFixed(3), face: [((f.x + 1) / 2) * w, ((1 - f.y) / 2) * h] };
 }
 
 declare global {
@@ -180,6 +184,6 @@ window.dog = () => dog; // 値を調べるため
 await bytes;
 if (q.has('act') || q.has('view')) {
   const num = (k: string): number | undefined => (q.has(k) ? Number(q.get(k)) : undefined), at = q.get('at');
-  await snap({ act: q.get('act') ?? 'stand', t: num('t'), mood: (q.get('mood') ?? 'normal') as Mood, layers: num('layers'), view: q.get('view') ?? 'q', w: num('size'), h: num('high'), at: at === 'head' ? 'head' : (at?.split(',').map(Number) as [number, number, number] | undefined), dist: num('dist'), fov: num('fov'), bg: q.get('bg') });
+  await snap({ act: q.get('act') ?? 'stand', t: num('t'), mood: (q.get('mood') ?? 'normal') as Mood, layers: num('layers'), view: q.get('view') ?? 'q', w: num('size'), h: num('high'), at: at?.includes(',') ? (at.split(',').map(Number) as [number, number, number]) : (at ?? undefined), dist: num('dist'), fov: num('fov'), bg: q.get('bg') });
 }
 document.title = 'ready';

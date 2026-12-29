@@ -13,14 +13,16 @@ def derive(base, **change):
     for k, v in change.items():
         if k not in base and k not in FREE:
             raise KeyError(f'設計書に「{k}」という項目は無い。つづりを確かめるか、frank.py に説明を足してから使う')
-        out[k] = _merge(base[k], v) if isinstance(v, dict) and isinstance(base.get(k), dict) else v
+        out[k] = _merge(base[k], v, k) if isinstance(v, dict) and isinstance(base.get(k), dict) else v
     return out
 
 
-def _merge(a, b):
+def _merge(a, b, where):
     out = dict(a)
     for k, v in b.items():
-        out[k] = _merge(a[k], v) if isinstance(v, dict) and isinstance(a.get(k), dict) else v
+        if k not in a and where not in ROWS:     # 黙って足すと、打ちまちがいが「直したのに変わらない」になる
+            raise KeyError(f'設計書の {where} に「{k}」という項目は無い（あるのは {", ".join(a)}）。つづりを確かめるか、frank.py に説明を足してから使う')
+        out[k] = _merge(a[k], v, f'{where}.{k}') if isinstance(v, dict) and isinstance(a.get(k), dict) else v
     return out
 
 
@@ -64,3 +66,5 @@ def muzzle(base, start, k):
 
 # 書かなくてよい項目（使わない犬の設計書には無い）
 FREE = ('white', 'marks', 'box')
+# 中の名前を、好きに足してよい項目（trunk と skull は行の名前。charm は駒の種類ごとに、書くことがちがう）
+ROWS = ('trunk', 'skull', 'charm')

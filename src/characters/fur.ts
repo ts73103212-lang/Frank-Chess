@@ -155,7 +155,7 @@ varying float vH; varying float vLen; varying float vLid; varying vec3 vStrand; 
 const FRAG_PARS = /* glsl */ `
 uniform sampler2D uStrandMap, uTuftMap;
 uniform float uTile, uTuft, uCount, uSolid;
-uniform vec3 uRimColor, uSunView; uniform float uRimStrength, uWrap, uSunVis;
+uniform vec3 uRimColor, uSunView; uniform float uRimStrength, uWrap, uSunVis; uniform vec2 uRim;
 varying float vH; varying float vLen; varying float vLid; varying vec3 vStrand; varying vec3 vBind; varying vec2 vStep;
 uniform vec4 uBrowL, uBrowR, uLidL, uLidR, uEar, uPout; uniform vec2 uFold;
 uniform vec3 uRootTint, uRootWhite, uBrowTint, uEarFur, uLine, uMouthFur; uniform vec4 uBrowSize, uBrowPaint;
@@ -373,7 +373,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
         vec3 vdir = normalize( vViewPosition );
         float fres = pow( 1.0 - saturate( dot( normal, vdir ) ), 2.4 );
         float back = 0.35 + 0.65 * saturate( dot( normal, uSunView ) * 0.5 + 0.5 );
-        outgoingLight += uRimColor * ( ( 1.0 - 0.85 * gLine ) * fres * back * uRimStrength * ( 0.45 + 0.55 * uSunVis ) * ( 0.35 + 0.65 * gRel ) ) * ( 0.25 + 0.75 * diffuseColor.rgb );
+        outgoingLight += uRimColor * ( ( 1.0 - 0.85 * gLine ) * fres * back * uRimStrength * ( 0.45 + 0.55 * uSunVis ) * ( uRim.x + uRim.y * gRel ) ) * ( 0.25 + 0.75 * diffuseColor.rgb );
         // 白い毛が日なたで真っ白につぶれないよう、明るい所をゆるやかに抑える
         vec3 over = max( outgoingLight - 0.68, 0.0 );
         outgoingLight = min( outgoingLight, 0.68 ) + 0.30 * ( 1.0 - exp( - over / 0.42 ) );
@@ -406,7 +406,7 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
     uEar: { value: new THREE.Vector4(o.ear.base.x, o.ear.base.y, ex / e2, ey / e2) },
     uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) },
     uEyeM: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(o.eye.q)) },
-    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uMouthFur: rgb(T.mouth),
+    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
     uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) },
     uStrandMap: { value: furStrands() }, uTuftMap: { value: o.tufts }, uTuft: { value: o.tuft * o.per },
     uLids: { value: new THREE.Vector4(...o.lids) }, uTile: { value: 1 / (o.per * TILE) }, uFlow: { value: 2 * o.per }, uMax: max, uCount: count, uSolid: solid, uBase: base,

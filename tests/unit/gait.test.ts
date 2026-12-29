@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { FL, FR, HL, HR, Stepper, type UprightFoot } from '../../src/characters/gait';
+import { FL, FR, HL, HR, Stepper, type GaitSpec, type UprightFoot } from '../../src/characters/gait';
 
 /** 体を動かして足運びを進める、小さな実験台。寸法はフランクに近い値 */
 class Bench {
-  readonly spec = { hind: { x: 0.108, z: -0.262 }, fore: { x: 0.098, z: 0.112 }, scale: 1 };
-  readonly s = new Stepper(this.spec);
+  readonly spec: GaitSpec;
+  readonly s: Stepper;
   readonly root = { x: 0, z: 0, yaw: 0 };
   readonly up: [UprightFoot, UprightFoot] = [{ x: 0.12, z: 0, yaw: 0, free: false }, { x: -0.12, z: 0, yaw: 0, free: false }];
   v = 0;
@@ -14,7 +14,9 @@ class Bench {
   /** 体の基準の位置から、置いた足が前後に離れた最大の距離(m) */
   reach = 0;
   lands: { i: number; t: number }[] = [];
-  constructor() {
+  constructor(more: Partial<GaitSpec> = {}) {
+    this.spec = { hind: { x: 0.108, z: -0.262 }, fore: { x: 0.098, z: 0.112 }, scale: 1, ...more };
+    this.s = new Stepper(this.spec);
     this.s.onLand = (i) => this.lands.push({ i, t: this.t });
     this.tick(1 / 60);
     this.slip = 0; // 最初の1こまは、原点から立ち位置へ足を置くだけ
@@ -83,6 +85,56 @@ describe('4本足の足運び', () => {
       const hind = at(h);
       for (const t of at(f).slice(1, -1)) expect(Math.min(...hind.map((x) => Math.abs(x - t))), '対角の足とのずれ(秒)').toBeLessThan(0.035);
     }
+  });
+
+  describe('犬ごとの歩き方', () => {
+    /** 歩きの4秒間の、歩数・足を上げた高さ・着いた所より前へ出した距離 */
+    const gait = (more: Partial<GaitSpec>, i: number) => {
+      const b = new Bench(more);
+      b.v = 0.55;
+      b.run(1.5);
+      b.lands.length = 0;
+      let high = 0, front = -9, over = 0;
+      for (let n = 0; n < 240; n++) {
+        const f = b.s.feet[i], was = f.down;
+        b.tick(1 / 60);
+        high = Math.max(high, f.y);
+        if (!f.down) front = Math.max(front, f.z);
+        else if (!was) {
+          over = Math.max(over, front - f.z);
+          front = -9;
+        }
+      }
+      expect(b.slip, '置いた足のずれ(m)').toBeLessThan(1e-9);
+      return { steps: b.lands.length, high, over };
+    };
+
+    it('cycle を大きくすると、同じ速さのまま、ゆっくり大またになる', () => {
+      const ratio = gait({}, FL).steps / gait({ cycle: 1.5 }, FL).steps;
+      expect(ratio, '歩数の比').toBeGreaterThan(1.4);
+      expect(ratio, '歩数の比').toBeLessThan(1.6);
+    });
+
+    it('high は、後ろ足と前足の上がる高さを別々に変える', () => {
+      const h = (more: Partial<GaitSpec>) => [HL, FL].map((i) => gait(more, i).high), [hind, fore] = h({}), [h2, f2] = h({ high: [1.3, 2] });
+      expect(h2 / hind).toBeCloseTo(1.3, 1);
+      expect(f2 / fore).toBeCloseTo(2, 1);
+    });
+
+    it('reach を書くと、前足だけを着く所より前へ振り出してから、引き戻して着く', () => {
+      expect(gait({}, FL).over).toBeLessThan(0.002);
+      expect(gait({ reach: 0.12 }, FL).over).toBeGreaterThan(0.05);
+      expect(gait({ reach: 0.12 }, HL).over).toBeLessThan(0.002);
+    });
+
+    it('大またで高く足を上げる歩き方でも、曲がる・止まる・走るときに、置いた足は動かない', () => {
+      const b = new Bench({ cycle: 1.5, high: [1.3, 2], reach: 0.14 });
+      for (const [v, turn] of [[0.55, 0], [0.55, 2.2], [1.15, -3], [2.6, 2], [0.8, 0], [0, 0], [0.55, 4]]) {
+        b.v = v;
+        b.run(0.9, 1 / 60, turn);
+      }
+      expect(b.slip, '置いた足のずれ(m)').toBeLessThan(1e-9);
+    });
   });
 
   it('動き出すとすぐ4本足になり、止まると立ち上がって、足をそろえる', () => {

@@ -14,11 +14,13 @@ const HELP = `使い方: node tools/look/look.mjs <すること> <犬> [...]    
 手本と合わせる
   refs <犬> --stand <絵> <並び> --walk <絵> <並び>
                  手本の絵を1匹ずつに切り分け、どの向き・縮尺・歩きの瞬間の絵かを、輪郭の重なりから割り出す。
-                 並びは左から順に side,q,front,back（右を向いた絵）。左を向いた絵は side2,q2
-  fit <犬>       モデルが手本に近づいたあとで、向き・縮尺・瞬間を割り出し直す
+                 絵の背景は白（無地）。並びは左から順に side,q,front,back（右を向いた絵）。左を向いた絵は side2,q2
+                 その犬の新しいモデルができていれば、それを当てて広く探す。まだ無ければ、フランクの形を仮に当てる
+  fit <犬> [w_side …]  向き・縮尺・瞬間を、いまの値の近くだけで割り出し直す。形が少し変わったときに。目で決めた面を残すときは、直す面の名前を書く
   turn <犬> [s_q …]  手本と、向きを少しずつ変えた3Dを並べる。割り出した向きが怪しいとき、目で選んで refs.json の yaw を直す
   compare <犬> [s_side …] [--mood normal]
-                 同じ向き・同じ瞬間で、手本 | 3D | 輪郭を重ねた絵 | 色のちがい を並べる。ずれと色の数字も出す
+                 同じ向き・同じ瞬間で、手本 | 3D | 輪郭を重ねた絵 | 色のちがい を並べる（cmp_<名前>.jpg）。ずれと色の数字も出す。
+                 2面以上なら、輪郭と顔の大写しをまとめた cmp_all.jpg も。ふだんはこの1枚で足りる
 動きと顔
   walk <犬> [walk|trot|run]    足運びの1周を10こま。手本があれば先頭に置く
   moods <犬>                   11の気分の顔を、ななめと正面から。表情の絵(portraits/)があれば、同じ場面の気分と1枚ずつ並べる
@@ -27,7 +29,7 @@ const HELP = `使い方: node tools/look/look.mjs <すること> <犬> [...]    
   close <犬>                   顔・耳・ペンダント・手足・背中の大写し
   shot <犬> '<JSON>' …        好きな1枚。中身は dev/dog.ts の Snap  例 '{"act":"walk","phase":0.4,"view":[-60,5],"at":"head"}'
 仕上げの確かめ
-  same <犬> [--base HEAD]  決定済みの犬の見た目が、前の版(git)から1画素も変わっていないか。共通の道具や src/characters を直したら回す
+  same <犬>      決定済みの犬の見た目が、本人が決めた版から1画素も変わっていないか。共通の道具や src/characters を直したら回す。--base <版> で、ほかの版とくらべる
   page <犬>      見本ページを組み立て、置き場所と同じ制限をかけて、電話の大きさで開く
   game           ゲームの中の場面（題名・立つ・歩く・走る・会話・リフティング・対局）を、電話の大きさで撮る
 
@@ -43,6 +45,8 @@ for (let i = 0; i < argv.length; i++) {
 }
 const [cmd, dog = 'frank', ...rest] = args;
 const DIR = join(ROOT, '.cache/look', cmd === 'game' ? 'game' : dog), REF = join(DIR, 'ref'), LAYERS = Number(opts.layers ?? 24);
+/** 本人が見た目を決めた版。same は、ここと見くらべる。次の犬が決まったら足す */
+const DECIDED = { frank: 'a57f0e4' };
 const NAMES = { side: '横', q: 'ななめ', front: '前', back: 'うしろ', side2: '横(左向き)', q2: 'ななめ(左向き)' };
 const say = (...x) => console.log(...x);
 const save = (name, url) => {
@@ -56,6 +60,12 @@ const refs = () => {
   const f = join(REF, 'refs.json');
   return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
 };
+
+/** どのモデルを撮っているか。組み立てに失敗すると、前のモデルのまま撮れてしまうので、時刻を出す */
+function aged() {
+  const glb = statSync(join(ROOT, `public/assets/models/${dog}.glb`)).mtime, py = join(ROOT, `tools/dogs/${dog}.py`), sheet = existsSync(py) ? statSync(py).mtime : 0;
+  say(`モデル: ${dog}.glb ${glb.toLocaleTimeString('ja-JP')} の組み立て${sheet - glb > 30_000 ? `  ← 設計書 ${dog}.py のほうが新しい。数字を変えたのなら、組み立て直す（注釈だけなら、このままでよい）` : ''}`);
+}
 
 /** 写真を撮る部屋。snap() と、絵を調べる px の関数を、ページの中で使えるようにする */
 async function studio(id, root = ROOT) {
@@ -116,9 +126,9 @@ const step = (a, b, n) => Array.from({ length: Math.round((b - a) / n) + 1 }, (_
  * 手本のそれぞれの、向き・見下ろす角度・縮尺・床・中心を、輪郭がいちばん重なるように探す。coat: モデルの模様も手がかりにする。
  * 歩いている絵は、どれも同じ瞬間を別の向きから描いたものとして、重なりの合計がいちばん大きい瞬間を選ぶ
  */
-async function fitAll(s, list, wide, coat) {
+async function fitAll(s, list, wide, coat, only = Object.keys(list)) {
   const pages = [s.page, await s.twin()];     // 立ち姿と歩く姿は、別々の部屋で同時に調べる
-  const all = Object.entries(list).map(([name, r]) => ({ name, r, page: pages[r.act === 'walk' ? 1 : 0], url: dataUrl(join(REF, `${name}.png`)), best: { score: -9, tag: { yaw: r.yaw, pitch: r.pitch ?? 2, phase: r.phase, head: r.head ?? 0 } } }));
+  const all = only.map((name) => [name, list[name]]).map(([name, r]) => ({ name, r, page: pages[r.act === 'walk' ? 1 : 0], url: dataUrl(join(REF, `${name}.png`)), best: { score: -9, tag: { yaw: r.yaw, pitch: r.pitch ?? 2, phase: r.phase, head: r.head ?? 0 } } }));
   /** 写真を撮って重ね、よく重なる順に返す。tags: [{yaw, pitch, phase}] */
   const look = async (v, tags, keep = true) => {
     tags.sort((a, b) => (a.phase ?? 0) - (b.phase ?? 0));     // 歩きは、瞬間の順に撮ると速い
@@ -188,12 +198,18 @@ async function fitAll(s, list, wide, coat) {
   if (low.length) say(`重なりが 80% に届かない: ${low.join(' ')}。refs.jpg で、並びの名前が絵と合っているか、赤い線が犬の形をなぞっているかを確かめる。合っていれば、体つきがまだちがうだけ（できあがったフランクは 84〜92%）`);
 }
 
+/** 打たれた面の名前が、手本にあるか */
+const known = (list) => {
+  const bad = rest.filter((n) => !list[n]);
+  if (bad.length) throw new Error(`その名前の手本は無い: ${bad}（あるのは ${Object.keys(list).join(' ')}）`);
+};
+
 const DO = {
   async refs() {
     if (!opts.stand && !opts.walk) throw new Error('--stand か --walk で、手本の絵と並びを渡す。例: --stand tachi.png q,side,back --walk aruki.png side,q,front');
     mkdirSync(REF, { recursive: true });
     const own = existsSync(join(ROOT, `public/assets/models/${dog}.glb`)) && readFileSync(join(ROOT, `public/assets/models/${dog}.glb`)).includes('"v":2');
-    if (!own) say(`${dog} の新しいモデルがまだ無いので、フランクの形を仮に当てて割り出す。モデルができたら fit で割り出し直す`);
+    if (!own) say(`${dog} の新しいモデルがまだ無いので、フランクの形を仮に当てて割り出す。モデルができたら、同じ refs をもう一度`);
     const s = await studio(own ? dog : 'frank'), list = refs() ?? {}, cells = [];
     for (const [key, act] of [['stand', 'stand'], ['walk', 'walk']]) {
       if (!opts[key]) continue;
@@ -219,36 +235,55 @@ const DO = {
   async fit() {
     const list = refs();
     if (!list) throw new Error('手本がまだ無い。先に refs');
+    known(list);
     const s = await studio(dog);
-    await fitAll(s, list, false, true);
+    await fitAll(s, list, false, true, rest.length ? rest : undefined);
     await s.close();
   },
 
   async compare() {
     const list = refs();
     if (!list) throw new Error('手本がまだ無い。先に refs');
-    const s = await studio(dog), only = rest.length ? rest : Object.keys(list);
-    for (const name of only) {
-      const r = list[name], url = dataUrl(join(REF, `${name}.png`)), a = (r.yaw * Math.PI) / 180;
-      if (!r) throw new Error(`その名前の手本は無い: ${name}（あるのは ${Object.keys(list).join(' ')}）`);
-      // 画面の中心に来る点: 横は体の中心から、縦は床から
-      const sx = (r.w / 2 - r.x) / r.px, sy = (r.floor - r.h / 2) / r.px;
+    known(list);
+    const s = await studio(dog), only = rest.length ? rest : Object.keys(list), overs = [], faces = [];
+    aged();
+    const shoot = (page, name) => {
+      // 手本の枠の外へ出た耳や足も写るように、まわりに余白を足す
+      const m = Math.round(0.06 * list[name].px), r = { ...list[name], w: list[name].w + 2 * m, h: list[name].h + 2 * m, x: list[name].x + m, floor: list[name].floor + m }, a = (r.yaw * Math.PI) / 180, sx = (r.w / 2 - r.x) / r.px, sy = (r.floor - r.h / 2) / r.px;     // 画面の中心に来る点: 横は体の中心から、縦は床から
       const cam = { act: r.act, t: 1, phase: r.phase, head: r.head, mood: opts.mood ?? 'normal', layers: LAYERS, view: [r.yaw, r.pitch], w: r.w, h: r.h, span: r.h / r.px, at: [Math.cos(a) * sx, sy, -Math.sin(a) * sx], light: [Math.sin(a - 0.6) * 2.4, 3.2, Math.cos(a - 0.6) * 2.4] };
-      const c = await s.page.evaluate(async ([url, cam, r]) => {
-        const shot = (await snap({ ...cam, bg: '#fdfdfd' })).url, green = (await snap({ ...cam, bg: '#00ff00' })).url;
-        return { shot, ...(await px.compare(url, shot, green, r)) };
-      }, [url, cam, r]);
-      const out = await s.sheet([{ url, label: '手本' }, { url: c.shot, label: '3D' }, { url: c.over, label: '赤線=手本の輪郭' }, { url: c.heat, label: '赤=色のちがい' }], 4, Math.min(900, r.h));
-      const cm = (v) => (v > 0 ? '+' : '') + (v * 100).toFixed(1);
-      say(`\n■ ${name}（${r.act === 'walk' ? '歩く' : '立つ'}・${NAMES[r.view]}） 輪郭の重なり ${(100 * c.iou).toFixed(1)}%  いちばん上の高さ 手本 ${c.top[0].toFixed(3)} / 3D ${c.top[1].toFixed(3)}`);
+      return page.evaluate(async ([ref, m, cam, r]) => {
+        const url = await px.crop(ref, [-m, -m, r.w, r.h]), { url: shot, face } = await snap({ ...cam, bg: '#fdfdfd' }), green = (await snap({ ...cam, bg: '#00ff00' })).url;
+        const c = await px.compare(url, shot, green, r), n = 0.54 * r.px, at = [face[0] - n / 2, face[1] - n / 2, n, n];
+        const all = [{ url, label: '手本' }, { url: shot, label: '3D' }, { url: c.over, label: '赤線=手本の輪郭' }, { url: c.heat, label: '赤=色のちがい' }];
+        return { ...c, sheet: await px.sheet(all, 4, Math.min(900, r.h)), near: [await px.crop(url, at), await px.crop(shot, at)] };
+      }, [dataUrl(join(REF, `${name}.png`)), m, cam, r]);
+    };
+    // 立ち姿と歩く姿を、2つの部屋で同時に撮る
+    const got = {}, groups = ['stand', 'walk'].map((act) => only.filter((n) => list[n].act === act)).filter((g) => g.length);
+    await Promise.all(groups.map(async (g, i) => {
+      const page = i ? await s.twin() : s.page;
+      for (const name of g) got[name] = await shoot(page, name);
+    }));
+    const cm = (v) => (v > 0 ? '+' : '') + (v * 100).toFixed(1), near = (x) => (x >= 0 ? '+' : '') + x.toFixed(2);
+    for (const name of only) {
+      const r = list[name], c = got[name], iou = (100 * c.iou).toFixed(1);
+      overs.push({ url: c.over, label: `${name} ${iou}%` });
+      if (r.view !== 'back') faces.push({ url: c.near[0], label: `${name} 手本` }, { url: c.near[1], label: '3D' });
+      say(`\n■ ${name}（${r.act === 'walk' ? '歩く' : '立つ'}・${NAMES[r.view]}） 輪郭の重なり ${iou}%  いちばん上の高さ 手本 ${c.top[0].toFixed(3)} / 3D ${c.top[1].toFixed(3)}  明るさの差 ${c.light.toFixed(1)}`);
       const off = c.rows.filter((q) => q[1] === null || Math.max(Math.abs(q[1]), Math.abs(q[2])) > 0.012);
-      say(off.length ? '  輪郭のずれ（身長の%。左端・右端。+は絵の右へ出ている）' : '  輪郭のずれは、どの高さでも 1.2% 以内');
-      for (const q of off) say(`   高さ ${q[0].toFixed(2)}: ${q[1] === null ? q[2] : `左 ${cm(q[1])}  右 ${cm(q[2])}`}`);
+      say(off.length ? `  輪郭のずれ（高さ: 左端 右端。身長の%、+は絵の右へ出ている）  ${off.map((q) => `${q[0].toFixed(2)}: ${q[1] === null ? q[2] : `${cm(q[1])} ${cm(q[2])}`}`).join(' | ')}` : '  輪郭のずれは、どの高さでも 1.2% 以内');
       say(`  主な色 手本: ${c.ref.map(([h, n]) => `${h} ${Math.round(n * 100)}%`).join('  ')}`);
-      say(`  　　　 3D  : ${c.model.map(([h, n]) => `${h} ${Math.round(n * 100)}%`).join('  ')}   明るさの差 ${c.light.toFixed(1)}`);
-      if (c.spots.length) say('  色のちがう所（高さ, 横, 手本, 3D, 差。8 より下は気にならない）');
-      for (const q of c.spots) say(`   ${q[0].toFixed(2)}, ${q[1] >= 0 ? '+' : ''}${q[1].toFixed(2)}  ${q[2]}  ${q[3]}  ${q[4].toFixed(0)}`);
-      save(`cmp_${name}`, out.url);
+      say(`  　　　 3D  : ${c.model.map(([h, n]) => `${h} ${Math.round(n * 100)}%`).join('  ')}`);
+      say(`  色がちがう広さ ${(100 * c.many).toFixed(1)}%（模様の境目が少しずれただけの所は数えない）`);
+      if (c.spots.length) say(`  その大きい所（高さ,横 手本→3D 差）  ${c.spots.map((q) => `${q[0].toFixed(2)},${near(q[1])} ${q[2]}→${q[3]} ${q[4].toFixed(0)}`).join(' | ')}`);
+      save(`cmp_${name}`, c.sheet);
+    }
+    if (only.length > 1) {
+      // まとめの1枚: 上の段に輪郭の重なり、下の段に顔の大写し（手本と3Dを1組ずつ、3組まで）
+      const first = ['s_q', 's_side', 'w_front'].filter((n) => only.includes(n)), pick = faces.filter((c, i) => !first.length || first.some((n) => faces[i - (i % 2)].label.startsWith(`${n} `)));
+      const rows = [await s.sheet(overs, overs.length, 430), ...(pick.length ? [await s.sheet(pick, pick.length, 300)] : [])];
+      say('\nまとめ（6面の輪郭と、顔の大写し）');
+      save('cmp_all', await s.page.evaluate(([u, w]) => px.stack(u, w), [rows.map((r) => r.url), 1840]));
     }
     await s.close();
   },
@@ -311,7 +346,7 @@ const DO = {
     const c = (label, act, view, at, span, more = {}) => ({ label, snap: { act, t: 1, ...(act === 'walk' ? { phase: 0.4 } : {}), mood: m, layers: LAYERS, view, at, span, w: 620, h: 560, bg: '#cfdfe8', ...more } });
     save('close_stand', (await s.sheet([
       c('顔・ななめ', 'stand', [-30, 4], [0, 0.90, 0.05], 0.50), c('顔・正面', 'stand', [0, 4], [0, 0.90, 0.05], 0.50), c('顔・真横（本人の左）', 'stand', [90, 2], [0, 0.90, 0.08], 0.50),
-      c('耳・本人の右', 'stand', [-20, 6], [-0.12, 1.08, 0], 0.30), c('耳・本人の左', 'stand', [20, 6], [0.12, 1.08, 0], 0.30), c('胸とペンダント', 'stand', [-14, 6], [0, 0.58, 0.18], 0.34),
+      c('耳・本人の右', 'stand', [-20, 6], 'ear2_R', 0.30), c('耳・本人の左', 'stand', [20, 6], 'ear2_L', 0.30), c('胸とペンダント', 'stand', [-14, 6], [0, 0.58, 0.18], 0.34),
       c('手', 'stand', [-30, 6], [-0.17, 0.40, 0.08], 0.30), c('足もと', 'stand', [-25, 12], [0, 0.10, 0.05], 0.36), c('背中と尻', 'stand', [165, 8], [0, 0.42, -0.05], 0.80),
     ], 3, 520)).url);
     save('close_walk', (await s.sheet([
@@ -332,10 +367,10 @@ const DO = {
   // ---------------------------------------------------------------- 仕上げの確かめ
 
   async same() {
-    const base = opts.base ?? 'HEAD', old = join(ROOT, '.cache/look/before'), tar = join(ROOT, '.cache/look/before.tar');
+    const base = opts.base ?? DECIDED[dog] ?? 'HEAD', old = join(ROOT, '.cache/look/before'), tar = join(ROOT, '.cache/look/before.tar');
     rmSync(old, { recursive: true, force: true });
     mkdirSync(old, { recursive: true });
-    for (const [c, a] of [['git', ['archive', '-o', tar, base, 'src', `public/assets/models/${dog}.glb`]], ['tar', ['-xf', tar, '-C', old]]]) if (spawnSync(c, a, { cwd: ROOT, stdio: 'inherit' }).status) throw new Error(`前の版を取り出せない: ${base}`);
+    for (const [c, a] of [['git', ['archive', '-o', tar, base, 'src', `public/assets/models/${dog}.glb`]], ['tar', ['-xf', tar, '-C', old]]]) if (spawnSync(c, a, { cwd: ROOT, stdio: 'inherit' }).status) throw new Error(`前の版を取り出せない: ${base}（浅い写しなら、先に git fetch --unshallow）`);
     rmSync(tar);
     for (const d of ['dev', 'tools/look']) cpSync(join(ROOT, d), join(old, d), { recursive: true });      // 撮り方は、いまのものにそろえる
     const [a, b] = await Promise.all([studio(dog), studio(dog, old)]), head = { at: 'head', w: 360, h: 360, layers: 12 }, body = { w: 360, h: 420, layers: 8 };

@@ -68,6 +68,11 @@ export interface FurTint {
   line: Rgb;
   /** 口をへの字に結ぶとき、口角の黒い線を消す毛の色 */
   mouth: Rgb;
+  /**
+   * 毛の縁に差す、夕日の色の光の強さ。[毛の根もと, 毛先で足す分]。
+   * 毛の色と関係なく足すので、濃い毛では、わきの下のようなくぼみが黄色くくすむ。そのときは根もとを 0 に近づける
+   */
+  rim: [number, number];
 }
 
 export interface Look {
@@ -82,9 +87,13 @@ export interface Look {
   /**
    * 4本足の歩幅の限り。どれも、手足の骨の長さの何倍まで伸ばしてよいか。hind=後ろ足 fore=前足 [着く所, 着いたままでいる所]。
    * 体のはずみで離れる分を残しておく（前は、駆け足で胸が大きくはずむ）。stretch は、これ以上は骨を伸ばさない限度。
-   * 短い足の犬は、骨より長く伸ばさないと歩幅が出ない。足の長い犬は 1 より小さくする
+   * 短い足の犬は、骨より長く伸ばさないと歩幅が出ない。足の長い犬は 1 より小さくする。
+   *
+   * 歩幅そのものは「進む速さ × 1周期の時間」で決まる。cycle は、ゆっくり歩くときの、その時間の倍率。大きいほど、大またに歩く（上の限りも一緒に広げる）。
+   * high は、運ぶ足を上げる高さの倍率 [後ろ足, 前足]。どちらも、書かなければ 1。
+   * reach は、運ぶ前足を、着く所よりどれだけ前へ振り出すか（身長の割合）。書かなければ 0
    */
-  stride: { hind: [number, number]; fore: [number, number]; stretch: number };
+  stride: { hind: [number, number]; fore: [number, number]; stretch: number; cycle?: number; high?: [number, number]; reach?: number };
   /** 顔のうち、共通の顔（FACES）とちがう所。all はどの気分にも効かせる所で、そのあとに気分ごとの分を重ねる */
   face: Partial<Record<Mood | 'all', Partial<Face>>>;
   fur: FurTint;
@@ -103,14 +112,43 @@ const FRANK: Look = {
     ear: [0.66, 0.215, 0.030],
     line: [0.021, 0.009, 0.006],
     mouth: [0.80, 0.70, 0.62],
+    rim: [0.35, 0.65],
   },
 };
 
 /** 犬ごとの見た目。形と毛の色は tools/dogs/<犬>.py、動く顔と、光の下での色みはここ */
 export const LOOKS: Record<DogId, Look> = {
   frank: FRANK,
-  // 作り直しの前の仮の値。版2のモデルを作るときに、手本を見ながら決める
-  daniele: { ...FRANK, iris: ['#3f9bd6', '#123a66', '#9fe0ff'], earStiff: 230, pant: 0 },
+  // 下書き。設計書 tools/dogs/daniele.py と組で、手本に合わせている途中。ゲームに入っている仮モデル（版1）は、oldDog.ts の設定で動く
+  daniele: {
+    ...FRANK,
+    iris: ['#4f9fd2', '#143450', '#a6e2ff'],
+    irisSize: 0.64,
+    earStiff: 230,
+    pant: 0,
+    stride: { hind: [1.5, 1.56], fore: [1.45, 1.55], stretch: 1.59, cycle: 1.6, high: [1.4, 2.2], reach: 0.16 },
+    face: {
+      all: { up: 27, down: -15, slant: 20, gy: 0.34, pupil: 0.44, by: -3, bt: 25, bc: 11, jaw: -4, smile: 0.7 },
+      smile: { up: 31, down: -16, slant: 14, by: 0, bt: 18, jaw: 4, smile: 0.95, tongue: 0 },
+      grin: { up: 33, down: -17, slant: 12, by: 2, bt: 14, jaw: 14, smile: 1, tongue: 0.6 },
+      joy: { by: 6, bt: -6, bc: 16, jaw: 19, smile: 1 },
+      surprise: { up: 57, down: -50, slant: -4, gy: 0.06, pupil: 0.42, by: 10, bt: -6, bc: 14, jaw: 10, smile: -0.6 },
+      sad: { up: 24, down: -22, slant: -20, gy: -0.1, by: 2, bt: -26, bc: 4, jaw: -4, smile: -1.2 },
+      think: { up: 24, down: -20, slant: 8, gy: 0.04, by: 0, bt: 14, bc: 10, smile: -0.5 },
+      bold: { up: 25, slant: 24, by: -7, bt: 30, smile: 1.05 },
+      proud: { up: 26, down: -16, slant: 12, by: 1, bt: 14, jaw: 0, smile: 0.9 },
+      worry: { up: 38, down: -26, slant: -8, gy: 0.15, by: 5, bt: -14, bc: 8, jaw: 0, smile: -0.5 },
+      sleepy: { up: 6, slant: 4, gy: 0, by: -2, bt: 8 },
+    },
+    fur: {
+      ...FRANK.fur,
+      root: [[0.50, 0.48, 0.56], [0.95, 0.91, 0.89]],
+      brow: { tint: [1, 1, 1], paint: [0.90, 0.88, 0.92], amount: 1, at: [0.42, 1.44, -1], size: [1.43, 0.60, 0.62, -1.0] },
+      ear: [0.058, 0.060, 0.105],
+      line: [0.012, 0.010, 0.012],
+      rim: [0, 0.35],
+    },
+  },
 };
 
 /** その犬の、気分ごとの顔 */

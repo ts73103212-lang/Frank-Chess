@@ -32,9 +32,10 @@ npm run build
 npm run build:artifact
 ```
 
-### フランクの見本
+### 犬の見本
 
 毛の細かさ・長さ・動き・表情を切り替えて見くらべる、1匹だけのページ。`npm run build:viewer` で `dist-viewer/` に書き出せる。
+何も付けなければフランク。ほかの犬は、前に `DOG=<犬>` を付ける。
 
 ```bash
 npm run viewer
@@ -78,11 +79,12 @@ npx playwright install chromium
 | `src/lifting/` | リフティングの判定（経過時間だけで決まる） |
 | `src/game/` | 物語の進行・街歩き・題名画面・計測 |
 | `src/world/` `src/characters/` | 街・犬・カメラ・影 |
-| `viewer/` | フランクの見本ページ |
+| `viewer/` | 犬の見本ページ |
 | `src/data/` | 台詞・小話・課題・街の一覧 |
 | `src/ui/` `src/styles/` | 会話・メニュー・手帳 |
 | `src/audio/` | 曲と効果音の鳴らし方 |
-| `tools/` | 街・犬・駒・音・書体を作るプログラム（犬は `tools/dogs/`。`tools/characters/` は仮モデル用） |
+| `tools/` | 街・犬・駒・音・書体を作るプログラム（犬は `tools/dogs/`、手本との見くらべは `tools/look/`。`tools/characters/` は仮モデル用） |
+| `.claude/skills/making-dogs/` | 犬を手本の絵に合わせて作る手順書（Claude Code のスキル） |
 | `dev/` | 開発中に、犬や街を四方から見るページ（`npm run dev` のときだけ） |
 | `tests/` | 自動の確認 |
 | `docs/` | 設計書・検証の記録・素材の差し替え方 |

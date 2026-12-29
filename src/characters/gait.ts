@@ -29,6 +29,12 @@ export interface GaitSpec {
   fore: Rest;
   /** 背の高さ(m)。足を上げる高さや踏みかえる幅を、これに合わせる */
   scale: number;
+  /** 歩きの、足を運ぶ1周期の時間の倍率。書かなければ 1。速歩と駆け足には効かせない（足が届かなくなる） */
+  cycle?: number;
+  /** 運ぶ足を上げる高さの倍率 [後ろ足, 前足]。書かなければ 1 */
+  high?: [number, number];
+  /** 運ぶ前足を、着く所よりどれだけ前へ振り出すか(m)。書かなければ 0 */
+  reach?: number;
 }
 
 export interface Foot {
@@ -240,8 +246,8 @@ export class Stepper {
 
     // ---- 位相を進める。回るときも足は動くので、その分も足す
     const travel = (v + 0.17 * k * Math.abs(this.spin)) / k, eff = Math.max(travel, 0.25);
-    const T = cycleTime(eff);
     this.mix = gaitMix(eff);
+    const T = cycleTime(eff) * (1 + ((this.spec.cycle ?? 1) - 1) * this.mix[0]), high = this.spec.high ?? [1, 1];
     if (this.low && !was) {
       this.phase = 0.08;
       this.still = 0;
@@ -271,7 +277,7 @@ export class Stepper {
         /** t 秒後の、付け根の真下 */
         const joint = (t: number): [number, number] => at(root.x, root.z, t, i % 2 ? -j.x : j.x, j.z, root.yaw + clamp(this.spin * t, -0.8, 0.8));
         const [hx, hz] = joint(0), far = Math.hypot(f.x - hx, f.z - hz) > j.hold;
-        if (f.down && !stance && !halt) this.lift(f, 0, 0.034 + 0.03 * mb + 0.052 * mc, u);
+        if (f.down && !stance && !halt) this.lift(f, 0, (0.034 + 0.03 * mb + 0.052 * mc) * high[i >> 1], u);
         else if (f.down && far && p > duty * 0.35) this.lift(f, 0.12, 0.045);
         if (!f.down) {
           const timed = f.u0 < 0;
@@ -284,6 +290,12 @@ export class Stepper {
           // 急に曲がると、外側の足の着地点が、脚の届く所より外へ出る。着くときの付け根から届く所まで寄せる
           const [jx, jz] = joint(left), m = Math.min(1, j.land / Math.max(Math.hypot(x - jx, z - jz), 1e-6));
           this.carry(f, s, jx + (x - jx) * m, jz + (z - jz) * m, yaw);
+          if (this.spec.reach && i >= FL) {
+            // 前へ振り出してから、少し引き戻して着く。向きを変えている間は、控えめに
+            const out = this.spec.reach * (ma + 0.5 * mb) * ss(0.25, 0.65, s) * (1 - ss(0.75, 1, s)) * ss(0.06, 0.3, travel) * (1 - ss(1, 3, Math.abs(this.spin)));
+            f.x += Math.sin(f.yaw) * out;
+            f.z += Math.cos(f.yaw) * out;
+          }
           // 離れた直後はつま先が残り、着く前につま先を上げる。前足はとくに大きく上げて、肉球を見せる
           const toe = i < FL ? 0.2 * ss(0.5, 0.8, s) * (1 - ss(0.85, 1, s)) : (0.55 * ma + 0.4 * mb + 0.2 * mc) * ss(0.35, 0.65, s) * (1 - ss(0.72, 1, s));
           f.pitch = 0.62 * (1 - ss(0.25, 0.75, s)) * (1 - 0.35 * ma) - toe;

@@ -37,6 +37,30 @@ export async function sheet(cells, cols, high, ground = '#ffffff') {
   });
   return toUrl(c, 'image/jpeg', 0.92);
 }
+/** 四角く切り抜く。絵からはみ出した所は白 */
+export async function crop(url, [x, y, w, h]) {
+  const i = new Image();
+  i.src = url;
+  await i.decode();
+  const c = new OffscreenCanvas(Math.round(w), Math.round(h)), g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(i, -Math.round(x), -Math.round(y));
+  return toUrl(c, 'image/png');
+}
+/** 段ごとの絵を、幅をそろえて縦に重ねる */
+export async function stack(urls, wide) {
+  const im = await Promise.all(urls.map(async (u) => {
+    const i = new Image();
+    i.src = u;
+    await i.decode();
+    return i;
+  }));
+  const tall = im.map((i) => Math.round((i.height * wide) / i.width)), c = new OffscreenCanvas(wide, tall.reduce((a, b) => a + b, 0)), g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  im.forEach((i, n) => g.drawImage(i, 0, tall.slice(0, n).reduce((a, b) => a + b, 0), wide, tall[n]));
+  return toUrl(c, 'image/jpeg', 0.92);
+}
 async function toUrl(c, type, quality) {
   const b = await c.convertToBlob({ type, quality });
   return new Promise((ok) => {
@@ -251,16 +275,35 @@ export async function compare(refUrl, shotUrl, greenUrl, { px, floor, x }) {
     if (a && b) rows.push([+(k * 0.05).toFixed(2), b[0] - a[0], b[1] - a[1]]);
     else if (a || b) rows.push([+(k * 0.05).toFixed(2), null, a ? '手本だけにある' : '3Dだけにある']);
   }
+  // 背中のように平らな所では、わずかな高さのちがいで左右の端が大きく飛ぶ。上下の高さがどちらも合っていれば、ずれではない
+  rows.forEach((q, i) => [1, 2].forEach((s) => {
+    const near = [rows[i - 1], rows[i + 1]];
+    if (Math.abs(q[s]) > 0.1 && near.every((n) => n && typeof n[s] === 'number' && Math.abs(n[s]) < 0.06)) q[s] = 0;
+  }));
   const top = (m) => { const i = m.indexOf(1); return i < 0 ? 0 : (floor - Math.floor(i / w)) / px; };
   const heat = colours(R, S, rm, mm, { px, floor, x });
-  return { over: await png(over), heat: await png(heat.img), spots: heat.spots, light: heat.light, iou: both / any, rows, top: [top(rm), top(mm)], ref: palette(R, rm), model: palette(S, mm) };
+  return { over: await png(over), heat: await png(heat.img), spots: heat.spots, many: heat.many, light: heat.light, iou: both / any, rows, top: [top(rm), top(mm)], ref: palette(R, rm), model: palette(S, mm) };
 }
 
 const hex = (c) => '#' + c.map((v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055)).toString(16).padStart(2, '0')).join('').toUpperCase();
 
-/** 同じ場所どうしの色の差。img は差の大きい所ほど赤い絵、spots は差の大きい順の [高さ, 横, 手本の色, 3Dの色, 差(100=白と黒)] */
+/**
+ * 同じ場所どうしの色の差。img は差の大きい所ほど赤い絵（模様の境目のずれも赤くなる）。
+ * spots は、まわり（身長の3%以内）のどこにも近い色が無い所だけを、差の大きい順に [高さ, 横, 手本の色, 3Dの色, 差(100=白と黒)]。many はその数。
+ * 濃い毛と白い毛の犬は、境目が少しずれただけで差が大きく出るので、色そのもののちがいと分けて見る
+ */
 function colours(R, S, rm, mm, { px, floor, x }) {
   const w = R.width, h = R.height, n = Math.max(6, Math.round(px * 0.03)), img = new ImageData(new Uint8ClampedArray(S.data), w, h), all = [];
+  const both = new Uint8Array(rm.length).map((_, i) => rm[i] & mm[i]), ref = means(R, both), own = means(S, both), gap = (p, q) => 100 * Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  /** 絵 of の、まわりをふくめて、色 p にいちばん近い所との差 */
+  const nearest = (p, of, x0, y0) => {
+    let best = 1e9;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+      const c = of(x0 + Math.round((i * n) / 2), y0 + Math.round((j * n) / 2), n);
+      if (c) best = Math.min(best, gap(p, lab(...c)));
+    }
+    return best;
+  };
   let light = 0;
   for (let y0 = 0; y0 + n <= h; y0 += n)
     for (let x0 = 0; x0 + n <= w; x0 += n) {
@@ -274,9 +317,9 @@ function colours(R, S, rm, mm, { px, floor, x }) {
           for (let c = 0; c < 3; c++) (a[c] += lin[R.data[i * 4 + c]]), (b[c] += lin[S.data[i * 4 + c]]);
         }
       if (k < n * n * 0.7) continue;
-      const ca = a.map((v) => v / k), cb = b.map((v) => v / k), la = lab(...ca), lb = lab(...cb), d = 100 * Math.hypot(la[0] - lb[0], la[1] - lb[1], la[2] - lb[2]);
+      const ca = a.map((v) => v / k), cb = b.map((v) => v / k), la = lab(...ca), lb = lab(...cb), d = gap(la, lb);
       light += lb[0] - la[0];
-      all.push([(floor - y0 - n / 2) / px, (x0 + n / 2 - x) / px, hex(ca), hex(cb), d]);
+      all.push([(floor - y0 - n / 2) / px, (x0 + n / 2 - x) / px, hex(ca), hex(cb), d > 8 ? Math.max(nearest(la, own, x0, y0), nearest(lb, ref, x0, y0)) : d]);
       const t = Math.min(1, Math.max(0, (d - 5) / 25));
       for (let y = y0; y < y0 + n; y++)
         for (let u = x0; u < x0 + n; u++) {
@@ -290,7 +333,21 @@ function colours(R, S, rm, mm, { px, floor, x }) {
     if (spots.length === 8 || s[4] < 8) break;
     if (spots.every((q) => Math.hypot(q[0] - s[0], q[1] - s[1]) > 0.1)) spots.push(s);
   }
-  return { img, spots, light: (100 * light) / Math.max(all.length, 1) };
+  return { img, spots, many: all.filter((s) => s[4] > 8).length / Math.max(all.length, 1), light: (100 * light) / Math.max(all.length, 1) };
+}
+/** 四角の中の平均の色を、どこでもすぐ引けるようにする。m で選んだ画素が7割に満たない四角は null */
+function means(img, m) {
+  const { width: w, height: h, data: d } = img, W = w + 1, sum = [0, 1, 2, 3].map(() => new Float64Array(W * (h + 1)));
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x, o = (y + 1) * W + x + 1;
+      for (let c = 0; c < 4; c++) sum[c][o] = sum[c][o - 1] + sum[c][o - W] - sum[c][o - W - 1] + (m[i] ? (c < 3 ? lin[d[i * 4 + c]] : 1) : 0);
+    }
+  return (x, y, n) => {
+    if (x < 0 || y < 0 || x + n > w || y + n > h) return null;
+    const [r, g, b, k] = sum.map((s) => s[(y + n) * W + x + n] - s[y * W + x + n] - s[(y + n) * W + x] + s[y * W + x]);
+    return k < n * n * 0.7 ? null : [r / k, g / k, b / k];
+  };
 }
 
 /** 主な色 [#rrggbb, 面積の割合]。明るさで 5 組に分けてから、近い色どうしへ寄せる */

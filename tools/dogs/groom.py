@@ -232,7 +232,7 @@ def white(sp, rig, p, n, w, j):
     bib = ss(9, -9, th - lim - j * 6.5)
     # お尻の淡い毛。左右ふたつの丸い山
     r = np.sqrt(((np.abs(p[:, 0]) - 0.076) / 0.058) ** 2 + ((p[:, 1] - 0.158) / 0.072) ** 2)
-    pants = ss(1.25, 0.70, r + j * 0.16) * ss(-0.03, -0.09, p[:, 2]) * c.get('pants', 0.0)
+    pants = ss(1.25, 0.70, r + j * 0.16) * ss(-0.03, -0.09, p[:, 2]) * c['pants']
     W += (w.get('body', 0) + w.get('neck', 0)) * np.maximum(bib, pants)
     sock = ss(0.016, -0.016, p[:, 1] - c['sock'] - j * 0.026 - c['sock_rise'] * ss(125, 35, th))
     W += w.get('leg', 0) * np.maximum(sock, bib * ss(0.10, 0.2, level(sp, p[:, 1])))
@@ -243,7 +243,7 @@ def white(sp, rig, p, n, w, j):
         t = (p - a) @ (b - a) / np.dot(b - a, b - a)
         W += w.get('arm', 0) * on * ss(-0.15, 0.15, t - c['glove'] - j * 0.22)
     W += w.get('hand', 0)
-    W += w.get('tail', 0) * ss(-0.176, -0.196, p[:, 2] + j * 0.006) * c.get('tail_tip', 0)
+    W += w.get('tail', 0) * ss(-0.176, -0.196, p[:, 2] + j * 0.006) * c['tail_tip']
     for m, d in SIDES:
         if c.get('white_tip') == m:
             e = ear_local(sp, p, d)[0]

@@ -3,7 +3,7 @@
 | 素材 | 置き場所 | 状態 |
 |---|---|---|
 | フランク | `public/assets/models/frank.glb` | **作り直した造形**。`tools/dogs/` が生成。いただいた手本（立ち姿3面・歩く姿3面）に、輪郭・色・顔つきを合わせてある |
-| ダニエレ | `public/assets/models/daniele.glb` | **仮モデル**（尻尾だけ短くした）。`tools/characters/` が生成。題名画面と設定にも、仮だと書いてある |
+| ダニエレ | `public/assets/models/daniele.glb` | **仮モデル**（尻尾だけ短くした）。`tools/characters/` が生成。題名画面と設定にも、仮だと書いてある。作り直しは下書きまで（設計書 `tools/dogs/daniele.py` と `looks.ts`。モデルは、合格してから差し替える） |
 | 駒 | `public/assets/models/pieces.glb`、真上表示の絵 `ui/pieces.webp` | 生成（`tools/pieces/`） |
 | ローマの街 | `models/rome_garden.glb` `rome_alley.glb` `rome.json`、`textures/` | 生成（`tools/world/`） |
 | 顔の表情・立ち絵 | `public/assets/portraits/` | いただいた絵を縮めたもの（`tools/art/`） |
@@ -23,40 +23,47 @@
 
 ### 犬を直す・ふやす
 
-1. 寸法と色は `tools/dogs/<名前>.py` にまとめてある。新しい犬は `frank.py` を写して書きかえる。
-   体の形（`sculpt.py`）、毛の流れと色分け（`groom.py`）、鼻・舌・まぶた・ペンダント（`parts.py`）はコーギー用なので、ほかの犬種では耳・口先・足の長さ・毛の長さの分だけ手を入れる
-   絵と見くらべるときは、「横」と描かれた絵が真横とは限らないことに注意する（フランクの手本は、横の絵も16〜24度ほど前を向いていた）
-2. 組み立てる。下書きは約15秒、仕上げは約50秒
+手順・合格の線・数字の引き方は、スキル [`making-dogs`](../.claude/skills/making-dogs/SKILL.md) にまとめてある。新しいチャットでは、犬の名前を挙げて頼めば読み込まれる。
+ここには、どこに何があるかだけを書く。
 
-   ```bash
-   python tools/dogs/build.py frank --draft
-   ```
+| 直すもの | 場所 |
+|---|---|
+| 形・毛・模様・色・4本足の姿勢・ペンダント | `tools/dogs/<犬>.py`（設計書）。新しい犬は、いちばん似た犬の設計書から `derive` して、ちがう所だけを書く |
+| 組み立てる道具（どの犬にも共通） | `tools/dogs/` の残り。形 `sculpt.py` `implicit.py`、毛と色分け `groom.py`、目・口・歯 `parts.py`、ペンダント `pendant.py`、骨 `rig.py`、仕草 `clips.py` |
+| 表情・瞳の色・まゆ・歩幅・耳の硬さ | `src/characters/looks.ts`（組み立て直さなくてよい） |
+| 動かし方（どの犬にも共通） | `src/characters/furDog.ts` `gait.ts` `fur.ts` `eyes.ts` |
+| 手本と見くらべる写真 | `node tools/look/look.mjs`（使い方は `help`）。できた絵は `.cache/look/`（git には入らない） |
+| 見本ページの犬ごとの設定 | `viewer/dogs.ts` |
 
-3. 新しい犬は、目の色と耳の硬さを `src/characters/furDog.ts` の `SPECS` に足す
-4. `npm run dev` のあと、次のページで四方から見る
+```bash
+python tools/dogs/build.py frank --draft
+```
 
-   | 見たいもの | `http://localhost:5173/dev/dog.html` に付けるもの |
-   |---|---|
-   | 立ち姿と歩き | `?model=frank&act=stand,walk,run&views=front,q,side,back` |
-   | 表情 | `?model=frank&zoom=head&views=front,q&mood=normal,smile,grin,joy,surprise,sad,think` |
-   | 立つ→歩く、歩く→止まる | `?model=frank&act=start&t=0.4,0.5,0.6,0.7,0.8,1&views=side`（`act=stop` も） |
-   | 毛の細かさと長さ | `?model=frank&layers=0,12,24&fluff=1.35` |
-
-5. `npx vitest run tests/unit/models.test.ts` を回す。足りない骨・動き・重さの超過を、名前で教えてくれる
-6. `npm run e2e -- walk measure` を回す。白い耳の左右と、足の滑りを測る
+- `--draft`（約15秒）は下書き。付けなければ本組み（約50秒）。**どちらも `public/assets/models/<犬>.glb` を書きかえる**
+- `--check` は、組み立て直した結果が、いまの GLB と同じかだけを調べる（書きかえない）。共通の道具を直したら、決定済みの犬で回す
+- 共通の道具や `src/characters/` を直したら、`node tools/look/look.mjs same frank` で、フランクの見た目が1画素も変わっていないことを確かめる
+- `npx vitest run tests/unit/models.test.ts` が、足りない骨・動き・重さの超過を、名前で教えてくれる
+- いただいた手本の絵は、リポジトリに入れない（公開の場所なので）
 
 公開用の組み立て（`npm run build:artifact`）は、差し替えた GLB から自動で JSON に直す。手で変換する必要はない。
 
 ### 見本ページ（`viewer/`）
 
 細かさ・毛の長さ・動きを切り替えて見くらべる、1匹だけのページ。ゲームと同じ庭・光・描き方を使う。
+どの犬のページにするかは `DOG` で選ぶ（書かなければフランク）。版2の犬だけが対象。
 
 ```bash
 npm run viewer
 ```
 
 ```bash
-npm run build:viewer
+DOG=daniele npm run build:viewer
+```
+
+置き場所と同じ制限をかけて、電話の大きさで開いて確かめるところまでは、次の1行で済む。
+
+```bash
+node tools/look/look.mjs page daniele
 ```
 
 `dist-viewer/` に書き出したものを、ゲームとは別のページとして置いている（→ [DESIGN.md](DESIGN.md) の「遊べるページの更新」）。
@@ -110,6 +117,7 @@ npm run build:viewer
 |---|---|---|
 | `v` | 版の番号。無ければ 1 | 2 |
 | `height` | 身長(m) | 1・2 |
+| `placeholder` | `true` なら仮モデル。題名画面と設定に、そう書いて出す | 1 |
 | `gait.walk.speed` `gait.run.speed` | 歩く・走る速さ(m/s) | 1・2 |
 | `gait.*.cycle` `gait.*.duty` | 1周で進む距離(m)と、片足が接地している割合。**足が滑るかどうかは、ほぼ `cycle` で決まる** | 1 |
 | `contact` | 動きが始まってから、ボールに触れる・駒を放すまでの秒数（`kick_R` `kick_L` `special` `sit_move`） | 1・2 |
@@ -127,34 +135,42 @@ npm run build:viewer
 
 ## 顔の表情を足す（次の街の相手）
 
-`tools/art/build.py` の `CAST` に名前を足して実行する。いただいた絵のフォルダは、読むだけで書き換えない。
+名前を書いて実行すると、その犬の表情6枚と全身の絵だけを作る。いただいた絵のフォルダは、読むだけで書き換えない。
 
 ```bash
-python -I tools/art/build.py <絵のフォルダ>
+python -I tools/art/build.py <絵のフォルダ> Luca
 ```
+
+名前を書かなければ、`CAST` の犬を全部作り直す。
 
 `smile` `thinking` `check` `in-check` `win` `loss` の6枚を 384px に縮めて書き出す。左右反転はしない。
 本気のダニエレ（`Daniele-EX`）も同じ手順で足せる。
 
 ## 作り直しに使う道具
 
-ゲームを動かすだけなら要らない。街や犬を作り直すときだけ使う。
+ゲームを動かすだけなら要らない。街や犬を作り直すときだけ使う。Python は 3.13（bpy が版を選ぶ）。
 
 ```bash
-pip install bpy numpy scipy scikit-image numba pillow fonttools brotli
+uv venv --python 3.13 .cache/venv
 ```
+
+```bash
+uv pip install -p .cache/venv -r tools/requirements.txt
+```
+
+下の `python` は、`.cache/venv/bin/python` のこと。
 
 | 作るもの | 命令 | 目安 |
 |---|---|---|
-| フランク | `python tools/dogs/build.py frank` | 約50秒（`--draft` で約15秒） |
-| ダニエレ（仮） | `python tools/characters/build.py daniele` | 約20秒 |
+| 犬（新しい造形） | `python tools/dogs/build.py frank` | 約50秒（`--draft` で約15秒） |
+| ダニエレ（仮モデル） | `python tools/characters/build.py daniele` | 約20秒 |
 | 駒 | `python tools/pieces/build.py` | 1分ほど |
 | ローマの街 | `tools/world/bakeall.sh`（光の焼き込み） | 4コアで15〜25分 |
 | 遠景 | `python tools/world/panorama.py garden far` など | 数分 |
 | 書体 | `python -I tools/fonts/build.py <ZenMaruGothic の ttf のフォルダ>` | 数秒 |
 | 音 | [../tools/audio/README.md](../tools/audio/README.md) | 約2分 |
 
-確認した環境は Python 3.13、bpy 5.3。看板の文字に使う書体（Limelight、Caveat Brush、Playfair Display SC、Zen Maru Gothic。すべて SIL OFL）は、
+看板の文字に使う書体（Limelight、Caveat Brush、Playfair Display SC、Zen Maru Gothic。すべて SIL OFL）は、
 `tools/world/.cache/fonts` に置くか、環境変数 `FC_FONTS` で場所を渡す。できあがった街の絵には文字が焼き込まれているので、遊ぶときには要らない。
 
 ## 使っているもののライセンス

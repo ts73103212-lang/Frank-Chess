@@ -165,7 +165,7 @@ export class FurDog extends Dog {
     c.on(c, { position: this.quad.hips.p, quaternion: this.quad.hips.q });
     const hind = rest(this.legs[0], q.hind.p, sp.stride.hind);
     for (const n of ['spine', 'chest'] as const) c.on(c, { position: this.quad[n].p, quaternion: this.quad[n].q });
-    this.step = new Stepper({ hind, fore: rest(this.arms[0], q.fore.p, sp.stride.fore), scale: k });
+    this.step = new Stepper({ hind, fore: rest(this.arms[0], q.fore.p, sp.stride.fore), scale: k, cycle: sp.stride.cycle, high: sp.stride.high, reach: (sp.stride.reach ?? 0) * k });
     // 駒の下がる位置を、胸の骨から見た位置に直しておく
     this.pend.quad.fromArray(q.pendant).sub(c.p).applyQuaternion(c.q.clone().invert());
     this.step.onLand = (i: FootIx) => {

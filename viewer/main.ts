@@ -46,7 +46,7 @@ interface Act {
 }
 const ACTS: Act[] = [
   { label: '立つ', mood: ME.moods.stand, meet: true },
-  { label: '歩く', mood: ME.moods.walk, go: 0.52 },
+  { label: '歩く', mood: ME.moods.walk, go: ME.walk ?? 0.52 },
   { label: '走る', mood: ME.moods.run, go: 1 },
   { label: '手をふる', mood: ME.moods.wave, pose: 'wave', meet: true },
   { label: 'よろこぶ', mood: 'joy', shot: 'cheer', every: 2 },
@@ -63,7 +63,7 @@ const SPOTS = [
 const SIDE = matchMedia('(min-width: 560px) and (min-aspect-ratio: 11/10)');
 /** 走るときに回る輪。床の盤の上 */
 const RING = { x: -1.0, z: -1.2, a: 2.3, b: 1.25 };
-const HOME = { x: -0.92, z: -1.35 };
+const HOME = { x: -0.92, z: -1.35, yaw: 0.16 };
 
 async function start(): Promise<void> {
   const app = document.getElementById('app')!, bar = document.getElementById('boot-bar')!;
@@ -81,7 +81,7 @@ async function start(): Promise<void> {
   scene.background = rome.skyColor;
   scene.add(new THREE.HemisphereLight('#dfeaff', '#c79a6a', 1.75), sun, sun.target, rome.group, dog.root);
   const walker = new Walker(dog, rome.colliders, new NavGrid({ x0: -8, x1: 8, z0: -8, z1: 5 }, rome.colliders, DOG_RADIUS));
-  dog.place(HOME.x, HOME.z, 0.16);
+  dog.place(HOME.x, HOME.z, HOME.yaw);
   dog.setPose('idle', 0);
 
   // ---------------------------------------------------------------- 状態
@@ -131,6 +131,12 @@ async function start(): Promise<void> {
     if (!art) return;
     setAct(ACTS.find((a) => a.label === ME.art.act)!);
     face = null;
+    // 走っていった先では、植木の葉が手前に来ることがある。はじめの、見通しのよい場所に戻す
+    if (Math.hypot(dog.root.position.x - HOME.x, dog.root.position.z - HOME.z) > 0.03) {
+      walker.halt();
+      dog.place(HOME.x, HOME.z, HOME.yaw);
+      focus.set((lastX = HOME.x), 0.6 * size, (lastZ = HOME.z));
+    }
     goal.zoom = 1;
     goal.pitch = 0.04;
     goal.yaw = view.yaw + angDiff(view.yaw, dog.yaw + ME.art.yaw);
@@ -332,7 +338,7 @@ async function start(): Promise<void> {
   aim(1);
   draw();
   requestAnimationFrame(loop);
-  if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) Object.assign(window, { viewer: { dog, walker, goal, view, gfx, cam, step, draw, pause: (v: boolean) => (busy = v) } });
+  if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) Object.assign(window, { viewer: { dog, walker, goal, view, gfx, cam, step, draw, home: HOME, pause: (v: boolean) => (busy = v) } });
   const boot = document.getElementById('boot')!;
   boot.classList.add('done');
   setTimeout(() => boot.remove(), 600);
