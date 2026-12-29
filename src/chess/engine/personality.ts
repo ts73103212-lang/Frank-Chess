@@ -1,0 +1,408 @@
+// 「誰が指しているか」を決める層。読みの結果(点)に、見落とし・揺らぎ・手加減・棋風を重ねて1手を選ぶ。
+//
+// 順番が大事で、
+//   1. 実力   … 深さと局面数。何が見えているか
+//   2. 見落とし … この1手のあいだ、相手の駒を1つ見ていない
+//   3. 揺らぎ  … 形勢判断のぶれ
+//   4. 棋風   … ここまでの点で「ほぼ同じ」になった候補の中からだけ選ぶ
+// とすることで、棋風を変えても実力は変わらない。
+
+import type { AiProfile, Candidate, StrengthConfig, StyleWeights, ThinkResult } from '../types';
+import {
+  BISHOP,
+  KING,
+  KNIGHT,
+  PAWN,
+  QUEEN,
+  ROOK,
+  SEE_VALUE,
+  S_GP,
+  S_HI,
+  S_LO,
+  S_SIDE,
+  capOf,
+  checkers,
+  count,
+  isAttacked,
+  legalMoves,
+  list,
+  makeMove,
+  promoOf,
+  repetitions,
+  see,
+  st,
+  toOf,
+  toUci,
+  typeOf,
+  undo,
+  unmakeMove,
+} from './board';
+import { bookMoves } from './book';
+import { evaluate } from './eval';
+import { gaussian, seeded } from './random';
+import { publicScore } from './score';
+import { MATE, MATE_BOUND, type RootLine, mateDistance, searchPosition } from './search';
+import { styleBonuses } from './style';
+
+/** 先生モードで手本になる、自然で穏やかな指し方 */
+const NATURAL: StyleWeights = {
+  development: 1, kingSafety: 0.8, center: 0.6, coordination: 0.5, solidity: 0.4, pawnPush: 0.2, threats: -0.4, checks: -0.5,
+};
+
+/** 1手に使ってよい量。局面に応じて strength から決める */
+interface Plan extends StrengthConfig {
+  nodes: number;
+}
+
+const units = (side: number): number => {
+  const own = 8 << side;
+  return 3 * (count[KNIGHT | own] + count[BISHOP | own]) + 5 * count[ROOK | own] + 9 * count[QUEEN | own];
+};
+
+/**
+ * 勝ちきるだけの局面では、弱い設定でも見落としや揺らぎを抑えて深めに読む。
+ * 人間の初級者でも「あとは詰ますだけ」なら集中するし、駒を行き来させるだけの相手は面白くない。
+ */
+function planFor(strength: StrengthConfig, teaching: boolean): Plan {
+  const plan: Plan = { ...strength, nodes: strength.nodes ?? Infinity };
+  if (teaching) return plan;
+  const side = st[S_SIDE];
+  const lead = units(side) - units(side ^ 1);
+  const foeUnits = units(side ^ 1);
+  const mating = foeUnits === 0 && (units(side) >= 5);
+  if (mating || (lead >= 9 && foeUnits <= 3)) {
+    plan.noiseCp = 0;
+    plan.oversight = 0;
+    plan.marginCp = Math.min(plan.marginCp, 15);
+    plan.maxDepth = Math.max(plan.maxDepth, 9);
+    plan.nodes = Math.max(plan.nodes, 60000);
+  } else if (lead >= 5) {
+    plan.noiseCp *= 0.5;
+    plan.oversight *= 0.5;
+    plan.maxDepth = Math.max(plan.maxDepth, 4);
+    plan.nodes = Math.max(plan.nodes, 8000);
+  }
+  return plan;
+}
+
+/**
+ * この1手で見落とす相手の駒を選ぶ。
+ * 遠くから利く駒とナイトは見落としやすく、いま動いたばかりの駒には気づきやすい。
+ */
+function pickBlindSquare(random: () => number): number {
+  const foe = 16 >> st[S_SIDE];
+  const gp = st[S_GP];
+  const moved = gp > 0 ? toOf(undo[(gp - 1) << 4]) : 0;
+  const ease = [0, 0.5, 1.7, 2, 1.4, 1.2, 0];
+  const options: { square: number; weight: number }[] = [];
+  let total = 0;
+  for (let type = PAWN; type < KING; type++) {
+    const code = type | foe;
+    for (let i = 0; i < count[code]; i++) {
+      const square = list[(code << 4) + i];
+      const weight = ease[type] * (square === moved ? 0.35 : 1);
+      options.push({ square, weight });
+      total += weight;
+    }
+  }
+  let r = random() * total;
+  for (const o of options) {
+    r -= o.weight;
+    if (r <= 0) return o.square;
+  }
+  return 0;
+}
+
+/** 定跡から1手。よく指される手ほど、棋風に合う手ほど選ばれやすい */
+function pickFromBook(profile: AiProfile, random: () => number): { move: number; candidates: Candidate[] } | null {
+  const kind = profile.strength.book;
+  if (kind === 'none') return null;
+  // 千日手模様で定跡の局面に戻ってきたときは、同じ手を繰り返さず自分で考える
+  if (repetitions() > 1) return null;
+  const options = bookMoves(kind);
+  if (options.length === 0) return null;
+  const bonuses = styleBonuses(options.map((o) => o.move), profile.style);
+  const weights = options.map((o, i) => Math.sqrt(o.weight) * Math.exp(bonuses[i] / 30));
+  let r = random() * weights.reduce((a, b) => a + b, 0);
+  let pick = options.length - 1;
+  for (let i = 0; i < options.length; i++) {
+    r -= weights[i];
+    if (r <= 0) {
+      pick = i;
+      break;
+    }
+  }
+  return {
+    move: options[pick].move,
+    candidates: options.map((o, i) => ({ uci: toUci(o.move), scoreCp: scoreAfter(o.move), styleBonus: Math.round(bonuses[i]) })),
+  };
+}
+
+function scoreAfter(move: number): number {
+  makeMove(move);
+  const v = 0 - evaluate();
+  unmakeMove();
+  return v;
+}
+
+interface Weighed {
+  line: RootLine;
+  /** 揺らぎを足した、本人にとっての点 */
+  felt: number;
+  bonus: number;
+}
+
+/** 点の近い候補だけを残し、その中で棋風に合う手を選ぶ */
+function pickByStyle(lines: RootLine[], plan: Plan, style: StyleWeights, random: () => number): Weighed[] {
+  const all: Weighed[] = lines.map((line) => ({
+    line,
+    felt: Math.abs(line.score) >= MATE_BOUND ? line.score : line.score + gaussian(random) * plan.noiseCp,
+    bonus: 0,
+  }));
+  const top = Math.max(...all.map((w) => w.felt));
+  const near = all.filter((w) => w.felt >= top - plan.marginCp);
+  if (near.length > 1) {
+    const bonuses = styleBonuses(near.map((w) => w.line.move), style);
+    near.forEach((w, i) => (w.bonus = bonuses[i]));
+  }
+  return near.sort((a, b) => b.felt + b.bonus - (a.felt + a.bonus));
+}
+
+// ---------------------------------------------------------------- 先生モード
+
+/** 両者合計でこの手数までは、しっかり手加減する。そのあと少しずつ緩めて、必ず終局へ向かわせる */
+const PATIENCE = 70;
+/** 相手がリードしているなら、詰ませるまでの時間もたっぷり待つ */
+const EXTRA_PATIENCE = 50;
+/** 手加減を緩め始めてからこの手数で、先生はやめて普通に指す */
+const FADE = 45;
+
+/** 手加減をしてよい残り手数。0以下なら、もう緩め始めている */
+const patienceLeft = (balance: number): number => PATIENCE + (balance < -150 ? EXTRA_PATIENCE : 0) - st[S_GP];
+
+/** 手加減中の先生が目指してよい点の上限 */
+function kindLimit(limit: number, balance: number): number {
+  // せっかく相手が作ったリードを、一発の反撃で取り返してしまわない
+  return Math.min(limit, balance + 200) + Math.max(0, 0 - patienceLeft(balance)) * 14;
+}
+
+/** 相手の直前の手 */
+const lastMove = (): number => (st[S_GP] > 0 ? undo[(st[S_GP] - 1) << 4] : 0);
+
+/** いまの形勢。駒を取られた直後なら取られる前で測る（取り返せる駒まで「負けている」と数えないため） */
+function settledBalance(): number {
+  const last = lastMove();
+  const here = evaluate();
+  if (last === 0 || capOf(last) === 0) return here;
+  unmakeMove();
+  const before = 0 - evaluate();
+  makeMove(last);
+  return Math.max(here, before);
+}
+
+/**
+ * 相手に考える余地を残す選び方。
+ * 大きく勝ってしまう手は見送り、時々わざと隙を見せながら、その中でいちばん自然な手を指す。
+ * 指せる手がどれも条件に合わなければ null。
+ */
+function pickKindly(lines: RootLine[], limit: number, profile: AiProfile, random: () => number): Weighed[] | null {
+  const best = lines[0].score;
+  const here = evaluate();
+  const balance = Math.min(best, settledBalance());
+  const cap = kindLimit(limit, balance);
+
+  const last = lastMove();
+  const answers = (m: number): boolean => last !== 0 && capOf(last) !== 0 && toOf(m) === toOf(last);
+  // 詰み・引き分けになる手は、ほかに指す手があるかぎり選ばない
+  const playable = lines.filter((l) => {
+    if (l.score >= MATE_BOUND) return false;
+    makeMove(l.move);
+    const ends = legalMoves().length === 0 || repetitions() >= 3;
+    unmakeMove();
+    return !ends;
+  });
+  // 見送るのは「いま手に入る得」だけ。先の得は、次の手番でまた見送ればよい。
+  // 取られた駒を取り返すのは当たり前の手なので、いつでも指してよい
+  const modest = playable.filter((l) => {
+    const gain = capOf(l.move) !== 0 || promoOf(l.move) !== 0 ? Math.max(0, see(l.move)) : 0;
+    return answers(l.move) || here + gain <= Math.max(cap, balance + 70);
+  });
+
+  // 駒を取れるチャンスを時々残す。勝ちすぎているときはよく、五分のまま長引いているときも少しずつ多めに。
+  // 見え見えの捨て駒はしない。弟が自分で見つけるから、うれしい
+  const chance = balance > cap ? 0.4 : balance > -200 ? profile.strength.oversight * (1 + st[S_GP] / 35) : 0;
+  const generous = st[S_GP] > 8 && patienceLeft(balance) > 0 && random() < chance;
+  const floor = Math.min(balance, cap) - (generous ? 360 : 90);
+  const risks = new Map(modest.map((l) => [l.move, offered(l.move)]));
+  let pool = modest.filter((l) => {
+    const risk = risks.get(l.move)!;
+    return l.score >= floor && risk <= (generous ? 350 : 60) && (risk < 80 || !isBlatant(l.move));
+  });
+  if (pool.length === 0) pool = modest.filter((l) => l.score >= floor - 110);
+  // どの手も勝ちすぎになるなら、その中で一番控えめな手
+  if (pool.length === 0) pool = playable.filter((l) => l.score >= floor).slice(-1);
+  if (pool.length === 0) return null;
+
+  const bonuses = styleBonuses(pool.map((l) => l.move), { ...NATURAL, ...profile.style });
+  return pool
+    .map((line, i) => ({
+      line,
+      felt: line.score,
+      bonus:
+        bonuses[i] + gaussian(random) * 12 + (answers(line.move) ? 70 : 0) - (returnsHome(line.move) ? 40 : 0) +
+        (generous ? Math.min(300, risks.get(line.move)!) * 0.15 : Math.max(-200, line.score - best) * 0.08),
+    }))
+    .sort((x, y) => y.bonus - x.bonus);
+}
+
+/** その手のあと、相手がすぐ取って得をする量（こちらが取った分は差し引く） */
+function offered(m: number): number {
+  makeMove(m);
+  let worst = 0;
+  for (const reply of legalMoves()) if (capOf(reply) !== 0) worst = Math.max(worst, see(reply));
+  unmakeMove();
+  return Math.max(0, worst - SEE_VALUE[capOf(m)]);
+}
+
+/** 見え見えの捨て駒か。クイーンを差し出す、ポーンに取られる所へ置く、など */
+function isBlatant(m: number): boolean {
+  if (typeOf(m) === QUEEN) return see(m) < -100;
+  const foePawn = PAWN | (16 >> st[S_SIDE]);
+  const behind = st[S_SIDE] === 0 ? 16 : -16;
+  const to = toOf(m);
+  const byPawn =
+    list.subarray(foePawn << 4, (foePawn << 4) + count[foePawn]).includes(to + behind - 1) ||
+    list.subarray(foePawn << 4, (foePawn << 4) + count[foePawn]).includes(to + behind + 1);
+  if (byPawn && SEE_VALUE[typeOf(m)] > SEE_VALUE[capOf(m)] + 100) return true;
+  // 放っておくとクイーンを取られる手も不自然
+  makeMove(m);
+  const mover = st[S_SIDE] ^ 1;
+  const queen = QUEEN | (8 << mover);
+  let hung = false;
+  for (let i = 0; i < count[queen]; i++) {
+    const s = list[(queen << 4) + i];
+    if (isAttacked(s, mover ^ 1) && !isAttacked(s, mover)) hung = true;
+  }
+  unmakeMove();
+  return hung;
+}
+
+/** さっき動かした駒を元の場所へ戻すだけの手 */
+function returnsHome(m: number): boolean {
+  const gp = st[S_GP];
+  if (gp < 2) return false;
+  const last = undo[(gp - 2) << 4];
+  return last !== 0 && toOf(last) === (m & 255) && (last & 255) === toOf(m);
+}
+
+// ---------------------------------------------------------------- 1手を決める
+
+export interface Turn {
+  profile: AiProfile;
+  seed: number;
+  /** 考え始めた時刻。局面の読み込みにかかった時間も持ち時間に含める */
+  start: number;
+  /** 前の手番の読みを引き継いでよいか */
+  keepMemory: boolean;
+}
+
+/** いま盤に載っている局面で1手を選ぶ */
+export function decide(turn: Turn): ThinkResult {
+  const { profile, start } = turn;
+  const { strength, style } = profile;
+  const moves = legalMoves();
+  if (moves.length === 0) throw new Error('指せる手がありません（対局は終わっています）');
+  // 種だけだと毎手同じ癖が出るので、局面も混ぜる
+  const random = seeded(turn.seed ^ st[S_LO] ^ Math.imul(st[S_HI], 31));
+
+  const book = pickFromBook(profile, random);
+  if (book) {
+    return {
+      uci: toUci(book.move),
+      scoreCp: scoreAfter(book.move),
+      depth: 0,
+      nodes: 0,
+      timeMs: performance.now() - start,
+      pv: [toUci(book.move)],
+      candidates: book.candidates,
+      fromBook: true,
+    };
+  }
+
+  const limit = strength.mercyLeadCp;
+  const teaching = limit !== undefined && patienceLeft(settledBalance()) > -FADE;
+  const plan = planFor(strength, teaching);
+  // 先生モードの隙は pickKindly がわざと作るので、読みのほうは曇らせない
+  const blind = !teaching && random() < plan.oversight ? pickBlindSquare(random) : 0;
+  // 詰みに気づかないこともたまにある。そのときも代わりの手に点が要るので、先に決めておく
+  const dozing = random() < plan.oversight * 0.3;
+  // 揺らぎで選ばれうる範囲まで、すべて本当の点を付ける
+  const window = teaching || dozing ? 2 * MATE : Math.round(plan.marginCp + 4 * plan.noiseCp);
+
+  const outcome = searchPosition({
+    depth: moves.length === 1 ? Math.min(6, plan.maxDepth) : plan.maxDepth,
+    nodes: Number.isFinite(plan.nodes) ? plan.nodes : undefined,
+    timeMs: plan.timeMs * (window > 40 ? 0.6 : 0.8),
+    totalMs: plan.timeMs,
+    start,
+    window: moves.length === 1 ? undefined : window,
+    blind,
+    keepMemory: turn.keepMemory,
+  });
+  const lines = withoutOddPromotions(outcome.lines.filter((l) => l.exact));
+  if (lines.length === 0) lines.push(outcome.lines[0]);
+
+  let ranked: Weighed[] | null = null;
+  if (teaching) ranked = pickKindly(lines, limit, profile, random);
+  if (!ranked) {
+    const best = lines[0];
+    if (best.score >= MATE_BOUND) {
+      // 詰みが見えたら、一番短い手順をまっすぐ選ぶ
+      const rest = dozing ? lines.filter((l) => l.score < MATE_BOUND) : [];
+      ranked = pickByStyle(rest.length > 0 ? rest : [best], plan, style, random);
+    } else {
+      ranked = pickByStyle(teaching ? forgiving(lines, random) : lines, plan, style, random);
+    }
+  }
+
+  const chosen = ranked[0].line;
+  return {
+    uci: toUci(chosen.move),
+    scoreCp: publicScore(chosen.score),
+    mateIn: mateDistance(chosen.score),
+    depth: outcome.depth,
+    nodes: outcome.nodes,
+    timeMs: performance.now() - start,
+    pv: chosen.pv.map(toUci),
+    candidates: ranked.map((w) => ({
+      uci: toUci(w.line.move),
+      scoreCp: publicScore(w.line.score),
+      styleBonus: Math.round(w.bonus),
+    })),
+    fromBook: false,
+  };
+}
+
+/**
+ * クイーンになれるのに、理由もなくルークやビショップになる手を外す。
+ * すぐ取り返される場面などでは点が並ぶため、放っておくと気まぐれで選んでしまう。
+ */
+function withoutOddPromotions(lines: RootLine[]): RootLine[] {
+  return lines.filter((l) => {
+    const promo = promoOf(l.move);
+    if (promo === 0 || promo === QUEEN) return true;
+    const queen = lines.find((o) => promoOf(o.move) === QUEEN && (o.move & 0xffff) === (l.move & 0xffff));
+    return queen === undefined || l.score > queen.score + 60;
+  });
+}
+
+/**
+ * 大きく負けているときの先生は、自分が詰まされる筋に気づかないふりをすることがある。
+ * せっかく駒得した初心者が、詰みまでたどり着けるようにするため。
+ */
+function forgiving(lines: RootLine[], random: () => number): RootLine[] {
+  if (checkers() !== 0 || evaluate() > -450 || random() < 0.4) return lines;
+  const floor = Math.max(-900, evaluate());
+  return lines.map((l) => (l.score <= -MATE_BOUND && l.score > -MATE + 1 ? { ...l, score: floor } : l));
+}
+
