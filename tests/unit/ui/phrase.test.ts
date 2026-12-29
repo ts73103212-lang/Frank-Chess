@@ -19,4 +19,10 @@ describe('文節の区切り', () => {
     expect(phrase(s).replaceAll('\u200b', '')).toBe(s);
     expect(phrase(s)).toContain('。\n');
   });
+  it('「ー」は前の文字の仲間とみなし、カタカナの言葉を割らない', () => {
+    expect(cut('すると、ルークもいっしょに動く')).toEqual(['すると、', 'ルークもいっしょに', '動く']);
+    expect(cut('くるくるボール！')).toEqual(['くるくる', 'ボール！']);
+    expect(cut('すーっと消える')).toEqual(['すーっと', '消える']);
+    expect(cut('ねーフランク')).toEqual(['ねー', 'フランク']);
+  });
 });

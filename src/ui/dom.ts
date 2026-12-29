@@ -1,3 +1,5 @@
+import { phrase } from './phrase';
+
 type Child = Node | string | number | null | undefined | false | Child[];
 type Props = {
   class?: string;
@@ -31,6 +33,8 @@ export function add(e: Element, kids: Child[]): void {
     else e.append(c instanceof Node ? c : String(c));
   }
 }
+/** 小さな説明文。文節の切れ目でだけ折り返す */
+export const note = (text: string, style?: Record<string, string>): HTMLParagraphElement => h('p', { class: 'note', style }, phrase(text));
 export const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 const I = (d: string, fill = false): string =>

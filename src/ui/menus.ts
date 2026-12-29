@@ -5,7 +5,7 @@ import { LESSONS, type LessonDef } from '../data/lessons';
 import { FINDS } from '../data/rome';
 import type { MatchOptions, Settings } from '../core/save';
 import type { App } from '../game/app';
-import { button, fresh, h, icon, leave, uiSound, type IconName } from './dom';
+import { button, fresh, h, icon, type IconName, leave, note, uiSound } from './dom';
 import { faceUrl } from './talk';
 
 export interface Sheet {
@@ -163,15 +163,15 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     );
   }
   sh.body.append(
-    h('p', { class: 'note' }, '記録はこの端末のブラウザーの中だけに保存されます。フランクとダニエレの3Dモデルは、試作用の仮モデルです。'),
-    h('p', { class: 'note' }, '書体: Zen Maru Gothic（SIL Open Font License 1.1）／描画: three.js（MIT License）'),
+    note('記録はこの端末のブラウザーの中だけに保存されます。フランクとダニエレの3Dモデルは、試作用の仮モデルです。'),
+    note('書体: Zen Maru Gothic（SIL Open Font License 1.1）／描画: three.js（MIT License）'),
   );
 }
 
 function openTransfer(app: App): void {
   const sh = sheet(app, '引き継ぎコード');
   const area = h('textarea', { spellcheck: false, 'aria-label': '引き継ぎコード' });
-  const msg = h('p', { class: 'note' }, '「書き出す」で、いまの記録をコードにします。別の端末では、コードを貼り付けて「読み込む」を押してください。');
+  const msg = note('「書き出す」で、いまの記録をコードにします。別の端末では、コードを貼り付けて「読み込む」を押してください。');
   sh.body.append(
     area,
     msg,
@@ -216,7 +216,7 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip'):
     body.scrollTop = 0;
     [...tabs.children].forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.t === t)));
     if (t === 'trip') {
-      body.append(h('div', { html: mapSvg('roma', d.visited) }), h('p', { class: 'note', style: { marginTop: '10px' } }, '白いポーンが、8つの街を1マスずつ歩いていきます。この試作版で歩けるのはローマです。'));
+      body.append(h('div', { html: mapSvg('roma', d.visited) }), note('白いポーンが、8つの街を1マスずつ歩いていきます。この試作版で歩けるのはローマです。', { marginTop: '10px' }));
       for (const c of CITIES) {
         const on = d.visited.includes(c.id), here = c.id === 'roma';
         body.append(
@@ -295,7 +295,7 @@ export function openLift(app: App, start: (level: 'easy' | 'normal' | 'hard') =>
   sh.body.append(
     cast(),
     segRow('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], d.prefs.lift, (v) => (d.prefs.lift = v)),
-    h('p', { class: 'note', style: { marginTop: '12px' } }, '落とした側の相手に1点。先に5点で勝ち。画面のどこを押しても蹴れます。'),
+    note('落とした側の相手に1点。先に5点で勝ち。画面のどこを押しても蹴れます。', { marginTop: '12px' }),
   );
   sh.foot.append(
     button('はじめる', {

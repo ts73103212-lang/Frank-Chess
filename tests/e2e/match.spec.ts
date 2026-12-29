@@ -117,3 +117,36 @@ for (const [w, h] of [[360, 640], [390, 844], [844, 390], [1280, 720], [820, 118
     test.use({ viewport: { width: w, height: h } });
     test('盤のマスが何にも隠れない', async ({ game: p }) => layout(p));
   });
+
+/** 会話の選択肢と助言の窓が、画面の外へはみ出したり、話し手の顔の下に隠れたりしないこと */
+for (const [w, h] of [[360, 600], [390, 690], [390, 844], [844, 390], [932, 430], [1280, 720]] as const)
+  test.describe(`会話 ${w}x${h}`, () => {
+    test.use({ viewport: { width: w, height: h } });
+    test('選択肢がすべて画面の中にあり、まんなかを押せる', async ({ game: p }) => {
+      const check = async (what: string) => {
+        await p.waitForTimeout(500);
+        const bad = await p.evaluate(() =>
+          [...document.querySelectorAll('.choice')].flatMap((b) => {
+            const r = b.getBoundingClientRect(), out = r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight;
+            const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            // 文字の上に、話し手の顔が重なっていないか
+            const f = document.querySelector('.talk-face')?.getBoundingClientRect(), t = b.querySelector('.lb')!.getBoundingClientRect();
+            const veiled = !!f && f.width > 0 && t.left < f.right - 14 && t.right > f.left + 14 && t.bottom > f.top + 16 && t.top < f.bottom - 14;
+            return out || !b.contains(e) || veiled ? [`${b.textContent} ${out ? '外' : veiled ? '顔の下' : '隠れ'}`] : [];
+          }),
+        );
+        expect(bad, what).toEqual([]);
+      };
+      await p.waitForTimeout(350);
+      await p.locator('#new-game').click();
+      await p.locator('.choice').first().waitFor();
+      await check('はじめの質問');
+      await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place: { x: 0, z: -0.6, yaw: 1.4 }, game: null });
+      await p.locator('#continue').click();
+      await p.waitForFunction(() => fc.mode?.name === 'walk', null, { timeout: 15_000 });
+      await p.waitForTimeout(700);
+      await p.locator('#action').click();
+      await p.locator('.choice').first().waitFor();
+      await check('兄への用事');
+    });
+  });

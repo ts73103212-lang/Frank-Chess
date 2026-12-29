@@ -8,7 +8,7 @@ import { LessonMode } from '../match/lesson';
 import { MatchMode, seatDogs, seatedShot, type MatchEnd } from '../match/match';
 import { ReviewMode } from '../match/review';
 import { DRAW_TEXT, newGame } from '../match/session';
-import { button, fresh, h, leave, wait } from '../ui/dom';
+import { button, fresh, h, leave, note, wait } from '../ui/dom';
 import { confirmBox, openClass, openFree, openLift, openNotebook, openSettings, sheet } from '../ui/menus';
 import { faceUrl } from '../ui/talk';
 import { shot } from '../world/camera';
@@ -196,7 +196,7 @@ export class Story {
     const { app, d } = this;
     const first = d.step === 'meet' || d.step === 'lesson' || d.step === 'match';
     const lifted = !!d.flags.lifted, ticket = !!d.flags.ticket;
-    const goal = first ? 'ぶどう棚の兄に話しかけよう' : !lifted ? '列車が出るまで、兄とボールで遊ぼう' : ticket ? '遊び終わったら、東の駅へ' : '兄に勝って、切符をもらおう';
+    const goal = first ? 'ぶどう棚の兄に話しかけよう' : !lifted ? '列車が出るまで、兄とボールで遊ぼう' : ticket ? '遊んだら、東の駅へ' : '兄に勝って、切符をもらおう';
     app.setMode(() => new WalkMode(app, {
       goal,
       tutorial,
@@ -210,7 +210,7 @@ export class Story {
 
   private pause(): void {
     const sh = sheet(this.app, 'メニュー');
-    sh.body.append(h('p', { class: 'note' }, 'ここまでの記録は、自動で保存されています。'));
+    sh.body.append(note('ここまでの記録は、自動で保存されています。'));
     sh.foot.append(
       button('もどる', { onTap: () => sh.close() }),
       button('設定', { class: 'paper', icon: 'gear', onTap: () => openSettings(this.app) }),
@@ -491,7 +491,7 @@ export class Story {
           h('div', { class: 'tick' }, h('div', null, h('small', null, 'つぎの停車駅'), h('b', null, 'バーリ')), h('div', null, h('small', null, '2マスめ'), h('b', null, 'Re'))),
           h('h2', null, '試作版は、ここまで'),
           h('p', null, '線路の続きは、まだ工事中です。この庭の歩き心地と、対局、リフティングの手ざわりを確かめてから、列車が走ります。'),
-          h('p', { class: 'note' }, 'ローマの庭では、このまま何度でも遊べます。設定の「この端末の速さをはかる」の結果を教えてもらえると、次の街づくりの助けになります。'),
+          note('ローマの庭では、このまま何度でも遊べます。設定の「この端末の速さをはかる」の結果を教えてもらえると、次の街づくりの助けになります。'),
           button('庭にもどる', { class: 'orange', onTap: close }),
           button('タイトルへ', { class: 'paper', onTap: () => { close(); void this.go(() => this.title()); } }),
         ),

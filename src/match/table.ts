@@ -187,6 +187,11 @@ export class Table {
     const c = this.v.screen(sq), t = top ? this.v.screenTop(sq) : c;
     return { sq, x: c.x, y: c.y, size: c.size, tx: t.x, ty: t.y };
   }
+  /** 盤の奥の縁（駒の頭も含む）の、画面での高さ。吹き出しを盤に重ねないために使う */
+  farEdge(): number {
+    const far = [0, 1, 2, 3, 4, 5, 6, 7].map((f) => (this.flip ? f : 56 + f));
+    return Math.min(...far.map((q) => Math.min(this.v.screenTop(q).y, this.v.screen(q).y - this.v.screen(q).size * 0.6)));
+  }
   /** テスト用: マスの中心の画面位置 */
   locate(sq: Square): { x: number; y: number; size: number } {
     return this.v.screen(sq);

@@ -1,6 +1,6 @@
 import { profileFor } from '../chess/profiles';
 import type { FrameReport } from '../core/gfx';
-import { button, h, leave, wait } from '../ui/dom';
+import { button, h, leave, note, wait } from '../ui/dom';
 import { Walker } from '../world/walker';
 import type { App, Mode } from './app';
 import { LiftMode } from './lift';
@@ -105,7 +105,7 @@ export class BenchMode implements Mode {
     ].join('\n');
     this.label.remove();
     const row = (n: string, r: FrameReport) => h('div', null, h('b', null, r.fpsAvg.toFixed(0)), `${n} fps`);
-    const msg = h('p', { class: 'note' }, 'この文字を開発者に送ってください。名前などの個人情報は入っていません。');
+    const msg = note('この文字を開発者に送ってください。名前などの個人情報は入っていません。');
     const area = h('textarea', { readonly: true, 'aria-label': '計測結果' });
     area.value = this.report;
     const card = h(

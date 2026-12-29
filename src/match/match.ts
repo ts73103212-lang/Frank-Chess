@@ -4,7 +4,7 @@ import { parseUci } from '../chess/rules';
 import type { SavedGame } from '../core/save';
 import { MATCH_SAY, WARN } from '../data/rome';
 import type { App, Mode } from '../game/app';
-import { button, h, icon, leave, uiSound, wait } from '../ui/dom';
+import { button, h, icon, leave, note, uiSound, wait } from '../ui/dom';
 import { confirmBox, sheet, openSettings } from '../ui/menus';
 import { shot } from '../world/camera';
 import { PIECE_NAME } from './board2d';
@@ -113,7 +113,7 @@ export class MatchMode implements Mode {
     this.s.on = (e) => this.onEvent(e);
     this.foeP = new Plate('daniele', 'ダニエレ');
     this.meP = new Plate('frank', 'フランク');
-    this.say = new Say(this.ui);
+    this.say = new Say(this.ui, () => this.sayTop());
     this.coach = new Coach(this.ui, () => this.coachPlace());
     const tool = (label: string, ic: Parameters<typeof icon>[0], run: () => void, sfx = 'ui_tap') => {
       const b = h('button', { class: 'tool', type: 'button' }, icon(ic), h('span', null, label));
@@ -217,12 +217,18 @@ export class MatchMode implements Mode {
     const b = this.ui.querySelector<HTMLElement>('.mt-bottom')!.getBoundingClientRect(), t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
     this.table.inset = portrait ? { top: t.bottom + 4, bottom: Math.max(120, ht - b.top + 4), right: 0 } : { top: 14, bottom: 14, right: w - t.left + 10 };
     this.table.layout();
-    this.say.top = portrait ? Math.round(Math.max(t.bottom + 10, this.table.view === '2d' ? this.table.b2.screen(this.table.flip ? 0 : 56).y - this.table.b2.screen(0).size / 2 - 58 : ht * 0.318)) : Math.round(t.bottom + 12);
     if (!this.intro || !this.ui.hidden) this.app.stage.rig.to(this.playShot(), 0);
+  }
+
+  /** ひとことは兄の胸のあたり。画面が短いときは、盤に重ならない所まで上げる */
+  private sayTop(): number {
+    const t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect(), g = this.app.gfx;
+    return g.portrait ? Math.max(t.bottom + 8, Math.min(g.height * 0.318, this.table.farEdge() - 60)) : t.bottom + 12;
   }
 
   /** 助言の窓は、画面の上側（兄の顔の下）に出して盤を隠さない */
   private coachPlace(): Partial<CSSStyleDeclaration> {
+    this.say.hide(); // ひとことの上に窓を重ねない
     const t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
     return { top: `${t.bottom + 8}px` };
   }
@@ -535,7 +541,7 @@ export class MatchMode implements Mode {
     const ep = legal.find((m) => m.enPassant);
     if (ep && once('tip.ep')) return say('めずらしい形だ。2マス進んだばかりのポーンは、\n1マス進んだところを、ななめに取れる。\n「アンパッサン」だ。', { hint: [ep.from, ep.to], arrow: { from: ep.from, to: ep.to, tone: 'hint' } });
     const cs = legal.find((m) => m.castle);
-    if (cs && once('tip.castle')) return say('キングを2マス横へ動かすと、ルークもいっしょに動く。\n「キャスリング」だ。キングを守る、だいじな手さ。', { hint: [cs.from, cs.to], arrow: { from: cs.from, to: cs.to, tone: 'hint' } });
+    if (cs && once('tip.castle')) return say('キングを2マス横へ。ルークもいっしょに動く、\n「キャスリング」だ。キングを守れるぞ。', { hint: [cs.from, cs.to], arrow: { from: cs.from, to: cs.to, tone: 'hint' } });
     const pr = legal.find((m) => m.promotion);
     if (pr && once('tip.near')) return say('もう一歩で、いちばん奥だ。\nポーンは、好きな駒に生まれ変われるぞ。', { hint: [pr.from] });
     if (this.lead >= 9 && g.material()[this.s.foe].q === 0 && once('tip.stale')) say('リードは大きいぞ。ただし、相手がどこにも動けなくなると\n引き分けになる。チェックをかけながら追いつめよう。');
@@ -593,7 +599,7 @@ export class MatchMode implements Mode {
           }),
       }),
     );
-    sh.body.append(h('p', { class: 'note' }, '対局は1手ごとに自動で保存されています。中断しても、同じ手番から続けられます。'));
+    sh.body.append(note('対局は1手ごとに自動で保存されています。中断しても、同じ手番から続けられます。'));
   }
 
   // ---------------------------------------------------------------- 決着

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CASTER_LAYER, type Dog } from '../characters/dog';
 import { clamp, damp, lerp, smooth } from '../core/math';
 import { ballPose, LiftMatch, STREAK, TARGET, type Flight, type Grade, type LiftEvent, type LiftLevel, type Side } from '../lifting/core';
-import { button, h, leave } from '../ui/dom';
+import { button, h, leave, note } from '../ui/dom';
 import { confirmBox, openSettings, sheet } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl } from '../ui/talk';
@@ -597,7 +597,7 @@ export class LiftMode implements Mode {
         if (next === 'quit') this.o.onQuit();
       },
     });
-    sh.body.append(h('p', { class: 'note' }, `いま ${this.match.score.player} - ${this.match.score.rival}。落とした側の相手に1点、先に${TARGET}点で勝ちです。`));
+    sh.body.append(note(`いま ${this.match.score.player} - ${this.match.score.rival}。落とした側の相手に1点、先に${TARGET}点で勝ちです。`));
     sh.foot.append(
       button('つづける', { class: 'orange', icon: 'play', onTap: () => sh.close() }),
       button('設定', { class: 'paper', icon: 'gear', onTap: () => openSettings(this.app) }),

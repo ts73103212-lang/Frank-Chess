@@ -55,11 +55,14 @@ export class Plate {
 export class Say {
   private el: HTMLElement | null = null;
   private timer = 0;
-  top = 150;
-  constructor(private host: HTMLElement) {}
+  constructor(
+    private host: HTMLElement,
+    /** 出す高さ。盤の見え方が変わるので、出すたびに尋ねる */
+    private top: () => number,
+  ) {}
   show(text: string, sec = 2.6): void {
     this.hide();
-    const el = h('div', { class: 'mt-say', role: 'status', style: { top: `${this.top}px` } }, phrase(text));
+    const el = h('div', { class: 'mt-say', role: 'status', style: { top: `${Math.round(this.top())}px` } }, phrase(text));
     this.el = el;
     this.host.append(el);
     this.timer = window.setTimeout(() => this.hide(), sec * 1000);
