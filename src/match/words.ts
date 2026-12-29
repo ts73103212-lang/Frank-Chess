@@ -1,6 +1,6 @@
 // 対局中の助言と説明の言葉。局面の読みはAI、言い方はここ。
 
-import type { MoveJudge, Suggestion, SuggestTag, Threat, TryGrade, TurningPoint } from '../chess/types';
+import { LOST_CP, type MoveJudge, type Suggestion, type SuggestTag, type Threat, type TryGrade, type TurningPoint } from '../chess/types';
 import { PIECE_NAME } from './board2d';
 
 export function threatText(t: Threat | null): string {
@@ -52,10 +52,16 @@ export function turningText(t: TurningPoint, n: number, total: number): string {
   return `${head}\n${why}\n別の手を、試してごらん。`;
 }
 
-export const GRADE_TEXT: Record<TryGrade, string> = {
+const GRADE_TEXT: Record<TryGrade, string> = {
   best: 'それだ！ いちばんいい手だぞ。\nこれなら、流れは変わっていた。',
   good: 'いい手だ。\nこれでも、じゅうぶん戦えた。',
   okay: '悪くない。\nでも、もっといい手がありそうだ。',
   'same-mistake': 'それだと、また同じことになりそうだ。\nもう一回、見てごらん。',
   worse: 'うーん、それは少し苦しい。\nもう一回、見てごらん。',
 };
+/** 大きく負けている場面では「流れは変わっていた」と言えない。ねばり方をほめる */
+const HOLD_TEXT: Partial<Record<TryGrade, string>> = {
+  best: 'それだ！ いちばんいい手だぞ。\n苦しいときほど、駒を大事にな。',
+  good: 'いい手だ。\nこうしてねばれば、チャンスは来る。',
+};
+export const gradeText = (g: TryGrade, bestCp: number): string => (bestCp < LOST_CP && HOLD_TEXT[g]) || GRADE_TEXT[g];

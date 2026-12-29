@@ -9,7 +9,7 @@ import { MatchMode, seatDogs, seatedShot, type MatchEnd } from '../match/match';
 import { ReviewMode } from '../match/review';
 import { DRAW_TEXT, newGame } from '../match/session';
 import { button, fresh, h, leave, note, wait } from '../ui/dom';
-import { confirmBox, openClass, openFree, openLift, openNotebook, openSettings, sheet } from '../ui/menus';
+import { confirmBox, keptNote, openClass, openFree, openLift, openNotebook, openSettings, sheet } from '../ui/menus';
 import { faceUrl } from '../ui/talk';
 import { shot } from '../world/camera';
 import { Walker } from '../world/walker';
@@ -50,7 +50,9 @@ class SceneMode implements Mode {
 /** 章の進み方と、題名画面からの行き先 */
 export class Story {
   private turning = false;
-  constructor(private app: App) {}
+  constructor(private app: App) {
+    app.toTitle = () => void this.go(() => this.title());
+  }
   private get d() {
     return this.app.save.data;
   }
@@ -210,7 +212,7 @@ export class Story {
 
   private pause(): void {
     const sh = sheet(this.app, 'メニュー');
-    sh.body.append(note('ここまでの記録は、自動で保存されています。'));
+    sh.body.append(keptNote(this.app, 'ここまでの記録は、自動で保存されています。'));
     sh.foot.append(
       button('もどる', { onTap: () => sh.close() }),
       button('設定', { class: 'paper', icon: 'gear', onTap: () => openSettings(this.app) }),

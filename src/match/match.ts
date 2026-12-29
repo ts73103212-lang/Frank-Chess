@@ -4,8 +4,8 @@ import { parseUci } from '../chess/rules';
 import type { SavedGame } from '../core/save';
 import { MATCH_SAY, WARN } from '../data/rome';
 import type { App, Mode } from '../game/app';
-import { button, h, icon, leave, note, uiSound, wait } from '../ui/dom';
-import { confirmBox, sheet, openSettings } from '../ui/menus';
+import { button, h, icon, leave, uiSound, wait } from '../ui/dom';
+import { confirmBox, keptNote, openSettings, sheet } from '../ui/menus';
 import { shot } from '../world/camera';
 import { PIECE_NAME } from './board2d';
 import { type Marks } from './board3d';
@@ -599,7 +599,7 @@ export class MatchMode implements Mode {
           }),
       }),
     );
-    sh.body.append(note('対局は1手ごとに自動で保存されています。中断しても、同じ手番から続けられます。'));
+    sh.body.append(keptNote(this.app, '対局は1手ごとに自動で保存されています。中断しても、同じ手番から続けられます。'));
   }
 
   // ---------------------------------------------------------------- 決着

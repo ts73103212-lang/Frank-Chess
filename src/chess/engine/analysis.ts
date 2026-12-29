@@ -2,6 +2,7 @@
 // 子どもや初心者に見せるものなので、間違った警告を出さないことを一番大事にしている。
 
 import { Game, START_FEN } from '../rules';
+import { LOST_CP } from '../types';
 import type {
   Color,
   GameRef,
@@ -516,17 +517,22 @@ export function reviewGame(
   }
 
   const drops: { ply: number; drop: number }[] = [];
+  const slips: { ply: number; drop: number }[] = [];
   for (let ply = 0; ply < n; ply++) {
     if (!isPlayers(ply)) continue;
     const drop = winChance(scores[ply]) - winChance(scores[ply + 1]);
-    // すでに負けきっている局面のミスは、分岐点とは言えない
+    const loss = flatten(scores[ply]) - flatten(scores[ply + 1]);
     if (drop > 0.05 && scores[ply] > -650) drops.push({ ply, drop: drop * playable(scores[ply]) });
+    // 勝敗には響かなくなった後の失敗。分岐点が足りないときの控えにする
+    else if (loss >= SLIP * 0.7 && scores[ply] > -MATE_BOUND) slips.push({ ply, drop: loss });
   }
   drops.sort((a, b) => b.drop - a.drop);
+  slips.sort((a, b) => b.drop - a.drop);
 
   // 2回目: 落ち込みの大きい順に、最善手と実際の手をじっくり比べる
   const points: { point: TurningPoint; value: number }[] = [];
-  const picks = drops.slice(0, shortlist);
+  const spare: { point: TurningPoint; value: number }[] = [];
+  const picks = [...drops, ...slips].slice(0, shortlist);
   for (let k = 0; k < picks.length; k++) {
     const left = budget - (performance.now() - start);
     const share = Math.max(60, left / (picks.length - k));
@@ -534,22 +540,30 @@ export function reviewGame(
     // 言葉で説明しにくい場面は、はっきり流れが変わったときだけ取り上げる
     if (point && point.winDrop >= (point.theme === 'positional' ? 0.12 : 0.08)) {
       points.push({ point, value: point.winDrop * LESSON[point.theme] * playable(point.bestCp) });
+    } else if (point && point.theme !== 'positional') {
+      const loss = flatten(point.bestCp) - flatten(point.playedCp);
+      if (loss >= SLIP) spare.push({ point, value: loss * LESSON[point.theme] });
     }
     onProgress?.(n + 1 + Math.round(((k + 1) * shortlist) / picks.length), total);
   }
   onProgress?.(total, total);
 
   points.sort((a, b) => b.value - a.value);
+  spare.sort((a, b) => b.value - a.value);
   const chosen: TurningPoint[] = [];
-  // 1つの崩れの中の連続したミスばかりにならないよう、離れた場面を優先する
-  for (const gap of [8, 4]) {
-    for (const { point } of points) {
+  // 1つの崩れの中の連続したミスばかりにならないよう、離れた場面を優先する。
+  // 早くに大きく崩れた一局では2つ目が見つかりにくいので、足りない分は、駒を失った場面から補う
+  for (const [list, gap] of [[points, 8], [points, 4], [spare, 4]] as const) {
+    for (const { point } of list) {
       if (chosen.length >= max) break;
       if (chosen.every((c) => Math.abs(c.ply - point.ply) >= gap)) chosen.push(point);
     }
   }
   return chosen.sort((a, b) => a.ply - b.ply);
 }
+
+/** 勝敗が決まった後でも、これだけの損(百分の一ポーン)なら、覚えておく値打ちがある */
+const SLIP = 150;
 
 /** まだ勝負になっていた局面ほど大きい重み */
 const playable = (score: number): number => 0.35 + 0.65 * Math.min(1, winChance(score) * 1.6);
@@ -692,6 +706,12 @@ function gradeOf(
   // 前と同じ手は、読みの誤差で良く見えても「同じ失敗」として扱う
   if (req.uci === req.playedUci && req.uci !== req.best) return 'same-mistake';
   if (req.uci === req.best || mine === best || loss <= 12) return 'best';
+  // 負けに近い局面では、どの手でも勝率がほとんど動かない。駒の損で測らないと、また駒を捨てる手まで「いい手」になる
+  if (best.score < LOST_CP) {
+    if (loss <= 60) return 'good';
+    if (loss <= SLIP * 0.8) return 'okay';
+    return mistake && loss > flatten(best.score) - flatten(mistake.score) + 200 ? 'worse' : 'same-mistake';
+  }
   if (loss <= 60 || drop <= 0.05) return 'good';
   if (!mistake) return drop <= 0.15 ? 'okay' : 'worse';
   const before = winChance(best.score) - winChance(mistake.score);

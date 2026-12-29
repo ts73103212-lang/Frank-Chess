@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { button, h, icon, leave, type IconName } from '../ui/dom';
+import { NOT_KEPT } from '../ui/menus';
+import { phrase } from '../ui/phrase';
 import { shot, type ShotFn } from '../world/camera';
 import type { App, Mode } from './app';
 
@@ -66,7 +68,9 @@ export class TitleMode implements Mode {
         a.onContinue ? button([h('b', null, 'つづきから'), a.where ? h('small', null, a.where) : null], { class: 'orange go', onTap: a.onContinue, id: 'continue' }) : null,
         button('はじめから', { class: a.onContinue ? 'paper' : 'orange', onTap: a.onNew, id: 'new-game' }),
         h('div', { class: 'sub' }, tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
-        h('p', { class: 'title-foot' }, 'ローマ編・試作版。3Dの犬たちは仮のモデルです'),
+        app.save.status === 'ok'
+          ? h('p', { class: 'title-foot' }, 'ローマ編・試作版。3Dの犬たちは仮のモデルです')
+          : h('p', { class: 'title-foot warn', role: 'status' }, phrase(NOT_KEPT)),
       ),
     );
     app.ui.prepend(this.ui);

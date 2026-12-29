@@ -40,6 +40,10 @@ export function sheet(app: App, title: string, o: { onClose?: () => void; full?:
   return { el, body, foot, head, close };
 }
 
+export const NOT_KEPT = 'この画面では、記録を残せません。閉じる前に、設定の「引き継ぎコード」を控えてください。';
+/** 保存の約束を書く注記。記録を残せない画面では、約束の代わりに断りを出す */
+export const keptNote = (app: App, text: string): HTMLElement => note(app.save.status === 'ok' ? text : NOT_KEPT);
+
 export function confirmBox(app: App, o: { title: string; text?: string; yes: string; no: string; danger?: boolean }): Promise<boolean> {
   return new Promise((resolve) => {
     const done = (v: boolean) => {
@@ -163,7 +167,8 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     );
   }
   sh.body.append(
-    note('記録はこの端末のブラウザーの中だけに保存されます。フランクとダニエレの3Dモデルは、試作用の仮モデルです。'),
+    keptNote(app, '記録はこの端末のブラウザーの中だけに保存されます。'),
+    note('フランクとダニエレの3Dモデルは、試作用の仮モデルです。'),
     note('書体: Zen Maru Gothic（SIL Open Font License 1.1）／描画: three.js（MIT License）'),
   );
 }
@@ -193,7 +198,7 @@ function openTransfer(app: App): void {
           if (!area.value.trim()) return void (msg.textContent = 'コードを貼り付けてください。');
           void confirmBox(app, { title: '記録を置きかえますか？', text: 'いまの記録は、コードの記録に置きかわります。', yes: '置きかえる', no: 'やめる' }).then((y) => {
             if (!y) return;
-            if (app.save.import(area.value)) location.reload();
+            if (app.save.import(area.value)) app.reopen();
             else msg.textContent = 'コードを読み取れませんでした。途中で切れていないか確かめてください。';
           });
         },

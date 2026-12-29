@@ -1,11 +1,11 @@
 import { Game, parseUci } from '../chess/rules';
-import type { Square, TurningPoint } from '../chess/types';
+import type { Square, TryGrade, TurningPoint } from '../chess/types';
 import type { App, Mode } from '../game/app';
 import { button, h, leave, wait } from '../ui/dom';
 import { meetEyes, seatDogs, seatedShot, watchBoard, type MatchEnd } from './match';
 import { Table } from './table';
 import { Coach, pickPromotion } from './ui';
-import { GRADE_TEXT, turningText } from './words';
+import { gradeText, turningText } from './words';
 
 /** 終わった一局の分かれ道(最大2つ)へ戻り、一手だけ指し直してみる */
 export class ReviewMode implements Mode {
@@ -115,7 +115,7 @@ export class ReviewMode implements Mode {
     await wait(s * 1000);
     this.app.audio.sfx(m.captured ? 'piece_capture' : 'piece_place');
     this.coach.show({ text: 'どれどれ……', face: 'thinking' });
-    let grade: keyof typeof GRADE_TEXT = 'okay', reply: string | undefined;
+    let grade: TryGrade = 'okay', reply: string | undefined;
     try {
       const r = await this.app.engine.tryMove({ fen: p.fen, uci: m.uci, best: p.best, playedUci: p.played, timeMs: 500 });
       grade = r.grade;
@@ -141,7 +141,7 @@ export class ReviewMode implements Mode {
     this.app.stage.daniele.setPose(good ? 'sit_happy' : 'sit_idle', 0.35);
     this.app.stage.daniele.mood = good ? 'grin' : 'think';
     const again = { label: 'もう一度', tone: good ? ('paper' as const) : ('green' as const), run: () => this.load() };
-    this.coach.show({ text: GRADE_TEXT[grade], face: good ? 'win' : 'thinking', actions: good ? [this.nextAction(), again] : [again, { label: '答えを見る', tone: 'paper', run: () => void this.answer() }] });
+    this.coach.show({ text: gradeText(grade, p.bestCp), face: good ? 'win' : 'thinking', actions: good ? [this.nextAction(), again] : [again, { label: '答えを見る', tone: 'paper', run: () => void this.answer() }] });
   }
 
   private async answer(): Promise<void> {

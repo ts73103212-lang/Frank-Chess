@@ -124,6 +124,7 @@ button { font: inherit; color: inherit; }
 .tile:active { transform: translateY(2px); box-shadow: 0 1px 0 #d3bf98; }
 .tile.off { opacity: 0.62; }
 .title-foot { margin: 0; padding: 3px 14px; border-radius: 12px; background: #2b2545b8; color: #fff; font-size: 12px; text-align: center; }
+.title-foot.warn { padding: 8px 14px; background: #a02c22; font-size: 13px; line-height: 1.5; word-break: keep-all; }
 
 /* ---------------------------------------------------------------- 紙（設定・手帳など） */
 .sheet-back { position: absolute; inset: 0; display: grid; place-items: end center; background: #1f163a73; animation: fade 0.16s; z-index: 10; }
@@ -413,7 +414,8 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .lf-hint { left: auto; right: calc(20px + var(--r)); bottom: calc(18px + var(--b)); translate: 0 0; }
 }
 @media (max-height: 460px) {
-  .logo small, .title-foot { display: none; }
+  .logo small, .title-foot:not(.warn) { display: none; }
+  .title-foot.warn { padding: 4px 12px; font-size: 12px; }
   .title { gap: 12px; }
   .title-menu { gap: 8px; }
   .title-menu .btn { min-height: 48px; }

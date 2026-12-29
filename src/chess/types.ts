@@ -216,6 +216,9 @@ export type TurningTheme =
   | 'fork' // 両取りを許した
   | 'positional'; // その他
 
+/** これより悪い局面(百分の一ポーン)では勝率がほとんど動かないので、駒の損得で手を測る */
+export const LOST_CP = -450;
+
 /** 分岐点。プレイヤーが別の手を選んでいれば流れが変わっていた局面 */
 export interface TurningPoint {
   /** moves[ply] がプレイヤーの問題の手 */

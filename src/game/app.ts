@@ -145,9 +145,10 @@ export class App {
    * （先に組み立てると、前の片づけが次の場面の配置を壊してしまう）
    */
   setMode<T extends Mode>(make: () => T): T {
-    this.mode?.suspend?.();
+    if (!this.swapped) this.mode?.suspend?.();
     this.mode?.exit();
     this.mode = null;
+    this.swapped = false;
     const m = make();
     this.mode = m;
     this.persist();
@@ -163,8 +164,21 @@ export class App {
 
   /** いまの状態をすべて書く */
   persist(): void {
-    this.mode?.suspend?.();
+    if (!this.swapped) this.mode?.suspend?.();
     this.save.save();
+  }
+
+  /** 記録が別のものに入れ替わった。前の場面の続きを、新しい記録へ書き込ませない */
+  private swapped = false;
+  /** 読み直さずに題名画面へ戻る道。物語の側が入れる */
+  toTitle: () => void = () => undefined;
+  /** 引き継ぎコードを読み込んだ後に呼ぶ */
+  reopen(): void {
+    this.swapped = true;
+    if (this.save.status === 'ok') return location.reload();
+    // 記録を残せない画面で読み直すと、いま入れた記録まで消えてしまう
+    for (const el of this.ui.querySelectorAll('.sheet-back')) el.remove();
+    this.toTitle();
   }
 
   setGame(g: SavedGame | null): void {

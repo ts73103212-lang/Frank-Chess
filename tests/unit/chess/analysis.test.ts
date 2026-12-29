@@ -215,6 +215,24 @@ describe('review: 負けた対局の分岐点', () => {
     expect(points[0].refutation[0]).toBe('h5f7');
   });
 
+  it('早くに大きく崩れた一局でも、駒を失った場面を2つ目の分岐点として返す', () => {
+    // 白が3手目にクイーン、5手目にナイトをただで渡す。2つ目のミスは、勝率にはほとんど響かない
+    const moves = line('e2e4 e7e5 d1h5 b8c6 h5f7 e8f7 g1f3 g8f6 f3e5 c6e5 d2d4 e5c6');
+    const t = performance.now();
+    const points = engine.review({ moves, playerColor: 'w', timeMs: 2500 });
+    expect(performance.now() - t).toBeLessThan(5000);
+    expect(points.map((p) => [p.ply, p.played, p.theme])).toEqual([[4, 'h5f7', 'hung-piece'], [8, 'f3e5', 'hung-piece']]);
+    expect(points[1].bestCp - points[1].playedCp).toBeGreaterThanOrEqual(150);
+  });
+
+  it('負けが決まった後でも、小さな損は分岐点に数えない', () => {
+    // クイーンを失った後は、目立つ損のない手だけを指している
+    const moves = line('e2e4 e7e5 d1h5 b8c6 h5f7 e8f7 g1f3 g8f6 b1c3 f8c5 f1c4 d7d5 c4b3 h8f8 e1g1 f7g8');
+    const points = engine.review({ moves, playerColor: 'w', timeMs: 2000 });
+    expect(points[0]).toMatchObject({ ply: 4, played: 'h5f7' });
+    for (const p of points.slice(1)) expect(p.bestCp - p.playedCp).toBeGreaterThanOrEqual(150);
+  });
+
   it('短い対局・見どころのない対局・途中局面からの対局でも壊れない', () => {
     expect(engine.review({ moves: [], playerColor: 'w', timeMs: 100 })).toEqual([]);
     expect(engine.review({ moves: line('e2e4 e7e5 g1f3 b8c6'), playerColor: 'w', timeMs: 300 })).toEqual([]);
@@ -247,6 +265,16 @@ describe('tryMove: 分岐点での指し直し', () => {
     // 前はポーンを失っただけ。今度はクイーンを捨てる
     const start = 'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2';
     expect(engine.tryMove({ fen: start, uci: 'd1g4', best: 'e4d5', playedUci: 'a2a3' }).grade).toBe('worse');
+  });
+
+  it('負けに近い局面では勝率でなく駒の損で測る。また駒を捨てる手を「いい手」とは言わない', () => {
+    // 白はクイーンを失った後。d4 へ跳ぶと、今度はナイトを取られる
+    const lost = 'r1bq1b1r/pppp1kpp/2n2n2/4p3/4P3/5N2/PPPP1PPP/RNB1KB1R w KQ - 2 5';
+    const best = engine.judge({ startFen: lost, moves: ['f3e5'] }).bestUci;
+    expect(engine.tryMove({ fen: lost, uci: best, best, playedUci: 'f3e5' }).grade).toBe('best');
+    expect(engine.tryMove({ fen: lost, uci: 'f3e5', best, playedUci: 'f3e5' }).grade).toBe('same-mistake');
+    expect(['same-mistake', 'worse']).toContain(engine.tryMove({ fen: lost, uci: 'f3d4', best, playedUci: 'f3e5' }).grade);
+    expect(['best', 'good', 'okay']).toContain(engine.tryMove({ fen: lost, uci: 'd2d3', best, playedUci: 'f3e5' }).grade);
   });
 
   it('指せない手は例外にする', () => {
