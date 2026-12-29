@@ -21,6 +21,7 @@
 4. `npm run e2e -- walk measure` を回す。白い耳の左右と、足の滑りを測る
 
 いまの GLB も標準の形式なので、Blender で開いて骨組みの下敷きにできる。
+公開用の組み立て（`npm run build:artifact`）も、差し替えた GLB から自動で作られる。手で変換する必要はない。
 
 ### 約束
 

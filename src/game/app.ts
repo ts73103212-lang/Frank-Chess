@@ -183,8 +183,8 @@ export class App {
     this.toTitle();
   }
 
-  setGame(g: SavedGame | null): void {
-    this.save.data.game = g;
+  setGame(mode: SavedGame['mode'], g: SavedGame | null): void {
+    this.save.data[mode === 'free' ? 'free' : 'game'] = g;
     this.save.save();
   }
 

@@ -109,7 +109,7 @@ export class MatchMode implements Mode {
     private app: App,
     private o: MatchOptionsUi,
   ) {
-    this.s = new MatchSession({ saved: o.saved, engine: app.engine, onSave: (g) => app.setGame(g) });
+    this.s = new MatchSession({ saved: o.saved, engine: app.engine, onSave: (g) => app.setGame(o.saved.mode, g) });
     this.s.on = (e) => this.onEvent(e);
     this.foeP = new Plate('daniele', 'ダニエレ');
     this.meP = new Plate('frank', 'フランク');

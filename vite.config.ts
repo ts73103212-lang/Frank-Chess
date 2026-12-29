@@ -1,13 +1,35 @@
-import { defineConfig } from 'vite';
+import { readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+import { glbToJson } from './src/core/gltfjson.ts';
+
+/** 公開先が .glb を受け付けないとき用（--mode artifact）。組み立てたあとで、モデルを JSON の glTF に置き換える */
+const modelsAsJson = (): Plugin => {
+  let dir = '';
+  return {
+    name: 'models-as-json',
+    apply: 'build',
+    configResolved(c) {
+      dir = resolve(c.root, c.build.outDir, 'assets/models');
+    },
+    closeBundle() {
+      for (const f of readdirSync(dir).filter((x) => x.endsWith('.glb'))) {
+        writeFileSync(resolve(dir, f.replace(/\.glb$/, '.gltf.json')), JSON.stringify(glbToJson(new Uint8Array(readFileSync(resolve(dir, f))))));
+        unlinkSync(resolve(dir, f));
+      }
+    },
+  };
+};
 
 // base を相対にして、どの階層に置いても（静的ホスティングでもローカルでも）動くようにする
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   worker: { format: 'es' },
+  plugins: mode === 'artifact' ? [modelsAsJson()] : [],
   build: {
     // iOS 15 と、2021年ごろの Android の Chrome でも、書き方の古さで止まらないようにする
     target: ['es2021', 'safari15', 'chrome94', 'firefox98'],
     assetsInlineLimit: 0,
     chunkSizeWarningLimit: 1200,
   },
-});
+}));

@@ -1,8 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { jsonToGlb, type GltfJson } from './gltfjson';
 
 /** 配信場所。相対パスなので、どの階層に置いても動く */
 export const ASSET_BASE = './assets/';
+
+/** .glb を配れない置き場所のための組み立て（npm run build:artifact）では、同じ中身を JSON で受け取る */
+const modelBytes = async (path: string): Promise<ArrayBuffer> =>
+  import.meta.env.MODE === 'artifact'
+    ? jsonToGlb((await (await fetchOk(ASSET_BASE + path.replace(/\.glb$/, '.gltf.json'))).json()) as GltfJson)
+    : (await fetchOk(ASSET_BASE + path)).arrayBuffer();
 
 export interface TextureOptions {
   repeat?: boolean;
@@ -86,7 +93,7 @@ export class AssetScope {
     const hit = this.models.get(path);
     if (hit) return hit;
     const p = this.track(
-      retry(() => fetchOk(ASSET_BASE + path).then((r) => r.arrayBuffer())).then((buf) => {
+      retry(() => modelBytes(path)).then((buf) => {
         this.bytes += buf.byteLength;
         return AssetScope.gltf.parseAsync(buf, '');
       }),

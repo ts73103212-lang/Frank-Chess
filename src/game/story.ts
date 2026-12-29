@@ -33,6 +33,10 @@ const REASON: Record<string, string> = { checkmate: 'チェックメイト', res
 const UNDER_PERGOLA = { x: 4.95, z: -1.95, yaw: -0.95 };
 const BY_BOARD = { x: 0.9, z: -0.9, yaw: -0.35 };
 
+/** 遊び終えたあとに戻る所 */
+type Place = 'walk' | 'title';
+const upTo = (g: SavedGame): string => `ダニエレとの対局・${Math.floor(g.moves.length / 2) + 1}手目`;
+
 /** 台本だけが動く場面 */
 class SceneMode implements Mode {
   readonly name = 'scene';
@@ -78,10 +82,10 @@ export class Story {
     const { app, d } = this;
     app.setMode(() =>
       new TitleMode(app, {
-        onContinue: d.started ? () => this.resume() : null,
+        onContinue: d.started || d.free ? () => this.resume() : null,
         where: this.where(),
         onNew: () => void this.newGame(),
-        onFree: () => void this.free(),
+        onFree: () => void this.free('title'),
         onLift: () => openLift(app, (lv) => void this.go(() => this.lift(lv, 'title'))),
         onClass: () => openClass(app, (l) => void this.go(() => this.klass(l))),
         onNotebook: () => openNotebook(app),
@@ -98,26 +102,33 @@ export class Story {
       },
     });
   }
+  /** 「つづきから」で戻るフリーバトル。物語が始まっていれば、中断したものへは戻さない（「対局」から続けられる） */
+  private get unfinished(): SavedGame | null {
+    return this.d.last === 'free' || !this.d.started ? this.d.free : null;
+  }
   private where(): string {
-    const g = this.d.game;
-    if (g) return `ローマ ダニエレとの対局・${Math.floor(g.moves.length / 2) + 1}手目`;
+    if (this.unfinished) return `フリーバトル ${upTo(this.unfinished)}`;
+    if (this.d.game) return `ローマ ${upTo(this.d.game)}`;
     return `ローマ ${{ opening: 'はじまりの朝', meet: 'ぶどう棚の下へ', lesson: 'チェス入門', match: 'はじめての一局', after: '列車が出るまで', done: '列車が出るまで' }[this.d.step]}`;
   }
 
   private async newGame(): Promise<void> {
+    // 物語の前にフリーバトルなどで遊んだ記録は、消さずに物語へ持っていく
     if (this.d.started) {
-      const y = await confirmBox(this.app, { title: 'はじめから遊びますか？', text: 'いまの物語の進みと戦績は消えます。\n設定は残ります。', yes: 'はじめから', no: 'もどる', danger: true });
+      const y = await confirmBox(this.app, { title: 'はじめから遊びますか？', text: `いまの物語の進みと戦績${this.d.free ? '、指しかけの対局' : ''}は消えます。\n設定は残ります。`, yes: 'はじめから', no: 'もどる', danger: true });
       if (!y) return;
+      this.app.save.reset();
     }
-    this.app.save.reset();
     this.d.started = true;
+    this.d.last = 'story';
     this.app.save.save();
     void this.opening();
   }
 
   /** 保存した場面の続きへ。対局の途中なら、同じ手番から */
   resume(): void {
-    const { d } = this;
+    const { d } = this, free = this.unfinished;
+    if (free) return void this.go(() => this.match(free, true));
     if (d.game) return void this.go(() => this.match(d.game!, true));
     if (d.flags.outcome) return void this.afterMatch(OUTCOME[d.flags.outcome - 1] ?? 'draw');
     if (d.step === 'opening') return void this.opening(); // 幕は opening が自分で引く
@@ -268,20 +279,29 @@ export class Story {
 
   // ---------------------------------------------------------------- 対局
 
-  private async match(saved: SavedGame, resumed: boolean): Promise<void> {
+  /** from は、終わった後や中断した後に戻る所 */
+  private async match(saved: SavedGame, resumed: boolean, from: Place = saved.mode === 'story' ? 'walk' : 'title'): Promise<void> {
+    this.d.last = saved.mode;
     const m = this.app.setMode(() => new MatchMode(this.app, {
       saved,
       resumed,
       onOver: (r) => this.record(r, saved.mode === 'story'),
-      onEnd: (r) => void this.result(saved, r),
-      onQuit: () => void this.go(() => (saved.mode === 'story' ? this.walk() : this.title())),
+      onEnd: (r) => void this.result(saved, r, from),
+      onQuit: () => {
+        this.d.last = 'story';
+        this.back(from);
+      },
     }));
     void m.begin();
+  }
+  private back(to: Place): void {
+    void this.go(() => (to === 'walk' ? this.walk() : this.title()));
   }
 
   /** 決着と同じ瞬間に戦績を書く。結果の画面が出る前に閉じても失われない */
   private record(r: MatchEnd, story: boolean): void {
     if (story) this.d.flags.outcome = OUTCOME.indexOf(r.result) + 1;
+    this.d.last = 'story';
     const t: Tally = (this.d.tally.daniele ??= { win: 0, loss: 0, draw: 0 });
     t[r.result]++;
     if (r.result === 'win') {
@@ -291,7 +311,7 @@ export class Story {
     this.app.save.save();
   }
 
-  private async result(saved: SavedGame, r: MatchEnd): Promise<void> {
+  private async result(saved: SavedGame, r: MatchEnd, from: Place): Promise<void> {
     const { app } = this, story = saved.mode === 'story';
     const head = { win: 'フランクの勝ち！', loss: 'ダニエレの勝ち', draw: '引き分け' }[r.result];
     const why = REASON[r.reason] ?? DRAW_TEXT[r.reason as keyof typeof DRAW_TEXT];
@@ -303,7 +323,7 @@ export class Story {
       };
       const again = button('もう一局', { class: 'paper', onTap: () => done('again') });
       const review = r.moves.length > 5 && r.result !== 'win' ? button('分かれ道を見る', { class: r.result === 'loss' ? '' : 'paper', onTap: () => done('review') }) : null;
-      const next = button(story ? 'つぎへ' : 'おわる', { class: 'orange', onTap: () => done('next'), id: 'result-next' });
+      const next = button(story ? 'つぎへ' : from === 'walk' ? '庭にもどる' : 'おわる', { class: 'orange', onTap: () => done('next'), id: 'result-next' });
       const card = h(
         'div',
         { class: 'result', data: fresh() },
@@ -316,10 +336,9 @@ export class Story {
       );
       app.ui.append(card);
     });
-    if (choice === 'review') return void this.go(() => this.review(saved, r));
-    if (choice === 'again') return void this.go(() => this.match(this.rematch(saved), false));
-    if (!story) return void this.go(() => this.title());
-    return this.afterMatch(r.result);
+    if (choice === 'review') return void this.go(() => this.review(saved, r, from));
+    if (choice === 'again') return void this.go(() => this.match(this.rematch(saved), false, from));
+    return story ? this.afterMatch(r.result) : this.back(from);
   }
   private rematch(s: SavedGame): SavedGame {
     delete this.d.flags.outcome;
@@ -327,8 +346,8 @@ export class Story {
     return newGame('daniele', 'free', s.options, (Math.random() * 1e9) | 0);
   }
 
-  private async review(saved: SavedGame, r: MatchEnd): Promise<void> {
-    void this.app.setMode(() => new ReviewMode(this.app, r, () => void (saved.mode === 'story' ? this.afterMatch(r.result) : this.go(() => this.title())))).begin();
+  private async review(saved: SavedGame, r: MatchEnd, from: Place): Promise<void> {
+    void this.app.setMode(() => new ReviewMode(this.app, r, () => void (saved.mode === 'story' ? this.afterMatch(r.result) : this.back(from)))).begin();
   }
 
   private async afterMatch(result: MatchEnd['result']): Promise<void> {
@@ -405,12 +424,12 @@ export class Story {
     await app.talk.close();
     if (c === 'lift') openLift(app, (lv) => void this.go(() => this.lift(lv, 'walk')));
     else if (c === 'match') {
-      if (d.flags.ticket) openFree(app, (o) => void this.go(() => this.match(newGame('daniele', 'free', o, (Math.random() * 1e9) | 0), false)));
+      if (d.flags.ticket) void this.free('walk');
       else void this.go(() => this.match(this.firstGame(), false));
     }
   }
 
-  private async lift(level: 'easy' | 'normal' | 'hard', from: 'walk' | 'title'): Promise<void> {
+  private async lift(level: 'easy' | 'normal' | 'hard', from: Place): Promise<void> {
     this.app.setMode(() => new LiftMode(this.app, {
       level,
       tutorial: !this.d.flags.lifted,
@@ -432,7 +451,7 @@ export class Story {
     });
     return h('div', { class: 'tune' }, text, b);
   }
-  private async liftEnd(r: LiftEnd, level: 'easy' | 'normal' | 'hard', from: 'walk' | 'title'): Promise<void> {
+  private async liftEnd(r: LiftEnd, level: 'easy' | 'normal' | 'hard', from: Place): Promise<void> {
     const { app, d } = this;
     const t = (d.lift.daniele ??= { win: 0, loss: 0, rally: 0, perfect: 0 });
     t[r.win ? 'win' : 'loss']++;
@@ -478,14 +497,14 @@ export class Story {
     void m.begin();
   }
 
-  private async free(): Promise<void> {
+  private async free(from: Place): Promise<void> {
     const { app, d } = this;
-    if (d.game) {
-      const y = await confirmBox(app, { title: '指しかけの対局があります', text: this.where(), yes: '続きをする', no: '新しくする' });
-      if (y) return this.go(() => this.match(d.game!, true));
+    if (d.free) {
+      const y = await confirmBox(app, { title: '指しかけの対局があります', text: upTo(d.free), yes: '続きをする', no: '新しくする' });
+      if (y) return this.go(() => this.match(d.free!, true, from));
     }
     openFree(app, (o) => {
-      void this.go(() => this.match(newGame('daniele', 'free', o, (Math.random() * 1e9) | 0), false));
+      void this.go(() => this.match(newGame('daniele', 'free', o, (Math.random() * 1e9) | 0), false, from));
     });
   }
 

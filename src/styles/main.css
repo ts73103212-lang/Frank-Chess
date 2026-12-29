@@ -466,6 +466,9 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .tile { font-size: 11px; }
   .plate { padding-right: 10px; }
 }
+@media (max-width: 345px) {
+  .title-menu .sub { grid-template-columns: 1fr 1.6fr 1fr 1fr 1fr; gap: 6px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .talk-more.on, .pin b, .lf-hint.go { animation: none; }
 }

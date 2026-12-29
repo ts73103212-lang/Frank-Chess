@@ -26,6 +26,12 @@ npm run dev
 npm run build
 ```
 
+3Dモデル（`.glb`）を置けない公開先には、次の命令で `dist-artifact/` に書き出したものを使う。中身は同じで、モデルだけを標準の glTF 2.0 の JSON に自動で直してある。
+
+```bash
+npm run build:artifact
+```
+
 ## 操作
 
 | 場面 | スマートフォン | PC |

@@ -96,7 +96,7 @@ export class Dog {
   private clean: THREE.Quaternion[] = [];
   private eyes: EyeUniforms[] = [];
   private face: Face = { ...FACES.normal };
-  private blinkT = 2;
+  private blinkT = 1 + Math.random() * 3; // 2匹がそろってまばたきしないように
   private blink = 0;
   private t = Math.random() * 10;
   private look = { yaw: 0, pitch: 0 };

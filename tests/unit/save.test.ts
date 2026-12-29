@@ -40,6 +40,24 @@ describe('自動保存', () => {
     expect(b.recovered).toBe(false);
   });
 
+  it('物語の一局とフリーバトルの指しかけを、別々に覚えておく', () => {
+    const st = new Mem(), a = new SaveManager(st);
+    a.data.game = game(['e2e4', 'e7e5']);
+    a.data.free = { ...game(['d2d4']), mode: 'free' };
+    a.data.last = 'free';
+    a.save();
+    const b = new SaveManager(st).data;
+    expect([b.game!.moves, b.free!.moves, b.last]).toEqual([['e2e4', 'e7e5'], ['d2d4'], 'free']);
+  });
+
+  it('置き場が1つだったころの記録でも、フリーバトルの続きは失われない', () => {
+    const d = normalize({ v: 1, started: true, game: { ...game(['e2e4']), mode: 'free' } })!;
+    expect([d.game, d.free!.moves, d.last]).toEqual([null, ['e2e4'], 'free']);
+    // 開けない対局は、フリーバトルの側でも捨てる
+    expect(normalize({ v: 1, free: { ...game(['e2e4']), mode: 'free', opponent: 'luca' } })!.free).toBeNull();
+    expect(normalize({ v: 1, last: 'moon' })!.last).toBe('story');
+  });
+
   it('いちばん新しい記録を読む。何度書いても同じ', () => {
     const st = new Mem(), a = new SaveManager(st);
     for (let i = 1; i <= 9; i++) {

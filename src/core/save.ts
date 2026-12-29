@@ -106,7 +106,11 @@ export interface SaveData {
   cosmetics: { board: string; ball: string };
   /** フリーバトルとリフティングで最後に選んだ条件 */
   prefs: { match: MatchOptions; lift: 'easy' | 'normal' | 'hard' };
+  /** 指しかけの一局。物語とフリーバトルで別に持ち、片方を始めてももう片方は消えない */
   game: SavedGame | null;
+  free: SavedGame | null;
+  /** 最後にいた所。フリーバトルの途中で閉じたら、「つづきから」はその盤へ戻す */
+  last: 'story' | 'free';
   settings: Settings;
 }
 
@@ -119,7 +123,7 @@ export const defaultMatch = (): MatchOptions => ({ level: 'easy', side: 'w', han
 export const newSave = (now = Date.now()): SaveData => ({
   v: SAVE_VERSION, createdAt: now, updatedAt: now, playSec: 0, started: false, chapter: 0, step: 'opening', exp: null, visited: ['roma'], place: null,
   lessons: {}, tally: {}, lift: {}, found: {}, flags: {}, goals: 0, cosmetics: { board: 'walnut', ball: 'classic' },
-  prefs: { match: defaultMatch(), lift: 'normal' }, game: null, settings: defaultSettings(),
+  prefs: { match: defaultMatch(), lift: 'normal' }, game: null, free: null, last: 'story', settings: defaultSettings(),
 });
 
 export interface Store {
@@ -162,8 +166,12 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   fill(s as unknown as Record<string, unknown>, isObj(x.settings) ? x.settings : {});
   d.settings = s;
   d.v = SAVE_VERSION;
-  const g = d.game as unknown;
-  if (g !== null && !(isObj(g) && Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string') && isObj(g.options) && OPPONENTS.includes(g.opponent as OpponentId))) d.game = null;
+  const playable = (g: unknown): boolean => isObj(g) && Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string') && isObj(g.options) && OPPONENTS.includes(g.opponent as OpponentId);
+  if (!playable(d.game)) d.game = null;
+  if (!playable(d.free)) d.free = null;
+  if (d.last !== 'free') d.last = 'story';
+  // 置き場が1つだったころの記録
+  if (d.game?.mode === 'free') [d.free, d.game, d.last] = [d.free ?? d.game, null, 'free'];
   return d;
 }
 
