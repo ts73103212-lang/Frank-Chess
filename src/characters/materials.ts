@@ -16,9 +16,10 @@ export const dogLook = {
 };
 
 /** 毛: ランバートに「回り込む光」と「逆光で光る輪郭」を足した軽いもの */
-export function makeFurMaterial(map: THREE.Texture | null): THREE.MeshLambertMaterial {
+export function makeFurMaterial(map: THREE.Texture | null, sunVis = { value: 1 }): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ map });
   m.onBeforeCompile = (s) => {
+    s.uniforms.uSunVis = sunVis;
     s.uniforms.uRimColor = dogLook.rimColor;
     s.uniforms.uRimStrength = dogLook.rimStrength;
     s.uniforms.uWrap = dogLook.wrap;
@@ -27,7 +28,7 @@ export function makeFurMaterial(map: THREE.Texture | null): THREE.MeshLambertMat
       .replace(
         '#include <common>',
         `#include <common>
-        uniform vec3 uRimColor; uniform float uRimStrength; uniform float uWrap; uniform vec3 uSunView;`,
+        uniform vec3 uRimColor; uniform float uRimStrength; uniform float uWrap; uniform vec3 uSunView; uniform float uSunVis;`,
       )
       .replace(
         '#include <lights_lambert_pars_fragment>',
@@ -38,7 +39,7 @@ export function makeFurMaterial(map: THREE.Texture | null): THREE.MeshLambertMat
           float dotNL = saturate( ( d + uWrap ) / ( 1.0 + uWrap ) );
           // 影側へ回り込む所は少し赤みを足して、毛の透け感を出す
           vec3 tint = mix( vec3( 1.06, 0.93, 0.86 ), vec3( 1.0 ), smoothstep( 0.0, 0.7, dotNL ) );
-          vec3 irradiance = dotNL * directLight.color * tint;
+          vec3 irradiance = dotNL * directLight.color * tint * uSunVis;
           reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );
         }
         void RE_IndirectDiffuse_Lambert( const in vec3 irradiance, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in LambertMaterial material, inout ReflectedLight reflectedLight ) {
@@ -52,7 +53,7 @@ export function makeFurMaterial(map: THREE.Texture | null): THREE.MeshLambertMat
         `vec3 vdir = normalize( vViewPosition );
         float fres = pow( 1.0 - saturate( dot( normal, vdir ) ), 2.6 );
         float back = 0.35 + 0.65 * saturate( dot( normal, uSunView ) * 0.5 + 0.5 );
-        outgoingLight += uRimColor * ( fres * back * uRimStrength ) * ( 0.25 + 0.75 * diffuseColor.rgb );
+        outgoingLight += uRimColor * ( fres * back * uRimStrength * ( 0.45 + 0.55 * uSunVis ) ) * ( 0.25 + 0.75 * diffuseColor.rgb );
         #include <opaque_fragment>`,
       );
   };
@@ -60,10 +61,13 @@ export function makeFurMaterial(map: THREE.Texture | null): THREE.MeshLambertMat
 }
 
 /** 鼻・革ひも・金具・ペンダント。頂点色のアルファがつや */
-export function makeHardMaterial(): THREE.MeshPhongMaterial {
+export function makeHardMaterial(sunVis = { value: 1 }): THREE.MeshPhongMaterial {
   const m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0xffffff });
   m.onBeforeCompile = (s) => {
+    s.uniforms.uSunVis = sunVis;
     s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uSunVis;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 0.25 + 0.75 * uSunVis; reflectedLight.directSpecular *= 0.3 + 0.7 * uSunVis;')
       .replace('#include <specularmap_fragment>', 'float specularStrength = vColor.a * 0.85;')
       .replace('#include <opaque_fragment>', 'diffuseColor.a = 1.0;\n#include <opaque_fragment>');
   };

@@ -1,0 +1,427 @@
+{
+  "bgm": {
+    "title": {
+      "src": "bgm/title.mp3",
+      "loopLength": 64.86240362811792,
+      "gain": 0.8,
+      "bpm": 102,
+      "key": "C"
+    },
+    "rome_walk": {
+      "src": "bgm/rome_walk.mp3",
+      "loopLength": 64.0,
+      "gain": 0.72,
+      "bpm": 105,
+      "key": "C"
+    },
+    "match_calm": {
+      "src": "bgm/match_calm.mp3",
+      "loopLength": 80.0,
+      "gain": 0.7,
+      "bpm": 84,
+      "key": "Am"
+    },
+    "match_tense": {
+      "src": "bgm/match_tense.mp3",
+      "loopLength": 80.0,
+      "gain": 0.7,
+      "bpm": 84,
+      "key": "Am"
+    },
+    "lifting": {
+      "src": "bgm/lifting.mp3",
+      "loopLength": 41.142857142857146,
+      "gain": 0.76,
+      "bpm": 140,
+      "key": "G"
+    },
+    "talk_warm": {
+      "src": "bgm/talk_warm.mp3",
+      "loopLength": 40.23621315192744,
+      "gain": 0.64,
+      "bpm": 72,
+      "key": "C"
+    }
+  },
+  "jingle": {
+    "win": {
+      "src": "jingle/win.mp3",
+      "gain": 0.66,
+      "duration": 4.771
+    },
+    "lose": {
+      "src": "jingle/lose.mp3",
+      "gain": 0.6,
+      "duration": 4.594
+    },
+    "draw": {
+      "src": "jingle/draw.mp3",
+      "gain": 0.58,
+      "duration": 3.292
+    },
+    "lesson_clear": {
+      "src": "jingle/lesson_clear.mp3",
+      "gain": 0.6,
+      "duration": 1.99
+    },
+    "ticket": {
+      "src": "jingle/ticket.mp3",
+      "gain": 0.6,
+      "duration": 4.651
+    },
+    "chapter": {
+      "src": "jingle/chapter.mp3",
+      "gain": 0.6,
+      "duration": 4.566
+    },
+    "lift_win": {
+      "src": "jingle/lift_win.mp3",
+      "gain": 0.64,
+      "duration": 2.887
+    },
+    "lift_lose": {
+      "src": "jingle/lift_lose.mp3",
+      "gain": 0.6,
+      "duration": 2.822
+    }
+  },
+  "sfx": {
+    "piece_lift": {
+      "src": [
+        "sfx/piece_lift.mp3"
+      ],
+      "gain": 0.388
+    },
+    "piece_place": {
+      "src": [
+        "sfx/piece_place_1.mp3",
+        "sfx/piece_place_2.mp3",
+        "sfx/piece_place_3.mp3"
+      ],
+      "gain": 0.769
+    },
+    "piece_capture": {
+      "src": [
+        "sfx/piece_capture_1.mp3",
+        "sfx/piece_capture_2.mp3"
+      ],
+      "gain": 0.829
+    },
+    "castle": {
+      "src": [
+        "sfx/castle.mp3"
+      ],
+      "gain": 0.774
+    },
+    "promotion": {
+      "src": [
+        "sfx/promotion.mp3"
+      ],
+      "gain": 0.513
+    },
+    "check": {
+      "src": [
+        "sfx/check.mp3"
+      ],
+      "gain": 0.481
+    },
+    "turnaround": {
+      "src": [
+        "sfx/turnaround.mp3"
+      ],
+      "gain": 0.589
+    },
+    "mate": {
+      "src": [
+        "sfx/mate.mp3"
+      ],
+      "gain": 0.679
+    },
+    "illegal": {
+      "src": [
+        "sfx/illegal.mp3"
+      ],
+      "gain": 0.537
+    },
+    "clock_tick": {
+      "src": [
+        "sfx/clock_tick.mp3"
+      ],
+      "gain": 0.351
+    },
+    "clock_low": {
+      "src": [
+        "sfx/clock_low.mp3"
+      ],
+      "gain": 0.759
+    },
+    "floor_note": {
+      "src": [
+        "sfx/floor_note_1.mp3",
+        "sfx/floor_note_2.mp3",
+        "sfx/floor_note_3.mp3",
+        "sfx/floor_note_4.mp3",
+        "sfx/floor_note_5.mp3",
+        "sfx/floor_note_6.mp3",
+        "sfx/floor_note_7.mp3",
+        "sfx/floor_note_8.mp3"
+      ],
+      "gain": 0.317
+    },
+    "floor_promote": {
+      "src": [
+        "sfx/floor_promote.mp3"
+      ],
+      "gain": 0.466
+    },
+    "orange_rustle": {
+      "src": [
+        "sfx/orange_rustle.mp3"
+      ],
+      "gain": 0.374
+    },
+    "orange_drop": {
+      "src": [
+        "sfx/orange_drop.mp3"
+      ],
+      "gain": 0.73
+    },
+    "nasone_loop": {
+      "src": [
+        "sfx/nasone_loop.mp3"
+      ],
+      "gain": 0.099,
+      "loop": true,
+      "loopLength": 6.0
+    },
+    "nasone_spray": {
+      "src": [
+        "sfx/nasone_spray.mp3"
+      ],
+      "gain": 0.338
+    },
+    "pigeons": {
+      "src": [
+        "sfx/pigeons.mp3"
+      ],
+      "gain": 0.403
+    },
+    "radio_murmur": {
+      "src": [
+        "sfx/radio_murmur.mp3"
+      ],
+      "gain": 0.09,
+      "loop": true,
+      "loopLength": 8.0
+    },
+    "birds_loop": {
+      "src": [
+        "sfx/birds_loop.mp3"
+      ],
+      "gain": 0.08,
+      "loop": true,
+      "loopLength": 12.0
+    },
+    "bell_far": {
+      "src": [
+        "sfx/bell_far.mp3"
+      ],
+      "gain": 0.104
+    },
+    "train_whistle": {
+      "src": [
+        "sfx/train_whistle.mp3"
+      ],
+      "gain": 0.146
+    },
+    "kick_perfect": {
+      "src": [
+        "sfx/kick_perfect.mp3"
+      ],
+      "gain": 0.816
+    },
+    "kick_great": {
+      "src": [
+        "sfx/kick_great.mp3"
+      ],
+      "gain": 0.789
+    },
+    "kick_good": {
+      "src": [
+        "sfx/kick_good.mp3"
+      ],
+      "gain": 0.793
+    },
+    "kick_bad": {
+      "src": [
+        "sfx/kick_bad.mp3"
+      ],
+      "gain": 0.82
+    },
+    "kick_whiff": {
+      "src": [
+        "sfx/kick_whiff.mp3"
+      ],
+      "gain": 0.249
+    },
+    "ball_bounce": {
+      "src": [
+        "sfx/ball_bounce.mp3"
+      ],
+      "gain": 0.628
+    },
+    "special_ready": {
+      "src": [
+        "sfx/special_ready.mp3"
+      ],
+      "gain": 0.393
+    },
+    "special_frank": {
+      "src": [
+        "sfx/special_frank.mp3"
+      ],
+      "gain": 0.549
+    },
+    "special_daniele": {
+      "src": [
+        "sfx/special_daniele.mp3"
+      ],
+      "gain": 0.469
+    },
+    "point": {
+      "src": [
+        "sfx/point.mp3"
+      ],
+      "gain": 0.346
+    },
+    "whistle_start": {
+      "src": [
+        "sfx/whistle_start.mp3"
+      ],
+      "gain": 0.324
+    },
+    "ui_tap": {
+      "src": [
+        "sfx/ui_tap.mp3"
+      ],
+      "gain": 0.394
+    },
+    "ui_toggle": {
+      "src": [
+        "sfx/ui_toggle.mp3"
+      ],
+      "gain": 0.354
+    },
+    "ui_open": {
+      "src": [
+        "sfx/ui_open.mp3"
+      ],
+      "gain": 0.239
+    },
+    "ui_back": {
+      "src": [
+        "sfx/ui_back.mp3"
+      ],
+      "gain": 0.181
+    },
+    "page_turn": {
+      "src": [
+        "sfx/page_turn.mp3"
+      ],
+      "gain": 0.287
+    },
+    "stamp": {
+      "src": [
+        "sfx/stamp.mp3"
+      ],
+      "gain": 0.79
+    },
+    "idea": {
+      "src": [
+        "sfx/idea.mp3"
+      ],
+      "gain": 0.329
+    },
+    "woof_frank": {
+      "src": [
+        "sfx/woof_frank_1.mp3",
+        "sfx/woof_frank_2.mp3"
+      ],
+      "gain": 0.393
+    },
+    "woof_daniele": {
+      "src": [
+        "sfx/woof_daniele.mp3"
+      ],
+      "gain": 0.406
+    },
+    "blip_frank": {
+      "src": [
+        "sfx/blip_frank.mp3"
+      ],
+      "gain": 0.196
+    },
+    "blip_daniele": {
+      "src": [
+        "sfx/blip_daniele.mp3"
+      ],
+      "gain": 0.146
+    },
+    "crowd_loop_small": {
+      "src": [
+        "sfx/crowd_loop_small.mp3"
+      ],
+      "gain": 0.149,
+      "loop": true,
+      "loopLength": 8.0
+    },
+    "crowd_loop_big": {
+      "src": [
+        "sfx/crowd_loop_big.mp3"
+      ],
+      "gain": 0.221,
+      "loop": true,
+      "loopLength": 8.0
+    },
+    "cheer": {
+      "src": [
+        "sfx/cheer.mp3"
+      ],
+      "gain": 0.725
+    },
+    "aww": {
+      "src": [
+        "sfx/aww.mp3"
+      ],
+      "gain": 0.374
+    },
+    "step_stone": {
+      "src": [
+        "sfx/step_stone_1.mp3",
+        "sfx/step_stone_2.mp3",
+        "sfx/step_stone_3.mp3",
+        "sfx/step_stone_4.mp3"
+      ],
+      "gain": 0.143
+    },
+    "step_grass": {
+      "src": [
+        "sfx/step_grass_1.mp3",
+        "sfx/step_grass_2.mp3"
+      ],
+      "gain": 0.058
+    },
+    "hop": {
+      "src": [
+        "sfx/hop.mp3"
+      ],
+      "gain": 0.14
+    },
+    "land": {
+      "src": [
+        "sfx/land.mp3"
+      ],
+      "gain": 0.271
+    }
+  }
+}

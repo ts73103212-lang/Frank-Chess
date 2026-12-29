@@ -1,0 +1,155 @@
+import * as THREE from 'three';
+import { clamp, damp, easeInOut, lerp } from '../core/math';
+
+export interface ShotDef {
+  eye: THREE.Vector3;
+  at: THREE.Vector3;
+  /** 縦の画角(度) */
+  fov: number;
+}
+export type ShotFn = (portrait: boolean, aspect: number, t: number) => ShotDef;
+
+export const shot = (ex: number, ey: number, ez: number, ax: number, ay: number, az: number, fov: number): ShotDef => ({
+  eye: new THREE.Vector3(ex, ey, ez),
+  at: new THREE.Vector3(ax, ay, az),
+  fov,
+});
+
+/** 決められた構図の間を、いつでもなめらかにつなぐカメラ */
+export class CameraRig {
+  readonly cam = new THREE.PerspectiveCamera(50, 1, 0.12, 260);
+  private fn: ShotFn = () => shot(0, 3.3, 9, 0, 1, 0, 50);
+  private from: ShotDef | null = null;
+  private k = 1;
+  private dur = 1;
+  private cur: ShotDef = shot(0, 3.3, 9, 0, 1, 0, 50);
+  private t = 0;
+  private shakeAmp = 0;
+  private shakeT = 0;
+  /** 画面のゆれを使わない設定 */
+  calm = false;
+
+  /** fn の構図へ sec 秒かけて移る。0 なら切り替え */
+  to(fn: ShotFn, sec = 0.9): void {
+    this.from = sec > 0 ? { eye: this.cur.eye.clone(), at: this.cur.at.clone(), fov: this.cur.fov } : null;
+    this.fn = fn;
+    this.k = sec > 0 ? 0 : 1;
+    this.dur = Math.max(0.001, sec);
+    this.t = 0;
+  }
+  get moving(): boolean {
+    return this.k < 1;
+  }
+  /** 構図の移動が終わるまで待つ。盤が動いている間に駒を触らせないために使う */
+  settle(max = 6000): Promise<void> {
+    const t0 = performance.now();
+    return new Promise((ok) => {
+      const look = () => (this.moving && performance.now() - t0 < max ? setTimeout(look, 30) : ok());
+      look();
+    });
+  }
+
+  shake(a: number): void {
+    if (!this.calm) this.shakeAmp = Math.max(this.shakeAmp, a);
+  }
+
+  update(dt: number, w: number, h: number): void {
+    const aspect = w / h;
+    this.t += dt;
+    const s = this.fn(aspect < 1, aspect, this.t);
+    if (this.k < 1 && this.from) {
+      this.k = Math.min(1, this.k + dt / this.dur);
+      const e = easeInOut(this.k);
+      this.cur.eye.lerpVectors(this.from.eye, s.eye, e);
+      this.cur.at.lerpVectors(this.from.at, s.at, e);
+      this.cur.fov = lerp(this.from.fov, s.fov, e);
+    } else {
+      this.cur.eye.copy(s.eye);
+      this.cur.at.copy(s.at);
+      this.cur.fov = s.fov;
+    }
+    const c = this.cam;
+    c.position.copy(this.cur.eye);
+    if (this.shakeAmp > 0.0005) {
+      this.shakeT += dt;
+      c.position.x += Math.sin(this.shakeT * 71) * this.shakeAmp;
+      c.position.y += Math.sin(this.shakeT * 93 + 1) * this.shakeAmp * 0.7;
+      this.shakeAmp *= Math.exp(-9 * dt);
+    }
+    c.lookAt(this.cur.at);
+    if (Math.abs(c.fov - this.cur.fov) > 1e-3 || Math.abs(c.aspect - aspect) > 1e-4) {
+      c.fov = this.cur.fov;
+      c.aspect = aspect;
+      c.updateProjectionMatrix();
+    }
+    c.updateMatrixWorld();
+  }
+}
+
+/**
+ * 街歩きのカメラ。いつも南から北を見て、場所ごとに少しだけ向きを変える。
+ * 指で回す操作は要らない代わりに、見せたい風景が自然に入るよう決めてある。
+ */
+export class FollowCamera {
+  private focus = new THREE.Vector3();
+  private ahead = new THREE.Vector3();
+  private yaw = 0;
+  private near = 0;
+  private idle = 0;
+  private init = false;
+
+  snap(p: THREE.Vector3): void {
+    this.focus.copy(p);
+    this.ahead.set(0, 0, 0);
+    this.yaw = FollowCamera.yawAt(p.x, p.z);
+    this.init = true;
+  }
+
+  static yawAt(x: number, z: number): number {
+    const d = THREE.MathUtils.degToRad;
+    const L: [number, number][] = [
+      [-7, 30], [-4, 17], [-1, 3], [2, -5], [5, -19], [6.8, -20], [8.2, 4], [9.5, 5], [13, 2], [17, 0], [20.5, 6], [24.5, 0], [28, -9], [31, -20],
+    ];
+    let y = L[L.length - 1][1];
+    if (x <= L[0][0]) y = L[0][1];
+    else
+      for (let i = 1; i < L.length; i++)
+        if (x <= L[i][0]) {
+          const t = (x - L[i - 1][0]) / (L[i][0] - L[i - 1][0]);
+          y = lerp(L[i - 1][1], L[i][1], t * t * (3 - 2 * t));
+          break;
+        }
+    // 奥（北）にいるときは、横を向きすぎない
+    return d(y) * clamp(1.1 - Math.max(0, -z - 4) * 0.1, 0.6, 1);
+  }
+
+  update(dt: number, p: THREE.Vector3, vx: number, vz: number): void {
+    if (!this.init) this.snap(p);
+    const sp = Math.hypot(vx, vz);
+    this.idle = sp > 0.1 ? 0 : this.idle + dt;
+    this.near += ((this.idle > 1.6 ? 1 : 0) - this.near) * damp(0.9, dt);
+    const e = damp(2.4, dt);
+    this.ahead.x += (vx * 0.42 - this.ahead.x) * e;
+    this.ahead.z += (vz * 0.36 - this.ahead.z) * e;
+    const f = damp(7, dt);
+    this.focus.x += (p.x + this.ahead.x - this.focus.x) * f;
+    this.focus.z += (p.z + this.ahead.z - this.focus.z) * f;
+    this.yaw += (FollowCamera.yawAt(p.x, p.z) - this.yaw) * damp(1.7, dt);
+  }
+
+  get heading(): number {
+    return this.yaw;
+  }
+
+  readonly fn: ShotFn = (portrait, aspect) => {
+    const n = this.near;
+    const fov = portrait ? lerp(52, 47, n) : clamp(46 / Math.max(aspect, 1) + 14, 30, 46);
+    const d = portrait ? lerp(7.9, 6.6, n) : lerp(8.6, 7.4, n);
+    const h = portrait ? lerp(3.35, 2.6, n) : lerp(3.0, 2.4, n);
+    const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
+    const fx = this.focus.x, fz = this.focus.z;
+    // 目線は頭の少し上。縦長では空と足もとの両方が入る高さにする
+    const ay = portrait ? 1.12 : 0.95;
+    return { eye: new THREE.Vector3(fx + s * d, h, fz + c * d), at: new THREE.Vector3(fx - s * 0.7, ay, fz - c * 0.7), fov };
+  };
+}
