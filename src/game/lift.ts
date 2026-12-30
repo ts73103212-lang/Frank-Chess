@@ -112,6 +112,9 @@ export class LiftMode implements Mode {
   private big: HTMLElement | null = null;
   /** 試合の時計(秒)。描画のこま数ではなく、端末の時計から進める */
   clock = 0;
+  /** まだ幕の裏にいるか。その間は、時計を止めて下ごしらえをする */
+  behind = true;
+  private born = performance.now();
   private anchor = performance.now();
   private started = 0;
   private ended = false;
@@ -210,9 +213,41 @@ export class LiftMode implements Mode {
     app.audio.bgm('lifting', 0.6);
     window.addEventListener('pointerdown', this.onDown);
     window.addEventListener('keydown', this.onKey);
-    if (o.level === 'ex') this.setBig(`本気の${this.pal.name}`, '縮む輪は出ない。影と高さで読もう', 2300);
+    this.sparks.burst(this.pos, 8, ['#ffffff']);
+  }
+
+  /** 幕が上がり始める。ここから時計を進める */
+  open(): void {
+    if (!this.behind) return;
+    this.behind = false;
+    this.trail.clear();
+    this.sparks.clear();
+    this.anchor = performance.now();
+    // 試合の間は、となりの場所の先読みを休む
+    this.app.stage.world.rest(true);
+    this.app.gfx.meter.reset();
+    if (this.o.level === 'ex') this.setBig(`本気の${this.pal.name}`, '縮む輪は出ない。影と高さで読もう', 2300);
     else this.setBig(`${TARGET}点先取`, '画面のどこかを、ワンタップで蹴る', 1900);
-    app.audio.sfx('whistle_start', { delay: 0.5 });
+    this.app.audio.sfx('whistle_start', { delay: 0.5 });
+  }
+  /** 幕の裏の下ごしらえ。試合のとちゅうで初めて出る物（輪・尾・火花）も、一度描いておく。初めて描くこまは、用意に時間がかかるため */
+  private rehearse(dt: number): void {
+    const { C } = this, now = performance.now();
+    this.anchor = now;
+    this.moveBall(dt);
+    this.moveDogs(dt);
+    this.mark.target(C.x, C.z, 0.5, 1, 1, '#ffffff');
+    this.mark.open(C.x, C.z, 1);
+    this.trail.strength = 1;
+    this.effects(dt, _a.copy(this.pos).setY(1 + Math.sin(now / 60) * 0.4));
+    if (now - this.born > 2500) this.open(); // 幕を上げる係がいない使い方
+  }
+  private effects(dt: number, at: THREE.Vector3): void {
+    const { stage, gfx } = this.app;
+    this.trail.update(dt, at, stage.rig.cam.position);
+    this.sparks.update(dt, (gfx.height * gfx.scale) / (2 * Math.tan((stage.rig.cam.fov * Math.PI) / 360)));
+    this.crowd.update(dt, this.pos);
+    this.field.tick?.(dt, this.pos);
   }
 
   private dog(s: Side): Dog {
@@ -249,7 +284,7 @@ export class LiftMode implements Mode {
   };
   /** 押した瞬間の時刻(performance.now と同じ基準)で判定する */
   private tapAt(stamp: number): void {
-    if (this.halted || this.ended || this.o.auto) return;
+    if (this.behind || this.halted || this.ended || this.o.auto) return;
     const now = performance.now(), at = Math.abs(now - stamp) < 700 ? stamp : now;
     if (this.clock < 0.9) return; // 始まりの合図の間は受け付けない
     const t = this.clock + ((at - this.anchor) / 1000) * this.app.timeScale - LAG - this.app.save.data.settings.offset / 1000;
@@ -265,6 +300,7 @@ export class LiftMode implements Mode {
     if (gap > 0.3) gap = 0.034;
     this.anchor = now;
     if (this.halted) return;
+    if (this.behind) return this.rehearse(dt);
     this.clock += gap * this.app.timeScale;
     if (!this.ended) {
       if (this.o.auto) this.autoPlay();
@@ -280,11 +316,7 @@ export class LiftMode implements Mode {
       g.z = Math.max(g.z, at.z - 0.1 * Math.abs(g.x - at.x));
     }
     this.cues(dt);
-    const { stage, gfx } = this.app;
-    this.trail.update(dt, this.pos, stage.rig.cam.position);
-    this.sparks.update(dt, (gfx.height * gfx.scale) / (2 * Math.tan((stage.rig.cam.fov * Math.PI) / 360)));
-    this.crowd.update(dt, this.pos);
-    this.field.tick?.(dt, this.pos);
+    this.effects(dt, this.pos);
     this.focus.lerp(this.pos, damp(2.2, dt));
     this.zoom(dt);
     this.bounceQuiet -= dt;
@@ -747,6 +779,7 @@ export class LiftMode implements Mode {
     window.removeEventListener('pointerdown', this.onDown);
     window.removeEventListener('keydown', this.onKey);
     const { stage, audio, hud } = this.app;
+    stage.world.rest(false);
     audio.silenceAmbience();
     stage.ball.layers.enable(CASTER_LAYER);
     stage.shadowFocus = null;

@@ -134,6 +134,8 @@ export class Stage {
     const have = this.cast.get(id);
     if (have) return Promise.resolve(have);
     let p = this.casting.get(id);
+    // 出番を待っている子は、先読みを休んでいる間でも、すぐに呼ぶ
+    this.world.rest(false);
     if (!p) {
       const scope = new AssetScope(id, this.lowRes), { era } = this.world;
       p = scope

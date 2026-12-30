@@ -88,6 +88,8 @@ export class BenchMode implements Mode {
     await stage.travel('garden');
     stage.daniele.setVisible(true);
     this.lift = new LiftMode(app, { level: 'normal', auto: () => (Math.random() - 0.5) * 0.12, onEnd: () => undefined, onQuit: () => undefined });
+    await wait(400);
+    this.lift.open();
     await wait(1500);
     gfx.meter.reset();
     await wait(6000);

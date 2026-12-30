@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AutoScale } from '../../../src/core/autoscale';
+import { calm } from '../../../src/core/gfx';
 import { defaultSettings, furOf } from '../../../src/core/save';
 import { furFor } from '../../../src/world/stage';
 
@@ -97,6 +98,25 @@ describe('画質「自動」の細かさ', () => {
     expect(a.scale).toBeLessThan(0.7);
   });
 
+  it('60fpsを狙う場面で30fpsも出ない端末は、3秒以内に下げきる。出だしを長くカクつかせない', () => {
+    const a = new AutoScale();
+    let sec = 0;
+    while (sec < 3) {
+      const ms = 60 * a.scale ** 2 + 4;
+      a.feed(ms, 60);
+      sec += ms / 1000;
+    }
+    expect(a.scale).toBe(0.5);
+  });
+
+  it('前にちょうどよかった段から始められ、軽ければ上げ直す', () => {
+    const a = new AutoScale(3);
+    expect(a.scale).toBe(0.62);
+    run(a, device(5, 4), 60);
+    expect(a.scale).toBe(1);
+    expect(new AutoScale(99).scale).toBe(0.5);
+  });
+
   it('読み込みの引っかかりがときどき混ざっても、下げない', () => {
     const a = new AutoScale();
     // 毎秒60こまのあいだに、2秒に1回だけ0.4秒止まる
@@ -111,5 +131,16 @@ describe('画質「自動」の細かさ', () => {
       for (let k = 0; k < 40; k++) a.feed(16.7, 60);
     }
     expect(a.scale).toBe(1);
+  });
+});
+
+describe('幕を上げてよいか', () => {
+  it('はじめの数こまの引っかかりが過ぎ、同じ間隔で3こま続いたら上げる', () => {
+    expect(calm([20, 420, 130, 17])).toBe(false);
+    expect(calm([20, 420, 130, 17, 17, 16])).toBe(true);
+  });
+  it('もともと遅い端末でも、そろっていれば待たせない', () => {
+    expect(calm([300, 66, 70, 61])).toBe(true);
+    expect(calm([300, 66, 170, 61])).toBe(false);
   });
 });

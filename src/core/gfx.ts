@@ -73,6 +73,34 @@ export class FrameMeter {
   }
 }
 
+/** 60fps を狙う場面で、この端末にちょうどよかった段。次に開いたとき、出だしから使う。旅の記録とは別に、端末に置く */
+const FINE = 'frank-chess-fine60';
+function recall(): number {
+  try {
+    return Number(localStorage.getItem(FINE)) || 0;
+  } catch {
+    return 0;
+  }
+}
+function remember(level: number): void {
+  try {
+    if (level) localStorage.setItem(FINE, String(level));
+    else localStorage.removeItem(FINE);
+  } catch {
+    /* 書けない端末では、開くたびに調べ直す */
+  }
+}
+
+/**
+ * 幕を上げてよいか。初めて映る物は、描く用意に時間がかかり、はじめの数こまだけ遅くなる。
+ * ms は、場面を替えてからのこまの間隔。続けて3こま、いちばん速いこまと同じくらいで描けたら、落ちついたとみなす
+ */
+export function calm(ms: readonly number[]): boolean {
+  if (ms.length < 4) return false;
+  const best = Math.min(...ms.slice(1));
+  return ms.slice(-3).every((x) => x <= Math.max(24, best * 1.4));
+}
+
 const CAP: Record<Quality, number> = { auto: 2, high: 2, mid: 1.5, low: 1 };
 
 export class Gfx {
@@ -83,10 +111,10 @@ export class Gfx {
   height = 1;
   /** 画面1pxあたりの描画px */
   scale = 1;
-  /** 自動調整の目標。街歩きや対局は 45、リフティング中は 60 を狙う */
-  targetFps = 45;
   quality: Quality;
-  private auto = new AutoScale();
+  private fps = 45;
+  /** 目標ごとの調整係。リフティングと街歩きでは、ちょうどよい細かさが違うので、別々に覚えておく */
+  private autos = new Map<number, AutoScale>();
   private dirty = false;
   onResize?: (w: number, h: number) => void;
 
@@ -119,6 +147,21 @@ export class Gfx {
     }
   }
 
+  /** 自動調整の目標。街歩きや対局は 45、リフティング中は 60 を狙う */
+  get targetFps(): number {
+    return this.fps;
+  }
+  set targetFps(v: number) {
+    if (v === this.fps) return;
+    this.fps = v;
+    this.dirty = true;
+  }
+  private get auto(): AutoScale {
+    let a = this.autos.get(this.fps);
+    if (!a) this.autos.set(this.fps, (a = new AutoScale(this.fps > 45 ? Math.max(this.autos.get(45)?.level ?? 0, recall()) : 0)));
+    return a;
+  }
+
   get portrait(): boolean {
     return this.height > this.width * 0.95;
   }
@@ -128,9 +171,15 @@ export class Gfx {
     return this.quality === 'auto' ? this.auto.scale : 1;
   }
 
+  /** 場面が見え始めた。ここからの速さで、細かさを決める */
+  fresh(): void {
+    this.auto.fresh();
+  }
+
   setQuality(q: Quality): void {
     this.quality = q;
-    this.auto = new AutoScale();
+    this.autos.clear();
+    remember(0);
     this.dirty = true;
   }
 
@@ -149,6 +198,8 @@ export class Gfx {
 
   /** 画質「自動」: 重ければ内部解像度を下げ、しばらく余裕が続けば戻す */
   private adapt(intervalMs: number): void {
-    if (this.quality === 'auto' && this.auto.feed(intervalMs, this.targetFps)) this.resize();
+    if (this.quality !== 'auto' || !this.auto.feed(intervalMs, this.fps)) return;
+    this.resize();
+    if (this.fps > 45) remember(this.auto.level);
   }
 }

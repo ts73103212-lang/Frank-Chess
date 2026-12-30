@@ -282,6 +282,12 @@ export class GameAudio {
     }
   }
 
+  /** すぐ使う曲を、先に開いておく。幕の裏で済ませ、始まったあとに重ねない */
+  prime(...names: BgmName[]): void {
+    if (this.ctx && this.man) for (const n of names) void this.bgmBuffer(n).catch(() => undefined);
+    else this.prefetch(...names);
+  }
+
   private runTrack(t: Track): void {
     this.tracks.push(t);
     const tick = () => {

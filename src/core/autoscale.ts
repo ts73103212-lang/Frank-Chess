@@ -2,8 +2,12 @@
 const LEVELS = [1, 0.86, 0.74, 0.62, 0.5];
 /** 目標のこま間隔より、この倍率を超えて遅ければ「重い」とみなす */
 const HEAVY = 1.22;
-/** 判断の材料をためる時間(ms) */
-const WINDOW = 900;
+/** これも超えて遅ければ「とても重い」。1段ずつではなく、2段まとめて下げる */
+const SEVERE = 1.8;
+/** 判断の材料をためる時間(ms)。重いと分かりかけたら短く見て、早く下げきる。遊びの出だしを、長くカクつかせない */
+const WINDOW = 900, QUICK = 450;
+/** 細かさを変えた直後の、作り直しの引っかかりを見ないでおく時間(ms) */
+const SETTLE = 300;
 /** これより長い間隔は、一度きりなら読み込みなどの引っかかり、続くなら本当に重い(ms) */
 const HITCH = 250;
 /** これより長い間隔は、ほかの画面へ移っていた間の空白(ms) */
@@ -32,8 +36,21 @@ export class AutoScale {
   private count = 0;
   private dragging = false;
 
+  /** start: はじめの段。前にちょうどよかった所から始める */
+  constructor(start = 0) {
+    this.i = Math.max(0, Math.min(LEVELS.length - 1, Math.round(start) || 0));
+  }
+  get level(): number {
+    return this.i;
+  }
+
   get scale(): number {
     return LEVELS[this.i];
+  }
+
+  /** 幕の裏の引っかかりを数えない。場面が見え始めた所から、はかり直す */
+  fresh(): void {
+    this.sum = this.count = this.slow = 0;
   }
 
   /** こまの間隔を1つずつ受け取る。細かさを変えたら true */
@@ -43,7 +60,7 @@ export class AutoScale {
     if (once || ms >= AWAY) return false;
     this.sum += ms;
     this.count++;
-    if (this.sum < WINDOW) return false;
+    if (this.sum < (this.settle > 0 ? SETTLE : this.slow > 0 || this.probe ? QUICK : WINDOW)) return false;
     const was = this.scale, avg = this.sum / this.count;
     this.sum = this.count = 0;
     return this.next(avg, targetFps) !== was;
@@ -57,14 +74,14 @@ export class AutoScale {
     }
     if (this.hold > 0) this.hold--;
     if (this.rest > 0) this.rest--;
-    if (this.probe) this.judge(avgMs, heavy, this.probe);
+    if (this.probe) this.judge(avgMs, goal, this.probe);
     else if (heavy) {
       this.calm = 0;
       if (this.rest === 0 && ++this.slow >= 2 && this.i < LEVELS.length - 1) {
         // 上げ直してすぐ重くなったのなら、次はもっと長く待つ
         if (this.hold > 0) this.patience = Math.min(400, this.patience * 2);
         this.probe = { from: this.i, base: avgMs };
-        this.go(this.i + 1);
+        this.go(this.lower(avgMs, goal));
       }
     } else {
       this.slow = 0;
@@ -80,8 +97,9 @@ export class AutoScale {
    * 1段下げた効き目を見る。こま間隔は画面の書きかえに合わせて飛び飛びに変わるので、
    * 途中の1段で変わらなくても、いちばん下まで試してから決める。
    */
-  private judge(avgMs: number, heavy: boolean, p: { from: number; base: number }): void {
-    if (heavy && this.i < LEVELS.length - 1) return this.go(this.i + 1);
+  private judge(avgMs: number, goal: number, p: { from: number; base: number }): void {
+    const heavy = avgMs > goal * HEAVY;
+    if (heavy && this.i < LEVELS.length - 1) return this.go(this.lower(avgMs, goal));
     this.probe = null;
     this.hold = this.patience;
     if (heavy && avgMs > p.base * 0.94) {
@@ -90,6 +108,10 @@ export class AutoScale {
       this.rest = this.giveUp;
       this.giveUp = Math.min(4000, this.giveUp * 2);
     }
+  }
+  /** 次に下げる段 */
+  private lower(avgMs: number, goal: number): number {
+    return Math.min(LEVELS.length - 1, this.i + (avgMs > goal * SEVERE ? 2 : 1));
   }
   private go(i: number): void {
     this.i = i;

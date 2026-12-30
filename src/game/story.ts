@@ -23,7 +23,7 @@ import { DRAW_TEXT, newGame } from '../match/session';
 import { button, fresh, h, icon, leave, note, wait } from '../ui/dom';
 import { type ClassPick, confirmBox, keptNote, openCheck, openClass, openFree, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
 import { phrase } from '../ui/phrase';
-import { faceUrl, type Line } from '../ui/talk';
+import { faceUrl, type Line, preloadFaces } from '../ui/talk';
 import { shot, type ShotFn } from '../world/camera';
 import { type CatName, Props } from '../world/props';
 import { inZone, type AreaName } from '../world/townmap';
@@ -109,7 +109,7 @@ export class Story implements TownHost, JourneyHost {
     let ok = true;
     try {
       await f();
-      await wait(60);
+      await this.app.settle();
     } catch (e) {
       ok = false;
       console.warn(e);
@@ -119,6 +119,7 @@ export class Story implements TownHost, JourneyHost {
       slow.remove();
       this.turning = false;
     }
+    this.app.mode?.open?.();
     await this.app.veil(false, ms);
     return ok;
   }
@@ -669,6 +670,8 @@ export class Story implements TownHost, JourneyHost {
 
   async lift(level: LiftLevel, from: Place, foe = 'daniele'): Promise<void> {
     const { stage } = this.app, home = FOES[foe]?.city ?? 'roma', field = CITY.get(home)?.lift;
+    this.app.audio.prime('lifting');
+    preloadFaces([foe]);
     await stage.go(home, field?.area ?? 'garden');
     await stage.bring(foe);
     this.app.setMode(() => new LiftMode(this.app, {
