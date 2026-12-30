@@ -160,9 +160,6 @@ describe.each(UPRIGHT)('立ったままの %s', (id) => {
   });
 });
 
-/** 動きをやめた瞬間に、手や頭がずれてよい量（身長に対する割合）。アーレは腕が身長の 30%（フランクは 23%）と長く、同じ速さで腕を下ろしても手先が大きく動く */
-const JUMP: Partial<Record<DogId, number>> = { ale: 0.058 };
-
 describe.each(DOGS)('%s の体', (id) => {
   it('よろこぶ・びっくりを途中でやめても、手や頭が一瞬で飛ばない', async () => {
     const d = await furry(id);
@@ -174,7 +171,7 @@ describe.each(DOGS)('%s の体', (id) => {
         const was = ['hand_L', 'hand_R', 'head'].map((b) => at(d, b));
         d.stopShot();
         d.update(H);
-        ['hand_L', 'hand_R', 'head'].forEach((b, i) => expect(at(d, b).distanceTo(was[i]), `${shot} を ${sec} 秒でやめたときの ${b}(m)`).toBeLessThan((JUMP[id] ?? 0.05) * d.height));
+        ['hand_L', 'hand_R', 'head'].forEach((b, i) => expect(at(d, b).distanceTo(was[i]), `${shot} を ${sec} 秒でやめたときの ${b}(m)`).toBeLessThan(0.05 * d.height));
       }
   });
 
