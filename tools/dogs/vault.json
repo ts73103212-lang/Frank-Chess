@@ -23,5 +23,10 @@
     "commit": "7b35fe9",
     "bytes": 1545548,
     "sha256": "39edfb5ed5233cd11ba594af55e318ab72de41ae3fbb137f7cea01a795c47dab"
+  },
+  "marco": {
+    "commit": "ac709db",
+    "bytes": 1401656,
+    "sha256": "24afe8ffaf703efa3fcba270616a175f29bb9358e6e4a8ad54b3193c0c7cb23c"
   }
 }
