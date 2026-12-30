@@ -149,8 +149,8 @@ button { font: inherit; color: inherit; }
 .tile.off { opacity: 0.62; }
 .title-foot { margin: 0; padding: 3px 14px; border-radius: 12px; background: #2b2545b8; color: #fff; font-size: 12px; text-align: center; word-break: keep-all; }
 .title-foot.pick { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0; background: none; }
-.title-foot.pick span { padding: 4px 10px; border-radius: 12px; background: #2b2545b8; }
-.title-foot.pick .btn { padding: 6px 12px; font-size: 13px; }
+.title-foot.pick > span { flex: none; padding: 4px 10px; border-radius: 12px; background: #2b2545b8; }
+.title-menu .title-foot.pick .btn { min-height: 44px; padding: 6px 12px; font-size: 13px; }
 .btn.lift-all { margin: 14px 0 6px; font-size: 15px; padding-inline: 12px; }
 .title-foot.warn { padding: 8px 14px; background: #a02c22; font-size: 13px; line-height: 1.5; }
 
@@ -219,6 +219,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .city .fly:active { transform: translateY(2px); box-shadow: 0 1px 0 #c9620f; }
 .city small { display: block; font-size: 12.5px; color: var(--sub); line-height: 1.4; }
 .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 12px; }
+.nums.four { grid-template-columns: repeat(4, 1fr); }
 .nums div { padding: 10px 4px; border-radius: 16px; background: var(--cream); text-align: center; font-size: 12.5px; line-height: 1.3; }
 .nums b { display: block; font-size: 27px; line-height: 1.15; font-weight: 900; font-variant-numeric: tabular-nums; }
 .find { display: grid; grid-template-columns: 52px 1fr; gap: 14px; padding: 12px 0; border-bottom: 1.5px solid #f0e2c6; align-items: start; }
@@ -500,6 +501,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .title, .title-menu { gap: 7px; }
   .title-menu .btn { min-height: 44px; }
   .tile { min-height: 48px; padding-block: 5px; }
+  .title-menu .title-foot.pick .btn { min-height: 30px; padding-block: 2px; }
 }
 /* 縦が短いスマートフォン（ブラウザーの枠が上下にあるときも、ここに入る） */
 @media (max-aspect-ratio: 1/1) and (max-height: 720px) {

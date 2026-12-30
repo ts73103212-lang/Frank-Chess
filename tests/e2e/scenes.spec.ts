@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { BY_TITO, expect, mode, myTurn, play, seed, test, walking } from './helpers';
+import { BY_TITO, expect, mode, myTurn, play, seed, talkOut, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -22,7 +22,14 @@ test('場面をえらぶ: あと一手の盤へ飛んで勝っても、もどれ
   await p.locator('#result-next').waitFor({ timeout: 20_000 });
   await expect(p.locator('.result .card')).toContainText('フランクの勝ち');
   expect(await p.evaluate(() => fc.save.data.tally.tito.win)).toBe(1);
-  await p.evaluate(() => fc.toTitle());
+  await p.waitForTimeout(350);
+  await p.locator('#result-next').tap();
+  await p.locator('.talk-text').waitFor({ timeout: 30_000 });
+  await talkOut(p);
+  await walking(p);
+  await p.locator('.hud-btns .btn[aria-label="メニュー"]').tap();
+  await p.waitForTimeout(350);
+  await p.locator('.sheet .btn', { hasText: 'タイトルへ' }).tap();
   await p.locator('#check').waitFor({ timeout: 30_000 });
   expect(await p.evaluate(() => fc.save.peeking)).toBe(false);
   expect(await mine(p)).toEqual(was);
@@ -41,7 +48,7 @@ test('街の小さな地図: 歩くと印が動き、押すと大きく開く。
   await walking(p);
   const map = p.locator('#mini-map'), at = () => p.evaluate(() => { const e = document.querySelector<HTMLElement>('#mini-map .me')!; return [parseFloat(e.style.left), parseFloat(e.style.top)]; });
   await expect(map).toBeVisible();
-  await expect(p.locator('#mini-map .to')).toBeVisible();
+  await expect(p.locator('#mini-map .to .ic')).toBeVisible();
   const from = await at();
   await p.evaluate(() => fc.mode.walker.goTo(24, -22));
   await expect.poll(async () => { const b = await at(); return Math.hypot(b[0] - from[0], b[1] - from[1]); }, { timeout: 15_000 }).toBeGreaterThan(4);
@@ -56,7 +63,7 @@ test('街の小さな地図: 歩くと印が動き、押すと大きく開く。
   await p.waitForTimeout(350);
   await p.locator('.sheet .btn.round').first().tap();
   await p.locator('.sheet').waitFor({ state: 'detached' });
-  await p.evaluate(() => void fc.converse([{ who: 'frank', text: 'ここは、どこかな。' }]));
+  await p.evaluate(() => void fc.mode.speak([{ who: 'frank', text: 'ここは、どこかな。' }]));
   await expect(map).toBeHidden();
   await p.evaluate(() => fc.talk.close());
   await p.evaluate(() => { fc.save.data.settings.map = false; });

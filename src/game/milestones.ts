@@ -49,7 +49,7 @@ function rome(): Milestone[] {
     { id: 'station', name: '駅で、ローマ編のおわり', about: '「駅へ」を押す', data: base({ step: 'after', place: { x: 29.6, z: 1.4, yaw: 1.5 }, flags: { ticket: 1, marks: paws(n) } }) },
     { id: 'final', name: '七つの駒で、城の門が開く', about: '旅のおわり。門の前で「駒をはめる」', data: base({ step: 'final', place: { x: -11.6, z: -48.8, yaw: 3.1 }, flags: end }) },
     { id: 'top', name: '夕焼けの、城の上', about: '兄が待っている', data: base({ step: 'final', place: { x: 0.6, z: -195.6, yaw: 3.1 }, flags: { ...end, gate: 1, top: 1 } }) },
-    { id: 'duel', name: '兄との、最後の一局', about: 'モノクルをつけた兄と、夕焼けの盤で', data: base({ step: 'final', flags: { ...end, gate: 1, top: 1, met: 1 } }), act: 'duel' },
+    { id: 'duel', name: '兄との、最後の一局', about: '夕焼けの盤で指す（銀のモノクルは、これから作る）', data: base({ step: 'final', flags: { ...end, gate: 1, top: 1, met: 1 } }), act: 'duel' },
     { id: 'morning', name: '最後の一局のあと', about: '兄に勝ったところから、つぎの朝へ', data: base({ step: 'final', flags: { ...end, gate: 1, top: 1, met: 1, outcome: 1 } }) },
   ];
 }

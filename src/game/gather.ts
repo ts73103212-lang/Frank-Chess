@@ -27,7 +27,7 @@ export class GatherMode implements Mode {
     app.ui.append(this.label);
     app.audio.bgm('talk_warm');
     app.stage.ball.visible = false;
-    app.stage.rig.to((portrait) => (portrait ? shot(C.x, 2.7, 8.2, C.x, 0.85, -1.2, 40) : shot(C.x, 2.3, 7.2, C.x, 0.7, -1.2, 32)), 0);
+    app.stage.rig.to((portrait) => (portrait ? shot(C.x, 2.5, 7.8, C.x, 1.2, -1.2, 40) : shot(C.x, 2.3, 7.2, C.x, 0.7, -1.2, 32)), 0);
     void this.run();
   }
   private async run(): Promise<void> {
@@ -57,8 +57,8 @@ export class GatherMode implements Mode {
     this.label.remove();
     const card = h('div', { class: 'endcard', data: fresh() }, h('div', { class: 'card' },
       h('h2', null, 'みんなで並んだときの速さ'),
-      h('div', { class: 'nums' }, ...out.map(([n, r]) => h('div', null, h('b', null, r.fpsAvg.toFixed(0)), `${n}匹 fps`))),
-      ...out.map(([n, r, mb]) => note(`${n}匹: 遅い時 ${r.fps1Low.toFixed(0)}fps・描画${r.calls}回・${(r.tris / 1000).toFixed(0)}千面・絵${mb.toFixed(0)}MB・細かさx${r.scale.toFixed(2)}`)),
+      h('div', { class: 'nums four' }, ...out.map(([n, r]) => h('div', null, h('b', null, r.fpsAvg.toFixed(0)), `${n}匹`))),
+      note(`1秒に描けた回数（fps）。30 より多ければ、なめらかです。\n${out.map(([n, r, mb]) => `${n}匹 最低${r.fps1Low.toFixed(0)} ${r.calls}回 ${(r.tris / 1000).toFixed(0)}千面 ${mb.toFixed(0)}MB x${r.scale.toFixed(2)}`).join('\n')}`, { whiteSpace: 'pre-line' }),
       note('この画面を写して、開発者に見せてください。7章の集合場面の作り方を決めるのに使います。'),
       h('div', { class: 'two' }, button('ながめる', { class: 'paper', onTap: () => (card.hidden = true) }), button('おわる', { class: 'orange', onTap: () => void leave(card, 200).then(() => this.done()) })),
     ));
