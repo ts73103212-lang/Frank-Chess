@@ -19,7 +19,14 @@ def body(S, sp):
             S.ell(bone, c, r, k, part=part)
     bulk(S, sp, ('body', 'neck'))
     p, r, soft = sp['tail'], sp['tail_r'], sp['limb']['soft']
-    for i in range(len(p) - 1):
+    m = sp['tail_curve']
+    if m > 1:       # 点と点の間を、なめらかな曲線で細かくつなぐ（骨は、もとの点のまま）
+        from scipy.interpolate import PchipInterpolator, CubicSpline
+        u = np.arange(len(p))
+        c, w = CubicSpline(u, np.array(p)), PchipInterpolator(u, r)
+        for i in range((len(p) - 1) * m):
+            S.cone(f'tail{i // m + 1}', c(i / m), c((i + 1) / m), float(w(i / m)), float(w((i + 1) / m)), 0.040 * soft, part='tail')
+    for i in range(len(p) - 1 if m == 1 else 0):
         S.cone(f'tail{i + 1}', p[i], p[i + 1], r[i], r[i + 1], 0.040 * soft, part='tail')
 
 
@@ -58,7 +65,7 @@ def legs(S, sp):
         S.ell(f, (x, 0.042 * k, -0.016 * k + z), (0.055 * k, 0.042 * k, 0.054 * k), 0.025 * soft, part='foot')
         w = 0.0235 * k * q['toe']
         for dx in FOOT_X:       # 指は、足の甲から先まで続く細長い丸み。間の溝が正面から見える
-            S.cone(f, (x + dx * 0.86 * k, 0.046 * k, 0.052 * k + z), (x + dx * k, 0.0240 * k + w - 0.0235 * k, (0.103 - abs(dx) * 0.55) * k + z), w, w, 0.004, part='foot')
+            S.cone(f, (x + dx * 0.86 * k, 0.046 * k, 0.052 * k + z), (x + dx * k, 0.0240 * k + w - 0.0235 * k, (0.103 - abs(dx) * 0.55) * k + z), w, w, 0.004 * q['crisp'], part='foot')
     bulk(S, sp, ('leg', 'foot'))
 
 
@@ -72,7 +79,8 @@ def arms(S, sp, rig):
         S.cone(f'arm2_{n}', E * m, W * m, b1, b2, 0.022 * soft, flat=b, bone_b=f'hand_{n}', part='arm')
         R = hand_frame(rig, n)
         h = f'hand_{n}'
-        S.ell(h, W * m + R @ np.array([0, 0.026 * k, -0.006 * k]), (0.054 * k, 0.052 * k, 0.041 * k), 0.022 * soft, R=R, part='hand')
+        hw, hl, ht = sp['limb']['hand_shape']
+        S.ell(h, W * m + R @ np.array([0, 0.026 * k * hl, -0.006 * k]), (0.054 * k * hw, 0.052 * k * hl, 0.041 * k * ht), 0.022 * soft, R=R, part='hand')
         g = sp['limb']['fist']
         if g:                   # 軽くにぎった手: 指は短く、先を手のひらの側へ折る。親指は体の側
             at = lambda x, y, z: W * m + R @ (np.array([x, y, z]) * k)  # noqa: E731, B023
@@ -83,7 +91,7 @@ def arms(S, sp, rig):
             S.cone(h, at(d * 0.034, 0.006, -0.012), at(d * 0.043, 0.046, -0.026), 0.0190 * k, 0.0165 * k, 0.006, part='hand')
             continue
         for dx in HAND_X:       # 指は、手の甲の中ほどから先まで続く細長い丸み
-            S.cone(h, W * m + R @ np.array([dx * 0.84 * k, 0.030 * k, 0.0125 * k]), W * m + R @ np.array([dx * k, (0.0815 - abs(dx) * 0.50) * k, -0.0030 * k]), 0.0175 * k, 0.0168 * k, 0.004, part='hand')
+            S.cone(h, W * m + R @ np.array([dx * 0.84 * k * hw, 0.030 * k * hl, 0.0125 * k]), W * m + R @ np.array([dx * k * hw, (0.0815 - abs(dx) * 0.50) * k * hl, -0.0030 * k]), 0.0175 * k * hw, 0.0168 * k * hw, 0.004 * sp['limb']['crisp'], part='hand')
     bulk(S, sp, ('arm', 'hand'))
 
 

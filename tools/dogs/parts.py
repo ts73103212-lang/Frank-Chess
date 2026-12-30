@@ -161,6 +161,47 @@ def sculpt_solid(sp, rig):
     return shape(sp, rig, Pose(rig), parts=('head',), solid=True)
 
 
+def lip_ink(C, sp, rig):
+    """閉じた口の線を、上くちびるの縁にそった細い1本の線で描く。鼻づらの細い犬は、皮のすき間と塗りだけでは、線がとぎれる。
+    lip.ink = dict(w=太さの半分(上下), t=厚みの半分, out=皮から浮かせる量, cz=線を探す軸の前後, deg=正面から左右へ何度まで（口角）, up=皮を探す高さ。縁の丸みをよけて、線より少し上で測る)。w t out は身長=1、ほかは頭の座標"""
+    from rig import Pose
+    from sculpt import build as shape
+    q, k = sp['lip']['ink'], sp['HS']
+    o = Pose(rig)
+    o.rot('jaw', sp['jaw_open'])        # あごを離した形の、上くちびるの面にのせる。閉じた形では、あごとのなじみでふくらんで、線が浮く
+    skin_ = shape(sp, rig, o, parts=('head',))
+    phi = np.radians(np.linspace(0, q['deg'], 17))
+    side = []
+    for a in phi:       # 口の中ほどの軸から外へ、口の線の高さで皮の外に出る所
+        r = np.linspace(0.0, 0.19, 400)
+        X, Z = np.sin(a) * r, q['cz'] + np.cos(a) * r
+        Y = lip_surface(sp, X, Z) + q['up']
+        D = skin_.eval(np.array(sp['HC']) + np.stack([X, Y, Z], 1) * k)
+        i = int(np.flatnonzero(D < 0)[-1])
+        side.append((X[i], Y[i], Z[i]))
+    side = np.array(side)
+    for _ in range(3):
+        side[1:-1] = (side[:-2] + 2 * side[1:-1] + side[2:]) / 4
+    L = np.concatenate([side[:0:-1] * np.array([-1, 1, 1]), side])
+    P = np.array(sp['HC']) + L * k
+    n = skin_.grad(P)
+    P = skin_.snap(P - n * skin_.eval(P)[:, None] - np.array([0, q['up'] * k, 0]), 8, 0.8)
+    for _ in range(3):
+        P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
+    n = skin_.grad(P)
+    P = P + n * q['out']
+    s = np.linspace(-1, 1, len(P))
+    thin = np.sqrt(np.clip((1 - np.abs(s)) / 0.16, 0.0, 1)) * 0.92 + 0.08
+    v, m, f = ribbon(P, q['w'] * thin, q['t'] * thin, n, 4)
+    h = (v - np.array(sp['HC'])) / k
+    g = []
+    for d in (1, -1):       # 口角の骨の効き方は、皮（skin.weights）と同じ
+        e = h - np.array([d * sp['lip_corner'][0], *sp['lip_corner'][1:]])
+        r = np.linalg.norm(e / np.stack([0 * e[:, 0] + 0.034, np.where(e[:, 1] > 0, sp['lip_reach'], 0.034), 0 * e[:, 0] + 0.042], 1), axis=1)
+        g.append(0.85 * np.exp(-r * r))
+    C.add(v, m, (*srgb(sp['coat']['lip']), 0.05), f, None, np.stack([1 - g[0] - g[1], g[0], g[1]], 1), ['head', 'lip_L', 'lip_R'])
+
+
 def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
     C = Collect(rig, bind, names)
     k = sp['HS']
@@ -189,7 +230,7 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
     top, bot, high = [], [], []
     for t in ts:
         z = z0 + (z1 - z0) * t
-        wid = 0.0375 * np.sqrt(max(0.0, 1 - max(0.0, (t - 0.72) / 0.28) ** 2.2)) * (0.86 + 0.14 * np.sin(np.pi * min(1.0, t / 0.85) * 0.5 + 0.0))
+        wid = 0.0375 * sp['tongue_w'] * np.sqrt(max(0.0, 1 - max(0.0, (t - 0.72) / 0.28) ** 2.2)) * (0.86 + 0.14 * np.sin(np.pi * min(1.0, t / 0.85) * 0.5 + 0.0))
         y = np.interp(z, (T[0][2], zj), (T[0][1], T[1][1]))
         thin = np.sqrt(max(0.0, 1 - max(0.0, (t - 0.80) / 0.20) ** 2))      # 先は厚みもまるめる
         hill = ss(T[1][2] + 0.016, T[1][2] - 0.022, z)
@@ -245,6 +286,8 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
                 prof = [(rad * 1.0, 0.0), (rad * 0.96, hgt * 0.40), (rad * 0.66, hgt * 0.80), (0.0, hgt)]
                 v, n, f, _ = H.lathe([(r * k, y2 * k) for r, y2 in prof], h(X[i], y, Z[i]), axis=(0, -up, 0.05), seg=6)
                 C.add(v, n, white, f, 'teethU' if up > 0 else 'teethD')
+    if sp['lip'].get('ink'):
+        lip_ink(C, sp, rig)
     # まつ毛の線: まぶたの縁に沿う。まぶたの輪より低くして、輪の外では隠れるようにする
     for m, d in SIDES:
         cc, R, r = eye_fit(sp, d)

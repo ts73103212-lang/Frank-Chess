@@ -65,6 +65,6 @@ def muzzle(base, start, k):
 
 
 # 書かなくてよい項目（使わない犬の設計書には無い）
-FREE = ('white', 'marks', 'box', 'hair', 'comb')
+FREE = ('white', 'marks', 'box', 'hair', 'comb', 'tidy', 'dense')     # dense=dict(部位=0..1): その部位の三角形を細かく残す度合い / tidy=True: 皮の展開図で重なった面を切り離す（口の中の赤や、耳の内側の桃色が、裏側の毛に写るとき）
 # 中の名前を、好きに足してよい項目（trunk と skull は行の名前。charm は駒の種類ごとに、書くことがちがう）
 ROWS = ('trunk', 'skull', 'charm')

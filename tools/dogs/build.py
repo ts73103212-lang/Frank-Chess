@@ -82,6 +82,8 @@ def build(name, draft=False):
     near = {b: D[:, i] for i, b in enumerate(pn)}
     for b, k in (('ear_L', 0.58), ('ear_R', 0.58), ('hand', 0.72), ('foot', 0.55), ('leg', 0.30), ('arm', 0.32)):
         w = np.maximum(w, k * (near[b] < 0.006))
+    for b, k in sp.get('dense', {}).items():        # 細い犬は、手足と胴の角が目立つので、細かく残す
+        w = np.maximum(w, k * (near[b] < 0.006))
     w = np.maximum(w, 0.24)
     v, f = M.decimate(v, f, sp['tris'][1 if draft else 0], w)
     # 目玉の裏にかくれる面は捨てる
@@ -187,7 +189,7 @@ def build(name, draft=False):
         return s
     pn, D = S.nearest(v, 5)
     limb = [pn.index('arm'), pn.index('hand')]
-    src, tri, uv, per = M.unwrap(v, f, scale, D[:, limb].min(1) < np.delete(D, limb, 1).min(1))
+    src, tri, uv, per = M.unwrap(v, f, scale, D[:, limb].min(1) < np.delete(D, limb, 1).min(1), tidy=sp.get('tidy', False))
     v, n, A, NA, MX, J, W, lid, qv, qn = (x[src] for x in (v, n, A, NA, MX, J, W, lid, qv, qn))
     log(f'uv: {len(v)} verts, {per:.3f} uv/m, 使用率 {M._area2(uv, tri).sum():.2f}')
 

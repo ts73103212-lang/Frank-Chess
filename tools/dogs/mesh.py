@@ -67,7 +67,7 @@ def decimate(v, f, target, weight=None):
     return nv.reshape(-1, 3).astype(float), nf.reshape(-1, 3).astype(np.int64)
 
 
-def unwrap(v, f, scale_fn, group=None, angle=66.0, margin=0.004):
+def unwrap(v, f, scale_fn, group=None, angle=66.0, margin=0.004, tidy=False):
     """UV展開。scale_fn(面の中心) で島ごとの細かさを変える。戻り値 (元の頂点番号, 面, uv, uv/m)。"""
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -94,6 +94,26 @@ def unwrap(v, f, scale_fn, group=None, angle=66.0, margin=0.004):
         if cut.any():
             print(f'  uv: 腕と胴の重なり {bad.max()} 画素。{cut.sum()} 面を切り離す', flush=True)
             uv[np.repeat(cut, 3), 0] += 2.0
+            isl = _islands(lv, uv, tri)
+    if tidy:
+        # 細い犬は、口の中とほほ、耳の表と裏が、1枚の島の中で重なることがある。重なった面を、別の島へ移す
+        from scipy.sparse.csgraph import breadth_first_order
+        E = adjacency_faces(f)
+        for it in range(1, 6):
+            bad = _overlap_any(uv.astype(np.float64), tri, isl, np.argsort(isl, kind='stable'), 2048)
+            todo = np.unique(isl[bad])
+            if not len(todo):
+                break
+            move = np.zeros(len(f), bool)
+            for i in todo:
+                k = np.flatnonzero(isl == i)
+                o, _ = breadth_first_order(E[k][:, k], int(np.argmax(_area2(uv, tri[k]))), directed=False)
+                o = k[np.r_[o, np.setdiff1d(np.arange(len(k)), o)]]
+                move |= _overlap_any(uv.astype(np.float64), tri, isl, o, 2048)
+            if not move.any():
+                break
+            print(f'  uv: 重なった {move.sum()} 面を切り離す', flush=True)
+            uv[np.repeat(move, 3), 0] += 2.0 * it
             isl = _islands(lv, uv, tri)
     s = scale_fn(v[f].mean(1))
     a3 = _area3(v, f)
@@ -141,6 +161,44 @@ def _islands(lv, uv, tri):
     j = np.concatenate([t[:, 1], t[:, 2]])
     _, lab = connected_components(coo_matrix((np.ones(len(i)), (i, j)), shape=(n, n)), directed=False)
     return np.unique(lab[t[:, 0]], return_inverse=True)[1].ravel()
+
+
+def adjacency_faces(f):
+    """辺でとなり合う面のつながり"""
+    from scipy.sparse import coo_matrix
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1)
+    t = np.tile(np.arange(len(f)), 3)
+    _, k = np.unique(e, axis=0, return_inverse=True)
+    B = coo_matrix((np.ones(len(t)), (t, k.ravel())), shape=(len(f), k.max() + 1)).tocsr()
+    return (B @ B.T).tocsr()
+
+
+@njit(cache=True)
+def _overlap_any(uv, tri, isl, order, size):
+    """order の順に面を置いていき、同じ島の先に置いた面と重なる面に印を付ける（印の付いた面は置かない）"""
+    own, bad = np.full((size, size), -1, np.int64), np.zeros(tri.shape[0], np.bool_)
+    for t in order:
+        a, b, c = tri[t]
+        ox = np.floor(uv[a, 0] / 2) * 2
+        x0, y0, x1, y1, x2, y2 = (uv[a, 0] - ox) * size, uv[a, 1] * size, (uv[b, 0] - ox) * size, uv[b, 1] * size, (uv[c, 0] - ox) * size, uv[c, 1] * size
+        det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(det) < 1e-9:
+            continue
+        for put in range(2):
+            hit = 0
+            for y in range(max(0, int(min(y0, y1, y2))), min(size - 1, int(max(y0, y1, y2))) + 1):
+                for x in range(max(0, int(min(x0, x1, x2))), min(size - 1, int(max(x0, x1, x2))) + 1):
+                    l0 = ((y1 - y2) * (x + 0.5 - x2) + (x2 - x1) * (y + 0.5 - y2)) / det
+                    l1 = ((y2 - y0) * (x + 0.5 - x2) + (x0 - x2) * (y + 0.5 - y2)) / det
+                    if l0 > 0.02 and l1 > 0.02 and l0 + l1 < 0.98:
+                        if put:
+                            own[y, x] = isl[t]
+                        elif own[y, x] == isl[t]:
+                            hit += 1
+            if hit > 1:
+                bad[t] = True
+                break
+    return bad
 
 
 @njit(cache=True)

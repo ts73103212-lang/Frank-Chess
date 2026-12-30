@@ -122,7 +122,7 @@ def pads(sp, rig, p, n, w):
     for m, d in SIDES:
         on = p[:, 0] * d > 0
         R = hand_frame(rig, m)
-        e = (p - rig.pos[f'hand_{m}']) @ R / kh
+        e = (p - rig.pos[f'hand_{m}']) @ R / kh / np.array([*sp['limb']['hand_shape'][:2], 1.0])
         h = paw(e[:, 0], e[:, 1], -(n @ R[:, 2]), [(0, 0.033, 0.0165), (0.0150, 0.0200, 0.0145)], [(x, 0.0680 - abs(x) * 0.50) for x in HAND_X], (0.0106, 0.0128)) * kh
         x0 = rig.pos[f'foot_{m}'][0]
         f = paw((p[:, 0] - x0) / kf, (p[:, 2] - sp['limb']['foot_z']) / kf, -n[:, 1], [(0, 0.029, 0.0190), (0.0185, 0.0130, 0.0165)], [(x, 0.0790 - abs(x) * 0.50) for x in FOOT_X], (0.0124, 0.0145), sp['limb']['sole']) * kf
@@ -301,8 +301,10 @@ class Place:
     j 境目を毛束で乱す値(-1..1)。境目の式に足すと、毛のぎざぎざになる
     W 白い毛の範囲 0..1（marks のときだけ）。白い所に塗りたくない柄は、(1 - P.W) を掛ける
     r 毛束の中心へ寄せる前の、頭の座標（marks のときだけ q とちがう）。傷のような細い線は、q で塗ると毛束ごとに折れるので、こちらで塗る
+    o まぶたと目の輪も、回す前の本当の位置（marks のときだけ p とちがう。まぶたの柄は、閉じたときにつながるように回した所で塗るため、目の上の線はこちらで塗る）
     """
-    def __init__(self, sp, rig, p, n, w, j, W=None, raw=None):
+    def __init__(self, sp, rig, p, n, w, j, W=None, raw=None, o=None):
+        self.o = p if o is None else o
         self.sp, self.rig, self.p, self.n, self.w, self.j, self.W, self.q = sp, rig, p, n, w, j, W, head_local(sp, p)
         self.r = self.q if raw is None else head_local(sp, raw)
 
@@ -352,4 +354,8 @@ def ear_inside(sp, p, n, w, j):
         s = e[:, 0] * d / np.maximum(W, 1e-4)      # +1 が外側のふち
         band = ss(a0, a1, s + j * 0.12 * c['ear_rag']) * ss(b0, b1, s + j * 0.22 * c['ear_rag'] + 0.20 * ss(0.5, 0.1, u))
         I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, facing(n, axis(R, 2))) * ss(0.02, 0.14, u + j * 0.06) * ss(0.93, 0.80, u + j * 0.05)
+        if c['ear_roll']:       # 折れ耳の折り目のきわは、外の毛の色が巻きこんで見える
+            f = ear_fold(sp, d)
+            h = (np.sin(f[2]) * e[:, 0] + np.cos(f[2]) * (e[:, 1] - f[1] * sp['ear']['L'])) / sp['ear']['L']
+            I *= np.where(p[:, 0] * d > 0, np.maximum(ss(-c['ear_roll'][0], -c['ear_roll'][1], h + j * 0.02), ss(*c['ear_roll'][2:], h)), 1)
     return np.clip(I, 0, 1)

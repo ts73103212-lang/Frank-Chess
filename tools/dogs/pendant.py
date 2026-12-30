@@ -96,7 +96,7 @@ def rook(C, o, q):
 _horse = {}
 
 
-def horse():
+def horse(tris=1000):
     """馬の頭と首。高さ 1、台の底が 0。鼻先は -X（正面から見て左）、厚みは z。形はどの犬でも同じなので、1度だけ彫る"""
     if not _horse:
         from implicit import Shape, polygonize
@@ -118,7 +118,7 @@ def horse():
             S.ell('', (-0.318, 0.662, 0.040 * z), (0.016, 0.013, 0.018), 0.006, sign=-1, part='eye')             # 鼻の穴
             S.cone('', (-0.370, 0.600, 0.050 * z), (-0.215, 0.628, 0.088 * z), 0.009, 0.007, 0.004, sign=-1, part='eye')       # 口
         v, f = polygonize(S, (-0.45, 0.24, -0.28), (0.40, 1.03, 0.28), 0.014)
-        v, f = decimate(v, f, 1000)
+        v, f = decimate(v, f, tris)
         v = S.snap(v, 3)
         _horse['it'] = (v, S.grad(v, 0.004), f, np.clip(1 - S.carve(v, 'eye') / 0.012, 0, 1))
     return _horse['it']
@@ -130,7 +130,7 @@ def knight(C, o, q):
     v, n, f = H.torus(o + np.array([0, 0.0030, 0]), (0, 0, 1), 0.0072, 0.0026, seg=12, side=6)
     C.add(v, n, metal(q), f, 'pendant')
     o = o + np.array([0.070 * s, -0.0045 - 0.945 * s, 0])       # 輪は、耳のすぐうしろに通す
-    v, n, f, dark = horse()
+    v, n, f, dark = horse(q.get('tris', 1000))
     c = np.tile(body, (len(v), 1))
     c[:, :3] *= (1 - 0.72 * dark)[:, None]
     C.add(v * s + o, n, c, f, 'pendant')
@@ -145,6 +145,9 @@ KINDS = {'pawn': pawn, 'king': king, 'rook': rook, 'knight': knight}
 
 def hang(C, ring, q):
     """ring: 革ひもの下端に通した、金具の輪の中心"""
-    v, n, f = H.torus(ring + np.array([0, 0, 0.002]), (1, 0, 0), 0.0135, 0.0034, seg=16, side=6)
+    g = q.get('ring', 1)        # 金具の輪の大きさ（倍率）。小さくすると、駒もそのぶん上がる
+    if g != 1:
+        ring = ring + np.array([0, 0.0098 * (1 - g), 0])
+    v, n, f = H.torus(ring + np.array([0, 0, 0.002]), (1, 0, 0), 0.0135 * g, 0.0034 * g ** 0.7, seg=16, side=6)
     C.add(v, n, metal(q), f, 'pendant')
-    KINDS[q['kind']](C, ring + np.array([0, -0.0205, 0.004]), q)
+    KINDS[q['kind']](C, ring + np.array([0, -0.0205 * g, 0.004]), q)

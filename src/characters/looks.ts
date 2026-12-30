@@ -75,6 +75,8 @@ export interface FurTint {
   lineLow?: number;
   /** 上まぶたの線を、目尻へ向かって太くする量(度)。アイラインの、はね上げ。書かなければ 0 */
   lineOut?: number;
+  /** 目頭の側だけ、線を細くする度合い 0..1。書かなければ 0 */
+  lineIn?: number;
   /** 目のまわりに落とす、やわらかい濃い色と、その効き具合 0..1（0 で塗らない）。まぶたには塗らない（塗ると、黒い円盤に見える） */
   socket: [number, number, number, number];
   /** 下を向いた白い毛（あごの下・お腹）に掛ける色。白い毛は光を通すので、床からの黄色い照り返しだけだと汚れて見える */
@@ -205,6 +207,43 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       line: [0.050, 0.020, 0.010],
       lineWide: 0.8,
       mouth: [0.90, 0.68, 0.45],
+    },
+  },
+  // 設計書 tools/dogs/ale.py と組。作っている途中。表情は、手本の6枚が届いていないので、normal のほかは仮
+  // 設計書 tools/dogs/ale.py と組。いつもの顔は手本の3面に合わせた。表情の手本が無いので、ほかの気分は仮
+  ale: {
+    ...FRANK,
+    iris: ['#985808', '#2c1404', '#dc8e18'],
+    irisSize: 0.66,
+    lidLow: 18,
+    earStiff: 170,
+    upright: true,
+    earFold: 0.8,
+    tailWag: 0.7,
+    face: {
+      all: { up: 21, down: -29, slant: -3, gy: -0.12, jaw: -5.5, smile: 1, pupil: 0.6, by: 4, bt: 0, bc: 16 },
+      smile: { up: 24, by: 5, jaw: 4, smile: 1, tongue: 0 },
+      grin: { up: 25, by: 6, jaw: 11, smile: 1 },
+      joy: { by: 7, jaw: 16, smile: 1 },
+      surprise: { up: 38, down: -35, slant: -2, gy: 0, pupil: 0.46, by: 8, bt: -6, jaw: 12, smile: 0.1, round: 0.3 },
+      sad: { up: 19, down: -31, slant: -15, gy: -0.26, by: 2, bt: -20, bc: 4, jaw: -4, smile: -0.3 },
+      think: { up: 20, down: -29, slant: 1, bt: 3, bc: 8, smile: 0.1 },
+      bold: { up: 15, down: -25, slant: 8, pupil: 0.5, by: -4, bt: 12, bc: 6, jaw: 3, smile: 1 },
+      proud: { up: 14, down: -29, by: 5, jaw: -4, smile: 0.9 },
+      worry: { up: 31, down: -31, slant: -10, pupil: 0.5, by: 6, bt: -17, bc: 5, jaw: -3, smile: -0.1 },
+      sleepy: { up: 2, down: -29, by: -2, bt: -3, smile: 0.4 },
+    },
+    fur: {
+      ...FRANK.fur,
+      root: [[0.62, 0.58, 0.62], [0.91, 0.84, 0.80]],
+      brow: { tint: [1, 1, 1], paint: [0.88, 0.80, 0.75], amount: 1, at: [0.04, 1.22, -8], size: [1.08, 0.29, 0.25, -0.95] },
+      ear: [0.20, 0.17, 0.19],
+      line: [0.010, 0.008, 0.009],
+      lineWide: 0.8,
+      lineLow: 0.45,
+      lineOut: 11,
+      lineIn: 1,
+      glow: [1.10, 1.22, 1.50],
     },
   },
 };

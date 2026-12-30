@@ -43,6 +43,7 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     from sculpt import eye_fit
     # まぶたの柄は、にっこり閉じたときに、まわりの毛とつながる所の柄を塗る
     lids = lid > 0.5
+    a0 = a
     a, na, tc = a.copy(), na.copy(), tc.copy()
     for k, at, to, _ in shut_lids(sp, a, lid):
         a[k], na[k], tc[k] = at(a[k]), to(na[k]), at(tc[k])
@@ -83,7 +84,7 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     whi = mix(np.broadcast_to(srgb(c['white_dark']), (N, 3)), srgb(c['white']), np.clip(wt, 0, 1))
     col = mix(org, whi, wh)
     # 3つ目からの色（目のまわりの濃い毛、黒い背中、そばかすなど）。設計書の marks が [(範囲 0..1, 色, 濃い色, 明るい色)] を返す
-    for m, *hexes in (sp['marks'](G.Place(sp, rig, ac, na, w, jt, wh, a)) if 'marks' in sp else ()):
+    for m, *hexes in (sp['marks'](G.Place(sp, rig, ac, na, w, jt, wh, a, a0)) if 'marks' in sp else ()):
         mid, dark, light = (np.broadcast_to(srgb(x), (N, 3)) for x in hexes)
         col = mix(col, np.where((tone < 0)[:, None], mix(mid, dark, np.clip(-tone * 3.0, 0, 1)), mix(mid, light, np.clip(tone * 3.0, 0, 1))), m)
         wh = wh * (1 - m) + m * (srgb(hexes[0]).mean() > 0.6)
@@ -113,7 +114,7 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     k = np.flatnonzero(paw > 0.3)
     if len(k):
         s0 = S.eval(p[k])  # 点は平らな三角形の上にあるので、本当の面からのずれを引く
-        gap = np.mean([np.clip((t - (S.eval(p[k] + n[k] * t) - s0)) / t, 0, 1) for t in (0.005, 0.010, 0.016)], 0)
+        gap = np.mean([np.clip((t - (S.eval(p[k] + n[k] * t) - s0)) / t, 0, 1) for t in np.array([0.005, 0.010, 0.016]) * sp['limb']['crisp']], 0)
         col[k] = col[k] * mix(np.ones((len(k), 3)), np.array([[0.42, 0.28, 0.22]]), np.clip(1.7 * (gap - 0.10), 0, 0.85) * paw[k] * (1 - w.get('foot', np.zeros(N))[k] * ss(c['toe_top'] - 0.012, c['toe_top'], a[k, 1])))
     # くちびると口の中
     m = S.carve(p, 'mouth')
