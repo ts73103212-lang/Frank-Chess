@@ -265,7 +265,8 @@ export class App {
 
   /** 2匹が向き合う会話の構図。窓に隠れないよう、犬は画面の上半分に置く。high は、背の高い相手やいすの上の相手の、頭の高さ */
   talkShot(a: THREE.Vector3, b: THREE.Vector3, high = 0.9): ShotFn {
-    const m = a.clone().add(b).multiplyScalar(0.5);
+    // 近寄れずに離れたままのときは、両方は入らないので、相手のほうへ寄せる
+    const m = a.clone().lerp(b, 0.5 + Math.min(0.35, Math.max(0, a.distanceTo(b) - 1.9) * 0.45));
     const cs = this.stage.world.colliders, up = Math.max(0, high - 0.9), home = m.x < 8.2 && m.z > -13 && m.z < 13;
     const d0 = 5.3 + up * 1.6 + Math.max(0, a.distanceTo(b) - 1.6) * 0.8;
     const base = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2;

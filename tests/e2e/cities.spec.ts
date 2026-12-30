@@ -38,6 +38,13 @@ test('着くとあいさつ。盤を解くと足あとが1つ、友だちは次�
   expect((await trip(p)).done.cafe).toBeGreaterThan(1);
   await expect.poll(() => goal(p)).toContain('ルカとボール');
   await expect.poll(async () => (await friend(p))[0]).toBeCloseTo(0.9, 1);
+  // 解いた盤の前にすわるねこと、おしゃべり。どこから話しかけても、ねこの頭が画面に入っている
+  await p.locator('#action', { hasText: '話す' }).tap({ timeout: 20_000 });
+  await p.locator('.choice', { hasText: 'おしゃべり' }).waitFor({ timeout: 30_000 });
+  await p.waitForFunction(() => !fc.stage.rig.moving, null, { timeout: 25_000 });
+  const head = await p.evaluate(() => fc.stage.actor('_sample_old').headPosition().clone().project(fc.stage.rig.cam).toArray());
+  expect(Math.abs(head[0])).toBeLessThan(0.7);
+  expect(Math.abs(head[1])).toBeLessThan(0.9);
 });
 
 test('色を替えたねこに勝った画面で閉じても、続きから足あとをもらえる', async ({ game: p }) => {

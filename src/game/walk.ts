@@ -325,7 +325,8 @@ export class WalkMode implements Mode {
       if (at && !near && this.walker.goTo(at.x, at.z)) {
         rig.to(app.talkShot(new THREE.Vector3(at.x, 0, at.z), who.root.position, high), 1.1);
         frank.lookAt = who;
-        for (const t0 = performance.now(); this.walker.walking && performance.now() - t0 < 2600; ) await wait(30);
+        // 机を回りこむ長い道もある。待ちくたびれない長さで切り上げる
+        for (const t0 = performance.now(); this.walker.walking && performance.now() - t0 < 4500; ) await wait(30);
         this.walker.halt();
       }
       // ねこは席を立たない。フランクのほうが、向きなおる
