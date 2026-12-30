@@ -129,17 +129,17 @@ for (const [w, h] of [[360, 640], [390, 844]] as const)
   });
 
 test('設定から速さをはかると、数字と、どのきめ細かさで動いたかが出る', async ({ game: p }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   await p.waitForTimeout(350);
   await p.locator('.tile', { hasText: '設定' }).tap();
   await p.waitForTimeout(350);
   await p.getByRole('button', { name: '計測をはじめる' }).tap();
   const card = p.locator('.endcard .card');
-  await expect(card).toContainText('計測が終わりました', { timeout: 100_000 });
+  await expect(card).toContainText('計測が終わりました', { timeout: 180_000 });
   // GPU のない試験機では、自動の調整が必ず働く。文字の間には、行の折り返しのための見えない区切りが入っている
   expect((await card.innerText()).replace(/\u200b/g, '')).toMatch(/重かったので、きめ細かさを自動で\d+%に下げて動きました/);
   const text = await card.locator('textarea').inputValue();
-  for (const n of ['街歩き', 'リフティング', 'AI思考中']) expect(text).toMatch(new RegExp(`${n}: 平均 [\\d.]+fps.*毛\\d+枚まで`));
+  for (const n of ['庭と路地', 'コロッセオ前', '天使の橋と城', 'リフティング', 'AI思考中']) expect(text).toMatch(new RegExp(`${n}: 平均 [\\d.]+fps.*毛\\d+枚まで`));
   await card.getByRole('button', { name: 'おわる' }).tap();
   await expect.poll(() => mode(p)).toBe('title');
 });

@@ -2,7 +2,7 @@
 """書き出した音を、耳の代わりに数字と図で確かめる。
 
     python tools/audio/analyze.py                 できあがった MP3 を復号して検査する
-    python tools/audio/analyze.py --score         楽譜の検算と、合成した旋律の音程の実測（数分かかる）
+    python tools/audio/analyze.py --score         楽譜の検算と、合成した旋律の音程の実測（数分かかる。曲名を続けるとその曲だけ）
     python tools/audio/analyze.py --png /tmp/a    スペクトログラムを書き出す（リポジトリの外へ）
 
 問題があれば最後に一覧を出し、終了コード 1 で終わる。
@@ -31,7 +31,7 @@ from fcaudio.core import SR, db, eq, hz, loud_max, lufs, peak, rms, secs, todb, 
 from fcaudio.export import OUT, decode, load_manifest  # noqa: E402
 from fcaudio.score import NAMES, clashes, name as pitch_name  # noqa: E402
 
-BUDGET = 6_000_000  # 街の曲が増えたら見直す
+BUDGET = 8_100_000  # 街の曲が増えたら見直す
 bad: list[str] = []
 
 
@@ -170,7 +170,7 @@ def files(png=None):
                 view.spectrogram(y, png / f"sfx_{Path(src).stem}.png", Path(src).stem, width=600, height=300, win=1024 if len(y) < secs(3) else 4096, fmin=60)
         check(max(loud) - min(loud) < 2.0, f"{n}: 変種の音量差 {max(loud) - min(loud):.1f} dB")
     print(f"\n合計 {total / 1e6:.3f} MB")
-    check(total <= BUDGET, f"合計 {total / 1e6:.2f} MB は {BUDGET / 1e6:.0f} MB を超えている")
+    check(total <= BUDGET, f"合計 {total / 1e6:.2f} MB は {BUDGET / 1e6:.1f} MB を超えている")
     listed = {OUT / s for k in m for e in m[k].values() for s in (e["src"] if isinstance(e["src"], list) else [e["src"]])}
     for f in OUT.rglob("*.mp3"):
         check(f in listed, f"manifest に無いファイル: {f.relative_to(OUT)}")
@@ -179,9 +179,9 @@ def files(png=None):
 # ---------------------------------------------------------------- 楽譜と音程
 
 # 旋律になりうるパート名。新しい曲でも同じ名前を使えば、そのまま検査の対象になる
-MELODIC = ("guitar_melody", "guitar_lick", "mandolin", "clarinet", "clarinet_counter", "whistle", "whistle_high", "accordion", "glock", "vibes", "pizz", "strings_high", "strings_low")
+MELODIC = ("guitar_melody", "guitar_lick", "mandolin", "clarinet", "clarinet_counter", "whistle", "whistle_high", "accordion", "glock", "vibes", "pizz", "strings_high", "strings_low", "horn", "horn_2", "cello", "bassoon", "marimba", "mandolin_fill", "mandolin_trem", "pizz_melody")
 # そのうち、一度に1音しか鳴らず、同じ名前のステムがあるもの（音程を測れる）
-SINGLE = ("guitar_melody", "guitar_lick", "mandolin", "clarinet", "whistle", "whistle_high")
+SINGLE = ("guitar_melody", "guitar_lick", "mandolin", "clarinet", "whistle", "whistle_high", "horn", "cello", "bassoon")
 
 
 def f0_of(x, lo=70, hi=2400):
@@ -203,8 +203,10 @@ def f0_of(x, lo=70, hi=2400):
     return 0.0, 0.0
 
 
-def score():
+def score(only):
     for t in catalog.BGM:
+        if only and t.name not in only:
+            continue
         song = getattr(importlib.import_module(f"fcaudio.songs.{t.module}"), t.func)()
         parts = song.parts
         beats = song.tempo.beats
@@ -246,13 +248,13 @@ def score():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--score", action="store_true")
+    ap.add_argument("--score", nargs="*", metavar="曲名")
     ap.add_argument("--png", type=Path)
     a = ap.parse_args()
     if a.png:
         a.png.mkdir(parents=True, exist_ok=True)
-    if a.score:
-        score()
+    if a.score is not None:
+        score(a.score)
     else:
         files(a.png)
     print("\n" + ("問題なし" if not bad else "要確認:\n  " + "\n  ".join(bad)))

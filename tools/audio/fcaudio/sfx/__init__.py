@@ -25,18 +25,21 @@ class Sfx:
     loop: float | None = None
     kbps: int = 80
     punch: float = 0.0
+    out_sr: int | None = None
+    quality: float | None = None
 
 
 ALL: dict[str, Sfx] = {}
 
 
-def sfx(name, level, count=1, stereo=False, loop=None, kbps=80, punch=0.0):
+def sfx(name, level, count=1, stereo=False, loop=None, kbps=80, punch=0.0, out_sr=None, quality=None):
     """count: 変種の数。loop: 継ぎ目なく繰り返す長さ（秒）。kbps: ステレオのときの平均ビットレート（モノラルは VBR）。
     punch: 打撃音の一瞬だけ突き出た山を丸めて、同じ最大値でも太く聞こえるようにする量。
+    out_sr, quality: 長い雑音の多い音を、低い標本化周波数や粗めの VBR で小さく書き出すとき。
     """
 
     def deco(fn):
-        ALL[name] = Sfx(name, fn, level, count, stereo, loop, kbps, punch)
+        ALL[name] = Sfx(name, fn, level, count, stereo, loop, kbps, punch, out_sr, quality)
         return fn
 
     return deco
@@ -108,6 +111,6 @@ def render(name: str) -> tuple[list[np.ndarray], float]:
 
 
 def load_all():
-    from . import chess, garden, lift, ui, voices, walk  # noqa: F401
+    from . import chess, garden, lift, ui, voices, walk, cats, town  # noqa: F401
 
     return ALL

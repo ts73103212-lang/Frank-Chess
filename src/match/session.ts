@@ -3,9 +3,10 @@
 import { profileFor } from '../chess/profiles';
 import { Game, squareName, START_FEN } from '../chess/rules';
 import type {
-  Color, DrawReason, Effort, EndReason, GameRef, Move, MoveInput, MoveJudge, Suggestion, ThinkRequest, ThinkResult, Threat, TryResult, TurningPoint,
+  AiProfile, Color, DrawReason, Effort, EndReason, GameRef, Move, MoveInput, MoveJudge, Suggestion, ThinkRequest, ThinkResult, Threat, TryResult, TurningPoint,
 } from '../chess/types';
 import type { MatchOptions, OpponentId, SavedGame } from '../core/save';
+import { STORY_GAMES } from '../data/storyGames';
 
 /** 進行役が使うAIの窓口。EngineClient がそのまま当てはまる */
 export interface EngineLike {
@@ -42,6 +43,12 @@ export interface SessionOptions {
   /** 相手の手が早すぎないように置く間。試験では0にできる */
   wait?: (ms: number) => Promise<void>;
   now?: () => number;
+}
+
+/** 相手の強さと棋風。物語では、慣れている子のほかは、相手ごとに決めた「さくさく進める」強さ */
+export function strengthOf(g: SavedGame): AiProfile {
+  const { level } = g.options;
+  return profileFor(g.mode === 'story' && level === 'easy' ? STORY_GAMES[g.opponent].profile : `${g.opponent}-${level}`);
 }
 
 /** 声をかける損の大きさ（センチポーン） */
@@ -226,8 +233,7 @@ export class MatchSession {
     const t0 = this.now();
     if (this.foeClaims()) return this.finish();
     let r: ThinkResult | null = null;
-    const id = this.saved.opponent === 'daniele' && this.saved.mode === 'story' && this.options.level === 'easy' ? 'daniele-first' : this.saved.opponent;
-    const profile = profileFor(id, this.options.level);
+    const profile = strengthOf(this.saved);
     for (let i = 0; i < 2 && !r; i++) {
       try {
         r = await this.engine.think({ ...this.ref, profile, seed: this.saved.seed + this.game.ply });

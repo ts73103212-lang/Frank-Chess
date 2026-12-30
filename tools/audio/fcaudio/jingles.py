@@ -6,10 +6,11 @@ import numpy as np
 
 from . import mallets, perc, strings, winds
 from .arrange import strum
-from .core import db, fades, rng, secs
+from .core import SR, db, fades, place, rng, secs, smoothstep
 from .mixer import Mix, master_shot
 from .motifs import climb
 from .score import Changes, Note, Tempo, melody, midi, perform
+from .sfx.hits import grind, thud
 
 BUS = (("hp", 40, 0.7), ("pk", 320, -1.0, 0.8), ("hs", 2900, 3.0, 0.6))
 
@@ -197,4 +198,53 @@ def lift_lose():
     return s
 
 
-ALL = {f.__name__: f for f in (win, lose, draw, lesson_clear, ticket, chapter, lift_win, lift_lose)}
+def paw():
+    """足あとがひとつ光る。Do → Mi とのぼる2つの鐘。5回聞くので、短く、まるく、うれしく。"""
+    s = Shot("paw", 120, 3.2, 1.75, -1.0)
+    # 肉球がやわらかく石にふれる
+    s.drum("drum", [Note(0, 0.5, 60, 0.62, "h")], -25.0, send=-14)
+    s.string("harp", [Note(0, 2.6, midi("C3"), 0.56), Note(0.04, 2.6, midi("G3"), 0.50)], -25.0, at=-0.15, send=-9)
+    s.string("bass", melody("C2:2.2", 0, 0.50), -28.0, send=-18)
+    # 2つの鐘。あとの音のほうが少し大きく、長い
+    two = lambda a, b, v: [Note(0.06, 0.30, midi(a), v * 0.88), Note(0.34, 2.4, midi(b), v)]
+    s.bar("glock", two("C6", "E6", 0.62), -21.0, at=0.06, send=-7)
+    s.bar("vibes", two("C5", "E5", 0.60), -24.5, at=-0.05, send=-9)
+    s.string("harp", two("C5", "E5", 0.62) + [Note(0.44, 2.2, midi("G4"), 0.40)], -25.0, at=0.18, send=-8)
+    # 光がこぼれる
+    s.bar("glock", [Note(0.62, 1.2, midi("G6"), 0.30), Note(0.80, 1.4, midi("C7"), 0.24)], -33.0, at=0.35, send=-4)
+    return s
+
+
+def gate():
+    """足あとが Do Re Mi Fa Sol と5つ光り、石の門が地面へ沈んでいく。沈みきると、開いた和音があたたかく広がる。
+
+    門の絵 (props.ts) は、呼んだ瞬間から 3.6 秒かけて、ゆっくり動きだし、ゆっくり止まる。うなりと「ずん」はそれに合わせてある。
+    """
+    sink = 3.6
+    s = Shot("gate", 60, 6, 5.75, 0.5)  # 1拍 = 1秒
+    r = rng("gate.stone")
+    t = np.arange(s.n) / SR
+    # 光る足あと。石が動きだす前に鳴り終える
+    at = (0.02, 0.18, 0.34, 0.50, 0.68)
+    five = [Note(a, 0.5 if i < 4 else 1.6, midi(p), 0.50 + 0.045 * i) for i, (a, p) in enumerate(zip(at, ("C6", "D6", "E6", "F6", "G6")))]
+    s.bar("glock", five, -23.0, at=0.05, send=-7)
+    s.string("harp", [n.moved(semis=-12, vel=n.vel * 0.95) for n in five], -24.5, at=-0.1, send=-8)
+    # 沈む速さは、なめらかに速まって、なめらかに止まる
+    u = np.clip(t / sink, 0, 1)
+    speed = np.sin(np.pi * u) ** 0.8 * smoothstep((t - 0.25) / 0.5)
+    s.mix.add("stone", grind(s.n, r, speed, 1.2, deep=2.4), -20.0, send=-11)
+    d = np.zeros(s.n)
+    place(d, thud(secs(1.2), r, 1.1), secs(sink - 0.02))
+    s.mix.add("thud", d, -21.0, send=-9)
+    s.drum("timpani", [Note(sink - 0.02, 2, 60, 0.72, "c")], -27.0, send=-9)
+    # 開く和音。低い弦は、門が止まる前からそっと支えはじめる
+    s.pad(_chord("C3 G3", 1.6, 3.5, 0.42), -28.5, attack=1.6, release=0.8)
+    s.pad(_chord("C4 E4 G4 D5", 3.35, 1.7, 0.52), -25.0, attack=0.45, release=0.8)
+    s.wind("horn", [Note(2.62, 0.92, midi("G3"), 0.50), Note(3.6, 1.5, midi("C4"), 0.62)], -24.0, at=0.2, send=-6)
+    s.string("harp", [Note(sink + 0.08 * i, 2.1 - 0.08 * i, midi(p), 0.58) for i, p in enumerate(("C2", "G2", "E3", "G3", "C4", "D4", "G4", "C5"))], -23.0, at=-0.15, send=-7)
+    s.string("bass", [Note(sink, 1.9, midi("C2"), 0.55)], -27.0, send=-18)
+    s.bar("glock", [Note(sink + 0.75, 1.6, midi("G5"), 0.34), Note(sink + 0.95, 1.6, midi("C6"), 0.32)], -32.0, send=-4)
+    return s
+
+
+ALL = {f.__name__: f for f in (win, lose, draw, lesson_clear, ticket, chapter, lift_win, lift_lose, paw, gate)}

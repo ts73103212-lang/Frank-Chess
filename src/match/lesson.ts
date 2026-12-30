@@ -6,7 +6,10 @@ import { button, h, leave, wait } from '../ui/dom';
 import { phrase } from '../ui/phrase';
 import type { FaceName } from '../ui/talk';
 import type { Marks } from './board3d';
-import { meetEyes, seatDogs, seatedShot, watchBoard } from './match';
+import type { Dog } from '../characters/dog';
+import { FOES } from '../data/foes';
+import type { VenueId } from '../world/townmap';
+import { leaveSeats, meetEyes, seatDogs, seatedShot, watchBoard } from './seat';
 import { Table } from './table';
 import { Coach, pickPromotion } from './ui';
 
@@ -24,10 +27,19 @@ export class LessonMode implements Mode {
   /** 進行中の問題。画面の試験からも読む */
   state: { cheese: Square[]; at: Square; foes: Square[]; moves: number; game: Game | null; tries: number; found: Set<string>; mid: string | null } = { cheese: [], at: 0, foes: [], moves: 0, game: null, tries: 0, found: new Set(), mid: null };
   private busy = true;
+  /** 向かいで教える兄。書き置きの問題では、いない */
+  private d: Dog | null;
 
   constructor(
     private app: App,
-    private o: { lessons: LessonDef[]; onDone: (finished: boolean) => void; skipLabel: string; from?: number },
+    private o: {
+      lessons: LessonDef[];
+      onDone: (finished: boolean) => void;
+      skipLabel: string;
+      from?: number;
+      /** 兄の書き置きの問題。街のその盤で、ひとりで解く */
+      note?: VenueId;
+    },
   ) {
     this.at = o.from ?? 0;
     this.coach = new Coach(this.ui, () => this.place());
@@ -37,15 +49,16 @@ export class LessonMode implements Mode {
     );
     this.ui.hidden = true;
     app.ui.prepend(this.ui);
-    seatDogs(app);
-    app.stage.rig.to(seatedShot(), 0);
+    const v = app.stage.venue(o.note ?? 'garden');
+    this.d = seatDogs(app, v, o.note ? null : FOES.daniele);
+    app.stage.rig.to(seatedShot(v), 0);
     app.audio.bgm('talk_warm');
     app.gfx.onResize = () => this.layout();
     if (o.lessons.length > 1) this.bar.replaceChildren(...o.lessons.map(() => h('i')));
   }
 
   async begin(): Promise<void> {
-    this.table = await Table.create(this.app);
+    this.table = await Table.create(this.app, this.app.stage.venue(this.o.note ?? 'garden'));
     if (this.closed) return this.table.dispose();
     this.table.rules = {
       mine: () => (this.busy ? [] : this.state.game ? this.state.game.board().flatMap((p, sq) => (p?.color === 'w' ? [sq] : [])) : [this.state.at]),
@@ -57,7 +70,7 @@ export class LessonMode implements Mode {
       },
       onMove: (a, b) => void (this.state.game ? this.playPosition(a, b) : this.playCollect(a, b)),
       onStuck: () => this.app.audio.sfx('illegal'),
-      onSelect: (sq) => (sq === null ? meetEyes(this.app) : watchBoard(this.app, this.table, sq)),
+      onSelect: (sq) => (sq === null ? meetEyes(this.app, this.d) : watchBoard(this.app, this.d, this.table, sq)),
     };
     this.load(true);
     await wait(900);
@@ -128,12 +141,13 @@ export class LessonMode implements Mode {
     const w = this.state.found.size;
     const s = this.now;
     const steps = s.kind === 'position' && s.goal.type === 'escape' ? h('div', { class: 'steps in' }, s.goal.ways.map((_, i) => h('i', { class: i < w ? 'ok' : '' }))) : undefined;
-    this.coach.show({ text, face, actions, steps });
-    this.app.audio.sfx('blip_daniele', { gain: 0.7 });
-    const d = this.app.stage.daniele;
+    this.coach.show({ text, face, actions, steps, from: this.o.note ? '兄の書き置き' : undefined });
+    this.app.audio.sfx(this.o.note ? 'paper' : 'blip_daniele', { gain: 0.7 });
+    const { d } = this;
+    if (!d) return;
     d.setPose(face === 'win' ? 'sit_happy' : face === 'thinking' ? 'sit_think' : 'sit_idle');
     d.mood = face === 'win' ? 'grin' : face === 'thinking' ? 'think' : 'smile';
-    meetEyes(this.app);
+    meetEyes(this.app, d);
   }
 
   // ---------------------------------------------------------------- チーズ集め
@@ -313,10 +327,6 @@ export class LessonMode implements Mode {
     this.app.gfx.onResize = undefined;
     this.table?.dispose();
     void leave(this.ui, 0);
-    const { frank, daniele } = this.app.stage;
-    frank.setVisible(true);
-    frank.lookAt = daniele.lookAt = daniele.gaze = null;
-    this.app.stage.ball.visible = true;
-    this.app.stage.shadowFocus = null;
+    leaveSeats(this.app, this.d);
   }
 }

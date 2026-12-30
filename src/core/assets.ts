@@ -18,6 +18,8 @@ export interface TextureOptions {
   mipmaps?: boolean;
   /** 画質「軽い」で縦横を半分にしてよい絵か */
   shrink?: boolean;
+  /** 白黒の絵（日なたの地図など）を、1色分の場所だけで持つ。赤の値として読む */
+  single?: boolean;
 }
 
 /**
@@ -84,6 +86,7 @@ export class AssetScope {
     t.minFilter = o.mipmaps === false ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
     t.magFilter = THREE.LinearFilter;
     t.anisotropy = o.anisotropy ?? 1;
+    if (o.single) t.format = THREE.RedFormat;
     t.needsUpdate = true;
     if (this.disposed) t.dispose();
     return t;

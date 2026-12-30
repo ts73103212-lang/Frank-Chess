@@ -2,6 +2,7 @@ import type { Dog } from '../characters/dog';
 import { angDiff, clamp, damp, lerp } from '../core/math';
 import { resolve, type Collider } from './collision';
 import type { NavGrid, P2 } from './nav';
+import { clampZones, inZones } from './townmap';
 
 export const DOG_RADIUS = 0.3;
 /** 4本足のときの頭の円。体の円より前に出る鼻先を、壁や鉢に入れないために使う。背の高さを 1 とする */
@@ -23,6 +24,7 @@ export class Walker {
   private stop = 0.06;
   private stuck = 0;
   private r = { x: 0, z: 0, hit: false };
+  private c = { x: 0, z: 0, hit: false };
   private nosed = false;
   private face: number | null = null;
   /** 目的地の印を出す位置 */
@@ -52,8 +54,11 @@ export class Walker {
 
   /** 物の手前まで歩き、届いたら用事を始める */
   approach(s: { x: number; z: number; r: number }, use: () => void): boolean {
-    const p = this.dog.root.position, far = () => Math.hypot(s.x - p.x, s.z - p.z), k = (s.r * 0.72) / Math.max(far(), 1e-3);
-    return this.goTo(s.x + (p.x - s.x) * k, s.z + (p.z - s.z) * k, { stop: 0.1, onArrive: () => void (far() < s.r + REACH && use()) });
+    const p = this.dog.root.position, far = () => Math.hypot(s.x - p.x, s.z - p.z), a0 = Math.atan2(p.x - s.x, p.z - s.z), k = s.r * 0.72;
+    // まっすぐ近寄る所がふさがっていたら、左右へ30度ずつ回り込んで、空いている側から寄る
+    const side = (i: number) => ({ x: s.x + Math.sin(a0 + i * (Math.PI / 6)) * k, z: s.z + Math.cos(a0 + i * (Math.PI / 6)) * k });
+    const to = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map(side).find((q) => this.nav.open(q.x, q.z)) ?? side(0);
+    return this.goTo(to.x, to.z, { stop: 0.1, onArrive: () => void (far() < s.r + REACH && use()) });
   }
 
   cancel(): void {
@@ -67,6 +72,23 @@ export class Walker {
     this.cancel();
     this.speed *= 0.4;
     f?.();
+  }
+
+  /**
+   * 見えない壁。歩いてよい範囲へ戻し、戻した先が物の中なら、もう一度よける。
+   * それでも決まらない角では、前のこまの場所にとどまる。街がどんな形でも、外へは出ない
+   */
+  private keep(q: { x: number; z: number; hit: boolean }): void {
+    const zs = this.nav.zones, c = this.c, p = this.dog.root.position;
+    if (!zs?.length) return;
+    for (let i = 0; i < 3 && clampZones(zs, q.x, q.z, c).hit; i++) {
+      resolve(c.x, c.z, DOG_RADIUS, this.cs, q);
+      q.hit = true;
+    }
+    if (!inZones(zs, q.x, q.z, -1e-6) && inZones(zs, p.x, p.z, -1e-6)) {
+      q.x = p.x;
+      q.z = p.z;
+    }
   }
 
   halt(): void {
@@ -144,6 +166,7 @@ export class Walker {
       resolve(q.x - sx * f, q.z - sz * f, DOG_RADIUS, this.cs, q);
       q.hit ||= this.nosed || bx !== nx || bz !== nz;
     }
+    this.keep(q);
     const mx = q.x - p.x, mz = q.z - p.z;
     p.x = q.x;
     p.z = q.z;

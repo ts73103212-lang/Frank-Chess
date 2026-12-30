@@ -170,6 +170,89 @@ def cobble(size=1024, n=13):
     save(c, os.path.join(TEX, 'cobble.jpg'), 84)
 
 
+def travertine(size=1024):
+    """トラバーチンの石だたみ。段ごとに幅のちがう石をずらして並べる。1枚=3.2m"""
+    m = 3.2
+    Y, X = np.meshgrid((np.arange(size) + .5) / size * m, (np.arange(size) + .5) / size * m, indexing='ij')
+    rows = [(0.0, (1.28, .96, .96)), (.43, (.80, 1.28, 1.12)), (.15, (1.12, .96, 1.12)), (.70, (.96, 1.44, .80)), (.32, (1.28, .80, 1.12))]
+    rh = m / len(rows)
+    r = np.random.default_rng(12)
+    jr = np.minimum((Y / rh).astype(int), len(rows) - 1)
+    ex = np.zeros_like(X); idx = np.zeros(X.shape, int)
+    k = 0
+    for j, (off, ws) in enumerate(rows):
+        q = (X - off) % m
+        a = 0.0
+        for w in ws:
+            on = (jr == j) & (q >= a) & (q < a + w)
+            ex[on] = np.minimum(q - a, a + w - q)[on]; idx[on] = k
+            a += w; k += 1
+    ey = np.minimum(Y - jr * rh, (jr + 1) * rh - Y)
+    h, h2 = r.uniform(0, 1, k)[idx], r.uniform(0, 1, k)[idx]
+    n1, n2, n3 = fbm(size, size, 1.6, 21, 3), fbm(size, size, 1.2, 22, 12), fbm(size, size, .7, 23, 60)
+    c = mix(hexc('#EADCC0'), hexc('#D9C7A4'), h[..., None])
+    c = mix(c, hexc('#D8BFA2'), ((h2 > .72) * .55)[..., None])
+    c = mix(c, hexc('#CFC4B0'), ((h2 < .18) * .50)[..., None])
+    # 横に流れる層と、小さな穴（トラバーチンらしさ）
+    band = .5 + .5 * np.sin((Y * 34 + n1 * 5 + h * 9) * 1.0)
+    c = c * (1 - .055 * band * (.4 + n2))[..., None]
+    pit = fbm(size, size, .55, 25, 70)
+    pit = np.maximum(pit, np.roll(pit, 2, 1)); pit = np.maximum(pit, np.roll(pit, 3, 1))
+    pits = np.clip((pit - .84) / .05, 0, 1) * np.clip((n2 - .40) / .2, 0, 1)
+    c = mix(c, hexc('#8E7A5E'), (pits * .55)[..., None])
+    c = c * (.90 + .20 * n1)[..., None] * (.95 + .10 * n3)[..., None]
+    e = np.minimum(ex, ey) + (n2 - .5) * .010
+    soft = np.clip((.05 - e) / .05, 0, 1) ** 2
+    c = c * (1 - .16 * soft)[..., None]
+    c = mix(c, hexc('#7D6A52') * (.85 + .3 * n2)[..., None], (np.clip((.010 - e) / .006, 0, 1) * .9)[..., None])
+    save(c, os.path.join(TEX, 'travertine.jpg'), 84)
+
+
+def cotto(size=1024, cells=16):
+    """素焼きのれんがの矢はず張り（城のテラス）。1枚=2.4m"""
+    Y, X = np.meshgrid((np.arange(size) + .5) / size * cells, (np.arange(size) + .5) / size * cells, indexing='ij')
+    i, j = np.floor(X).astype(int), np.floor(Y).astype(int)
+    m = (i - j) % 4
+    hor = m < 2
+    bx = np.where(hor, i - m, i); by = np.where(hor, j, np.where(m == 2, j - 1, j))
+    u, v = X - bx, Y - by                       # れんがの中の位置
+    w, hh = np.where(hor, 2.0, 1.0), np.where(hor, 1.0, 2.0)
+    r = np.random.default_rng(15)
+    e = np.minimum(np.minimum(u, w - u), np.minimum(v, hh - v)) * 2.4 / cells
+    tab = r.uniform(0, 1, (cells, cells, 3))
+    q = tab[by % cells, bx % cells]
+    n1, n2, n3 = fbm(size, size, 1.6, 31, 3), fbm(size, size, 1.2, 32, 14), fbm(size, size, .7, 33, 60)
+    c = mix(hexc('#CB8C66'), hexc('#B06F4C'), q[..., 0:1])
+    c = mix(c, hexc('#D9A680'), ((q[..., 1] > .78) * .7)[..., None])
+    c = mix(c, hexc('#8F5840'), ((q[..., 1] < .14) * .7)[..., None])
+    c = c * (.86 + .28 * n1)[..., None] * (.93 + .14 * n2)[..., None] * (.95 + .10 * n3)[..., None]
+    wear = np.clip((n2 - .62) / .2, 0, 1) * np.clip((n1 - .45) / .2, 0, 1)
+    c = mix(c, hexc('#D8BE9E'), (wear * .45)[..., None])
+    e = e + (n2 - .5) * .006
+    c = c * (1 - .20 * np.clip((.022 - e) / .022, 0, 1) ** 2)[..., None]
+    c = mix(c, hexc('#9A8468') * (.8 + .4 * n2)[..., None], (np.clip((.0075 - e) / .004, 0, 1) * .9)[..., None])
+    save(c, os.path.join(TEX, 'cotto.jpg'), 84)
+
+
+def note(size=(512, 384)):
+    """兄の書き置き。文字は読ませず、足あとの印と走り書きだけ（中身は会話の窓に出る）"""
+    w, h = size
+    n = fbm(h, w, 1.5, 41, 4)
+    a = mix(hexc('#FBF2DC'), hexc('#EEDDBB'), n[..., None])
+    im = Image.fromarray((a * 255).astype(np.uint8)).resize((w * 2, h * 2), Image.BICUBIC)
+    d = ImageDraw.Draw(im)
+    r = np.random.default_rng(3)
+    for k, l in enumerate((.86, .70, .80, .42)):
+        y = 130 + k * 92
+        P = [(90 + i * 9, y + 13 * math.sin(i * 1.9 + k) * (.5 + .5 * r.uniform())) for i in range(int((w * 2 - 400) * l / 9))]
+        d.line(P, fill=(74, 82, 118), width=9, joint='curve')
+    cx, cy, s = w * 2 - 190, h * 2 - 200, 74
+    for x, y, a_, b in ((0, .30, .62, .50), (-.72, -.34, .24, .32), (-.26, -.68, .25, .34), (.26, -.68, .25, .34), (.72, -.34, .24, .32)):
+        d.ellipse((cx + (x - a_) * s, cy + (y - b) * s, cx + (x + a_) * s, cy + (y + b) * s), fill=(58, 70, 112))
+    im = im.resize((w, h), Image.LANCZOS)
+    im.save(os.path.join(DIR, 'note.png'))
+
+
 def grass(size=512):
     n1, n2, n3 = fbm(size, size, 1.4, 11, 4), fbm(size, size, 0.9, 12, 30), fbm(size, size, 0.35, 13, 60)
     c = mix(hexc('#5F8138'), hexc('#8CA64A'), n1[..., None])
@@ -284,6 +367,11 @@ def signs():
 if __name__ == '__main__':
     os.makedirs(TEX, exist_ok=True)
     import sys
+    if len(sys.argv) > 1:  # python paint.py travertine cotto … のように、描き直すものだけを選べる
+        for f in sys.argv[1:]:
+            globals()[f]()
+        sys.exit()
+    travertine(); cotto(); note()
     print(garden_floor())
     cobble(); grass(); signs()
     for i in range(3):

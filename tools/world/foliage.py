@@ -6,14 +6,20 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 import bl
+import plan
 from sprites import cell_uv
 
-SUNLIT = np.array([1.30, 1.16, 0.86])
-SHADE = np.array([0.50, 0.60, 0.74])
+
+def leaf_light(light):
+    """(日なた, 日かげ) の葉の色。街の光に合わせる"""
+    a, b = plan.LIGHTS[light]['leaf']
+    return np.array(a), np.array(b)
 
 
 class Foliage:
-    def __init__(self):
+    def __init__(self, light='day'):
+        self.sunlit, self.shade = leaf_light(light)
+        self.sun = np.array(plan.sun(light))
         self.cards = []    # dict(p, n, up, s, cell, ref, sway, tint, occ)
         self.cores = []    # 透けて見えないための暗い芯
         self.fruit = []
@@ -122,7 +128,7 @@ class Foliage:
     def color(self, c, h=0.5):
         """カード内でも上ほど明るくする。"""
         sun = c['sun'] * (.82 + .36 * h)
-        return (SHADE * c['sky'] * (.80 + .40 * h) + SUNLIT * sun) * np.array(c['tint'])
+        return (self.shade * c['sky'] * (.80 + .40 * h) + self.sunlit * sun) * np.array(c['tint'])
 
     def arrays(self):
         P, UV, COL, SW, I = [], [], [], [], []
@@ -164,8 +170,7 @@ class Foliage:
                         I.append((a, a + seg, b))
                     if i < rings - 1:
                         I.append((b, a + seg, b + seg))
-        S = getattr(self, 'S', None)
-        from rome import SUN
+        SUN, SUNLIT, SHADE = self.sun, self.sunlit, self.shade
         for c, rad, tint in self.cores:
             g = np.array(bl.lin('#2E4A1E')) * np.array(tint)
             v = self.vis(Vector(c) + Vector(SUN) * max(rad))
@@ -242,7 +247,8 @@ def solid(name, P, COL, I):
 class Cloth:
     """旗・洗濯物・ロープ。頂点色＋ゆれの重み。"""
 
-    def __init__(self):
+    def __init__(self, light='day'):
+        self.sunlit, self.shadow = leaf_light(light)
         self.P, self.C, self.S, self.I = [], [], [], []
 
     def _add(self, v, c, s, f):
@@ -250,7 +256,7 @@ class Cloth:
         self.P += [tuple(map(float, q)) for q in v]; self.C += [tuple(q) for q in c]; self.S += list(s); self.I += [tuple(k + i for i in t) for t in f]
 
     def shade(self, col, lit=1.0):
-        return np.array(bl.lin(col)) * (SHADE * .75 + SUNLIT * .62 * lit)
+        return np.array(bl.lin(col)) * (self.shadow * .75 + self.sunlit * .62 * lit)
 
     def string(self, P, w=.010):
         c = np.array(bl.lin('#6B5138')) * .8

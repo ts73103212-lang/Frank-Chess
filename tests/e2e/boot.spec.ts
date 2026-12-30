@@ -23,14 +23,18 @@ base('起動: 題名画面に要らない音や表情の絵は、庭と犬を受
 });
 
 test('起動: 音の一覧より先に最初のタップが来ても、後から曲と効果音が鳴る', async ({ page, game: p }) => {
+  // 一覧は、最初のタップがすむまで止めておく。秒数で待つと、混んだ機械では先に届いてしまう
+  let release = () => {};
+  const tapped = new Promise<void>((f) => (release = f));
   await page.route('**/audio/manifest.json', async (r) => {
-    await new Promise((f) => setTimeout(f, 5000));
+    await tapped;
     await r.continue();
   });
   await p.reload();
   await booted(p);
   await p.touchscreen.tap(195, 300);
   expect(await p.evaluate(() => [!!fc.audio.man, fc.audio.sfxBuf.size])).toEqual([false, 0]);
+  release();
   await p.waitForFunction(() => fc.audio.sfxBuf.size > 10 && fc.audio.tracks.length > 0, null, { timeout: 20_000 });
   expect(await p.evaluate(() => fc.audio.tracks[0].name)).toBe('title');
 });

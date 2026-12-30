@@ -41,6 +41,27 @@
       "gain": 0.64,
       "bpm": 72,
       "key": "C"
+    },
+    "castle": {
+      "src": "bgm/castle.mp3",
+      "loopLength": 72.35814058956916,
+      "gain": 0.72,
+      "bpm": 80,
+      "key": "C"
+    },
+    "terrace": {
+      "src": "bgm/terrace.mp3",
+      "loopLength": 96.29625850340136,
+      "gain": 0.74,
+      "bpm": 80,
+      "key": "Dm"
+    },
+    "cats": {
+      "src": "bgm/cats.mp3",
+      "loopLength": 60.23260770975057,
+      "gain": 0.68,
+      "bpm": 112,
+      "key": "Am"
     }
   },
   "jingle": {
@@ -83,6 +104,16 @@
       "src": "jingle/lift_lose.mp3",
       "gain": 0.6,
       "duration": 2.822
+    },
+    "paw": {
+      "src": "jingle/paw.mp3",
+      "gain": 0.6,
+      "duration": 1.698
+    },
+    "gate": {
+      "src": "jingle/gate.mp3",
+      "gain": 0.62,
+      "duration": 5.75
     }
   },
   "sfx": {
@@ -422,6 +453,94 @@
         "sfx/land.mp3"
       ],
       "gain": 0.271
+    },
+    "meow": {
+      "src": [
+        "sfx/meow_1.mp3",
+        "sfx/meow_2.mp3",
+        "sfx/meow_3.mp3"
+      ],
+      "gain": 0.305
+    },
+    "blip_tito": {
+      "src": [
+        "sfx/blip_tito.mp3"
+      ],
+      "gain": 0.173
+    },
+    "blip_adriano": {
+      "src": [
+        "sfx/blip_adriano.mp3"
+      ],
+      "gain": 0.169
+    },
+    "purr": {
+      "src": [
+        "sfx/purr.mp3"
+      ],
+      "gain": 0.118
+    },
+    "hiss": {
+      "src": [
+        "sfx/hiss.mp3"
+      ],
+      "gain": 0.179
+    },
+    "amb_river": {
+      "src": [
+        "sfx/amb_river.mp3"
+      ],
+      "gain": 0.185,
+      "loop": true,
+      "loopLength": 11.0
+    },
+    "splash": {
+      "src": [
+        "sfx/splash.mp3"
+      ],
+      "gain": 0.185
+    },
+    "amb_square": {
+      "src": [
+        "sfx/amb_square.mp3"
+      ],
+      "gain": 0.084,
+      "loop": true,
+      "loopLength": 12.0
+    },
+    "amb_wind": {
+      "src": [
+        "sfx/amb_wind.mp3"
+      ],
+      "gain": 0.086,
+      "loop": true,
+      "loopLength": 20.0
+    },
+    "bell": {
+      "src": [
+        "sfx/bell.mp3"
+      ],
+      "gain": 0.479
+    },
+    "fire": {
+      "src": [
+        "sfx/fire.mp3"
+      ],
+      "gain": 0.23,
+      "loop": true,
+      "loopLength": 5.0
+    },
+    "stone": {
+      "src": [
+        "sfx/stone.mp3"
+      ],
+      "gain": 0.523
+    },
+    "paper": {
+      "src": [
+        "sfx/paper.mp3"
+      ],
+      "gain": 0.214
     }
   }
 }

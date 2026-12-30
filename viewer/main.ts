@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import '../src/styles/main.css';
 import './viewer.css';
 import { createDog } from '../src/characters/create';
-import type { DogId, Mood, Pose, Shot } from '../src/characters/dog';
+import type { Mood, Pose, Shot } from '../src/characters/dog';
 import type { FurDog } from '../src/characters/furDog';
 import { dogLook } from '../src/characters/materials';
 import { AssetScope } from '../src/core/assets';
@@ -19,7 +19,7 @@ import { DOG_RADIUS, Walker } from '../src/world/walker';
 import { SAMPLES } from './dogs';
 
 /** どの犬のページか。vite.config.ts が、環境変数 DOG から入れる */
-declare const __DOG__: DogId;
+declare const __DOG__: keyof typeof SAMPLES;
 const ME = SAMPLES[__DOG__];
 
 const LEVELS = [
@@ -73,7 +73,7 @@ async function start(): Promise<void> {
     part[i] = Math.max(part[i], k);
     bar.style.width = `${Math.round((part[0] * 0.7 + part[1] * 0.3) * 100)}%`;
   };
-  const rome = new Rome(gfx.renderer.capabilities.getMaxAnisotropy(), false, (d, t) => tick(0, d / Math.max(t, 12)));
+  const rome = new Rome(gfx.renderer, false, (d, t) => tick(0, d / Math.max(t, 12)));
   const [gltf] = await Promise.all([scope.model(`models/${__DOG__}.glb`).then((g) => (tick(1, 1), g)), rome.load()]);
   const dog = createDog(__DOG__, gltf) as FurDog, shadow = new DropShadow(true), size = dog.height;
   const sun = new THREE.DirectionalLight('#ffe2b8', 2.7);
@@ -274,7 +274,7 @@ async function start(): Promise<void> {
   };
   const draw = (): void => {
     const p = dog.root.position, s = rome.sun;
-    rome.update(p.x, cam.position.x);
+    rome.update(p, cam.position);
     dogLook.sunView.value.copy(s).transformDirection(cam.matrixWorldInverse);
     shadow.render(gfx.renderer, scene, p.x - s.x * 0.7, p.z - s.z * 0.7, s);
     gfx.renderer.render(scene, cam);

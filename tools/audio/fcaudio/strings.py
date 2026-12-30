@@ -1,4 +1,4 @@
-"""はじく弦（ナイロンギター、マンドリン、ウッドベース、ピチカート）。
+"""はじく弦（ナイロンギター、マンドリン、ウッドベース、ピチカート、ハープ）。
 
 弦は遅延線のデジタル・ウェーブガイド（Karplus–Strong の拡張）で、
   指の位置・指のやわらかさ・強さ → 初期波形の形
@@ -186,6 +186,16 @@ def body(kind: str) -> np.ndarray:
             direct=0.38,
         )
         ir = eq(ir, ("hp", 110, 0.7), ("pk", 2700, -1.0, 0.8), ("hs", 6500, -3.0))
+    elif kind == "harp":  # 細長い共鳴箱。山は低めで、どれもゆるやか
+        ir = _modal_ir(
+            "harp",
+            [(92, 7, -6.0), (148, 8, -3.0), (212, 9, -2.0), (276, 10, -3.0), (350, 11, -4.0), (438, 12, -5.0), (545, 13, -7.0)],
+            (660, 9000, 80, 16, -15.0, -1.6),
+            length=0.35,
+            direct=0.62,
+            spread=0.7,
+        )
+        ir = eq(ir, ("hp", 58, 0.7), ("pk", 260, 1.0, 0.8), ("pk", 1900, 3.0, 0.7), ("hs", 6500, -3.0))
     else:
         raise ValueError(kind)
     # 200–2000 Hz の平均が 0 dB になるようにそろえる
@@ -311,11 +321,24 @@ def _raw_pizz(pitch, dur, vel, r, tail=0.2, players=3):
     return out * _amp(vel, 22)
 
 
+def _raw_harp(pitch, dur, vel, r, tail=0.7, near=0.0):
+    """指の腹で、弦のまん中寄りをはじく。角のない出だしと、長い余韻。near を上げると響板に近い、硬めの音。"""
+    f0 = float(hz(pitch)) * 2 ** (r.normal(0, 0.8) / 1200)
+    n = secs(dur + tail)
+    beta = float(np.clip(r.normal(0.36 - 0.20 * near, 0.02), 0.10, 0.44))
+    fc = max((1500 + 4300 * vel**1.3) * (1 + 0.8 * near), f0 * 2.4)
+    t0 = float(np.interp(pitch, [36, 48, 60, 72, 84, 96], [6.0, 5.0, 3.8, 2.5, 1.5, 0.9]))
+    p = _pulse(SR / f0, beta, fc, 0.045 * (0.5 + vel), r, noise_ms=5)
+    x = ring(f0, n, [(0, p)], t0=t0, th=0.72, fh=2600, planes=((0.0, 0.70, 0.60), (r.uniform(0.3, 0.7), 1.25, 0.40)), off=secs(dur), t_off=0.32)
+    return x * _amp(vel, 22)
+
+
 _RAW = {
     "guitar": (_raw_guitar, "guitar"),
     "mandolin": (_raw_mandolin, "mandolin"),
     "bass": (_raw_bass, "bass"),
     "pizz": (_raw_pizz, "viola"),
+    "harp": (_raw_harp, "harp"),
 }
 
 

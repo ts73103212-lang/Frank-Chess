@@ -2,7 +2,11 @@ import { Game, parseUci } from '../chess/rules';
 import type { Square, TryGrade, TurningPoint } from '../chess/types';
 import type { App, Mode } from '../game/app';
 import { button, h, leave, wait } from '../ui/dom';
-import { meetEyes, seatDogs, seatedShot, watchBoard, type MatchEnd } from './match';
+import type { Dog } from '../characters/dog';
+import { FOES } from '../data/foes';
+import type { VenueId } from '../world/townmap';
+import type { MatchEnd } from './match';
+import { leaveSeats, meetEyes, seatDogs, seatedShot, watchBoard } from './seat';
 import { Table } from './table';
 import { Coach, pickPromotion } from './ui';
 import { gradeText, turningText } from './words';
@@ -19,11 +23,14 @@ export class ReviewMode implements Mode {
   private closed = false;
   private busy = true;
   private bar = h('i');
+  /** ふり返りに付き合う兄。ねことの一局は、フランクがひとりで見直す */
+  private d: Dog | null;
 
   constructor(
     private app: App,
     private end: MatchEnd,
     private onDone: () => void,
+    private where: { venue: VenueId; brother: boolean } = { venue: 'garden', brother: true },
   ) {
     this.coach = new Coach(this.ui, () => {
       const t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
@@ -34,14 +41,15 @@ export class ReviewMode implements Mode {
       h('div', { class: 'mt-bottom ls-bottom' }),
     );
     app.ui.prepend(this.ui);
-    seatDogs(app, false);
-    app.stage.rig.to(seatedShot(), 0);
+    const v = app.stage.venue(where.venue);
+    this.d = seatDogs(app, v, where.brother ? FOES.daniele : null, false);
+    app.stage.rig.to(seatedShot(v), 0);
     app.audio.bgm('talk_warm');
     app.gfx.onResize = () => this.layout();
   }
 
   async begin(): Promise<void> {
-    this.table = await Table.create(this.app);
+    this.table = await Table.create(this.app, this.app.stage.venue(this.where.venue));
     if (this.closed) return this.table.dispose();
     const T = this.table, me = this.end.me;
     T.flip = me === 'b';
@@ -54,9 +62,8 @@ export class ReviewMode implements Mode {
     };
     this.layout();
     this.app.stage.rig.to(T.shot(), 0.9);
-    void this.app.stage.rig.settle().then(() => !this.closed && meetEyes(this.app));
-    this.app.stage.daniele.setPose('sit_think', 0.4);
-    this.app.stage.daniele.mood = 'think';
+    void this.app.stage.rig.settle().then(() => !this.closed && meetEyes(this.app, this.d));
+    this.act('sit_think', 'think');
     const prog = h('div', { class: 'prog' }, this.bar);
     this.coach.show({ text: '一局を、はじめから見直している。\n少しだけ待っててくれ。', face: 'thinking', steps: prog });
     try {
@@ -70,6 +77,11 @@ export class ReviewMode implements Mode {
       return;
     }
     this.load();
+  }
+
+  private act(pose: Parameters<Dog['setPose']>[0], mood: Dog['mood']): void {
+    this.d?.setPose(pose, 0.4);
+    if (this.d) this.d.mood = mood;
   }
 
   private layout(): void {
@@ -90,10 +102,8 @@ export class ReviewMode implements Mode {
       face: 'thinking',
       actions: [{ label: '答えを見る', tone: 'paper', run: () => void this.answer() }],
     });
-    const d = this.app.stage.daniele;
-    d.setPose('sit_idle', 0.4);
-    d.mood = 'smile';
-    watchBoard(this.app, this.table, played.to);
+    this.act('sit_idle', 'smile');
+    watchBoard(this.app, this.d, this.table, played.to);
     this.busy = false;
     this.table.enabled = true;
   }
@@ -137,9 +147,8 @@ export class ReviewMode implements Mode {
     }
     if (this.closed) return;
     this.app.audio.sfx(good ? 'idea' : 'illegal', { gain: good ? 1 : 0.5 });
-    meetEyes(this.app);
-    this.app.stage.daniele.setPose(good ? 'sit_happy' : 'sit_idle', 0.35);
-    this.app.stage.daniele.mood = good ? 'grin' : 'think';
+    meetEyes(this.app, this.d);
+    this.act(good ? 'sit_happy' : 'sit_idle', good ? 'grin' : 'think');
     const again = { label: 'もう一度', tone: good ? ('paper' as const) : ('green' as const), run: () => this.load() };
     this.coach.show({ text: gradeText(grade, p.bestCp), face: good ? 'win' : 'thinking', actions: good ? [this.nextAction(), again] : [again, { label: '答えを見る', tone: 'paper', run: () => void this.answer() }] });
   }
@@ -164,7 +173,7 @@ export class ReviewMode implements Mode {
       await wait(520);
     }
     if (this.closed) return;
-    meetEyes(this.app);
+    meetEyes(this.app, this.d);
     this.coach.show({ text: 'こういう道も、あったわけだ。\n次に出会ったら、思い出せばいい。', face: 'smile', actions: [this.nextAction(), { label: 'もう一度', tone: 'paper', run: () => this.load() }] });
   }
 
@@ -192,10 +201,6 @@ export class ReviewMode implements Mode {
     this.app.gfx.onResize = undefined;
     this.table?.dispose();
     void leave(this.ui, 0);
-    const d = this.app.stage.daniele;
-    d.lookAt = d.gaze = null;
-    this.app.stage.frank.setVisible(true);
-    this.app.stage.ball.visible = true;
-    this.app.stage.shadowFocus = null;
+    leaveSeats(this.app, this.d);
   }
 }

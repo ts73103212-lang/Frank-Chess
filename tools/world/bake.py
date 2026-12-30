@@ -1,7 +1,12 @@
-"""街の光を焼き込み、実行時用の GLB と画像を書き出す。
-使い方: python bake.py garden|alley [解像度] [質 1=本番]
+"""街の光を焼き込み、実行時用の GLB と画像を書き出す。場所の一覧は plan.py の AREAS。
+    python bake.py <場所> [解像度 2048] [質 1=本番 .1=下見]   … 光を焼く（下見なら数分、本番は15分ほど）
+    python bake.py <場所> compose                            … 焼いた光はそのまま、色調だけやり直す
+    python bake.py <場所> cull                               … 残る面の数と、絵の細かさだけを調べる（1分ほど）
+    python bake.py meta [場所…]                              … 当たり判定・歩ける範囲・床だけを rome_map.json へ書く（数秒）
+環境変数 THREADS=2 で、使うコアの数を抑えられる。
 """
 from __future__ import annotations
+import fcntl
 import json
 import math
 import os
@@ -18,6 +23,7 @@ import bmesh  # noqa: E402
 from mathutils import Vector  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 import bl  # noqa: E402
+import plan  # noqa: E402
 import rome  # noqa: E402
 from foliage import Foliage  # noqa: E402
 from glb import Glb, F32, U8  # noqa: E402
@@ -25,7 +31,6 @@ from glb import Glb, F32, U8  # noqa: E402
 PUB = os.path.abspath(os.path.join(HERE, '../../public/assets'))
 CACHE = os.path.join(HERE, '.cache')
 COLOR_SCALE = 2.6  # 頂点色(8bit)に入れる明るさの上限
-REGION = {'garden': (-9.0, 9.0, -11.0, 8.0), 'alley': (8.0, 33.0, -12.0, 7.0)}  # 床の光の絵が受け持つ範囲
 T0 = time.time()
 
 
@@ -36,6 +41,9 @@ def log(*a):
 # ---------------------------------------------------------------- 見えない面を捨てる
 def cameras(chunk):
     c = []
+    if chunk not in ('garden', 'alley'):
+        m = rome.module(chunk)
+        return np.array(plan.eyes(chunk) + [tuple(q[0]) for q in getattr(m, 'CAMS', {}).values()] + list(getattr(m, 'EYES', [])), float)
     if chunk == 'garden':
         for x in np.arange(-6.5, 7.6, 1.75):
             for y in (-13.5, -11, -8.5, -6, -3.5, -1, 1):
@@ -51,13 +59,26 @@ def cameras(chunk):
             for y in (-2, 0.5):
                 c.append((x, y, 2.8))
         c += [(x, y, z) for x in (-5, -2, 1, 4, 6.5) for y in (-12, -8, -4, 0) for z in (2.4, 3.6)] + [(0, -13, 6.5), (5.4, 2.0, 2.3)]
+        c += [e for e in plan.eyes('alley') if e[1] > -3 or (abs(e[0] - 11.25) < 1.7 and e[1] < 1)]  # 凱旋門へ抜ける道と、カフェの卓
     return np.array(c, float)
 
 
+def pick(order, ok, near, far):
+    """近い目を near 個と、残りの遠い目からまんべんなく far 個。高い塔の上のように、遠くからしか見えない面を捨てないため"""
+    od = [j for j in order if ok[j]]
+    rest = od[near:]
+    if len(rest) > far:
+        rest = [rest[int(q)] for q in np.linspace(0, len(rest) - 1, far)]
+    return od[:near] + rest
+
+
 def cull(chunk, objs, blockers):
-    """どのカメラ位置からも見えない面を消し、物ごとの最短距離を返す。"""
+    """どのカメラ位置からも見えない面を消し、物ごとの最短距離を返す。動く物（扉・舟など）は、全部の面を残す。"""
+    reach = plan.AREAS[chunk]['reach']
     V, Fc, k = [], [], 0
     for o in blockers:
+        if 'part' in o:
+            continue
         me = o.data
         V += [tuple(v.co) for v in me.vertices]
         Fc += [tuple(i + k for i in p.vertices) for p in me.polygons]
@@ -75,10 +96,12 @@ def cull(chunk, objs, blockers):
         d = C[None] - ct[:, None]
         dist = np.linalg.norm(d, axis=2)
         side = (d * nm[:, None]).sum(2) / np.maximum(dist, 1e-6)
-        dist = np.where((np.abs(side) > .02) & (dist < 26), dist, 1e9)
+        dist = np.where((np.abs(side) > .02) & (dist < reach), dist, 1e9)
         order = np.argsort(dist, 1)
         keep = np.zeros(n, bool); flip = np.zeros(n, bool); best = 1e9
-        for i in range(n):
+        if 'part' in o:
+            keep[:] = True; best = float(dist.min())
+        for i in range(n if 'part' not in o else 0):
             p = me.polygons[i]
             co = [me.vertices[v].co for v in p.vertices]
             pts = [Vector(ct[i])] + [Vector(ct[i]).lerp(v, .86) for v in co[:6]]
@@ -86,8 +109,7 @@ def cull(chunk, objs, blockers):
                 pts[1:1] = [Vector(ct[i]).lerp(co[k % len(co)].lerp(co[(k + 1) % len(co)], .5), .55) for k in range(len(co[:6]))]
             tried = 0
             # 表から見える位置を先に試し、裏からしか見えない面は向きを直して残す
-            od = [j for j in order[i] if dist[i, j] < 1e8]
-            for j in [j for j in od if side[i, j] > 0][:50] + [j for j in od if side[i, j] < 0][:24]:
+            for j in pick(order[i], (dist[i] < 1e8) & (side[i] > 0), 26, 26) + pick(order[i], (dist[i] < 1e8) & (side[i] < 0), 14, 10):
                 tried += 1
                 nn = Vector(nm[i]) * (.004 if side[i, j] > 0 else -.004)
                 for q in (pts if tried < 16 else pts[:5]):
@@ -125,6 +147,8 @@ def unwrap(objs, near, name):
             w *= .55
         a = o.data.attributes.new('w', 'FLOAT', 'FACE')
         a.data.foreach_set('value', np.full(len(o.data.polygons), w, np.float32))
+        a = o.data.attributes.new('part', 'INT', 'FACE')
+        a.data.foreach_set('value', np.full(len(o.data.polygons), 1 + list(bl.PARTS).index(o['part']) if 'part' in o else 0, np.int32))
         if 'src' not in o.data.uv_layers:
             o.data.uv_layers.new(name='src')
     bpy.ops.object.select_all(action='DESELECT')
@@ -188,6 +212,8 @@ def bake(ob, kind, res, spp, uv, res_y=None):
         bpy.ops.object.bake(type='POSITION', **k)
     elif kind == 'NORMAL':
         bpy.ops.object.bake(type='NORMAL', normal_space='OBJECT', **k)
+    elif kind == 'EMIT':
+        bpy.ops.object.bake(type='EMIT', **k)
     else:
         bpy.ops.object.bake(type='DIFFUSE', pass_filter={kind}, **k)
     a = np.empty(len(img.pixels), np.float32); img.pixels.foreach_get(a)
@@ -257,11 +283,14 @@ def fill(rgb, m, it=14):
     return np.where(k[..., None] > .5, rgb, big)
 
 
+SKY = [1.0]  # いま焼いている場所の、空の強さ
+
+
 def lights(sun=True, sky=True):
     for o in bpy.context.scene.objects:
         if o.type == 'LIGHT':
             o.hide_render = not sun
-    bpy.context.scene.world.node_tree.nodes['Background'].inputs[1].default_value = rome.SKY_POWER if sky else 0.0
+    bpy.context.scene.world.node_tree.nodes['Background'].inputs[1].default_value = SKY[0] if sky else 0.0
 
 
 def setup():
@@ -270,14 +299,20 @@ def setup():
     sc.cycles.max_bounces = 5; sc.cycles.diffuse_bounces = 4; sc.cycles.caustics_reflective = False; sc.cycles.caustics_refractive = False
     sc.cycles.sample_clamp_indirect = 4.0
     sc.render.bake.margin = 0
+    if os.environ.get('THREADS'):
+        sc.render.threads_mode = 'FIXED'; sc.render.threads = int(os.environ['THREADS'])
+        nb.set_num_threads(int(os.environ['THREADS']))
 
 
 # ---------------------------------------------------------------- 書き出し
-def tri_arrays(ob, uvname):
+def tri_arrays(ob, uvname, part=0):
     me = ob.data
     me.calc_loop_triangles()
     nt = len(me.loop_triangles)
     li = np.empty(nt * 3, int); me.loop_triangles.foreach_get('loops', li)
+    pi = np.empty(nt, int); me.loop_triangles.foreach_get('polygon_index', pi)
+    pt = np.empty(len(me.polygons), np.int32); me.attributes['part'].data.foreach_get('value', pt)
+    li = li.reshape(-1, 3)[pt[pi] == part].ravel()
     vi = np.empty(len(me.loops), int); me.loops.foreach_get('vertex_index', vi)
     co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
     uv = np.empty(len(me.loops) * 2, np.float32); me.uv_layers[uvname].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
@@ -315,19 +350,37 @@ def reorder(V, A, F):
 def export(chunk, obs, F: Foliage, C):
     g = Glb('frank-chess world tools')
     m = {n: g.material(name=f'{chunk}_{n}') for n in ('a', 'b', 'solid', 'leaf', 'cloth')}
-    out = []
+    out, moving = [], []
     for ob, t in zip(obs, 'ab'):
-        V, U, I = tri_arrays(ob, 'atlas')
-        V, (U,), I = reorder(V, [U], I)
-        out.append((t, [g.prim(V, I, m[t], uv=np.clip(U, 0, 1))], len(I)))
+        for k, name in enumerate([''] + list(bl.PARTS)):  # 動く物は、軸を原点にした別の節にする: <場所>_a@<名前>
+            V, U, I = tri_arrays(ob, 'atlas', k)
+            if not len(I):
+                continue
+            o = yup([bl.PARTS[name]])[0] if name else np.zeros(3, np.float32)
+            V, (U,), I = reorder(V - o, [U], I)
+            pr = [g.prim(V, I, m[t], uv=np.clip(U, 0, 1))]
+            if name:
+                moving.append(g.node(name=f'{chunk}_{t}@{name}', mesh=g.mesh(f'{chunk}_{t}@{name}', pr), translation=[float(v) for v in o]))
+            else:
+                out.append((t, pr, len(I)))
     enc = lambda c: np.clip(c / COLOR_SCALE, 0, 1) ** .5  # noqa: E731  暗部の階調を守る平方根符号化
-    P, COL, I, _ = F.core_arrays()
-    out.append(('solid', [g.prim(yup(P), I, m['solid'], color=np.hstack([enc(COL), np.zeros((len(COL), 1))]))], len(I)))
-    P, UV, COL, SW, I = F.arrays()
-    out.append(('leaf', [g.prim(yup(P), I, m['leaf'], uv=UV, color=np.hstack([enc(COL), np.clip(SW, 0, 1)[:, None]]))], len(I)))
-    P, COL, SW, I = C.arrays()
-    out.append(('cloth', [g.prim(yup(P), I, m['cloth'], color=np.hstack([enc(COL), np.clip(SW, 0, 1)[:, None]]))], len(I)))
-    ch = [g.node(name=f'{chunk}_{n}', mesh=g.mesh(f'{chunk}_{n}', pr)) for n, pr, _ in out]
+    if F.cores or F.fruit:
+        P, COL, I, _ = F.core_arrays()
+        out.append(('solid', [g.prim(yup(P), I, m['solid'], color=np.hstack([enc(COL), np.zeros((len(COL), 1))]))], len(I)))
+    if F.cards:
+        P, UV, COL, SW, I = F.arrays()
+        out.append(('leaf', [g.prim(yup(P), I, m['leaf'], uv=UV, color=np.hstack([enc(COL), np.clip(SW, 0, 1)[:, None]]))], len(I)))
+    if C.P:
+        P, COL, SW, I = C.arrays()
+        out.append(('cloth', [g.prim(yup(P), I, m['cloth'], color=np.hstack([enc(COL), np.clip(SW, 0, 1)[:, None]]))], len(I)))
+    w = bl.GROUPS.get(chunk + '_water')
+    if w:  # 水面は形だけ。色と波はゲームの側で描く
+        V, I, k = [], [], 0
+        for ob in w:
+            me = ob.data; me.calc_loop_triangles()
+            V += [tuple(ob.matrix_world @ v.co) for v in me.vertices]; I += [tuple(k + i for i in t.vertices) for t in me.loop_triangles]; k = len(V)
+        out.append(('water', [g.prim(yup(V), np.array(I), g.material(name=f'{chunk}_water'))], len(I)))
+    ch = [g.node(name=f'{chunk}_{n}', mesh=g.mesh(f'{chunk}_{n}', pr)) for n, pr, _ in out] + moving
     root = g.node(name=chunk, children=ch, extras={'placeholder': False, 'colorScale': COLOR_SCALE})
     g.j['scenes'][0]['nodes'] = [root]
     p = os.path.join(PUB, 'models', f'rome_{chunk}.glb')
@@ -335,9 +388,10 @@ def export(chunk, obs, F: Foliage, C):
     log('GLB', os.path.basename(p), n // 1024, 'KB', {k: t for k, _, t in out})
 
 
-def floor_light(chunk, spp, res=1024):
+def floor_light(chunk, spp, k=1.0):
     """床の光: 日なた(0..1) と まわりからの光(RGB)。動く影を重ねられるよう分けておく。"""
-    x0, x1, y0, y1 = REGION[chunk]
+    x0, x1, y0, y1 = plan.AREAS[chunk]['region']
+    rx, ry = (int(v * k) for v in plan.AREAS[chunk]['res'])
     m = bl.material('white_floor', '#ffffff', stain=0, grain=0)
     me = bpy.data.meshes.new('fl'); me.from_pydata([(x0, y0, .002), (x1, y0, .002), (x1, y1, .002), (x0, y1, .002)], [], [(0, 1, 2, 3)])
     ul = me.uv_layers.new(name='atlas')
@@ -346,31 +400,35 @@ def floor_light(chunk, spp, res=1024):
     me.materials.append(m)
     ob = bpy.data.objects.new('fl', me); bpy.context.scene.collection.objects.link(ob)
     lights(True, False)
-    d = bake(ob, 'DIRECT', res, spp, 'atlas')[..., :3]
+    d = bake(ob, 'DIRECT', rx, spp, 'atlas', ry)[..., :3]
     lights(False, True)
-    a = bake(ob, 'DIRECT', res // 4, spp * 4, 'atlas')[..., :3]
+    a = bake(ob, 'DIRECT', rx // 4, spp * 4, 'atlas', ry // 4)[..., :3]
     lights(True, True)
-    a = a + bake(ob, 'INDIRECT', res // 4, spp * 6, 'atlas')[..., :3]
+    a = a + bake(ob, 'INDIRECT', rx // 4, spp * 6, 'atlas', ry // 4)[..., :3]
     bpy.data.objects.remove(ob)
     return d, a
 
 
 def main(chunk, res=2048, q=1.0):
-    M, F, C = rome.build()
-    rome.grounds(M)
+    names, light = rome.around(chunk), plan.AREAS[chunk]['light']
+    M, F, C = rome.build(names)
+    rome.grounds(M, names)
     sc = bpy.context.scene
-    rome.world_light(sc); setup()
-    static = [o for n in ('garden', 'alley') for o in bl.GROUPS[n]]
-    for n in ('garden', 'alley'):
-        F[n].light(static, rome.SUN)
-        F[n].occluder('occ_' + n)
-        C[n].to_blender('cl_' + n)
-    # 画面手前の木かげ（木そのものは描かない）
-    sh = Foliage()
-    for i, (x, y, z) in enumerate(((3.2, -15.2, 6.2), (9.8, -14.8, 6.6), (-3.5, -15.6, 6.0), (17.5, -15.0, 6.4), (25, -15.4, 6.2), (32, -15.0, 6.5))):
-        sh.crown((x, y, z), (3.4, 2.6, 1.0), ['bush_a'], 130, 1.1, seed=40 + i, core=.42, lobes=7)
-    sh.vis = lambda p: 1.0
-    sh.occluder('occ_front')
+    rome.world_light(sc, light); setup()
+    SKY[0] = plan.LIGHTS[light]['sky']
+    static = rome.objects(names)
+    for n in names:
+        if F[n].cards:
+            F[n].light(static, plan.sun(light))
+            F[n].occluder('occ_' + n)
+        if C[n].P:
+            C[n].to_blender('cl_' + n)
+    if chunk in ('garden', 'alley'):  # 画面手前の木かげ（木そのものは描かない）
+        sh = Foliage()
+        for i, (x, y, z) in enumerate(((3.2, -15.2, 6.2), (9.8, -14.8, 6.6), (-3.5, -15.6, 6.0), (17.5, -15.0, 6.4), (25, -15.4, 6.2), (32, -15.0, 6.5))):
+            sh.crown((x, y, z), (3.4, 2.6, 1.0), ['bush_a'], 130, 1.1, seed=40 + i, core=.42, lobes=7)
+        sh.vis = lambda p: 1.0
+        sh.occluder('occ_front')
     log('組み立て', rome.stats())
     objs = list(bl.GROUPS[chunk])
     near = cull(chunk, objs, static + bl.GROUPS['floor'])
@@ -380,11 +438,11 @@ def main(chunk, res=2048, q=1.0):
         return
     for ob, t in zip(obs, 'ab'):
         light_atlas(ob, f'{chunk}_{t}', res, q)
-    d, a = floor_light(chunk, max(8, int(64 * q)), 1024 if q >= 1 else 512)
+    d, a = floor_light(chunk, max(8, int(64 * q)), 1 if q >= 1 else .5)
     np.savez_compressed(os.path.join(CACHE, f'floor_{chunk}.npz'), d=d, a=a)
     compose_floor(chunk)
     export(chunk, obs, F[chunk], C[chunk])
-    meta(chunk)
+    meta([chunk])
 
 
 def split(objs, near):
@@ -428,14 +486,17 @@ def light_atlas(ob, name, res, q):
         o = fill(o, m2, 6)
         return np.stack([np.asarray(Image.fromarray(o[..., i]).resize((res, res), Image.BILINEAR)) for i in range(3)], -1)
     il = smooth(sk, 2, 6, .09) + smooth(ind, 4, 5, .22)
-    np.savez_compressed(os.path.join(CACHE, f'bake_{name}.npz'), col=col[..., :3].astype(np.float16), dr=dr.astype(np.float16), il=il.astype(np.float16), mask=mask.astype(np.uint8))
+    glow = {}  # 灯りや炎のように、自分で光る面（kit.glow）
+    if any(m.get('emit') for m in ob.data.materials):
+        glow['em'] = bake(ob, 'EMIT', res, 1, 'atlas')[..., :3].astype(np.float16)
+    np.savez_compressed(os.path.join(CACHE, f'bake_{name}.npz'), col=col[..., :3].astype(np.float16), dr=dr.astype(np.float16), il=il.astype(np.float16), mask=mask.astype(np.uint8), **glow)
     compose(name)
 
 
 def compose(chunk):
     z = np.load(os.path.join(CACHE, f'bake_{chunk}.npz'))
     col, dr, il, mask = (z[k].astype(np.float32) for k in ('col', 'dr', 'il', 'mask'))
-    rgb = fill(col * (dr + il), mask)
+    rgb = fill(col * (dr + il) + (z['em'].astype(np.float32) if 'em' in z.files else 0), mask)
     o = np.clip(rome.grade(rgb[::-1]), 0, 1)
     im = Image.fromarray((o * 255 + .5).astype(np.uint8))
     im.save(os.path.join(PUB, 'textures', f'rome_{chunk}.webp'), quality=86, method=6)
@@ -447,7 +508,8 @@ def compose_floor(chunk):
     from scipy.ndimage import gaussian_filter
     z = np.load(os.path.join(CACHE, f'floor_{chunk}.npz'))
     d, a = z['d'], z['a']
-    L = np.array(rome.SUN_COLOR) * rome.SUN_POWER * rome.SUN[2] / math.pi  # 日なたの平らな面が受ける量
+    q = plan.LIGHTS[plan.AREAS[chunk]['light']]
+    L = np.array(q['color']) * q['power'] * plan.sun(plan.AREAS[chunk]['light'])[2] / math.pi  # 日なたの平らな面が受ける量
     # 木もれ日の灯りは暖色なので、日なたの割合に読み替える
     s = np.clip((d[..., 0]) / L[0], 0, 1)
     s = gaussian_filter(s, .8)
@@ -455,22 +517,39 @@ def compose_floor(chunk):
     np.save(os.path.join(CACHE, f'amb_{chunk}.npy'), amb)
     Image.fromarray((s[::-1] * 255 + .5).astype(np.uint8)).save(os.path.join(PUB, 'textures', f'rome_{chunk}_sun.jpg'), quality=86)
     e = np.clip(amb[::-1] / 1.6, 0, 1) ** .5
-    Image.fromarray((e * 255 + .5).astype(np.uint8)).resize((512, 512), Image.BICUBIC).save(os.path.join(PUB, 'textures', f'rome_{chunk}_amb.jpg'), quality=88, subsampling=0)
+    im = Image.fromarray((e * 255 + .5).astype(np.uint8))
+    k = 512 / max(im.size)
+    im.resize((round(im.width * k), round(im.height * k)), Image.BICUBIC).save(os.path.join(PUB, 'textures', f'rome_{chunk}_amb.jpg'), quality=88, subsampling=0)
     log('床', chunk, 'sun', s.mean().round(3), 'amb', amb.mean((0, 1)).round(3))
 
 
-def meta(chunk):
-    p = os.path.join(PUB, 'models', 'rome.json')
-    j = dict(sun=[float(rome.SUN[0]), float(rome.SUN[2]), float(-rome.SUN[1])],
-             sunIrradiance=[float(v) for v in np.array(rome.SUN_COLOR) * rome.SUN_POWER / math.pi],
-             ambScale=1.6, colorScale=COLOR_SCALE, regions=REGION, colliders=rome.COLLIDERS, points=rome.POINTS)
-    json.dump(j, open(p, 'w'), ensure_ascii=False, separators=(',', ':'))
-    log('meta', len(rome.COLLIDERS), '個の当たり判定')
+def meta(names):
+    """当たり判定と立ち位置を、作り直した場所の分だけ書きかえる。町割り（plan.py）の分は毎回そっくり入れ直す。"""
+    p = os.path.join(PUB, 'models', 'rome_map.json')
+    os.makedirs(CACHE, exist_ok=True)
+    with open(os.path.join(CACHE, 'meta.lock'), 'w') as lock:  # 何か所かを並べて焼いても、消し合わない
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        old = json.load(open(p)).get('areas', {}) if os.path.exists(p) else {}
+        j = dict(ambScale=1.6, colorScale=COLOR_SCALE, **plan.flat())
+        for k, a in j['areas'].items():
+            fresh = k in names
+            a['colliders'] = rome.COLLIDERS[k] if fresh else old.get(k, {}).get('colliders', [])
+            a['points'] = rome.POINTS[k] if fresh else old.get(k, {}).get('points', {})
+            a['ready'] = os.path.exists(os.path.join(PUB, 'models', f'rome_{k}.glb'))
+        json.dump(j, open(p + '.tmp', 'w'), ensure_ascii=False, separators=(',', ':'))
+        os.replace(p + '.tmp', p)
+    log('meta', {k: len(a['colliders']) for k, a in j['areas'].items()})
 
 
 if __name__ == '__main__':
     a = sys.argv[1:]
-    if len(a) > 1 and a[1] == 'compose':
+    if a[0] == 'meta':
+        n = a[1:] or [k for k in plan.AREAS if rome.has(k)]
+        rome.build(n)
+        meta(n)
+    elif len(a) > 1 and a[1] == 'compose':
         compose(a[0] + '_a'); compose(a[0] + '_b'); compose_floor(a[0])
+    elif len(a) > 1 and a[1] == 'cull':
+        main(a[0], 2048, 0)
     else:
         main(a[0], int(a[1]) if len(a) > 1 else 2048, float(a[2]) if len(a) > 2 else 1.0)

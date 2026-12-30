@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, damp, easeInOut, lerp } from '../core/math';
+import { inZone, type Zone } from './townmap';
 
 export interface ShotDef {
   eye: THREE.Vector3;
@@ -86,41 +87,48 @@ export class CameraRig {
   }
 }
 
+/** 庭と路地での向き。[x, 角度] の折れ線 */
+const HOME_YAW: [number, number][] = [
+  [-7, 30], [-4, 17], [-1, 3], [2, -5], [5, -19], [6.8, -20], [8.2, 4], [9.5, 5], [13, 2], [17, 0], [20.5, 6], [24.5, 0], [28, -9], [31, -20],
+];
+function along(l: readonly [number, number][], x: number): number {
+  if (x <= l[0][0]) return l[0][1];
+  for (let i = 1; i < l.length; i++)
+    if (x <= l[i][0]) {
+      const t = (x - l[i - 1][0]) / (l[i][0] - l[i - 1][0]);
+      return lerp(l[i - 1][1], l[i][1], t * t * (3 - 2 * t));
+    }
+  return l[l.length - 1][1];
+}
+
 /**
- * 街歩きのカメラ。いつも南から北を見て、場所ごとに少しだけ向きを変える。
+ * 街歩きのカメラ。いつも南から北を見て、場所ごとに少しだけ向きと見上げ方を変える。
  * 指で回す操作は要らない代わりに、見せたい風景が自然に入るよう決めてある。
  */
 export class FollowCamera {
   private focus = new THREE.Vector3();
   private ahead = new THREE.Vector3();
   private yaw = 0;
+  private lift = 0;
   private near = 0;
   private idle = 0;
   private init = false;
 
+  constructor(private zones: readonly Zone[] = []) {}
+
   snap(p: THREE.Vector3): void {
     this.focus.copy(p);
     this.ahead.set(0, 0, 0);
-    this.yaw = FollowCamera.yawAt(p.x, p.z);
+    [this.yaw, this.lift] = this.view(p.x, p.z);
     this.init = true;
   }
 
-  static yawAt(x: number, z: number): number {
-    const d = THREE.MathUtils.degToRad;
-    const L: [number, number][] = [
-      [-7, 30], [-4, 17], [-1, 3], [2, -5], [5, -19], [6.8, -20], [8.2, 4], [9.5, 5], [13, 2], [17, 0], [20.5, 6], [24.5, 0], [28, -9], [31, -20],
-    ];
-    let y = L[L.length - 1][1];
-    if (x <= L[0][0]) y = L[0][1];
-    else
-      for (let i = 1; i < L.length; i++)
-        if (x <= L[i][0]) {
-          const t = (x - L[i - 1][0]) / (L[i][0] - L[i - 1][0]);
-          y = lerp(L[i - 1][1], L[i][1], t * t * (3 - 2 * t));
-          break;
-        }
+  /** その場所での [向き(ラジアン), 見上げる量(m)] */
+  private view(x: number, z: number): [number, number] {
+    const q = this.zones.find((v) => inZone(v, x, z)), d = THREE.MathUtils.degToRad;
+    if (q?.yaw) return [d(along(q.yaw, x)), q.lift];
     // 奥（北）にいるときは、横を向きすぎない
-    return d(y) * clamp(1.1 - Math.max(0, -z - 4) * 0.1, 0.6, 1);
+    return [d(along(HOME_YAW, x)) * clamp(1.1 - Math.max(0, -z - 4) * 0.1, 0.6, 1), q?.lift ?? 0];
   }
 
   update(dt: number, p: THREE.Vector3, vx: number, vz: number): void {
@@ -134,7 +142,9 @@ export class FollowCamera {
     const f = damp(7, dt);
     this.focus.x += (p.x + this.ahead.x - this.focus.x) * f;
     this.focus.z += (p.z + this.ahead.z - this.focus.z) * f;
-    this.yaw += (FollowCamera.yawAt(p.x, p.z) - this.yaw) * damp(1.7, dt);
+    const [yaw, lift] = this.view(p.x, p.z);
+    this.yaw += (yaw - this.yaw) * damp(1.7, dt);
+    this.lift += (lift - this.lift) * damp(1.3, dt);
   }
 
   get heading(): number {
@@ -149,7 +159,7 @@ export class FollowCamera {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const fx = this.focus.x, fz = this.focus.z;
     // 目線は頭の少し上。縦長では空と足もとの両方が入る高さにする
-    const ay = portrait ? 1.12 : 0.95;
+    const ay = (portrait ? 1.12 : 0.95) + this.lift;
     return { eye: new THREE.Vector3(fx + s * d, h, fz + c * d), at: new THREE.Vector3(fx - s * 0.7, ay, fz - c * 0.7), fov };
   };
 }

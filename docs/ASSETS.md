@@ -4,9 +4,10 @@
 |---|---|---|
 | フランク | `public/assets/models/frank.glb` | **作り直した造形**。`tools/dogs/` が生成。いただいた手本（立ち姿3面・歩く姿3面）に、輪郭・色・顔つきを合わせてある |
 | ダニエレ | `public/assets/models/daniele.glb` | **作り直した造形**。フランクと同じ道具で、手本（立ち姿3面・歩く姿3面）に合わせてある |
+| ねこ（ティト、アドリアーノ、路地のねこ） | `public/assets/models/tito.glb` `adriano.glb` `cats.glb` | 生成（`tools/cats/`）。犬と同じ毛の描き方で、いすに座ったままの仕草だけを持つ。顔の小さな絵も、この3Dから撮ったもの |
 | 駒 | `public/assets/models/pieces.glb`、真上表示の絵 `ui/pieces.webp` | 生成（`tools/pieces/`） |
-| ローマの街 | `models/rome_garden.glb` `rome_alley.glb` `rome.json`、`textures/` | 生成（`tools/world/`） |
-| 顔の表情・立ち絵 | `public/assets/portraits/` | いただいた絵を縮めたもの（`tools/art/`） |
+| ローマの街 | `models/rome_<場所>.glb` 6つと `rome_map.json`（町割りと当たり判定）、`textures/rome_*` `pano_*` と床の絵 | 生成（`tools/world/`）。設計は [ROME.md](ROME.md) |
+| 顔の表情・立ち絵 | `public/assets/portraits/` | 犬は、いただいた絵を縮めたもの（`tools/art/`）。ねこは3Dから撮ったもの |
 | 曲・効果音 | `public/assets/audio/` | 合成（`tools/audio/`） |
 | 書体 | `public/assets/fonts/` | Zen Maru Gothic から使う字だけ抜いたもの（`tools/fonts/`） |
 
@@ -153,8 +154,8 @@ uv pip install -p .cache/venv -r tools/requirements.txt
 |---|---|---|
 | 犬 | `python tools/dogs/build.py frank`（`daniele`） | 約50秒（`--draft` で約15秒） |
 | 駒 | `python tools/pieces/build.py` | 1分ほど |
-| ローマの街 | `tools/world/bakeall.sh`（光の焼き込み） | 4コアで15〜25分 |
-| 遠景 | `python tools/world/panorama.py garden far` など | 数分 |
+| ローマの街 | `tools/world/bakeall.sh`（光の焼き込み。場所の名前を書けば、そこだけ） | 4コアで1か所 約15分 |
+| 遠景 | `python tools/world/panorama.py garden far` など（`garden` `arena` `river` `terrace`） | 1枚 数分 |
 | 書体 | `python -I tools/fonts/build.py <ZenMaruGothic の ttf のフォルダ>` | 数秒 |
 | 音 | [../tools/audio/README.md](../tools/audio/README.md) | 約2分 |
 

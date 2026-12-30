@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '../core/math';
 import { resolve, type Collider } from './collision';
+import { clampZones, type Zone } from './townmap';
 
 export const BALL_R = 0.155;
 
@@ -54,6 +55,9 @@ export function ballTexture(w = 512): THREE.Texture {
 const _ax = new THREE.Vector3(), _q = new THREE.Quaternion();
 
 /** 庭に転がっているボール。押すと転がり、壁や鉢ではね返る */
+/** 歩ける範囲から、これより外へ出たボールは取りに行けない(m) */
+export const OVER = 1.5;
+
 export class FreeBall {
   readonly pos = new THREE.Vector3(1.9, BALL_R, 1.6);
   readonly vel = new THREE.Vector3();
@@ -62,8 +66,15 @@ export class FreeBall {
   onBounce?: (speed: number) => void;
   onWall?: (x: number, z: number, speed: number) => void;
   private r = { x: 0, z: 0, hit: false };
+  private c = { x: 0, z: 0, hit: false };
+  /** 塀や川の向こうへ飛んだ。(x, z) は、いちばん近い街の中 */
+  onLost?: (x: number, z: number) => void;
 
-  constructor(private cs: readonly Collider[]) {}
+  constructor(
+    private cs: readonly Collider[],
+    /** 犬が歩ける範囲。少しはみ出しただけなら、ゆるい坂のように転がって戻る */
+    private zones: readonly Zone[] = [],
+  ) {}
 
   reset(x: number, z: number): void {
     this.pos.set(x, BALL_R, z);
@@ -122,6 +133,12 @@ export class FreeBall {
       }
       p.x = q.x;
       p.z = q.z;
+    }
+    if (this.zones.length && clampZones(this.zones, p.x, p.z, this.c).hit) {
+      const dx = this.c.x - p.x, dz = this.c.z - p.z;
+      v.x += dx * 9 * h;
+      v.z += dz * 9 * h;
+      if (Math.hypot(dx, dz) > OVER) this.onLost?.(this.c.x, this.c.z);
     }
     const s = Math.hypot(v.x, v.z);
     if (s > 1e-3) {

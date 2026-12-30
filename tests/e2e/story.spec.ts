@@ -14,8 +14,8 @@ const reopen = async (p: Page): Promise<void> => {
 };
 const name = (sq: number): string => 'abcdefgh'[sq & 7] + ((sq >> 3) + 1);
 
-test('はじめから: 導入 → 庭を歩く → 兄に話す → 入門 → とばして一局へ。どこで閉じても続きから', async ({ game: p }) => {
-  test.setTimeout(150_000);
+test('はじめから: 導入 → 庭を歩く → 兄に話す → 入門 → とばして街へ。どこで閉じても続きから', async ({ game: p }) => {
+  test.setTimeout(240_000);
   await p.waitForTimeout(350);
   await p.locator('#new-game').tap();
   await p.locator('.choice', { hasText: 'はじめて' }).waitFor();
@@ -53,13 +53,16 @@ test('はじめから: 導入 → 庭を歩く → 兄に話す → 入門 → �
   await p.waitForFunction(() => fc.mode?.name === 'lesson' && fc.mode.table?.enabled, null, { timeout: 25_000 });
   await p.locator('#lesson-skip').tap();
   await p.waitForFunction(() => fc.mode?.name !== 'lesson', null, { timeout: 15_000 });
-  await tapUntil(p, 'match');
-  await myTurn(p);
-  expect(await p.evaluate(() => [fc.mode.s.me, fc.mode.s.game.ply, fc.save.data.step])).toEqual(['w', 0, 'match']);
+  // 兄は城へ。フランクは街へ出て、金の足あとを追う
+  await tapUntil(p, 'walk');
+  expect(await p.evaluate(() => [fc.save.data.step, fc.save.data.flags.marks ?? 0])).toEqual(['town', 0]);
+  await reopen(p);
+  await onWalk(p);
+  expect(await p.evaluate(() => (document.querySelector('.goal')?.textContent ?? '').replace(/[\u200b\u2060]/g, ''))).toContain('カフェ');
 });
 
 test('一局の終わり → 切符 → 庭 → 兄とリフティング。結果の画面で閉じても、切符の場面から続く', async ({ game: p }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   await seed(p, { started: true, exp: 'new', step: 'match', place: NEAR_BROTHER, game: savedGame('e2e4 e7e5 d1h5 b8c6 f1c4 g8f6', { teacher: true }) });
   await p.locator('#continue').tap();
   await myTurn(p);
@@ -127,8 +130,8 @@ test('入門8つを、画面のタップだけで最後まで解ける', async (
   await seed(p, { started: true, exp: 'new', step: 'lesson' });
   await p.locator('#continue').tap();
   await solve(p, LESSONS.filter((l) => l.group === 'basic').map((l) => l.id));
-  await tapUntil(p, 'match');
-  await myTurn(p);
+  await tapUntil(p, 'walk');
+  expect(await p.evaluate(() => fc.save.data.step)).toBe('town');
 });
 
 for (const l of LESSONS.filter((x) => x.group === 'special'))

@@ -1,9 +1,10 @@
-"""第0章ローマ: 兄弟の庭・騎士の路地・将棋ならぬチェスの小広場。
-   python rome.py look <cam> [w h spp]   … 焼き込み前の見え方を確認
+"""第0章ローマ: 兄弟の庭と騎士の路地。ほかの場所は areas/<名前>.py にある（町割りは plan.py）。
+   python rome.py look <cam,cam…> [w h spp]     … 焼き込む前の見え方を確かめる
+   python rome.py look walk:<範囲>:<x>:<y>,…    … フランクがそこに立ったときの、ゲームと同じ構図
 座標: x=東, y=北, z=上 (m)。身長1mの犬に合わせ、建物は少し小さめ。
 """
 from __future__ import annotations
-import json
+import importlib
 import math
 import os
 import sys
@@ -16,26 +17,30 @@ import bl  # noqa: E402
 from bl import (Wall, box, lathe, tube, sphere, mesh, facade, window, shutter, coppi, cornice, balustrade, pedestal, pot, URN,  # noqa: E402
                 material, lin)
 from foliage import Foliage, Cloth  # noqa: E402
+import plan  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAINT = os.path.join(HERE, '.cache/paint')
 TEX = os.path.abspath(os.path.join(HERE, '../../public/assets/textures'))
 
-SUN_AZ, SUN_EL = math.radians(116), math.radians(37)
-SUN = np.array([math.sin(SUN_AZ) * math.cos(SUN_EL), math.cos(SUN_AZ) * math.cos(SUN_EL), math.sin(SUN_EL)])
-SUN_COLOR, SUN_POWER = (1.0, 0.80, 0.56), 4.3
-SKY_TOP, SKY_HOR, SKY_POWER = (0.42, 0.60, 0.98), (1.0, 0.86, 0.74), 0.92
+SUN = np.array(plan.sun('day'))
 
-COLLIDERS: list[dict] = []   # {t:'box',a:[x,y],b:[x,y]} / {t:'cyl',c:[x,y],r}
-POINTS: dict[str, list] = {}  # 立ち位置など
+# 当たり判定と立ち位置。場所ごとに分けて持つ（いま作っている場所の分へ足される）
+COLLIDERS: dict[str, list[dict]] = {}   # {t:'box',a:[x,y],b:[x,y]} / {t:'cyl',c:[x,y],r}
+POINTS: dict[str, dict[str, list]] = {}
+_area = ['']
+
+
+def point(name, *p):
+    POINTS[_area[0]][name] = [round(float(v), 3) for v in p]
 
 
 def cbox(a, b, **k):
-    COLLIDERS.append(dict(t='box', a=[round(min(a[0], b[0]), 3), round(min(a[1], b[1]), 3)], b=[round(max(a[0], b[0]), 3), round(max(a[1], b[1]), 3)], **k))
+    COLLIDERS[_area[0]].append(dict(t='box', a=[round(min(a[0], b[0]), 3), round(min(a[1], b[1]), 3)], b=[round(max(a[0], b[0]), 3), round(max(a[1], b[1]), 3)], **k))
 
 
 def ccyl(c, r, **k):
-    COLLIDERS.append(dict(t='cyl', c=[round(c[0], 3), round(c[1], 3)], r=round(r, 3), **k))
+    COLLIDERS[_area[0]].append(dict(t='cyl', c=[round(c[0], 3), round(c[1], 3)], r=round(r, 3), **k))
 
 
 def img(name):
@@ -185,6 +190,11 @@ def tubpot(x, y, r, h, M, group, relief=False, mat='terra'):
 
 
 # ================================================================ 庭
+def chess_table(*a, **k):
+    from kit import chess_table as f
+    f(*a, **k)
+
+
 def garden(M, F: Foliage, C: Cloth):
     g = 'garden'
     r = np.random.default_rng(4)
@@ -300,7 +310,7 @@ def garden(M, F: Foliage, C: Cloth):
     for a, l, z in ((.4, 1.0, 3.25), (1.9, .95, 3.35), (3.3, 1.05, 3.05), (4.6, .90, 3.15), (5.5, 1.0, 3.0)):
         tube([(ox + .03, oy, 2.12), (ox + math.cos(a) * l * .45, oy + math.sin(a) * l * .45, 2.62), (ox + math.cos(a) * l, oy + math.sin(a) * l, z)], .058, M['wood'], g, 6, taper=(1, .35))
     F.crown((cx, cy, cz), (1.62, 1.50, 1.18), ['orange_a', 'orange_b'], 210, .80, seed=3, core=.62, lobes=7)
-    POINTS['orange_tree'] = [ox, oy]
+    point('orange_tree', ox, oy)
     F.oranges(24, seed=5)
     # ---- 東北のパーゴラと対局の卓
     px0, px1, py0, py1, ph = 3.45, 7.35, 2.55, 6.55, 2.62
@@ -338,7 +348,7 @@ def garden(M, F: Foliage, C: Cloth):
         x, y = r.uniform(px0 + .1, px1 - .1), r.uniform(py0 - .3, py1 - .4)
         F.card((x, y, ph - .06 - r.uniform(0, .10)), Vector((r.normal(0, .25), -1, .05)), r.uniform(.36, .46), 'grapes', ref=(x, y + .5, ph), sway=.35)
     tx, ty = 5.40, 4.45
-    POINTS['table'] = [tx, ty]
+    point('table', tx, ty)
     lathe([(0, 0), (.34, 0), (.34, .05), (.26, .09), (.13, .16), (.10, .28), (.12, .38), (.22, .46), (.36, .50), (0, .50)], (tx, ty, 0), M['stone'], g, 18)
     box((tx - .60, ty - .60, .50), (tx + .60, ty + .60, .575), M['stone'], g, bevel=.022)
     mesh('tabletop', [(tx - .47, ty - .47, .577), (tx + .47, ty - .47, .577), (tx + .47, ty + .47, .577), (tx - .47, ty + .47, .577)], [(0, 1, 2, 3)], M['i_table'], g, uvs=UVQ)
@@ -348,8 +358,8 @@ def garden(M, F: Foliage, C: Cloth):
         lathe([(0, 0), (.17, 0), (.18, .03), (.15, .06), (.13, .24), (.20, .29), (.225, .31), (.225, .335), (.20, .35), (0, .35)], (tx, y, 0), M['wood'], g, 16)
         lathe([(.20, .35), (.205, .375), (.17, .395), (0, .40)], (tx, y, 0), M['red' if sy < 0 else 'blue'], g, 16)
         ccyl((tx, y), .24)
-    POINTS['seat_s'] = [tx, ty - 1.06, .40]
-    POINTS['seat_n'] = [tx, ty + 1.06, .40]
+    point('seat_s', tx, ty - 1.06, .40)
+    point('seat_n', tx, ty + 1.06, .40)
     # 棚の下のランタンと、駒の入ったかご
     tube([(tx, ty + .5, ph + .1), (tx, ty + .5, ph - .32)], .008, M['iron'], g, 5)
     lathe([(0, 0), (.09, .02), (.11, .16), (.09, .28), (.03, .32), (0, .33)], (tx, ty + .5, ph - .64), M['ivory'], g, 10)
@@ -500,14 +510,15 @@ def alley(M, F: Foliage, C: Cloth):
     W.box((4.02, 4.34), (.60, .79), (.15, .156), M['ivory'], g)
     lathe([(0, 0), (.055, 0), (.055, .012), (0, .012)], W.p(4.11, .69, .16), M['black'], g, 12)
     tube([W.p(4.34, .82, .06), W.p(4.52, 1.12, .06)], .005, M['iron'], g, 4)
-    POINTS['radio'] = [8.36 + 4.18, yb]
+    point('radio', 8.36 + 4.18, yb)
     for x, y, a in ((9.05 + 1.35, yb - .62, 0.0),):  # 立て看板
         p = Wall((x - .21 * math.cos(a), y + .21 * math.sin(a), 0), (-math.sin(a), -math.cos(a), 0))
         picture(p, .24, .08, .46, .64, M['i_menu'], g, .03, frame=M['wood'])
         p.box((-.02, .02), (0, .74), (-.03, .02), M['wood'], g); p.box((.46, .50), (0, .74), (-.03, .02), M['wood'], g)
         p.box((-.02, .50), (.72, .78), (-.03, .03), M['wood'], g)
         ccyl((x, y), .30)
-    for x, y in ((11.25, -1.05), (13.05, -.95)):
+    chess_table(*plan.VENUES['cafe']['at'], M, g, top='white', legs='iron')  # 1問目の盤がのる卓
+    for x, y in ((13.05, -.95),):
         lathe([(0, 0), (.20, 0), (.20, .02), (.03, .05), (.028, .54), (.12, .57), (0, .57)], (x, y, 0), M['iron'], g, 12)
         lathe([(0, .565), (.33, .565), (.34, .58), (.33, .60), (0, .60)], (x, y, 0), M['white'], g, 20)
         lathe([(0, .60), (.055, .60), (.055, .61), (.035, .625), (.042, .68), (.034, .68), (.03, .64), (0, .635)], (x + .10, y - .08, 0), M['ivory'], g, 10)
@@ -585,18 +596,19 @@ def alley(M, F: Foliage, C: Cloth):
     # ---- 小広場
     px, py = 24.6, 2.3
     nasone((px, py), M, g)
-    POINTS['nasone'] = [px, py]
-    # 北: 遺跡を見晴らす低い手すり
+    point('nasone', px, py)
+    # 北: 遺跡を見晴らす低い手すり。まん中は開いていて、凱旋門の道へ出られる
     yn = 6.6
     pd = (xe + .45, 24.4, 28.2, 31.6)
-    for a, b in zip(pd[:-1], pd[1:]):
-        balustrade((a + .24, yn), (b - .24, yn), 0, M['stone'], g, int(round((b - a - .48) / .34)), seg=8)
+    for i, (a, b) in enumerate(zip(pd[:-1], pd[1:])):
+        if i != 1:
+            balustrade((a + .24, yn), (b - .24, yn), 0, M['stone'], g, int(round((b - a - .48) / .34)), seg=8)
     for i, x in enumerate(pd):
         pedestal(x, yn, 0, M['stone'], g, .29, .86)
         if i in (1, 2):
             lathe(URN, (x, yn, .86), M['stone'], g, 18)
             F.bush((x, yn, 1.50), (.40, .38, .28), ['geranium', 'white_a', 'geranium'], 20, .44, core=.6)
-    cbox((xe - .1, yn - .2), (32.3, yn + .4))
+    cbox((xe - .1, yn - .2), (pd[1] + .29, yn + .4)); cbox((pd[2] - .29, yn - .2), (32.3, yn + .4))
     # 東: 駅への門と壁
     We2 = Wall((31.8, yn + .3, 0), (-1, 0, 0))  # u = 南へ
     V = lambda y: yn + .3 - y  # noqa: E731
@@ -609,7 +621,7 @@ def alley(M, F: Foliage, C: Cloth):
     picture(We2, V(-1.7), 2.89, 1.36, .32, M['i_stazione'], g, .074)
     lantern(We2, V(.1), 2.05, M, g); lantern(We2, V(-3.5), 2.05, M, g)
     cbox((31.7, -.6), (32.4, 7)); cbox((31.7, -7), (32.4, -2.8))
-    POINTS['station'] = [31.4, -1.7]
+    point('station', 31.4, -1.7)
     for y, k in ((2.0, 0), (3.6, 2)):
         picture(We2, V(y), 1.0, .46, .63, M[f'i_poster{k}'], g, .012, tilt=.02 * (k - 1))
     # かさ松と長いす
@@ -621,7 +633,7 @@ def alley(M, F: Foliage, C: Cloth):
         tube([(tx + .02, ty, 3.75), (tx + math.cos(a) * .7, ty + math.sin(a) * .7, 4.45), (tx + math.cos(a) * 1.6, ty + math.sin(a) * 1.6, 4.95)], .075, M['wood_d'], g, 6, taper=(1, .4))
     F.crown((tx, ty, 5.15), (2.7, 2.6, .80), ['bush_a', 'bush_b', 'olive_a'], 200, 1.05, seed=8, core=.70, tint=(.80, .92, .78), lobes=9)
     F.tuft((tx, ty, .30), .55, .35, 'grass', 9); ccyl((tx, ty), 1.0)
-    for x, y, a in ((26.2, 5.75, 0), (30.7, 2.9, math.pi / 2)):
+    for x, y, a in ((29.9, 5.75, 0), (30.7, 2.9, math.pi / 2)):
         c, s = math.cos(a), math.sin(a)
         box((x - .8, y - .2, .30), (x + .8, y + .2, .37), M['stone'], g, bevel=.02, rz=a)
         for k in (-.55, .55):
@@ -665,42 +677,87 @@ def nasone(p, M, g):
 
 
 # ================================================================ 組み立て
-def build():
+def module(name):
+    """場所を作る関数と、確認用のカメラを持つもの。庭と路地はこのファイル、ほかは areas/ にある"""
+    return sys.modules[__name__] if name in ('garden', 'alley') else importlib.import_module('areas.' + name)
+
+
+def build(names=('garden', 'alley')):
+    """names の場所を作る。戻り値は 材質, {場所: 葉}, {場所: 布}"""
     bl.reset()
+    COLLIDERS.clear(); POINTS.clear()
     M = mats()
+    import kit
+    kit.mats(M); kit.reset()
     F, C = {}, {}
-    for name, fn in (('garden', garden), ('alley', alley)):
-        F[name], C[name] = Foliage(), Cloth()
-        fn(M, F[name], C[name])
+    for name in names:
+        _area[0] = name
+        COLLIDERS[name], POINTS[name] = [], {}
+        F[name], C[name] = Foliage(plan.AREAS[name]['light']), Cloth(plan.AREAS[name]['light'])
+        m = module(name)
+        (getattr(m, name) if name in ('garden', 'alley') else m.build)(M, F[name], C[name])
+        for g in (name, name + '_water'):
+            bl.settle(g)
     return M, F, C
 
 
-def world_light(sc, sun=True):
+def around(name):
+    """その場所と、影を落とし合う隣。SOLO=1 なら隣は庭と路地だけ（隣が作りかけのとき用）"""
+    return [name] + [n for n in plan.AREAS[name]['near'] if has(n) and (n in ('garden', 'alley') or not os.environ.get('SOLO'))]
+
+
+def has(name):
+    return name in ('garden', 'alley') or os.path.exists(os.path.join(HERE, 'areas', name + '.py'))
+
+
+def objects(names):
+    """形のもと。水のように、別の材質で描くものは <場所>_water に分けてある"""
+    return [o for n in names for g in (n, n + '_water') for o in bl.GROUPS.get(g, [])]
+
+
+def world_light(sc, light='day', sun=True):
+    L_ = plan.LIGHTS[light]
     w = bpy.data.worlds.new('sky'); sc.world = w; w.use_nodes = True
     t = w.node_tree
     bg = t.nodes['Background']
     tc = t.nodes.new('ShaderNodeTexCoord'); sp = t.nodes.new('ShaderNodeSeparateXYZ'); mr = t.nodes.new('ShaderNodeMapRange')
     mr.inputs[1].default_value, mr.inputs[2].default_value = -0.02, 0.62
     mx = t.nodes.new('ShaderNodeMix'); mx.data_type = 'RGBA'
-    mx.inputs[6].default_value = (*SKY_HOR, 1); mx.inputs[7].default_value = (*SKY_TOP, 1)
+    mx.inputs[6].default_value = (*L_['hor'], 1); mx.inputs[7].default_value = (*L_['top'], 1)
     t.links.new(tc.outputs['Generated'], sp.inputs[0]); t.links.new(sp.outputs[2], mr.inputs[0]); t.links.new(mr.outputs[0], mx.inputs[0]); t.links.new(mx.outputs[2], bg.inputs[0])
-    bg.inputs[1].default_value = SKY_POWER
+    bg.inputs[1].default_value = L_['sky']
     if sun:
-        L = bpy.data.lights.new('sun', 'SUN'); L.energy = SUN_POWER; L.color = SUN_COLOR; L.angle = math.radians(1.6)
-        o = bpy.data.objects.new('sun', L); o.rotation_euler = Vector(SUN).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(o)
+        L = bpy.data.lights.new('sun', 'SUN'); L.energy = L_['power']; L.color = L_['color']; L.angle = math.radians(1.6)
+        o = bpy.data.objects.new('sun', L); o.rotation_euler = Vector(plan.sun(light)).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(o)
+    if sun and light == 'day':
         # ぶどう棚の下は隣家の影になるので、葉ごしの木もれ日を足す
-        L = bpy.data.lights.new('leak', 'SPOT'); L.energy = 5200; L.color = SUN_COLOR; L.spot_size = math.radians(38); L.spot_blend = .35; L.shadow_soft_size = .10
+        L = bpy.data.lights.new('leak', 'SPOT'); L.energy = 5200; L.color = L_['color']; L.spot_size = math.radians(38); L.spot_blend = .35; L.shadow_soft_size = .10
         o = bpy.data.objects.new('leak', L); p = Vector((7.2, -1.5, 7.6)); o.location = p; o.rotation_euler = (p - Vector((5.4, 4.6, .4))).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(o)
 
 
-def grounds(M, look=True):
-    """床。焼き込みでは光だけを別の絵にするので、ここでは確認用の絵を貼る。"""
-    fl = material('fl', '#ffffff', image=bpy.data.images.load(os.path.join(TEX, 'rome_floor.jpg')), stain=0, grain=0)
-    mesh('floor_g', [(-8, -5, 0), (8, -5, 0), (8, 8, 0), (-8, 8, 0)], [(0, 1, 2, 3)], fl, 'floor', uvs=UVQ)
-    gr = material('gr', '#7C9B42', '#6A8A38', 3, stain=.3, grain=.2)
-    mesh('lawn', [(-20, -17, -.01), (8.36, -17, -.01), (8.36, -5.0, -.01), (-20, -5.0, -.01)], [(0, 1, 2, 3)], gr, 'floor')
-    cb = material('cb', '#8D8078', '#746A66', 5, stain=.3, grain=.2)
-    mesh('floor_a', [(8.0, -17, -.004), (34, -17, -.004), (34, 7.0, -.004), (8.0, 7.0, -.004)], [(0, 1, 2, 3)], cb, 'floor')
+FLOOR_STAND_IN = dict(grass=('#7C9B42', '#6A8A38', 3), cobble=('#8D8078', '#746A66', 5), travertine=('#E4D6BA', '#D3C19E', 1.2), cotto=('#C98A64', '#B4734E', 1.6))
+
+
+def grounds(M, names=('garden', 'alley'), paint=False):
+    """床。焼き込みでは光だけを別の絵にするので、ここでは色だけを合わせる。paint なら確認用に本物の絵を貼る。
+    床の光は高さ .002 の板で受ける（bake.floor_light）。床がその板に届くと、そこが真っ黒になるので、必ず 0 より下に置く。"""
+    for n in names:
+        for k, f in enumerate(plan.AREAS[n]['floors']):
+            file, z = os.path.join(TEX, f['tex'] + '.jpg'), min(-.010 + .003 * k, -.001)
+            if f.get('fit') or (paint and os.path.exists(file)):
+                m = material('fl_' + f['tex'], '#ffffff', image=bpy.data.images.load(file, check_existing=True), stain=0, grain=0)
+            else:
+                a, b, c = FLOOR_STAND_IN[f['tex']]
+                m = material('fs_' + f['tex'], a, b, c, stain=.3, grain=.2)
+            if 'disc' in f:
+                cx, cy, r = f['disc']
+                P = [(cx + math.cos(2 * math.pi * i / 64) * r, cy + math.sin(2 * math.pi * i / 64) * r) for i in range(64)]
+            else:
+                x0, x1, y0, y1 = f['rect']
+                P = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+            t = f.get('tile', 1)
+            uv = UVQ if f.get('fit') else [(x / t, y / t) for x, y in P]
+            mesh('floor_' + n, [(x, y, 0 if f.get('fit') else z) for x, y in P], [tuple(range(len(P)))], m, 'floor', uvs=uv)
 
 
 CAMS = {  # 名前: (目, 注視点, 画角(縦), 縦長か)
@@ -730,38 +787,127 @@ def grade(x):
     return np.where(x <= .0031308, x * 12.92, 1.055 * np.power(np.maximum(x, 1e-6), 1 / 2.4) - .055)
 
 
+def shot(cam):
+    """確認用のカメラ → (場所, 目, 注視点, 画角, 縦長か, フランクの立ち位置)"""
+    if cam.startswith('walk:'):
+        _, zid, x, y = cam.split(':')
+        x, y = float(x), float(y)
+        e, a = plan.follow(zid, x, y)
+        return plan.zone(zid)['area'], e, a, plan.FOV, 1, (x, y)
+    for n in plan.AREAS:
+        if has(n):
+            q = getattr(module(n), 'CAMS', {}).get(cam)
+            if q:
+                return ('garden' if n in ('garden', 'alley') and not cam.startswith('a_') else 'alley' if n in ('garden', 'alley') else n), *q, None
+    raise SystemExit(f'カメラ {cam} がありません')
+
+
+def stand_in(p, g='look'):
+    """大きさの目安に立たせる、フランクのかわり（高さ1m）"""
+    m = material('frank_o', '#E8914A', stain=0, grain=0); w = material('frank_w', '#FBF3E6', stain=0, grain=0)
+    x, y = p
+    sphere((x, y, .30), .22, w, g, 16, 10, (1, .85, 1.3)); sphere((x, y + .06, .34), .23, m, g, 16, 10, (1, .85, 1.25)); sphere((x, y, .74), .22, m, g, 16, 10, (1.05, .95, .95))
+    sphere((x, y - .17, .68), .11, w, g, 12, 8, (1, 1, .8))
+    for k in (-1, 1):
+        lathe([(.075, 0), (.045, .13), (0, .20)], (x + k * .13, y, .86), m, g, 6)
+
+
 def look(cams, w=390, h=844, spp=24, tag=''):
+    """焼き込む前の見え方。場所ごとに、隣まで含めて作り直す"""
+    todo = {}
+    for c in cams:
+        q = shot(c)
+        todo.setdefault(q[0], []).append((c, q))
+    for area, L in todo.items():
+        _look(area, L, w, h, spp, tag)
+
+
+def props(area, M):
+    """確認のためだけに、ゲームの側で描く床の大きな盤と駒を仮に置く"""
+    import kit
+    for v in plan.VENUES.values():
+        if v['area'] != area or v['kind'] != 'floor':
+            continue
+        (cx, cy), s_ = v['at'], v['sq']
+        V, Fc, I = [], [], []
+        for r in range(8):
+            for c in range(8):
+                x, y, k = cx + (c - 4) * s_, cy + (r - 4) * s_, len(V)
+                V += [(x, y, .012), (x + s_, y, .012), (x + s_, y + s_, .012), (x, y + s_, .012)]; Fc.append((k, k + 1, k + 2, k + 3)); I.append((c + r) % 2)
+        mesh('board', V, Fc, [M['basalt'], M['marble']], 'look', mat_ids=I)
+        k = s_ * 4.5
+        mesh('frame', [(cx - k, cy - k, .008), (cx + k, cy - k, .008), (cx + k, cy + k, .008), (cx - k, cy + k, .008)], [(0, 1, 2, 3)], material('look_frame', '#8A4A34', '#763C28', 1.4), 'look')
+        for t, q, m in (('k', 'g1', 'marble'), ('q', 'g3', 'marble'), ('b', 'c3', 'marble'), ('p', 'f2', 'marble'), ('p', 'g2', 'marble'), ('p', 'h2', 'marble'), ('k', 'g8', 'basalt'), ('r', 'f8', 'basalt'), ('p', 'f7', 'basalt'), ('p', 'g7', 'basalt'), ('p', 'h7', 'basalt')):
+            kit.piece(t, (cx + (ord(q[0]) - 97 - 3.5) * s_, cy + (int(q[1]) - 4.5) * s_, .012), s_ * dict(k=1.12, q=1.05, r=.80, b=.92, n=.88, p=.70)[t], M, 'look', m)
+        bl.settle('look')
+
+
+def backdrop(eye, at, fov, w, h, pano):
+    """遠景の絵を、カメラの向きに合わせて切り出す（色調はもう付いている）"""
     from PIL import Image
-    M, F, C = build()
-    grounds(M)
+    p = os.path.join(TEX, f"pano_{pano['tex']}_far.jpg")
+    if not os.path.exists(p):
+        return None
+    a = np.asarray(Image.open(p).convert('RGB'), np.float32) / 255
+    e, f = np.array(eye, float), np.array(at, float) - np.array(eye, float)
+    f /= np.linalg.norm(f); r = np.cross(f, [0, 0, 1]); r /= np.linalg.norm(r); u = np.cross(r, f)
+    t = math.tan(math.radians(fov) / 2)
+    X, Y = np.meshgrid((np.arange(w) + .5) / w * 2 - 1, 1 - (np.arange(h) + .5) / h * 2)
+    d = f + X[..., None] * t * w / h * r + Y[..., None] * t * u
+    d /= np.linalg.norm(d, axis=-1, keepdims=True)
+    d = d + (e - np.array(pano['at'], float)) / pano['far']   # 歩いた分のずれ
+    lon, lat = np.degrees(np.arctan2(d[..., 0], d[..., 1])), np.degrees(np.arctan2(d[..., 2], np.hypot(d[..., 0], d[..., 1])))
+    i = np.clip((lon + 84) / 168 * a.shape[1], 0, a.shape[1] - 1).astype(int); j = np.clip((34 - lat) / 52 * a.shape[0], 0, a.shape[0] - 1).astype(int)
+    return a[j, i]
+
+
+def _look(area, shots, w, h, spp, tag):
+    from PIL import Image
+    names = around(area)
+    M, F, C = build(names)
+    grounds(M, names, paint=True)
     sc = bpy.context.scene
-    world_light(sc)
-    static = [o for n in ('garden', 'alley') for o in bl.GROUPS[n]]
-    for n in ('garden', 'alley'):
-        F[n].light(static, SUN)
-        F[n].to_blender(os.path.join(HERE, 'src', 'foliage.png'), 'fol_' + n)
-        C[n].to_blender('cloth_' + n)
+    light = plan.AREAS[area]['light']
+    world_light(sc, light)
+    static = objects(names)
+    for n in names:
+        if F[n].cards:
+            F[n].light(static, plan.sun(light))
+            F[n].to_blender(os.path.join(HERE, 'src', 'foliage.png'), 'fol_' + n)
+        if C[n].P:
+            C[n].to_blender('cloth_' + n)
     sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = spp; sc.cycles.use_denoising = False
+    if os.environ.get('THREADS'):
+        sc.render.threads_mode = 'FIXED'; sc.render.threads = int(os.environ['THREADS'])
     sc.cycles.max_bounces = 4; sc.cycles.diffuse_bounces = 2; sc.cycles.transparent_max_bounces = 12; sc.cycles.caustics_reflective = False
-    sc.view_settings.view_transform = 'Raw'
-    sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_depth = '32'
+    sc.view_settings.view_transform = 'Raw'; sc.render.film_transparent = True
+    sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.image_settings.color_depth = '32'
     cd = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam', cd); sc.collection.objects.link(co); sc.camera = co
-    cd.sensor_fit = 'VERTICAL'
-    for cam in cams:
-        eye, at, fov, port = CAMS[cam]
+    cd.sensor_fit = 'VERTICAL'; cd.clip_end = 2000
+    for cam, (_, eye, at, fov, port, who) in shots:
+        for o in bl.GROUPS.pop('look', []):
+            bpy.data.objects.remove(o)
+        if who:
+            stand_in(who)
+        for n in names:
+            props(n, M)
         co.location = eye
         co.rotation_euler = (Vector(at) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler()
         cd.angle = math.radians(fov)
         sc.render.resolution_x, sc.render.resolution_y = (w, h) if port else (int(h * 1.5), int(h * .84))
-        out = os.path.join(HERE, '.cache', f'look_{cam}{tag}')
+        out = os.path.join(HERE, '.cache', f"look_{cam.replace(':', '_')}{tag}")
         sc.render.filepath = out + '.exr'
         bpy.ops.render.render(write_still=True)
         im = bpy.data.images.load(out + '.exr'); im.colorspace_settings.name = 'Non-Color'
         a = np.empty(len(im.pixels), np.float32); im.pixels.foreach_get(a)
-        a = a.reshape(im.size[1], im.size[0], 4)[::-1, :, :3]
-        Image.fromarray((np.clip(grade(a), 0, 1) * 255).astype(np.uint8)).save(out + '.png')
+        a = a.reshape(im.size[1], im.size[0], 4)[::-1]
+        al = np.clip(a[..., 3:4], 0, 1)
+        o = np.clip(grade(np.where(al > .003, a[..., :3] / np.maximum(al, .003), 0)), 0, 1)
+        b = backdrop(eye, at, fov, im.size[0], im.size[1], plan.AREAS[area]['pano'])
+        o = o * al + (b if b is not None else np.array([.80, .86, .93])) * (1 - al)
+        Image.fromarray((o * 255 + .5).astype(np.uint8)).save(out + '.png')
         bpy.data.images.remove(im); os.remove(out + '.exr')
-        print('look', cam, flush=True)
+        print('look', out + '.png', flush=True)
 
 
 def stats():
@@ -772,10 +918,11 @@ def stats():
 
 
 if __name__ == '__main__':
+    sys.modules['rome'] = sys.modules[__name__]  # areas/ や foliage から見えるのも、このひとつだけにする
     cmd = sys.argv[1] if len(sys.argv) > 1 else 'stats'
     if cmd == 'look':
         a = sys.argv[2].split(',')
         look(a, *(int(v) for v in sys.argv[3:6]))
     else:
-        M, F, C = build()
+        M, F, C = build([n for n in plan.AREAS if has(n)])
         print('tris', stats(), 'cards', {k: len(v.cards) for k, v in F.items()})

@@ -1,4 +1,4 @@
-"""小さな打楽器。タンバリン、シェイカー、ブラシ、手拍子、枠太鼓、木片。"""
+"""小さな打楽器。タンバリン、シェイカー、ブラシ、手拍子、枠太鼓、木片、チェス時計、大太鼓。"""
 
 from __future__ import annotations
 
@@ -129,7 +129,40 @@ def wood(vel, r, art="", f=760.0):
     return x * 0.5 * 10 ** ((vel - 1) * 22 / 20)
 
 
-KINDS = {"tambourine": tambourine, "shaker": shaker, "brush": brush, "clap": clap, "drum": frame_drum, "wood": wood}
+def tick(vel, r, art=""):
+    """曲の中のチェス時計。無印が「チク」、'l' は少し低い「タク」。本物の時計の効果音と聞き違えないよう、軽く高めに作る。"""
+    n = secs(0.12)
+    f = (0.98 if "l" in art else 1.22) * (1 + r.normal(0, 0.004))
+    x = np.zeros(n)
+    for at, g, k in ((0.0, 1.0, 1.0), (0.011, 0.5, 0.93)):  # 爪が歯をはずれ、次の歯に当たる
+        m = n - secs(at)
+        y = modal(m, [(640 * f * k, 0.026, -5), (1180 * f * k, 0.022, 0), (2050 * f * k, 0.016, -4), (3150 * f * k, 0.010, -9), (4400 * f * k, 0.007, -15)])
+        y[: secs(0.0004)] *= np.linspace(0, 1, secs(0.0004))
+        place(x, y, secs(at), g)
+    return x * 0.5 * 10 ** ((vel - 1) * 22 / 20)
+
+
+_TIMPANI = {"g": 49.0, "a": 55.0, "c": 65.4, "d": 73.4, "e": 82.4, "f": 87.3}
+
+
+def timpani(vel, r, art="d"):
+    """やわらかいばちの大太鼓。基音・5度・オクターブの並びで、音程が分かる。art は音名（低い Sol から Fa まで）。"""
+    n = secs(2.2)
+    d = 1 + r.normal(0, 0.002)
+    f = _TIMPANI[art or "d"]
+    x = modal(n, [(f * d, 1.5, 0), (f * 1.5 * d, 1.1, -5), (f * 1.99 * d, 0.8, -8), (f * 2.44 * d, 0.55, -13), (f * 2.9 * d, 0.4, -16), (f * 4.3 * d, 0.16, -20)])
+    k = secs(0.05)
+    thud = eq(r.standard_normal(k) * np.exp(-np.arange(k) / (0.010 * SR)), ("bp", 260, 0.6))
+    place(x, thud, 0, 0.30 * vel)
+    a = secs(0.006)
+    x[:a] *= smoothstep(np.linspace(0, 1, a))
+    # スマホの小さなスピーカーのために、出だしだけ倍音を足す
+    t = np.arange(n) / SR
+    edge = eq(np.tanh(x * 3.5) * np.exp(-t / 0.10), ("hp", 180, 0.7), ("lp", 900, 0.7))
+    return fades(x * 0.5 + 0.7 * edge, 0, 0.4) * 10 ** ((vel - 1) * 24 / 20)
+
+
+KINDS = {"tambourine": tambourine, "shaker": shaker, "brush": brush, "clap": clap, "drum": frame_drum, "wood": wood, "tick": tick, "timpani": timpani}
 
 
 @lru_cache(maxsize=None)

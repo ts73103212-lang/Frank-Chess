@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Dog } from '../../src/characters/dog';
 import { Stepper, type UprightFoot } from '../../src/characters/gait';
 import { rng } from '../../src/core/math';
-import { BROTHER_AT, BROTHER_R, ROME_PLACES } from '../../src/data/places';
+import { BROTHER_AT, BROTHER_R, ROME_PLACES, TOWN_PLACES } from '../../src/data/places';
 import { isFree, type Collider } from '../../src/world/collision';
 import { NavGrid } from '../../src/world/nav';
+import { inZones, type RawTown, readTown, type Zone } from '../../src/world/townmap';
 import { DOG_RADIUS, Walker } from '../../src/world/walker';
 
 const puppet = (fours: number): Dog => ({ root: { position: { x: 0, y: 0, z: 0 } }, yaw: 0, height: 1, fours, speed: 0, going: false, gait: { walk: { speed: 1.15 }, run: { speed: 2.6 } } }) as unknown as Dog;
@@ -54,10 +55,21 @@ function legs(d: Dog): { step: Stepper; flips: number; tick: (dt: number) => voi
   Object.defineProperty(d, 'fours', { get: () => step.q });
   return o;
 }
-/** 街の当たり判定（rome.ts と同じく、Blender の y を -z に読みかえる） */
-function city(): Collider[] {
-  const j = JSON.parse(readFileSync(new URL('../../public/assets/models/rome.json', import.meta.url), 'utf8')) as { colliders: Collider[] };
-  return j.colliders.map((c) => (c.t === 'cyl' ? { ...c, c: [c.c[0], -c.c[1]] } : { ...c, a: [c.a[0], -c.b[1]], b: [c.b[0], -c.a[1]] }));
+/** 街の見取り図。ゲームと同じ読み方をする */
+const TOWN = readTown(JSON.parse(readFileSync(new URL('../../public/assets/models/rome_map.json', import.meta.url), 'utf8')) as RawTown);
+const READY = Object.values(TOWN.areas).filter((a) => a.ready);
+/** 用意のできた場所をぜんぶ読みこんだ街。terrace は離れた場所なので、別に作る */
+function city(terrace = false): { cs: Collider[]; zones: Zone[]; nav: NavGrid } {
+  const on = READY.filter((a) => (a.name === 'terrace') === terrace), cs = on.flatMap((a) => a.colliders), zones = TOWN.zones.filter((z) => on.some((a) => a.name === z.area));
+  return { cs, zones, nav: new NavGrid(terrace ? { x0: -9, x1: 9, z0: -209, z1: -191 } : { x0: -24, x1: 48, z0: -53, z1: 8 }, cs, DOG_RADIUS, zones) };
+}
+/** 範囲の中の、立てる点をひとつ選ぶ */
+function somewhere(c: ReturnType<typeof city>, r: () => number): { x: number; z: number } {
+  for (;;) {
+    const q = c.zones[(r() * c.zones.length) | 0], [x0, x1, z0, z1] = q.rect ?? [q.disc![0] - q.disc![2], q.disc![0] + q.disc![2], q.disc![1] - q.disc![2], q.disc![1] + q.disc![2]];
+    const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0);
+    if (c.nav.open(x, z)) return { x, z };
+  }
 }
 const nose = (d: Dog): [number, number] => [d.root.position.x + Math.sin(d.yaw) * NOSE, d.root.position.z + Math.cos(d.yaw) * NOSE];
 
@@ -87,13 +99,13 @@ describe('壁ぎわの歩き', () => {
     expect([body.step.low, body.flips, d.fours], '離したあと').toEqual([false, 2, 0]);
   });
 
-  it.each([30, 60, 120])('本物の庭と路地で、どこからどの向きへ押し続けても、立つ・4本足を小刻みに繰り返さない（毎秒%iこま）', (hz) => {
-    const cs = city(), nav = new NavGrid({ x0: -8, x1: 32, z0: -8, z1: 5.4 }, cs, DOG_RADIUS), r = rng(5), bad: string[] = [];
+  it.each([30, 60, 120])('本物の街で、どこからどの向きへ押し続けても、立つ・4本足を小刻みに繰り返さない（毎秒%iこま）', (hz) => {
+    const c = city(), { cs, nav } = c, r = rng(5), bad: string[] = [];
     // はじめの3つは、前に繰り返した場所
     const tries = [[5.02, 0.05, 118], [-6.4, 2.41, 216], [9.31, 0.73, 252]];
     while (tries.length < 90) {
-      const x = -7.8 + r() * 39, z = -7.6 + r() * 12.4;
-      if (isFree(x, z, DOG_RADIUS, cs)) tries.push([x, z, r() * 360]);
+      const { x, z } = somewhere(c, r);
+      tries.push([x, z, r() * 360]);
     }
     for (const [x, z, deg] of tries) {
       const d = puppet(0), w = new Walker(d, cs, nav), body = legs(d), a = (deg * Math.PI) / 180;
@@ -138,17 +150,24 @@ describe('壁ぎわの歩き', () => {
   });
 
   it('画面をたたけば、どこからでも調べる物に届く。手前の鉢に鼻がつかえても、何も起きないままにしない', () => {
-    const cs = city(), nav = new NavGrid({ x0: -8, x1: 32, z0: -8, z1: 5.4 }, cs, DOG_RADIUS), r = rng(7), bad: string[] = [];
+    const { cs, nav } = city(), r = rng(7), bad: string[] = [];
     const open = (x: number, z: number): boolean => {
       const end = isFree(x, z, DOG_RADIUS + 0.02, cs) && nav.path({ x: -5.6, z: -1.2 }, { x, z })?.at(-1);
       return !!end && Math.hypot(end.x - x, end.z - z) < 0.3;
     };
-    for (const [id, s] of Object.entries(ROME_PLACES)) {
+    // 広がった街の物も。場所の名前で書いた物は、見取り図から位置をもらう
+    const town = TOWN_PLACES.filter((t) => t.area !== 'terrace' && TOWN.areas[t.area].ready).map((t) => {
+      const p = typeof t.at === 'string' ? TOWN.areas[t.area].points[t.at] : [t.at[0], 0, t.at[1]];
+      expect(p, `${t.id} の場所`).toBeDefined();
+      return [t.id, { x: p[0], z: p[2], r: t.r }] as const;
+    });
+    for (const [id, s] of [...Object.entries(ROME_PLACES), ...town]) {
       // はじめの3つは、前に届かなかった場所
       const from: [number, number][] = id === 'poster' ? [[20.87, 2.79]] : id === 'dome' ? [[-3.86, -7.46]] : id === 'table' ? [[18.35, 2.17]] : [];
-      while (from.length < 14) {
+      for (let k = 0; from.length < 14; k++) {
+        if (k > 20_000) throw new Error(`${id} のまわりに、庭から歩いて行ける所がない`);
         const a = r() * 6.283, d = s.r + 0.2 + r() * 5, x = s.x + Math.sin(a) * d, z = s.z + Math.cos(a) * d;
-        if (x > -7.8 && x < 31.6 && z > -7.6 && z < 4.8 && open(x, z)) from.push([x, z]);
+        if (nav.open(x, z) && open(x, z)) from.push([x, z]);
       }
       for (const [x, z] of from) {
         const d = puppet(0), w = new Walker(d, cs, nav), body = legs(d), use = vi.fn();
@@ -166,7 +185,7 @@ describe('壁ぎわの歩き', () => {
   });
 
   it.each(Object.entries(BROTHER_AT))('兄の向こう側をたたいたら、よけて回り込む。鼻先が兄に入らない（%s）', (_, { x: bx, z: bz }) => {
-    const cs = city(), nav = new NavGrid({ x0: -8, x1: 32, z0: -8, z1: 5.4 }, cs, DOG_RADIUS), bad: string[] = [];
+    const { cs, nav } = city(), bad: string[] = [];
     // 兄の立つ所は、道を調べた後に決まる
     const r = BROTHER_R, box: Collider = { t: 'cyl', c: [bx, bz], r };
     cs.push(box);
@@ -220,5 +239,64 @@ describe('壁ぎわの歩き', () => {
     run(0.5, 1, 0);
     run(0.5, 0, 0);
     expect(d.yaw, '歩いた向きのまま').toBeCloseTo(Math.PI / 2, 1);
+  });
+});
+
+describe('見えない壁', () => {
+  it.each([false, true])('でたらめに走り回っても、歩いてよい範囲の外へは一度も出ない（テラス: %s）', (terrace) => {
+    const c = city(terrace), r = rng(21), out: string[] = [];
+    if (!c.zones.length) return; // まだ作っていない場所
+    for (let n = 0; n < 160; n++) {
+      const d = puppet(1), w = new Walker(d, c.cs, c.nav), p = d.root.position, from = somewhere(c, r), hz = [30, 60, 120][n % 3];
+      p.x = from.x;
+      p.z = from.z;
+      let a = r() * 6.283;
+      for (let t = 0; t < 14; t += 1 / hz) {
+        // 角へ押しこむように、たまにだけ向きを変える
+        if (r() < 1.1 / hz) a = r() * 6.283;
+        w.update(1 / hz, Math.sin(a), Math.cos(a));
+        if (!inZones(c.zones, p.x, p.z, -0.001)) {
+          out.push(`(${from.x.toFixed(2)}, ${from.z.toFixed(2)}) から: (${p.x.toFixed(2)}, ${p.z.toFixed(2)})`);
+          break;
+        }
+      }
+    }
+    expect(out).toEqual([]);
+  });
+
+  it('範囲の外をたたいても、いちばん近い歩ける所まで行って止まる', () => {
+    const { cs, nav, zones } = city(), d = puppet(0), w = new Walker(d, cs, nav), done = vi.fn();
+    d.root.position.x = -1;
+    d.root.position.z = 1;
+    expect(w.goTo(-1, 6.5, { onArrive: done })).toBe(true);
+    for (let t = 0; t < 8; t += 1 / 60) w.update(1 / 60, 0, 0);
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(inZones(zones, d.root.position.x, d.root.position.z, -0.001)).toBe(true);
+    expect(d.root.position.z).toBeGreaterThan(4);
+  });
+
+  it('庭から、歩いて行ける場所のどこへでも道がつながっている', () => {
+    const { nav } = city(), start = { x: -5.6, z: -1.2 }, r = rng(3), lost: string[] = [];
+    for (const v of Object.values(TOWN.venues)) {
+      if (v.area === 'terrace' || !TOWN.areas[v.area].ready) continue;
+      const to = nav.nearest(v.x, v.z + (v.kind === 'floor' ? v.sq * 5.2 : 1.9), 8);
+      if (!to || !nav.path(start, to)) lost.push(v.id);
+    }
+    expect(lost).toEqual([]);
+    // 足あとの道しるべは、目的地へ近づいていく
+    const c = city();
+    for (let i = 0; i < 40; i++) {
+      const goal = somewhere(c, r), from = somewhere(c, r), f = nav.field(goal)!, l = nav.trail(f, from, 9);
+      const [a, b] = [nav.distance(f, from), l.length ? nav.distance(f, l.at(-1)!) : 0];
+      expect(Number.isFinite(a), `(${from.x.toFixed(1)}, ${from.z.toFixed(1)}) → (${goal.x.toFixed(1)}, ${goal.z.toFixed(1)})`).toBe(true);
+      if (l.length) expect(b).toBeLessThan(a - Math.min(a, 9) * 0.8 + 0.5);
+    }
+  });
+
+  it('街の端から端までの道も、すぐに見つかる', () => {
+    const c = city(), r = rng(9), t0 = performance.now();
+    let n = 0;
+    for (; n < 30; n++) c.nav.path(somewhere(c, r), somewhere(c, r));
+    expect((performance.now() - t0) / n, '1回にかかる時間(ms)').toBeLessThan(60);
   });
 });

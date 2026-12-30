@@ -68,6 +68,18 @@ describe('自動保存', () => {
     // 開けない対局は、フリーバトルの側でも捨てる
     expect(normalize({ v: 1, free: { ...game(['e2e4']), mode: 'free', opponent: 'luca' } })!.free).toBeNull();
     expect(normalize({ v: 1, last: 'moon' })!.last).toBe('story');
+    expect([normalize({ v: 1, exp: 'expert' })!.exp, normalize({ v: 1, exp: 'skilled' })!.exp]).toEqual([null, 'skilled']);
+  });
+
+  it('庭ですぐ兄と指していたころの記録は、街の足あと集めから。指しかけの局や、まだ見ていない結果があれば、そのまま続ける', () => {
+    const old = (x: object): string => normalize({ v: 1, started: true, step: 'match', ...x })!.step;
+    expect(old({})).toBe('town');
+    expect(old({ tally: { daniele: { win: 0, loss: 1, draw: 0 } } })).toBe('town');
+    expect(old({ game: game(['e2e4']) })).toBe('match');
+    expect(old({ flags: { outcome: 2 } })).toBe('match');
+    expect(old({ flags: { gate: 1, marks: 31 } })).toBe('match');
+    // もう先へ進んでいる人は、そのまま
+    for (const step of ['meet', 'lesson', 'after', 'done']) expect(normalize({ v: 1, step })!.step).toBe(step);
   });
 
   it('いちばん新しい記録を読む。何度書いても同じ', () => {

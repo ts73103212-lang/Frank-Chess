@@ -104,12 +104,64 @@ const EX: Record<Exclude<CharacterId, 'daniele'>, StrengthConfig> = {
   andrea: power(12, 150000, 7, 0.005, 18, 'full', 2500),
 };
 
+/** ローマのねこ。フリーバトルで選ぶときの強さと棋風（物語の一局は、下の STORY） */
+const CATS: Record<'tito' | 'adriano', { style: StyleWeights } & Record<'easy' | 'normal' | 'hard', StrengthConfig>> = {
+  /** 取れる駒なら、何にでも飛びつく */
+  tito: {
+    style: { aggression: 0.9, threats: 0.7, checks: 0.5, knights: 0.4, development: 0.2, kingSafety: -0.2, solidity: -0.4 },
+    easy: power(1, 800, 115, 0.58, 100, 'none'),
+    normal: power(2, 1800, 70, 0.35, 85, 'none'),
+    hard: power(3, 3500, 50, 0.22, 65, 'simple'),
+  },
+  /** 守りを固めて、相手がくずれるのを待つ */
+  adriano: {
+    style: { solidity: 1, kingSafety: 1, coordination: 0.8, trades: 0.3, aggression: -0.5, sacrifice: -0.6, queenEarly: -0.6 },
+    easy: power(3, 3000, 58, 0.26, 45, 'simple'),
+    normal: power(4, 7000, 42, 0.17, 40, 'simple'),
+    hard: power(6, 16000, 26, 0.08, 32, 'full'),
+  },
+};
+
 /** 第0章。はじめて駒に触る弟のために、勝ちすぎず、考える時間と隙を残す */
 const FIRST: AiProfile = {
   id: 'daniele-first',
   strength: { maxDepth: 2, nodes: 2500, timeMs: 800, noiseCp: 30, oversight: 0.55, marginCp: 50, mercyLeadCp: 130, book: 'simple' },
   style: { development: 1, center: 0.6, kingSafety: 0.5, coordination: 0.4, queenEarly: -0.8, checks: -0.3 },
 };
+
+/** 物語の相手。第0章と同じ先生モードで、違うところだけを足す。どれも patience を決めて、長引かせない */
+const kindly = (id: string, style: StyleWeights, extra: Partial<StrengthConfig>): AiProfile => ({
+  id, style, strength: { ...FIRST.strength, ...extra },
+});
+
+/**
+ * はじめて指す人でも、第5章までさくさく進めるための強さ。難易度の選択では変わらない。
+ * 章が進むほど手加減の手数(patience)が短くなり、第3章からは浮いた小駒を取り返してくる(snatchCp)。
+ * 隙を見せる頻度(oversight)は、棋風ごとの差をならすための値で、自分から駒を差し出すマルコは少なくてよい。
+ */
+const STORY: AiProfile[] = [
+  /** コロッセオの子猫。取れる駒なら、何にでも飛びつく */
+  kindly('tito', { aggression: 0.8, threats: 0.7, checks: 0.5, knights: 0.4, development: 0.3, solidity: -0.4, kingSafety: -0.2 },
+    { oversight: 0.6, patience: 60, snatchCp: 1000 }),
+  /** 城門の老猫。急がず、守りを固めて待つ */
+  kindly('adriano', { solidity: 1, kingSafety: 1, coordination: 0.8, aggression: -0.6, queenEarly: -0.6, checks: -0.5, threats: -0.4 },
+    { oversight: 0.6, patience: 70 }),
+  /** うれしくて、すぐクイーンが飛び出す */
+  kindly('luca-story', { queenEarly: 1, aggression: 0.9, checks: 0.6, threats: 0.3, development: 0.1, kingSafety: -0.2 },
+    { oversight: 0.7, patience: 66, book: 'none' }),
+  /** まずキャスリングして、仲間どうしで守り合う */
+  kindly('fabio-story', { kingSafety: 1, development: 1, coordination: 0.6, solidity: 0, queenEarly: -0.5 },
+    { oversight: 0.75, patience: 64 }),
+  /** ナイトとピンが好き */
+  kindly('ale-story', { knights: 1, pins: 1, development: 0.6, threats: 0.3, center: 0.3, coordination: 0.2, solidity: 0 },
+    { oversight: 0.7, patience: 62, snatchCp: 350 }),
+  /** 気前よく駒を差し出して攻める */
+  kindly('marco-story', { sacrifice: 1, aggression: 1, development: 0.6, checks: 0.5, center: 0.3, pawnPush: 0.2, coordination: 0, solidity: -0.3, trades: -0.5 },
+    { oversight: 0.2, patience: 60, snatchCp: 350 }),
+  /** いつも何かを狙っている */
+  kindly('rino-story', { threats: 1, checks: 0.8, aggression: 0.6, development: 0.5, kingSafety: 0.4, center: 0.2, coordination: 0, solidity: 0 },
+    { oversight: 0.45, patience: 58, snatchCp: 350 }),
+];
 
 /**
  * 旅の終わりに待つ、本気の兄。
@@ -121,19 +173,23 @@ const FINAL: AiProfile = {
   style: { restriction: 0.7, coordination: 0.5, solidity: 0.5, center: 0.4, kingSafety: 0.3, aggression: 0.3, development: 0.4, queenEarly: -0.4 },
 };
 
-const table: Record<string, AiProfile> = { [FIRST.id]: FIRST, [FINAL.id]: FINAL };
+const table: Record<string, AiProfile> = {};
+for (const p of [FIRST, ...STORY, FINAL]) table[p.id] = p;
 for (const id of Object.keys(LEVELS) as CharacterId[]) {
   for (const level of ['easy', 'normal', 'hard'] as const) {
     table[`${id}-${level}`] = { id: `${id}-${level}`, strength: LEVELS[id][level], style: STYLES[id] };
   }
   if (id !== 'daniele') table[`${id}-ex`] = { id: `${id}-ex`, strength: EX[id], style: GROWN[id] };
 }
+for (const [id, { style, ...level }] of Object.entries(CATS)) {
+  for (const [name, strength] of Object.entries(level)) table[`${id}-${name}`] = { id: `${id}-${name}`, strength, style };
+}
 
-/** キーは `luca-normal`, `luca-ex`, `daniele-first`, `daniele-ex` など */
+/** キーは `luca-normal`, `luca-ex`, `luca-story`, `daniele-first`, `daniele-ex`, `tito` など */
 export const PROFILES: Record<string, AiProfile> = table;
 
 /**
- * 相手と難易度から設定を引く。`daniele-first` や `luca-ex` のような完成したIDを渡してもよい（難易度は無視する）。
+ * 相手と難易度から設定を引く。`daniele-first` や `luca-story` のような完成したIDを渡してもよい（難易度は無視する）。
  */
 export function profileFor(character: string, level: Level = 'normal'): AiProfile {
   const profile = PROFILES[character] ?? PROFILES[`${character}-${level}`];

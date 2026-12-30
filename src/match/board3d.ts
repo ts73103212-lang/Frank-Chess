@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { Color, Move, Piece, PieceType, PromotionType, Square } from '../chess/types';
 import { clamp, easeInOut, easeOut, lerp } from '../core/math';
-import { shared } from '../world/shaders';
+import { FLOOR_LIGHT, floorShared, GRADE, shared, type FloorLight } from '../world/shaders';
 
 /** 盤の上の印。選択・合法手・直前の手・王手・狙われている駒・助言 */
 export interface Marks {
@@ -45,10 +45,14 @@ export interface Skin {
   frameDark: string;
   gold: string;
   vein: string;
+  /** 木ではなく石。木目のかわりに、大理石のすじを入れる */
+  stone?: boolean;
 }
 export const SKINS: Record<string, Skin> = {
   walnut: { light: '#ecd6a9', dark: '#9c6642', frame: '#5b3524', frameDark: '#3d2217', gold: '#e2b45a', vein: '#7a4a2c' },
   marble: { light: '#e9e2d6', dark: '#7f93a0', frame: '#3c4a5c', frameDark: '#263140', gold: '#e8c777', vein: '#5d7080' },
+  // 広場や橋の床に組んだ、大きな盤。庭の床の盤と同じ石
+  piazza: { light: '#e9e1d1', dark: '#6a7088', frame: '#85402c', frameDark: '#6d3222', gold: '#f0cd78', vein: '#a9a4a2', stone: true },
 };
 
 /** 1マスの長さ(m)。石のテーブルの上に、縁まで含めて収まる */
@@ -60,6 +64,23 @@ const HEIGHT: Record<PieceType, number> = { k: 1.19, q: 1.05, r: 0.75, b: 0.96, 
 /** 駒を奥へ少し傾けて見せる量。真上に近い画角でも、駒の横顔が読める */
 const LEAN = 0.26;
 const FLAG = { last: 1, sel: 2, dot: 4, ring: 8, check: 16, warn: 32, hint: 64 } as const;
+
+/** 盤の置き方。floor があれば、床に組んだ大きな盤になり、まわりの床と同じ光を受ける */
+export interface BoardOptions {
+  skin: string;
+  low: boolean;
+  sun: THREE.Vector3;
+  sq?: number;
+  floor?: FloorLight | null;
+  /** 駒を傾けず、まっすぐ立てる。指していない盤を、街の景色として見せるとき */
+  upright?: boolean;
+  /** 盤の絵の一辺(px)。無ければ、low に合わせて決める */
+  px?: number;
+}
+/** 盤の絵。同じ見た目の盤どうしで使い回し、だれも使わなくなったら手放す */
+const PAINTED = new Map<string, { tex: THREE.CanvasTexture; users: number }>();
+/** 床の盤で、影を落とせる駒の数 */
+const SHADES = 32;
 
 interface Man {
   type: PieceType;
@@ -99,6 +120,10 @@ export class Board3D implements BoardView {
   private flip_ = false;
   private lifted: Man | null = null;
   private canvasTex: THREE.CanvasTexture;
+  private canvasKey: string;
+  /** 床の盤に落ちる駒の影: x, z, 影の長さ, 太さ（どれもマスの数） */
+  private shades = Array.from({ length: SHADES }, () => new THREE.Vector4());
+  private readonly sq: number;
   camera: THREE.Camera | null = null;
   view = { w: 1, h: 1 };
   onLand?: (m: Move) => void;
@@ -106,11 +131,12 @@ export class Board3D implements BoardView {
   constructor(
     pieces: GLTF,
     pos: THREE.Vector3,
-    private o: { skin: string; low: boolean; sun: THREE.Vector3 },
+    private o: BoardOptions,
   ) {
+    this.sq = o.sq ?? SQ;
     this.group.name = 'board';
     this.group.position.copy(pos);
-    this.group.scale.setScalar(SQ);
+    this.group.scale.setScalar(this.sq);
     const L = new THREE.Vector3(-0.45, 0.82, 0.36).normalize();
     this.pieceMat = this.makePieceMat(L);
     for (const t of TYPES) {
@@ -129,11 +155,17 @@ export class Board3D implements BoardView {
     }
     this.flagTex = new THREE.DataTexture(this.flags, 8, 8);
     this.flagTex.magFilter = this.flagTex.minFilter = THREE.NearestFilter;
-    this.canvasTex = this.paint();
+    const S = o.px ?? (o.low ? 1024 : 2048);
+    this.canvasKey = `${o.skin}|${S}`;
+    const have = PAINTED.get(this.canvasKey) ?? { tex: this.paint(S), users: 0 };
+    have.users++;
+    PAINTED.set(this.canvasKey, have);
+    this.canvasTex = have.tex;
     this.boardMat = this.makeBoardMat();
     const w = 8 + FRAME * 2;
-    this.board = new THREE.Mesh(new THREE.BoxGeometry(w, THICK, w).translate(0, -THICK / 2, 0), this.boardMat);
+    this.board = new THREE.Mesh(o.floor ? new THREE.PlaneGeometry(w, w).rotateX(-Math.PI / 2) : new THREE.BoxGeometry(w, THICK, w).translate(0, -THICK / 2, 0), this.boardMat);
     this.board.name = 'board-top';
+    if (o.floor) this.board.renderOrder = 0.5;
     this.group.add(this.board);
     const bg = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     this.blobs = new THREE.InstancedMesh(
@@ -186,14 +218,14 @@ export class Board3D implements BoardView {
   private makePieceMat(L: THREE.Vector3): THREE.ShaderMaterial {
     return new THREE.ShaderMaterial({
       vertexColors: true,
-      uniforms: { uL: { value: L } },
+      uniforms: { uL: { value: L }, uLean: { value: this.o.upright ? 0 : LEAN } },
       vertexShader: /* glsl */ `
-        attribute float side;
+        attribute float side; uniform float uLean;
         varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vS; varying float vH;
         void main() {
           mat4 m = modelMatrix * instanceMatrix;
           vec4 w = m * vec4( position, 1.0 );
-          w.z -= ${LEAN.toFixed(2)} * position.y * length( m[ 1 ].xyz );
+          w.z -= uLean * position.y * length( m[ 1 ].xyz );
           vN = normalize( mat3( m ) * normal ); vW = w.xyz; vC = color.rgb; vS = side; vH = position.y;
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
@@ -224,8 +256,8 @@ export class Board3D implements BoardView {
   }
 
   /** 盤の絵: 木目・枠・座標。拡大しても文字がにじまない大きさで描く */
-  private paint(): THREE.CanvasTexture {
-    const S = this.o.low ? 1024 : 2048, k = S / (8 + FRAME * 2), c = document.createElement('canvas'), s = SKINS[this.o.skin] ?? SKINS.walnut;
+  private paint(S: number): THREE.CanvasTexture {
+    const k = S / (8 + FRAME * 2), c = document.createElement('canvas'), s = SKINS[this.o.skin] ?? SKINS.walnut;
     c.width = c.height = S;
     const g = c.getContext('2d')!;
     let seed = 9;
@@ -250,6 +282,24 @@ export class Board3D implements BoardView {
         g.beginPath();
         g.rect(x, y, k, k);
         g.clip();
+        if (s.stone) {
+          // 1枚ごとに少しずつ違う濃さと、2、3本のすじ
+          g.globalAlpha = R() * 0.09;
+          g.fillStyle = R() < 0.5 ? '#000' : '#fff';
+          g.fillRect(x, y, k, k);
+          g.strokeStyle = dark ? '#c9ccd8' : s.vein;
+          for (let i = 0; i < 3; i++) {
+            g.globalAlpha = 0.1 + R() * 0.16;
+            g.lineWidth = k * (0.006 + R() * 0.014);
+            const a = R() * k, b = R() * k, c1 = (R() - 0.5) * k, c2 = (R() - 0.5) * k;
+            g.beginPath();
+            g.moveTo(x, y + a);
+            g.bezierCurveTo(x + k * 0.35, y + a + c1 * 0.6, x + k * 0.6, y + b + c2 * 0.6, x + k, y + b);
+            g.stroke();
+          }
+          g.restore();
+          continue;
+        }
         // 1マスごとに向きを変えた木目。読みやすさを損なわない薄さに留める
         g.globalAlpha = dark ? 0.16 : 0.1;
         g.strokeStyle = s.vein;
@@ -306,12 +356,31 @@ export class Board3D implements BoardView {
   }
 
   private makeBoardMat(): THREE.ShaderMaterial {
-    const s = SKINS[this.o.skin] ?? SKINS.walnut;
+    const s = SKINS[this.o.skin] ?? SKINS.walnut, floor = this.o.floor, sun = this.o.sun, flat = Math.hypot(sun.x, sun.z) || 1;
     return new THREE.ShaderMaterial({
-      uniforms: { tMap: { value: this.canvasTex }, tFlag: { value: this.flagTex }, uTime: shared.uTime, uFlip: { value: 0 }, uEdge: { value: new THREE.Color(s.frameDark) } },
-      vertexShader: 'varying vec3 p; varying vec3 n; void main(){ p = position; n = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+      defines: floor ? { FLOOR: '' } : {},
+      uniforms: {
+        tMap: { value: this.canvasTex }, tFlag: { value: this.flagTex }, uTime: shared.uTime, uFlip: { value: 0 }, uEdge: { value: new THREE.Color(s.frameDark) },
+        ...(floor ? { ...floor, ...floorShared, uMen: { value: this.shades }, uMenN: { value: 0 }, uCast: { value: new THREE.Vector2(-sun.x / flat, -sun.z / flat) } } : {}),
+      },
+      vertexShader: 'varying vec3 p; varying vec3 n; varying vec2 w; void main(){ p = position; n = normal; w = ( modelMatrix * vec4( position, 1.0 ) ).xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
       fragmentShader: /* glsl */ `
-        uniform sampler2D tMap, tFlag; uniform float uTime, uFlip; uniform vec3 uEdge; varying vec3 p; varying vec3 n;
+        uniform sampler2D tMap, tFlag; uniform float uTime, uFlip; uniform vec3 uEdge; varying vec3 p; varying vec3 n; varying vec2 w;
+        #ifdef FLOOR
+          ${GRADE} ${FLOOR_LIGHT}
+          uniform vec4 uMen[ ${SHADES} ]; uniform int uMenN; uniform vec2 uCast;
+          // 立っている駒の影。根もとは太く、先へ行くほど細くて淡い
+          float menShade( vec2 a ) {
+            float k = 0.0;
+            for ( int i = 0; i < ${SHADES}; i ++ ) {
+              if ( i >= uMenN ) break;
+              vec4 m = uMen[ i ]; vec2 d = a - m.xy; float t = clamp( dot( d, uCast ) / m.z, 0.0, 1.0 );
+              float r = m.w * ( 1.0 - 0.42 * smoothstep( 0.1, 0.6, t ) + 0.16 * smoothstep( 0.7, 0.95, t ) ), e = 0.05 + 0.12 * t;
+              k = max( k, 1.0 - smoothstep( r - e, r + e, length( d - uCast * m.z * t ) ) );
+            }
+            return k;
+          }
+        #endif
         float box( vec2 q, float r ) { vec2 d = abs( q ) - r; return max( d.x, d.y ); }
         void main() {
           if ( n.y < 0.5 ) { gl_FragColor = vec4( uEdge * ( 0.7 + 0.5 * abs( n.z ) ), 1.0 );
@@ -320,6 +389,9 @@ export class Board3D implements BoardView {
           float W = ${(8 + FRAME * 2).toFixed(3)};
           vec2 uv = vec2( p.x / W + 0.5, 0.5 - p.z / W );
           vec3 c = texture2D( tMap, uv ).rgb;
+          #ifdef FLOOR
+            c = gradeLin( c * floorLight( w, menShade( uFlip > 0.5 ? - p.xz : p.xz ) ) );
+          #endif
           vec2 b = vec2( p.x + 4.0, 4.0 - p.z );
           if ( b.x > 0.0 && b.y > 0.0 && b.x < 8.0 && b.y < 8.0 ) {
             ivec2 cell = ivec2( floor( b ) );
@@ -335,9 +407,11 @@ export class Board3D implements BoardView {
             if ( ( f & 4 ) != 0 ) { c = mix( c, vec3( 1.0, 0.98, 0.86 ), ( 1.0 - smoothstep( 0.215 - aa, 0.215 + aa, d ) ) * 0.95 ); c = mix( c, vec3( 0.01, 0.30, 0.12 ), 1.0 - smoothstep( 0.165 - aa, 0.165 + aa, d ) ); }
             if ( ( f & 8 ) != 0 ) { float r = abs( d - 0.435 ); c = mix( c, vec3( 1.0, 0.95, 0.86 ), 1.0 - smoothstep( 0.085 - aa, 0.085 + aa, r ) ); c = mix( c, vec3( 0.84, 0.04, 0.01 ), 1.0 - smoothstep( 0.050 - aa, 0.050 + aa, r ) ); }
           }
-          // ぶどう棚の下の、やわらかい明るさ
-          vec2 w = uFlip > 0.5 ? - p.xz : p.xz;
-          c *= 0.93 + 0.10 * smoothstep( 5.0, -5.0, w.x + w.y * 0.6 );
+          #ifndef FLOOR
+            // 木かげの、やわらかい明るさ
+            vec2 l = uFlip > 0.5 ? - p.xz : p.xz;
+            c *= 0.93 + 0.10 * smoothstep( 5.0, -5.0, l.x + l.y * 0.6 );
+          #endif
           gl_FragColor = vec4( c, 1.0 );
           #include <colorspace_fragment>
         }`,
@@ -616,6 +690,11 @@ export class Board3D implements BoardView {
     }
     this.blobs.count = b;
     this.blobs.instanceMatrix.needsUpdate = true;
+    if (!this.o.floor) return;
+    const { sun } = this.o, long = Math.hypot(sun.x, sun.z) / Math.max(0.2, sun.y), turn = this.flip_ ? -1 : 1;
+    let k = 0;
+    for (const m of this.men) if (k < SHADES) this.shades[k++].set(m.x * turn, m.z * turn, Math.max(0.05, HEIGHT[m.type] * long * m.s), (m.type === 'p' ? 0.24 : 0.31) * m.s);
+    this.boardMat.uniforms.uMenN.value = k;
   }
 
   dispose(): void {
@@ -638,6 +717,10 @@ export class Board3D implements BoardView {
     this.boardMat.dispose();
     this.pieceMat.dispose();
     this.flagTex.dispose();
-    this.canvasTex.dispose();
+    const c = PAINTED.get(this.canvasKey);
+    if (c && --c.users <= 0) {
+      PAINTED.delete(this.canvasKey);
+      c.tex.dispose();
+    }
   }
 }
