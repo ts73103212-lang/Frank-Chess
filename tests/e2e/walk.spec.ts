@@ -115,12 +115,16 @@ test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける'
   await p.waitForTimeout(400);
   await see();
   await p.locator('#action').tap();
-  await expect(p.locator('.endcard')).toContainText('試作', { timeout: 10_000 });
-  await p.waitForTimeout(400);
-  await p.locator('.endcard .btn.orange').tap();
-  await p.waitForTimeout(700);
-  expect(await mode(p)).toMatch(/walk|title/);
-  expect(await p.evaluate(() => [fc.save.data.step, Object.keys(fc.save.data.found).length])).toEqual(['done', expect.any(Number)]);
+  // バーリができるまでは試作版の終わりの札、できたあとは列車が出る
+  await expect.poll(async () => (await p.locator('.endcard').count()) > 0 || (await p.evaluate(() => fc.save.data.city)) !== 'roma', { timeout: 10_000 }).toBe(true);
+  if (await p.locator('.endcard').count()) {
+    await expect(p.locator('.endcard')).toContainText('試作');
+    await p.waitForTimeout(400);
+    await p.locator('.endcard .btn.orange').tap();
+    await p.waitForTimeout(700);
+    expect(await mode(p)).toMatch(/walk|title/);
+    expect(await p.evaluate(() => fc.save.data.step)).toBe('done');
+  }
   console.log(`  描画: ${load.map((x) => `${x[0]}回/${(x[1] / 1000).toFixed(0)}k三角形 + 毛${(x[2] / 1000).toFixed(0)}k（最大${x[4]}層）`).join('、')}`);
   // 毛を除いた目安は 25 回・10万三角形。物や犬を足して大きく超えたら、ここで気づく
   expect(Math.max(...load.map((x) => x[0]))).toBeLessThan(36);

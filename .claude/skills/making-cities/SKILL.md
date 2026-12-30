@@ -54,10 +54,10 @@ description: Use when building, extending or correcting a city stage of this gam
    ```
 2. **読む**　`docs/cities/<街>.md`、`docs/STORY.md` の「全体の約束」とその章、`src/cities/types.ts`、見本の街 `src/cities/_sample/index.ts` と `tools/world/cities/_template/`。`docs/cities/<街>.md` の「確かめる」を先に調べ、出典を書く。
 3. **町割り**　`plan.py` に、場所・歩ける範囲・盤・カメラの向きを書く。形は、大きな箱だけ。→ [map.md](references/map.md)
-4. **箱の街で、物語を通す**　`index.ts` を最後の切符まで書き、下書きの焼き込み（1か所 2〜3分）で、スマホの画面で歩いて全部の用事をする。→ [game.md](references/game.md)
+4. **箱の街で、物語を通す**　`index.ts` を最後の切符まで書き、全部の場所を下書きで焼き（1か所 2〜3分）、**遠景も下書きを作る**（1枚 10秒〜1分。遠景の無い場所は「読みこめませんでした」になる）。スマホの画面で歩いて、全部の用事をする。→ [game.md](references/game.md)
    **ここで町割りと流れを決めきる。** 道のり・待ち時間・印の重なり・せりふの長さは、箱の街で全部分かる。
 5. **形を作る**　カメラに写る所だけ。`rome.py look walk:…`（10秒）で、ゲームと同じ構図を縦と横の両方で見る。見せ場（目玉）→ 行き先の盤のまわり → 道ばた、の順。
-6. **遠景**　下見 `768 4`（10秒〜1分）→ 本番。
+6. **遠景**　町割りに合わせて描きこみ、下書き `768 4` で見てから本番 `3072 40`。
 7. **下書きで総点検**　全部の場所を下書きで焼き、下の「焼く前の点検」を1つずつ。直すのは、ここまで。
 8. **本番の光**　1か所ずつ、うしろで動かす（10〜28分/か所）。待つ間に、音・せりふ・試験・出典。
 9. **試験**　`npx tsc --noEmit`、`npm test`、`npm run e2e -- <街> cities`、最後に、ほかに何も動かさずに `npm run e2e`（約14分。うしろで）。
@@ -101,7 +101,7 @@ description: Use when building, extending or correcting a city stage of this gam
 | e2e が、早く押しすぎて落ちた | 決まった秒数で待たず、`expect.poll` かボタンそのものを待つ。画面の外の犬は `root.visible` が false なので `shown` を見る。押せない印（`aria-disabled`）を押す試験は `{ force: true }` |
 | 文字が一部だけ別の書体になった | 新しい漢字を使ったら `$PY tools/fonts/build.py tools/world/.cache/fonts`（`font.test` が見つける） |
 | 文字の試験が合わない | 画面の文には、見えないつなぎ（`\u200b` `\u2060`）が入る。取りのぞいてくらべる |
-| 時刻のちがう場所へ歩いて入ると、光が急に変わる | 間に、アーチの下のような暗い通り道（3 m ほど）をはさみ、たがいに `seen` に入れない |
+| 時刻のちがう場所へ歩いて入ると、光が急に変わる | 間に、屋根のある暗い通りをはさむ。→ map.md の「時刻のちがう場所をつなぐ」 |
 
 ## 参照
 

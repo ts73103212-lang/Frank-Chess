@@ -295,7 +295,7 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip', 
 /** 旅で会う相手を、街の順に */
 const foesOf = (city?: string): OpponentId[] => Object.values(FOES).filter((f) => !city || (f.city ?? 'roma') === city).map((f) => f.id);
 /** リフティングで遊べる相手。兄と、街の友だち */
-const friendsOf = (): OpponentId[] => ROUTE.map((c) => CITY.get(c)?.friend ?? 'daniele');
+const friendsOf = (): OpponentId[] => [...new Set(ROUTE.map((c) => CITY.get(c)?.friend ?? 'daniele'))];
 const pawsOf = (app: App, city: string): string => {
   const t = CITY.get(city)?.tasks, got = app.save.data.trips[city]?.done;
   return t && got ? `・金の足あと ${t.filter((x) => got[x.id]).length}/${t.length}` : '';

@@ -787,6 +787,8 @@ export class Story implements TownHost, JourneyHost {
     const { app, d } = this, to = nextStop(d.city);
     if (this.arriving) return;
     if (to && CITY.has(to.id)) return this.ride(to.id);
+    // 線路の終わりの街。行き先は、手帳の地図で選ぶ
+    if (!to) return this.notebook();
     this.arriving = true;
     if (d.step === 'after') d.step = 'done';
     app.save.save();

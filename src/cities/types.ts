@@ -61,7 +61,7 @@ interface TaskBase {
 export type Task = TaskBase &
   (
     | { kind: 'talk'; /** 省略すると、友だちに話しかける */ at?: { area: AreaName; at: Where; r: number; h: number; label: string; icon: IconName }; lines: Line[] }
-    /** 街角の盤。puzzle は data/puzzles.ts の id */
+    /** 街角の盤。puzzle は data/puzzles.ts の id。盤には、むかし旅をした兄の書き置きがはさまっている（問題の文は、兄の声） */
     | { kind: 'puzzle'; venue: VenueId; puzzle: string; before: Line[]; after: Line[] }
     /** ねこと一局。勝つか、3局がんばればすむ */
     | { kind: 'cat'; cat: string; before: Line[]; after: Record<MatchResult, Line[]> & { /** 3局がんばったあと */ give: Line[] } }
@@ -73,7 +73,11 @@ export type Task = TaskBase &
     | { kind: 'play'; area: AreaName; at: Where; r: number; h: number; label: string; icon: IconName; run: (j: Journey) => Promise<boolean | P3> }
   );
 
-/** 街のねこ。ローマのねこの、名前と色だけを替える */
+/**
+ * 街のねこ。ローマのねこの、名前と色だけを替える。
+ * 用事（kind: 'cat'）の無いねこも、話しかければ hello と chats で話し、腕だめしの一局もできる。
+ * 詰めチェスの盤の前にすわらせると、解いたあとで、その盤のところで話せる
+ */
 export interface CityCat {
   id: string;
   base: CatBase;

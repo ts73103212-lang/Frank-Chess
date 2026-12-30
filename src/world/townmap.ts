@@ -41,6 +41,8 @@ export interface AreaDef {
   seen: string[];
   pano: { tex: string; at: [number, number, number]; far: number; near: boolean };
   floors: FloorDef[];
+  /** 水の色（深い所・波のあたま）。無ければ、川の緑 */
+  water?: [string, string];
   colliders: Collider[];
   /** 仕掛けの場所。[x, 高さ, z] */
   points: Record<string, [number, number, number]>;

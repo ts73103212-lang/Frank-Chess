@@ -347,7 +347,7 @@ export class World {
       if (kind === 'a') m.material = s.own(bakedMaterial(ta));
       else if (kind === 'b') m.material = s.own(bakedMaterial(tb));
       else if (kind === 'leaf') m.material = s.own(leafMaterial(leaf, colorScale));
-      else if (kind === 'water') m.material = s.own(waterMaterial({ pano: pano.tex, sun: sunV }));
+      else if (kind === 'water') m.material = s.own(waterMaterial({ pano: pano.tex, sun: sunV, color: def.water }));
       else m.material = s.own(vertexMaterial(colorScale, kind === 'cloth'));
       s.own(m.geometry); // 読んだ木から抜き出すので、ここで持ち主を決めておかないと、手放せない
       if (kind === 'leaf') m.renderOrder = 2;

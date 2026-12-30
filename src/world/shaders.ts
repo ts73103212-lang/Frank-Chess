@@ -102,14 +102,17 @@ export function vertexMaterial(colorScale: number, double: boolean): THREE.Shade
 }
 
 /** 川の水。さざ波で向きをゆらし、遠景の絵を映す。日の当たる側だけ、きらきら光る */
-export function waterMaterial(o: { pano: THREE.Texture; sun: THREE.Vector3 }): THREE.ShaderMaterial {
+/** 川の色。深い所と、波のあたま */
+const RIVER = [new THREE.Color(0.045, 0.105, 0.075), new THREE.Color(0.105, 0.19, 0.125)] as const;
+export function waterMaterial(o: { pano: THREE.Texture; sun: THREE.Vector3; color?: readonly [string, string] }): THREE.ShaderMaterial {
+  const [deep, crest] = o.color?.map((c) => new THREE.Color(c)) ?? RIVER;
   return new THREE.ShaderMaterial({
-    uniforms: { tPano: { value: o.pano }, uDetail: shared.uDetail, uSun: { value: o.sun }, uTime: shared.uTime, uTint: shared.uTint },
+    uniforms: { tPano: { value: o.pano }, uDetail: shared.uDetail, uSun: { value: o.sun }, uTime: shared.uTime, uTint: shared.uTint, uDeep: { value: deep }, uCrest: { value: crest } },
     vertexShader: /* glsl */ `
       varying vec3 vW;
       void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D tPano, uDetail; uniform vec3 uSun, uTint; uniform float uTime; varying vec3 vW;
+      uniform sampler2D tPano, uDetail; uniform vec3 uSun, uTint, uDeep, uCrest; uniform float uTime; varying vec3 vW;
       float wave( vec2 p ) {
         return texture2D( uDetail, p * vec2( 0.055, 0.105 ) + vec2( uTime * 0.012, uTime * 0.005 ) ).r
              + texture2D( uDetail, p.yx * vec2( 0.085, 0.045 ) + vec2( - uTime * 0.009, uTime * 0.014 ) ).r * 0.7;
@@ -124,7 +127,7 @@ export function waterMaterial(o: { pano: THREE.Texture; sun: THREE.Vector3 }): T
         float lat = degrees( asin( clamp( r.y, 0.0, 1.0 ) ) ), lon = degrees( atan( r.x, - r.z ) );
         vec3 sky = texture2D( tPano, vec2( clamp( ( lon + 84.0 ) / 168.0, 0.002, 0.998 ), clamp( ( 34.0 - lat ) / 52.0, 0.004, 0.99 ) ) ).rgb;
         float f = 0.10 + 0.90 * pow( 1.0 - max( dot( n, v ), 0.0 ), 4.0 );
-        vec3 deep = mix( vec3( 0.045, 0.105, 0.075 ), vec3( 0.105, 0.190, 0.125 ), smoothstep( 0.6, 1.15, h ) );
+        vec3 deep = mix( uDeep, uCrest, smoothstep( 0.6, 1.15, h ) );
         vec3 c = mix( deep, sky * vec3( 0.94, 0.98, 0.92 ), f );
         float gl = pow( max( dot( r, uSun ), 0.0 ), 90.0 ) + 0.35 * pow( max( dot( r, normalize( vec3( 0.2, 0.42, - 1.0 ) ) ), 0.0 ), 220.0 );
         c += vec3( 1.0, 0.86, 0.62 ) * gl * smoothstep( 60.0, 12.0, far );

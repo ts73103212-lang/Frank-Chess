@@ -25,6 +25,8 @@ export const city: CityDef = {
   finds: [{ id: '_sample_pine', kind: 'story', name: '見本の木', hint: '路地の先。', text: '見本の木。' }],
   cats: [
     { id: '_sample_cat', base: 'tito', coat: COATS.tuxedo, voice: 0.9, venue: 'tito', hello: { who: '_sample_cat', face: 'smile', text: 'また来たね。' }, chats: [[{ who: '_sample_cat', face: 'thinking', text: '魚の夢を見てたんだ。' }]] },
+    // 用事の無いねこ。詰めチェスの盤の前にすわっていて、解いたあとに話せる
+    { id: '_sample_old', base: 'adriano', coat: COATS.smoke, venue: 'cafe', hello: { who: '_sample_old', face: 'smile', text: '解けたようだね。' }, chats: [[{ who: '_sample_old', face: 'thinking', text: 'むかし、にた盤を見たよ。' }]] },
   ],
   foes: [
     {
@@ -39,8 +41,14 @@ export const city: CityDef = {
       lines: { mine: '続きだね。きみの番。', foe: '続きだね。わたしの番。', save: '先に、キングを助けて。', stuck: 'その駒は、動けないよ。', undo: 'いいよ、もう一度。', slow: 'ゆっくりね。' },
       warn: REMEMBER,
     },
+    {
+      id: '_sample_old', name: 'ムカシ', color: '#5a6472', venue: 'cafe', seatY: 0.5, headY: 1.1,
+      say: { start: ['うむ。'], capture: ['もらうよ。'], captured: ['ほう。'], check: ['チェック。'], checked: ['おっと。'], behind: ['ふむ。'], ahead: ['よし。'] },
+      lines: { mine: '続きだね。きみの番。', foe: '続きだね。わしの番。', save: '先に、キングを助けて。', stuck: 'その駒は、動けないよ。', undo: 'いいとも。', slow: 'ゆっくりね。' },
+      warn: REMEMBER,
+    },
   ],
-  games: { _sample_cat: { profile: 'tito' } },
+  games: { _sample_cat: { profile: 'tito' }, _sample_old: { profile: 'adriano' } },
   tasks: [
     { id: 'cafe', kind: 'puzzle', goal: 'カフェの盤を見よう', venue: 'cafe', puzzle: 'bari-1', before: [{ who: 'frank', face: 'thinking', text: '盤が、とちゅうのままだ。' }], after: [{ who: 'frank', face: 'win', text: '解けた！' }] },
     { id: 'ball', kind: 'lift', goal: 'ルカとボールで遊ぼう', needs: ['cafe'], before: [{ who: 'luca', face: 'smile', text: 'ボール、持ってきたよ！' }], ask: { who: 'luca', face: 'win', text: 'やる？' }, after: { win: [{ who: 'luca', face: 'win', text: 'つよいね！' }], loss: [{ who: 'luca', face: 'win', text: 'やったあ！' }], skip: [{ who: 'luca', face: 'smile', text: 'じゃあ、またあとで！' }] } },

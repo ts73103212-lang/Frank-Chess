@@ -222,7 +222,7 @@ def flat():
         return {k: (list(v) if isinstance(v, tuple) else v) for k, v in f.items()}
     return dict(
         lights={k: dict(sun=[round(sun(k)[0], 5), round(sun(k)[2], 5), round(-sun(k)[1], 5)], irradiance=[round(c * v['power'] / math.pi, 5) for c in v['color']]) for k, v in LIGHTS.items() if any(a['light'] == k for a in AREAS.values())},
-        areas={k: dict(light=a['light'], region=list(a['region']), near=a['near'], seen=a['seen'], pano={k: pano(v) if k == 'tex' else list(v) if isinstance(v, tuple) else v for k, v in a['pano'].items()}, floors=[f_(f) for f in a['floors']]) for k, a in AREAS.items()},
+        areas={k: dict(light=a['light'], region=list(a['region']), near=a['near'], seen=a['seen'], pano={k: pano(v) if k == 'tex' else list(v) if isinstance(v, tuple) else v for k, v in a['pano'].items()}, floors=[f_(f) for f in a['floors']], **({'water': list(a['water'])} if 'water' in a else {})) for k, a in AREAS.items()},
         zones=[z_(z) for z in ZONES],
         venues={k: {q: (list(w) if isinstance(w, tuple) else w) for q, w in v.items()} for k, v in VENUES.items()},
     )

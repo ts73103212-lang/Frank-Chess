@@ -20,7 +20,7 @@ import { inZone, type AreaName, type TownMap } from '../world/townmap';
 import type { P2 } from '../world/nav';
 import type { PropsSetting } from '../world/props';
 import { CITY, cityName, nextStop } from './index';
-import type { CityDef, Task, Where } from './types';
+import type { CityCat, CityDef, Task, Where } from './types';
 
 type At = P2 & { yaw: number };
 type Got<K extends Task['kind']> = Extract<Task, { kind: K }>;
@@ -172,11 +172,11 @@ export class Journey {
       if (this.isFriend(t) || !at || !(done || this.ready(t))) continue;
       const base = { id: `do-${t.id}`, ...at, goal: t === next };
       if (t.kind === 'puzzle') {
-        const v = stage.venue(t.venue), floor = v.kind === 'floor';
-        list.push({ ...base, r: floor ? 3.4 * v.sq + 0.5 : 1.85, h: 1.3, label: done ? 'もう一度解く' : '考える', icon: 'pawn', quiet: done, face: v, top: new THREE.Vector3(v.x, floor ? 1.9 : 1.25, v.z), run: () => this.puzzle(t) });
+        const v = stage.venue(t.venue), floor = v.kind === 'floor', c = done && this.idleCat(t.venue);
+        list.push({ ...base, r: floor ? 3.4 * v.sq + 0.5 : 1.85, h: 1.3, label: c ? '話す' : done ? 'もう一度解く' : '考える', icon: c ? 'talk' : 'pawn', quiet: done, face: v, top: new THREE.Vector3(v.x, floor ? 1.9 : 1.25, v.z), run: () => (c ? this.cat(c, undefined, t) : this.puzzle(t)) });
       } else if (t.kind === 'cat') {
-        const v = stage.venue(city.cats.find((c) => c.id === t.cat)!.venue), high = FOES[t.cat].seatY;
-        list.push({ ...base, r: high ? 2.1 : 2.25, h: 1.5, label: '話す', icon: 'talk', face: v, top: new THREE.Vector3(v.x, 1.35 + high * 0.5, v.z - 1.06), run: () => this.cat(t) });
+        const c = city.cats.find((x) => x.id === t.cat)!;
+        list.push({ ...base, ...this.catMark(c), run: () => this.cat(c, t) });
       } else if (t.kind === 'talk' && t.at && !done) list.push({ ...base, r: t.at.r, h: t.at.h, label: t.at.label, icon: t.at.icon, run: () => this.walking.engage(null, () => app.converse(t.lines)).then(() => this.finish(t)) });
       else if (t.kind === 'play') list.push({ ...base, r: t.r, h: t.h, label: t.label, icon: t.icon, quiet: done, run: async () => {
         const got = await t.run(this);
@@ -184,9 +184,23 @@ export class Journey {
         else if (got && got !== true) await this.moveTo(got);
       } });
     }
+    for (const c of city.cats) if (this.idleCat(c.venue) === c && !city.tasks.some((t) => t.kind === 'puzzle' && t.venue === c.venue)) {
+      const v = stage.venue(c.venue);
+      list.push({ id: `cat-${c.id}`, x: v.x, z: v.z, area: v.area, goal: false, quiet: true, ...this.catMark(c), run: () => this.cat(c) });
+    }
     const s = city.station, p = this.target(s);
     if (p) list.push({ id: 'station', ...p, r: s.r, h: s.h, label: '駅へ', icon: 'ticket', goal: !next && !!this.trip.flags.ticket, run: () => this.station() });
     return list;
+  }
+
+  /** その盤の前にいる、用事の無いねこ */
+  private idleCat(venue: string): CityCat | undefined {
+    const { cats, tasks } = this.city;
+    return cats.find((c) => c.venue === venue && !tasks.some((t) => t.kind === 'cat' && t.cat === c.id));
+  }
+  private catMark(c: CityCat): Pick<Errand, 'r' | 'h' | 'label' | 'icon' | 'face' | 'top'> {
+    const v = this.app.stage.venue(c.venue), high = FOES[c.id].seatY;
+    return { r: high ? 2.1 : 2.25, h: 1.5, label: '話す', icon: 'talk', face: v, top: new THREE.Vector3(v.x, 1.35 + high * 0.5, v.z - 1.06) };
   }
 
   // ---------------------------------------------------------------- 用事
@@ -207,20 +221,25 @@ export class Journey {
   }
 
   private async puzzle(t: Got<'puzzle'>): Promise<void> {
-    const { app, trip } = this, had = this.has(t.id), key = `seen_${t.id}`;
+    const { app, trip } = this, had = this.has(t.id), key = `seen_${t.id}`, near = this.idleCat(t.venue);
+    if (near) this.d.flags[near.id] = 1;
     return this.walking.engage(null, async () => {
       if (!had && !trip.flags[key]) {
         await app.converse(t.before);
         trip.flags[key] = 1;
       }
-      await this.host.go(() => {
-        void app.setMode(() => new LessonMode(app, {
-          lessons: [puzzleLesson(PUZZLES.find((p) => p.id === t.puzzle)!)],
-          note: t.venue,
-          skipLabel: had ? 'やめる' : 'あとで',
-          onDone: (ok) => void this.solved(t, ok && !had),
-        })).begin();
-      });
+      await this.lesson(t);
+    });
+  }
+  private async lesson(t: Got<'puzzle'>): Promise<void> {
+    const { app } = this, had = this.has(t.id);
+    await this.host.go(() => {
+      void app.setMode(() => new LessonMode(app, {
+        lessons: [puzzleLesson(PUZZLES.find((p) => p.id === t.puzzle)!)],
+        note: t.venue,
+        skipLabel: had ? 'やめる' : 'あとで',
+        onDone: (ok) => void this.solved(t, ok && !had),
+      })).begin();
     });
   }
   private async solved(t: Got<'puzzle'>, got: boolean): Promise<void> {
@@ -267,22 +286,24 @@ export class Journey {
     return true;
   }
 
-  private cat(t: Got<'cat'>): Promise<void> {
-    const { app, trip } = this, c = this.city.cats.find((x) => x.id === t.cat)!, ask: Line = { who: c.id, face: 'smile', text: 'どの盤でやる？' };
+  /** ねこと話す。t は一局の用事、board はその子の前の、解いたことのある盤 */
+  private cat(c: CityCat, t?: Got<'cat'>, board?: Got<'puzzle'>): Promise<void> {
+    const { app, trip } = this, ask: Line = { who: c.id, face: 'smile', text: 'どの盤でやる？' };
     preloadFaces([c.id]);
     return this.walking.engage(app.stage.actor(c.id), async () => {
       this.d.flags[c.id] = 1;
       if (await this.kept(c.id)) return;
-      if (!this.has(t.id) && !trip.flags[`seen_${t.id}`]) {
+      if (t && !this.has(t.id) && !trip.flags[`seen_${t.id}`]) {
         await app.converse(t.before, { close: false });
         trip.flags[`seen_${t.id}`] = 1;
         app.save.save();
         return this.play(c.id, ask);
       }
-      const v = await app.talk.choose(c.hello, [{ label: '一局やろう', value: 'match' as const }, { label: 'おしゃべりする', value: 'chat' as const }, { label: 'またあとで', value: 'bye' as const }]);
+      const v = await app.talk.choose(c.hello, [...(board ? [{ label: 'もう一度解く', value: 'board' as const }] : []), { label: '一局やろう', value: 'match' as const }, { label: 'おしゃべりする', value: 'chat' as const }, { label: 'またあとで', value: 'bye' as const }]);
       if (v === 'match') return this.play(c.id, ask);
       if (v === 'chat') return this.chat(`chat_${c.id}`, c.chats);
       await app.talk.close();
+      if (v === 'board') return this.lesson(board!);
     }, this.beside(c.id) ?? undefined);
   }
   private chat(key: string, l: Line[][]): Promise<void> {
