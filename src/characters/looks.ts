@@ -209,7 +209,7 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       mouth: [0.90, 0.68, 0.45],
     },
   },
-  // 設計書 tools/dogs/fabio.py と組。確認待ち。表情は、手本の6枚が届いていないので、normal のほかは仮
+  // 設計書 tools/dogs/fabio.py と組。表情は、手本の6枚が届いていないので、normal のほかは仮
   fabio: {
     ...FRANK,
     iris: ['#8f430f', '#1f0a04', '#cf6f1c'],

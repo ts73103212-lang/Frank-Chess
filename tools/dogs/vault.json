@@ -13,5 +13,10 @@
     "commit": "c3c6a79",
     "bytes": 1511300,
     "sha256": "11f93cd301ba9c82acf3e34928ed0a504f00fc692c4d5dd719d3c3649f0b178d"
+  },
+  "fabio": {
+    "commit": "33005ec",
+    "bytes": 1488652,
+    "sha256": "d6a29c4c2855001b5b8d8bec82ea2f73843aa550f7756af40aa7505bd0744441"
   }
 }
