@@ -93,6 +93,30 @@ def rook(C, o, q):
         C.add(V + top, N, red, F, 'pendant')
 
 
+def bishop(C, o, q):
+    """司教の帽子。丸い頭の前に、ななめの切れ込み。首と胴の帯、台のふちが金。cut: 切れ込みの (まん中の外・上, 傾き(度), 長さの半分, 太さの半分)"""
+    s, red = q['size'], np.array((*srgb(q['color']), q['shine']))
+    o = o + np.array([0, 0.0040, 0])
+    v, n, f = H.torus(o + np.array([0, -0.0010, 0]), (0, 0, 1), 0.0078, 0.0028, seg=12, side=6)
+    C.add(v, n, metal(q), f, 'pendant')
+    o = o - np.array([0, 0.0085 + max(y for _, y, _ in H.BISHOP) * s, 0])
+    v, n, f, ci = H.lathe([(r * s, y * s, c) for r, y, c in H.BISHOP], o, seg=18)
+    C.add(v, n, np.where(ci[:, None] == 1, np.array(metal(q)), red), f, 'pendant')
+    x0, y0, deg, a, b = q.get('cut', (0.004, 0.0945, 48, 0.0135, 0.0034))
+    t = np.linspace(-1, 1, 7)
+    c_, s_ = np.cos(np.radians(deg)), np.sin(np.radians(deg))
+    prof = np.array([(y, r) for r, y, c in H.BISHOP[21:]])
+    V, N = [], []
+    for k in (1, -1):       # 頭の丸みにそわせた、暗い細い帯
+        w = k * b * np.sqrt(np.maximum(0, 1 - t ** 4))
+        x, y = x0 + a * t * c_ - w * s_, y0 + a * t * s_ + w * c_
+        z = np.sqrt(np.maximum(np.interp(y, prof[:, 0], prof[:, 1]) ** 2 - x ** 2, 1e-6)) + 0.0006
+        V.append(np.stack([x, y, z], 1) * s + o)
+        N.append(np.stack([x, y - 0.0945, z], 1))
+    N = np.concatenate(N)
+    C.add(np.concatenate(V), N / np.linalg.norm(N, axis=1, keepdims=True), (*srgb('#2A0608'), 0.1), H.grid_faces(2, len(t), False), 'pendant')
+
+
 _horse = {}
 
 
@@ -140,7 +164,7 @@ def knight(C, o, q):
     C.add(v, n, np.where(ci[:, None] == 1, np.array(metal(q)), body), f, 'pendant')
 
 
-KINDS = {'pawn': pawn, 'king': king, 'rook': rook, 'knight': knight}
+KINDS = {'pawn': pawn, 'king': king, 'rook': rook, 'bishop': bishop, 'knight': knight}
 
 
 def hang(C, ring, q):

@@ -8,7 +8,7 @@ from numba import njit, prange
 
 F = np.float32
 ELL, CONE, EAR, MOUTH, CAPS = 0, 1, 2, 3, 4
-NP = 33
+NP = 44
 
 
 def norm(v):
@@ -74,8 +74,9 @@ class Shape:
         R = frame(B - A, u)
         self._push(sign, CONE, k, [*A, *R.T.ravel(), np.linalg.norm(B - A), r1, r2, flat], bone, part)
 
-    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05, lens=0.0, fold=(), point=0.0):
+    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05, lens=0.0, fold=(), point=0.0, nip=0.0):
         self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root, lens, *(fold[:5] or (0,) * 5), point, *fold[5:]], bone, part)
+        self.ops[-1][3][43] = nip
 
     def mouth(self, bone, o, th, par, k, part='mouth'):
         """口の切れこみ。o は作図座標の原点(頭の中心)。"""
@@ -156,6 +157,9 @@ def _ear(q, a, b, c):
         h = (np.sin(q[25]) * a + np.cos(q[25]) * (b - q[24] * L)) / q[26]       # 折り目から先へ。丸みの半径を 1 とする
         h = min(1.0, max(0.0, (h - 1.0) / max(q[23] - 1.0, 0.1)))
         W *= 1 - abs(q[27]) * h * h * (3 - 2 * h)
+    if q[43] > 0 and a * q[27] < 0:     # 折れ耳: 折り目の、頭の側の角を丸く落とす
+        h = (np.sin(q[25]) * a + np.cos(q[25]) * (b - q[24] * L)) / (0.34 * w)
+        W *= 1 - q[43] * np.exp(-h * h)
     s = min(1.0, abs(a) / W)
     cu = cup0 + (cup1 - cup0) * min(1.0, max(0.0, uc))
     z0 = cu * W * s * s + bend * uc * uc * L

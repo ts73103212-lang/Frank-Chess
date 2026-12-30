@@ -84,6 +84,7 @@ def ear_local(sp, p, d):
     f = ear_fold(sp, d)
     par = np.zeros(NP)
     par[12:32] = [e[k] for k in ('L', 'w', 'cup0', 'cup1', 't0', 't1', 'bend')] + [0, e['wide'], e['root'], e['lens'], *f[:5], e['point'], *f[5:]]
+    par[43] = e['nip']
     q, th = unfold(par, np.ascontiguousarray(q, float))
     c, s = np.cos(f[2]), np.sin(f[2])
     Q = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1.0]])      # 折り目にそった向き, 折り目から先への向き, 内側

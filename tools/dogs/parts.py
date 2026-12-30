@@ -272,16 +272,16 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
     # 歯: 閉じた口の外側の面から、少し内側に並べる
     solid = sculpt_solid(sp, rig)
     white = (*srgb('#F6E9D6'), 0.35)
-    for up, angs in ((1, ((36, 0.0040, 0.0070),)),
-                     (-1, ((32, 0.0040, 0.0095), (42, 0.0036, 0.0105), (51, 0.0038, 0.0110)))):
-        for a, rad, hgt in angs:
+    row = sp['teeth'] or (((36, 0.0040, 0.0070),), ((32, 0.0040, 0.0095), (42, 0.0036, 0.0105), (51, 0.0038, 0.0110)))
+    for up, angs in zip((1, -1), row):
+        for a, rad, hgt, *deep in angs:
             for s in (1, -1):
                 u = np.array([s * np.sin(np.radians(a)), np.cos(np.radians(a))])
                 rho = np.linspace(0.02, 0.16, 90)
                 X, Z = u[0] * rho, 0.080 + u[1] * rho
                 Y = lip_surface(sp, X, Z)
                 D = solid.eval(np.array(sp['HC']) + np.stack([X, Y, Z], 1) * k)
-                i = int(np.argmax(D > -(0.0105 if up > 0 else 0.0165) * sp['teeth_in']))
+                i = int(np.argmax(D > -(0.0105 if up > 0 else 0.0165) * (deep[0] if deep else sp['teeth_in'])))
                 y = Y[i] + up * 0.0055
                 prof = [(rad * 1.0, 0.0), (rad * 0.96, hgt * 0.40), (rad * 0.66, hgt * 0.80), (0.0, hgt)]
                 v, n, f, _ = H.lathe([(r * k, y2 * k) for r, y2 in prof], h(X[i], y, Z[i]), axis=(0, -up, 0.05), seg=6)

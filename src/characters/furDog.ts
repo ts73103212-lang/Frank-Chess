@@ -194,7 +194,7 @@ export class FurDog extends Dog {
   }
   /** 画面で小さく見える間は、層を減らしても見た目が変わらない。いちばん長い毛の所で、層の間が画面の1.5画素になる枚数で足りる */
   private applyFur(): void {
-    const need = this.px > 0 ? Math.ceil((0.03 * this.height * this.px + 3) / 4) * 4 : 99;
+    const need = this.px > 0 ? Math.ceil(((this.taste.furDeep ?? 0.03) * this.height * this.px + 3) / 4) * 4 : 99;
     const n = Math.min(this.limit, Math.max(4, need));
     if (n !== this.fur.layers) this.fur.setLayers(n);
   }
@@ -500,6 +500,7 @@ export class FurDog extends Dog {
     f.jaw += (jaw - f.jaw) * damp(this.talking ? 26 : 12, dt);
     const open = clamp(f.jaw / 7, 0, 1), out = Math.max(f.tongue * (this.talking ? 0.2 : 1), pant) * open;
     this.add('jaw', f.jaw * D, 0, 0);
+    if (this.taste.purse) B.jaw.scale.x = 1 - this.taste.purse * clamp(f.round, 0, 1.2);
     // 舌: 口を開けると下くちびるへ乗り、先が垂れる
     B.tongue.position.copy(this.tongueRest[0]).add(_v.set(0, 0.007 * open, -0.016 + 0.002 * open + 0.036 * out).multiplyScalar(k));
     B.tongue2.scale.setScalar(1).setZ(lerp(lerp(0.22, 0.5, open), 1, out));
