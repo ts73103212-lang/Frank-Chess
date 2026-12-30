@@ -310,7 +310,9 @@ export class WalkMode implements Mode {
   async speak(lines: Line[], cam = false): Promise<void> {
     this.hold();
     this.app.hud.show(false);
-    if (cam) this.app.stage.rig.to(this.app.talkShot(this.app.stage.frank.root.position, this.pal.root.position, this.tall(this.pal)), 0.8);
+    // 2匹が離れているときは、間の何もない所を映さず、歩くカメラのままにする
+    const a = this.app.stage.frank.root.position, b = this.pal.root.position;
+    if (cam && Math.hypot(a.x - b.x, a.z - b.z) < 2.6) this.app.stage.rig.to(this.app.talkShot(a, b, this.tall(this.pal)), 0.8);
     await this.app.converse(lines);
     this.release();
   }

@@ -771,7 +771,9 @@ export class Story implements TownHost, JourneyHost {
 
   /** ミラノの一局と花火のあと。翌朝のローマの庭へ帰ると、城の門の前で、兄との最後の一局が待っている */
   async epilogue(lines: string[]): Promise<void> {
-    const { app, d } = this;
+    const { app, d } = this, t = d.trips[d.city];
+    if (t) t.flags.ticket = 1;
+    if (this.abroad) d.flags[`piece_${this.trip.city.friend}`] = 1;
     d.city = 'roma';
     d.step = 'final';
     delete d.flags.outcome;

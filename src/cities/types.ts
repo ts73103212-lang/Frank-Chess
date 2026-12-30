@@ -69,8 +69,8 @@ export type Task = TaskBase &
     | { kind: 'match'; before: Line[]; after: Record<MatchResult, Line[]> & { give: Line[] } }
     /** 友だちとリフティング。勝っても負けても、とばしてもすむ */
     | { kind: 'lift'; before: Line[]; ask: Line; after: { win: Line[]; loss: Line[]; skip: Line[] } }
-    /** この街だけのしかけ。true を返すと、すんだことになる */
-    | { kind: 'play'; area: AreaName; at: Where; r: number; h: number; label: string; icon: IconName; run: (j: Journey) => Promise<boolean> }
+    /** この街だけのしかけ。true を返すと、すんだことになる。場所を返すと、すんだうえで、幕をはさんでそこへ移る（歩いて行けない建物の中など） */
+    | { kind: 'play'; area: AreaName; at: Where; r: number; h: number; label: string; icon: IconName; run: (j: Journey) => Promise<boolean | P3> }
   );
 
 /** 街のねこ。ローマのねこの、名前と色だけを替える */
@@ -108,7 +108,7 @@ export interface CityDef {
   /** 上から順に、つぎの行き先になる。needs を満たしていれば、順番を変えてすませてもよい */
   tasks: readonly Task[];
   lift: LiftField;
-  /** 着いたときの語り（2〜3行）と、そのあとの話 */
+  /** 着いたときの語り（2〜3行）と、そのあとの話。arrive と stand[0] の間が2.6m未満なら、2匹を映して話す */
   opening: readonly string[];
   hello: Line[];
   /** 友だちとの世間話 */
@@ -119,7 +119,7 @@ export interface CityDef {
   pick?: Line;
   /** 用事がぜんぶすんだとき。小さな駒と切符を受けとる前と後 */
   farewell: { before: Line[]; after: Line[] };
-  /** ミラノだけ。farewell のかわりに、花火とエンドロールへ。おわりに j.host.epilogue を呼ぶ */
+  /** ミラノだけ。友だちとの一局がすむと、farewell のかわりに呼ばれる（途中で閉じたら、友だちに話しかけてもう一度）。おわりに j.host.epilogue を呼ぶ */
   finale?: (j: Journey) => Promise<void>;
   /** 街の生きもの・音 */
   life?: Life & {

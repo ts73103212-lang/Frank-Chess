@@ -121,6 +121,14 @@ export class Journey {
     app.setMode(() => new WalkMode(app, { ...this.plan(), at: { x: p.x, z: p.z, yaw: p.yaw }, city, touch: (q) => q.run?.(this) ?? true, onMenu: () => this.host.menu(), onNotebook: () => this.host.notebook() }));
   }
 
+  /** 幕をはさんで移る。歩いてつながっていない場所（建物の中、塔の上）の、出入りに */
+  moveTo(p: At): Promise<void> {
+    return this.host.must(async () => {
+      this.trip.place = { x: p.x, z: p.z, yaw: p.yaw };
+      await this.walk();
+    });
+  }
+
   private plan(): Pick<WalkOptions, 'goal' | 'lead' | 'errands' | 'brother' | 'who' | 'onDaniele'> {
     const { city, next, trip } = this, s = this.stand, ticket = !!trip.flags.ticket;
     const own = next && this.isFriend(next), lead = !next && ticket ? this.target(city.station) : !next || own ? s : this.target(next);
@@ -170,7 +178,11 @@ export class Journey {
         const v = stage.venue(city.cats.find((c) => c.id === t.cat)!.venue), high = FOES[t.cat].seatY;
         list.push({ ...base, r: high ? 2.1 : 2.25, h: 1.5, label: '話す', icon: 'talk', face: v, top: new THREE.Vector3(v.x, 1.35 + high * 0.5, v.z - 1.06), run: () => this.cat(t) });
       } else if (t.kind === 'talk' && t.at && !done) list.push({ ...base, r: t.at.r, h: t.at.h, label: t.at.label, icon: t.at.icon, run: () => this.walking.engage(null, () => app.converse(t.lines)).then(() => this.finish(t)) });
-      else if (t.kind === 'play') list.push({ ...base, r: t.r, h: t.h, label: t.label, icon: t.icon, quiet: done, run: async () => void ((await t.run(this)) && !this.has(t.id) && (await this.finish(t))) });
+      else if (t.kind === 'play') list.push({ ...base, r: t.r, h: t.h, label: t.label, icon: t.icon, quiet: done, run: async () => {
+        const got = await t.run(this);
+        if (got && !this.has(t.id)) await this.finish(t, got === true ? undefined : got);
+        else if (got && got !== true) await this.moveTo(got);
+      } });
     }
     const s = city.station, p = this.target(s);
     if (p) list.push({ id: 'station', ...p, r: s.r, h: s.h, label: '駅へ', icon: 'ticket', goal: !next && !!this.trip.flags.ticket, run: () => this.station() });
@@ -180,7 +192,7 @@ export class Journey {
   // ---------------------------------------------------------------- 用事
 
   /** 用事がすんだ。友だちの立つ所が変わるときは、白い幕をはさんで移ってもらう */
-  async finish(t: Task): Promise<void> {
+  async finish(t: Task, to?: At): Promise<void> {
     const { app } = this, was = this.stand;
     this.trip.done[t.id] = Date.now();
     this.trip.outcome = null;
@@ -188,7 +200,8 @@ export class Journey {
     app.props.read();
     app.jingle('paw');
     const [n, all] = this.count;
-    if (this.stand !== was) await this.host.must(() => this.walk());
+    if (to) await this.moveTo(to);
+    else if (this.stand !== was) await this.host.must(() => this.walk());
     else if (app.mode?.name === 'walk') this.renew();
     app.toast(`金の足あと　${n} / ${all}`, { gold: true, sec: 3.2 });
   }
@@ -350,7 +363,10 @@ export class Journey {
     }, cat ? (this.beside(foe) ?? undefined) : undefined);
     trip.outcome = null;
     app.save.save();
-    if (got) await this.finish(t!);
+    if (!got) return;
+    await this.finish(t!);
+    // 旅のさいごの街は、勝った流れのまま、花火とエンドロールへ
+    if (city.finale && !this.next) await city.finale(this);
   }
 
   // ---------------------------------------------------------------- 着く・発つ
