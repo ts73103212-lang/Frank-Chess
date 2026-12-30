@@ -7,7 +7,7 @@ import type { Dog, DogId } from '../../src/characters/dog';
 import type { FurDog } from '../../src/characters/furDog';
 import { facesOf, LOOKS } from '../../src/characters/looks';
 import { rng } from '../../src/core/math';
-import { FURRY } from './kennel';
+import { DOGS } from './kennel';
 
 /** 絵を外したモデルを読む。骨と動きだけを使うので、画面のない所でも本物の犬を動かせる */
 async function load(id: DogId): Promise<GLTF> {
@@ -46,7 +46,6 @@ function go(d: Dog, sec: number, v: number, o: { dt?: number; turn?: number; eac
     d.yaw += (o.turn ?? 0) * dt;
     d.root.position.x += Math.sin(d.yaw) * v * d.height * dt;
     d.root.position.z += Math.cos(d.yaw) * v * d.height * dt;
-    d.speed = v * d.height;
     d.update(dt);
     o.each?.();
   }
@@ -54,7 +53,7 @@ function go(d: Dog, sec: number, v: number, o: { dt?: number; turn?: number; eac
 const LIMBS = [['leg1_L', 'leg2_L', 'foot_L'], ['leg1_R', 'leg2_R', 'foot_R'], ['arm1_L', 'arm2_L', 'hand_L'], ['arm1_R', 'arm2_R', 'hand_R']];
 const lengths = (d: Dog): number[] => LIMBS.map(([a, b, c]) => at(d, a).distanceTo(at(d, b)) + at(d, b).distanceTo(at(d, c)));
 
-describe.each(FURRY)('%s の体', (id) => {
+describe.each(DOGS)('%s の体', (id) => {
   it('駆けている途中で1こま長く止まっても、急に向きが変わっても、手足が間のびしない', async () => {
     const d = await furry(id), rest = lengths(d);
     let worst = 0;

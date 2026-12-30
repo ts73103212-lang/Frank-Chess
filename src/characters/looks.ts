@@ -131,7 +131,7 @@ const FRANK: Look = {
 /** 犬ごとの見た目。形と毛の色は tools/dogs/<犬>.py、動く顔と、光の下での色みはここ */
 export const LOOKS: Record<DogId, Look> = {
   frank: FRANK,
-  // 設計書 tools/dogs/daniele.py と組。見本ページで本人の確認待ち。ゲームに入っている仮モデル（版1）は、oldDog.ts の設定で動く
+  // 設計書 tools/dogs/daniele.py と組。本人が見本ページで決めた形
   daniele: {
     ...FRANK,
     iris: ['#6cabd3', '#1c3f5c', '#b2e0f6'],

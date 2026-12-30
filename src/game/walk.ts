@@ -79,7 +79,6 @@ export class WalkMode implements Mode {
     daniele.place(b.x, b.z, b.yaw);
     daniele.setPose('idle', 0);
     daniele.mood = 'normal';
-    daniele.speed = 0;
     // 兄は歩いて通り抜けられない
     this.brotherBox = { t: 'cyl', c: [b.x, b.z], r: BROTHER_R };
     stage.rome.colliders.push(this.brotherBox);
@@ -260,7 +259,7 @@ export class WalkMode implements Mode {
       save.data.goals = this.toys.goals;
       save.soon();
       hud.bubble(this.toys.goals % 10 === 0 ? `${this.toys.goals}点目！` : 'ゴール！', () => at!.clone().setY(1.5), 1.6, true);
-      if (!this.busy && f.speed < 0.3) f.play('cheer');
+      if (!this.busy && this.walker.speed < 0.3) f.play('cheer');
       f.mood = 'joy';
       if (stage.daniele.root.position.distanceTo(at!) < 9) {
         stage.daniele.play('wave1');
@@ -407,9 +406,8 @@ export class WalkMode implements Mode {
         if (this.turnT > 0) {
           this.turnT -= dt;
           daniele.yaw += clamp(df * 5, -3, 3) * dt;
-          daniele.speed = 0.26;
-        } else daniele.speed = 0;
-      } else daniele.speed = 0;
+        }
+      }
     }
 
     this.ringT += dt;
@@ -451,6 +449,5 @@ export class WalkMode implements Mode {
     this.app.stage.frank.onStep = undefined;
     this.app.stage.frank.lookAt = null;
     this.app.stage.daniele.lookAt = null;
-    this.app.stage.daniele.speed = 0;
   }
 }

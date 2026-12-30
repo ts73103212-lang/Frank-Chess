@@ -9,7 +9,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(HERE, '..', 'characters'))
+sys.path.insert(0, os.path.join(HERE, '..', 'common'))
 from sdf import F, Ellipsoid, Prim, RoundCone, Shape, grad_grid, rot, sample_grid, smin  # noqa: E402
 from mesh import decimate, keep_large_components, polygonize, sdf_ao, snap  # noqa: E402
 from glb import Glb  # noqa: E402

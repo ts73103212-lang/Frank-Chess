@@ -26,8 +26,6 @@ const copyAssets = (): Plugin => {
       out = resolve(c.root, c.build.outDir);
     },
     closeBundle() {
-      // 見本ページは、新しい造形（版2）の犬だけを受け付ける
-      if (!readFileSync(resolve(pub, `assets/models/${dog}.glb`)).includes('"v":2')) throw new Error(`models/${dog}.glb は、まだ仮のモデル。先に tools/dogs/build.py ${dog} で作る`);
       for (const f of FILES) {
         const from = resolve(pub, 'assets', f), to = resolve(out, 'assets', f);
         mkdirSync(dirname(to), { recursive: true });

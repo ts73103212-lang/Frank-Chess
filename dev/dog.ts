@@ -115,7 +115,6 @@ async function drive(s: Snap): Promise<Dog> {
     if (s.curve) d.yaw += s.curve * dt;
     d.root.position.x += Math.sin(d.yaw) * v * dt;
     d.root.position.z += Math.cos(d.yaw) * v * dt;
-    d.speed = v;
     if (!fired && now >= 0) {
       d.play(a as OneShot);
       fired = true;

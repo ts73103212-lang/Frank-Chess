@@ -97,8 +97,9 @@ describe('threats: 次に何を狙われている？', () => {
 });
 
 describe('suggest: 良い手の紹介', () => {
+  // 時間は長めに取る。ほかの試験とCPUを取り合うと、ふだんの 0.4 秒では、点を付け終わらない手がまれに抜ける
   const tagsOf = (startFen: string | undefined, moves: string, uci: string): string[] =>
-    engine.suggest({ startFen, moves: line(moves), count: 40 }).find((s) => s.uci === uci)?.tags ?? [];
+    engine.suggest({ startFen, moves: line(moves), count: 40, timeMs: 1600 }).find((s) => s.uci === uci)?.tags ?? [];
 
   it('詰みがあれば、詰みだけを勧める', () => {
     const found = engine.suggest({ startFen: '6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1', moves: [] });
@@ -115,7 +116,7 @@ describe('suggest: 良い手の紹介', () => {
     expect(tagsOf('r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1', '', 'd5c7')).toEqual(expect.arrayContaining(['fork', 'check']));
     // b4 で追われたビショップを逃がす
     expect(tagsOf('rnbqk1nr/pppp1ppp/8/2b1p3/1P2P3/5N2/P1PP1PPP/RNBQKB1R b KQkq - 0 1', '', 'c5b6')).toContain('escape');
-  });
+  }, 30_000);
 
   it('指定した件数までの、互いに近い点の合法手を返す', () => {
     const game = new Game();

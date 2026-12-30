@@ -31,9 +31,8 @@ interface Playing {
 }
 
 /**
- * 犬1匹。仕草の再生・表情・視線の入口はここにまとめ、体の動かし方と描き方は下の2つに分ける。
- *   FurDog … 本番の造形。止まると立ち、動くと4本足になる（furDog.ts）
- *   OldDog … 試作の造形。2本足で歩く。作り直しがまだの犬に使う（oldDog.ts）
+ * 犬1匹。仕草の再生・表情・視線の入口をここにまとめる。
+ * 体の動かし方（止まると立ち、動くと4本足になる）と描き方は、furDog.ts の FurDog が受け持つ
  */
 export abstract class Dog {
   /** 街の中での位置と向き。yaw=0 で南(+z)を向く */
@@ -43,12 +42,8 @@ export abstract class Dog {
   readonly gait: Gait;
   /** 動きの中でボールに触れる・駒を放す時刻(秒) */
   readonly contact: Record<string, number>;
-  /** 仮モデルのままか。題名画面と設定の「仮のモデルです」は、これを見て出す */
-  readonly placeholder: boolean;
   readonly sunVis = { value: 1 };
   yaw = 0;
-  /** 進む速さ(m/s)。OldDog は歩幅をこの値から決める。FurDog は実際に動いた距離から決める */
-  speed = 0;
   /** 進もうとしているか。壁につかえて動けない間も true。Walker が毎こま書く */
   going = false;
   mood: Mood = 'normal';
@@ -88,11 +83,10 @@ export abstract class Dog {
     earStiff: number,
   ) {
     this.model = gltf.scene.children[0];
-    const ex = this.model.userData as { height: number; gait: Gait; contact: Record<string, number>; placeholder?: boolean };
+    const ex = this.model.userData as { height: number; gait: Gait; contact: Record<string, number> };
     this.height = ex.height;
     this.gait = ex.gait;
     this.contact = ex.contact;
-    this.placeholder = !!ex.placeholder;
     this.root.name = id;
     this.root.add(this.model);
     this.model.traverse((o) => {

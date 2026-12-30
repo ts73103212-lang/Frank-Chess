@@ -128,7 +128,6 @@ export class LiftMode implements Mode {
       d.place(p.x, p.z, p.yaw);
       d.setPose('ready', 0);
       d.setVisible(true);
-      d.speed = 0;
       d.mood = s === 'player' ? 'smile' : 'smile';
       d.lookAt = this.pos;
       d.lookWeight = 1;
@@ -265,12 +264,9 @@ export class LiftMode implements Mode {
 
   private moveDogs(dt: number): void {
     for (const s of ['player', 'rival'] as const) {
-      const a = this.act[s], d = this.dog(s), p = SPOT[s], b = a.shift;
+      const a = this.act[s], d = this.dog(s), p = SPOT[s];
       a.shift += (a.want - a.shift) * damp(8.5, dt);
       if (Math.abs(a.want - a.shift) < 0.004) a.shift = a.want;
-      // 前後へ動いた分だけ足を運ぶので、滑って見えない
-      const v = (a.shift - b) / Math.max(dt, 1e-3);
-      d.speed = Math.abs(v) > 0.05 ? v * (s === 'player' ? 1 : -1) : 0;
       a.hopT += dt;
       const hop = a.hopT < 0.42 ? Math.sin(clamp((a.hopT + 0.07) / 0.49, 0, 1) * Math.PI) * a.hopA : 0;
       d.root.position.set(p.x + LANE.x * a.shift, hop, p.z + LANE.z * a.shift);
@@ -628,7 +624,6 @@ export class LiftMode implements Mode {
     for (const d of [stage.frank, stage.daniele]) {
       d.stopShot();
       d.lookAt = null;
-      d.speed = 0;
       d.root.position.y = 0;
       d.setPose('idle', 0);
     }

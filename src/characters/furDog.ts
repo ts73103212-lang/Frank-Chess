@@ -124,7 +124,7 @@ export class FurDog extends Dog {
     sm.dispose();
     this.hard = mesh('accessory');
     (this.hard.material as THREE.Material).dispose();
-    this.hard.material = makeHardMaterial(this.sunVis, true);
+    this.hard.material = makeHardMaterial(this.sunVis);
     for (const [n, s] of [['L', 1], ['R', -1]] as const) {
       const m = mesh(`eye_${n}`), e = makeEyeball(...sp.iris, x.eye.open, sp.irisSize);
       (m.material as THREE.Material).dispose();

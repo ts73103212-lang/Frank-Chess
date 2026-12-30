@@ -72,7 +72,6 @@ export class Walker {
   halt(): void {
     this.cancel();
     this.speed = this.vx = this.vz = 0;
-    this.dog.speed = 0;
     this.dog.going = false;
   }
 
@@ -151,11 +150,7 @@ export class Walker {
     const h = Math.max(dt, 1e-4);
     this.vx = mx / h;
     this.vz = mz / h;
-    const along = (mx * sx + mz * sz) / h;
     // 進めなかった分だけ速さを落とす。落ち方は経過時間で決め、こまの間隔では変えない
     if (q.hit && this.speed > SHUFFLE) this.speed = Math.max(SHUFFLE, this.speed * Math.min(1, (Math.hypot(this.vx, this.vz) * 1.25) / this.speed) ** (h * 60));
-    // その場で向きを変えるときは、小さく足踏みさせる
-    const pivot = Math.abs(turn / h) * 0.055;
-    d.speed = Math.abs(along) > 0.03 ? Math.max(along, pivot) : pivot > 0.12 ? pivot : 0;
   }
 }

@@ -41,7 +41,6 @@ export class TitleMode implements Mode {
     for (const d of [frank, daniele]) {
       d.setPose('idle', 0);
       d.setVisible(true);
-      d.speed = 0;
       d.lookWeight = 1;
     }
     frank.mood = 'grin';
@@ -73,7 +72,7 @@ export class TitleMode implements Mode {
         button('はじめから', { class: a.onContinue ? 'paper' : 'orange', onTap: a.onNew, id: 'new-game' }),
         h('div', { class: 'sub' }, tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
         app.save.status === 'ok'
-          ? h('p', { class: 'title-foot' }, phrase(`ローマ編・試作版${daniele.placeholder ? '。ダニエレの3Dは仮のモデルです' : 'です'}`))
+          ? h('p', { class: 'title-foot' }, phrase('ローマ編・試作版です'))
           : h('p', { class: 'title-foot warn', role: 'status' }, phrase(NOT_KEPT)),
       ),
     );

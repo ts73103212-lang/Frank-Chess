@@ -34,13 +34,12 @@ node tools/look/look.mjs page <犬>
 
 | 順 | すること | まだゲームに出ていない犬（街がこれから） |
 |---|---|---|
-| 1 | `node tools/look/look.mjs game` でゲームの中を見る。モデルを差し替えた時点で、プログラムはもう新しい犬を使っている（`extras.v` で動かし方が変わる）。会話・対局・リフティングで、体に手が入ったり、顔が切れたりしていないか | ほかの犬の場面が変わっていないことだけ見る |
-| 2 | 前の版の犬がもういなければ、`src/characters/oldDog.ts` と `tools/characters/` を消す | しない |
-| 3 | 資料: `docs/ASSETS.md` の表、`docs/DESIGN.md` の工程の表と決まりごと、`docs/VERIFICATION.md` の測り直した数字。題名や設定の「仮モデル」（`extras.placeholder`）が消えたか | 工程の表と、見本ページの表 |
-| 4 | 全試験（`tsc`、`npm test`、`npm run e2e`。e2e は約13分） | 同じ |
-| 5 | ゲームのページを更新する（`npm run build:artifact` → `dist-artifact/`） | しない |
-| 6 | スキルに書き戻す。コミットして、そのチャットで決められた枝へ送る | 同じ |
-| 7 | `tools/look/look.mjs` の `DECIDED` に、その犬と、決まった版（6 のコミット）を足す。次からは `same <犬>` が見張る | 同じ |
+| 1 | `node tools/look/look.mjs game` でゲームの中を見る。モデルを差し替えた時点で、プログラムはもう新しい犬を使っている。会話・対局・リフティングで、体に手が入ったり、顔が切れたりしていないか | ほかの犬の場面が変わっていないことだけ見る |
+| 2 | 資料: `docs/ASSETS.md` の表、`docs/DESIGN.md` の工程の表と決まりごと、`docs/VERIFICATION.md` の測り直した数字（`measure.spec.ts` が書き出す）。設計書と `looks.ts` の注釈の「確認待ち」 | 工程の表と、見本ページの表 |
+| 3 | 全試験（`tsc`、`npm test`、`npm run e2e`。e2e は約13分） | 同じ |
+| 4 | ゲームのページを更新する（`npm run build:artifact` → `dist-artifact/`） | しない |
+| 5 | スキルに書き戻す。コミットして、そのチャットで決められた枝へ送る | 同じ |
+| 6 | `tools/look/look.mjs` の `DECIDED` に、その犬と、決まった版（見本ページで決まったコミット）を足す。次からは `same <犬>` が見張る | 同じ |
 
 ## 測っていないことの書き方
 

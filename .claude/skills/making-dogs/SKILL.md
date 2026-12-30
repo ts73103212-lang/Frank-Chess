@@ -17,8 +17,8 @@ description: Use when making, rebuilding or correcting a 3D dog of this game (�
 | 手本の6面と、それが写った見くらべの絵を、公開リポジトリに入れない | 本人の作品。`.cache/look/` に置く（git に入らない）。`git add` はファイル名で。別のチャットへは非公開のアーティファクトで渡す。ゲームに出す縮小版（`public/assets/portraits/`）は入れてよい |
 | 左右を反転して作らない | 白い耳先・顔の模様・傷は片側だけにある |
 | 衣装は着せない。細い革ひも1本と駒1つ | |
-| 決定済みの犬（いまはフランク）は1画素も変えない | `tools/` か `src/characters/` を直したら、`build.py frank --check` と `look.mjs same frank` |
-| 「この犬だけ」を共通の道具に書かない | 設計書か `looks.ts` に項目を足し、はじめの値をフランクの今の値にする |
+| 決定済みの犬（いまはフランクとダニエレ）は1画素も変えない | `tools/` か `src/characters/` を直したら、決定済みの犬ごとに `build.py <犬> --check` と `look.mjs same <犬>`（`build` は並行でよい。`look` は1匹ずつ。並行だと止まることがある） |
+| 「この犬だけ」を共通の道具に書かない | 設計書か `looks.ts` に項目を足し、はじめの値をフランクの今の値にする（`tools/dogs/frank.py` と `looks.ts` に足した項目は、どの犬も受けつぐ） |
 | ゲームのページは、見本ページで本人の OK が出てから更新する | その犬の街がまだゲームに無ければ、OK のあとも更新しない |
 | 測っていない速さや端末は「未検証」と書く | |
 
@@ -91,7 +91,7 @@ $PY tools/dogs/build.py <犬> --draft && node tools/look/look.mjs compare <犬>
 node_modules/.bin/vitest run tests/unit/dogs.test.ts
 ```
 
-順番: 釣り合い → 4本足の姿 → 模様の境目 → 目・まゆ・口 → 毛の房 → 色。前の段が決まらないうちに次へ進むと、やり直しになる。頭や耳の形が変わったら `fit <犬>` をかけ直す（いまの値の近くだけを探す。`fit <犬> w_side` のように名前を付ければ、その面だけ）。形だけを見るなら `$PY tools/dogs/clay.py <犬> <絵>.png stand,quad front,side,back` が4秒で済む。
+順番: 釣り合い → 4本足の姿 → 模様の境目 → 目・まゆ・口 → 毛の房 → 色。前の段が決まらないうちに次へ進むと、やり直しになる。頭や耳の形が変わったら `fit <犬>` をかけ直す（いまの値の近くだけを探す。`fit <犬> w_side` のように名前を付ければ、その面だけ）。顔だけを詰めるときは `look.mjs face <犬>`（手本と3Dの頭だけを大きく並べる）。形だけを見るなら `$PY tools/dogs/clay.py <犬> <絵>.png stand,quad front,side,back` が4秒で済む。
 
 6面がおおむね合ったら、`cmp_all.jpg` をファイルを送る道具で本人に送り、向かっている先を早めに見てもらう。
 
@@ -115,6 +115,7 @@ $PY tools/dogs/build.py <犬>
 ```bash
 node_modules/.bin/tsc --noEmit && npm test
 $PY tools/dogs/build.py frank --check && node tools/look/look.mjs same frank
+$PY tools/dogs/build.py daniele --check && node tools/look/look.mjs same daniele
 DOG=<犬> npm run e2e -- viewer
 ```
 
@@ -163,6 +164,8 @@ DOG=<犬> npm run e2e -- viewer
 | 白い毛がクリーム色に見える | 写真を撮る部屋の光は暖かい。白さは見本ページの庭で決める |
 | 口を閉じているのに、横から黒いすき間が見える | あごが小さいか、表情の `jaw` が 0 のまま。[knobs.md](references/knobs.md) の「口」 |
 | 直しても直しても、別の所が崩れる | 同じ部位の数字を、1周に2つ以上動かした。戻して1つずつ |
+| 横腹などに、覚えのない白い斑点が出る | 皮の展開図で、体の別々の所（腕と横腹）が重なり、一方の色がもう一方に写っている。手や模様の近さのせいではない。`mesh.py` の `_overlap` が切り離すようにしてある。また出たら、重なりの数をそこで数える |
+| 初見の目が、耳の角度や歩幅まで直せと言う | 手本の面どうしで食いちがう所。ほかの面で合っているなら直さず、わけを設計書に書く |
 | 下書きのモデルをコミットした | `--draft` も本番の GLB を上書きする。コミットの前に、必ず本組み |
 | フランクが変わった | 共通の道具の式を変えた。項目にして、はじめの値をフランクの値に |
 | 絵ばかり見て、チャットが重くなる | 開くのは `cmp_all.jpg` か、`shot` の1枚。長くなったら、[finish.md](references/finish.md) の引き継ぎで新しいチャットへ |

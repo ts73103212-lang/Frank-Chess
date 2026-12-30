@@ -47,7 +47,6 @@ export function seatDogs(app: App, frank = true): void {
   f.stopShot();
   d.place(SEAT.n.x, SEAT.n.z, 0, SEAT.n.y);
   d.setPose('sit_idle', 0);
-  d.speed = f.speed = 0;
   d.mood = 'smile';
   f.place(SEAT.s.x, SEAT.s.z, Math.PI, SEAT.s.y);
   f.setPose('sit_idle', 0);
