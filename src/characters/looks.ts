@@ -207,6 +207,26 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       mouth: [0.90, 0.68, 0.45],
     },
   },
+  // 設計書 tools/dogs/fabio.py と組。作っている途中。表情は、手本の6枚が届いていないので、normal のほかは仮
+  fabio: {
+    ...FRANK,
+    iris: ['#8f430f', '#1f0a04', '#cf6f1c'],
+    irisSize: 0.65,
+    earStiff: 220,
+    upright: true,
+    earFold: 0.6,
+    tailWag: 0.8,
+    face: {
+      all: { up: 38, down: -35, slant: -8, jaw: -5, smile: 0.9, pupil: 0.54, bc: 9 },
+    },
+    fur: {
+      ...FRANK.fur,
+      brow: { tint: [0.22, 0.17, 0.20], paint: null, amount: 1, at: [0.02, 1.03, 6], size: [0.92, 0.21, 0.45, -0.70], keep: 1 },
+      ear: [0.50, 0.12, 0.03],
+      line: [0.021, 0.009, 0.006],
+      lineWide: 0.8,
+    },
+  },
 };
 
 /** その犬の、気分ごとの顔 */

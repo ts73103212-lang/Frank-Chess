@@ -35,4 +35,10 @@ export const SAMPLES: Record<Exclude<DogId, CatId>, Sample> = {
     acts: '立つ・手をふる・よろこぶ',
     moods: { stand: 'grin', walk: 'grin', run: 'grin', wave: 'grin' },
   },
+  fabio: {
+    name: 'ファビオ',
+    who: 'ナポリの友だち、赤と白のスタッフォードシャー・ブルテリア',
+    acts: '立つ・手をふる・よろこぶ',
+    moods: { stand: 'normal', walk: 'normal', run: 'normal', wave: 'smile' },
+  },
 };
