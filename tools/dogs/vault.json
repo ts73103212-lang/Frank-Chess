@@ -33,5 +33,10 @@
     "commit": "bf998f2",
     "bytes": 1539824,
     "sha256": "00eb884fd87254f3cafb8d5caffddf2ded2011ccf2390020b32745870680a60b"
+  },
+  "gianluigi": {
+    "commit": "5c5f56e",
+    "bytes": 1528988,
+    "sha256": "c6f6dfaab4f66fbd5bd914a4877796013db65e01038ffdbe63e8ead8a103d260"
   }
 }
