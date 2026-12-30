@@ -68,3 +68,20 @@ test('描画が戻ってこない端末では、開き直しをすすめ、押�
   await p.waitForFunction(() => !document.getElementById('boot') && typeof fc !== 'undefined' && !fc.lost, null, { timeout: 45_000 });
   await expect(p.locator('#continue')).toBeVisible();
 });
+
+test('絵を縮める係が返事をしない端末でも、待ち続けずに街へ入れる', async ({ game: p }) => {
+  await p.addInitScript(() => {
+    const W = window.Worker;
+    // 何もしない係。まちがいも知らせてこない
+    window.Worker = class extends W {
+      constructor(u: string | URL, o?: WorkerOptions) {
+        super(String(u).includes('pictures') ? URL.createObjectURL(new Blob([''], { type: 'text/javascript' })) : u, o);
+      }
+    };
+  });
+  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { lifted: 1 }, place: { x: 27, z: -23, yaw: 3 } });
+  await p.locator('#continue').tap();
+  await walking(p);
+  const l = await look(p);
+  expect(Math.max(...l) - Math.min(...l), '街の絵が写っている').toBeGreaterThan(80);
+});

@@ -59,22 +59,38 @@ function ask(j: Omit<Job, 'id'>): Promise<Done> {
     const id = ++count;
     waiting.set(id, (d) => (d.error ? no(new Error(d.error)) : ok(d)));
     const w = (workers[id & 1] ??= start());
+    watch();
     w.postMessage({ id, ...j } satisfies Job);
   });
 }
 function start(): Worker {
   const w = new Worker(new URL('./pictures.worker.ts', import.meta.url), { type: 'module' });
   w.onmessage = (e: MessageEvent<Done>) => {
+    quiet = 0;
     waiting.get(e.data.id)?.(e.data);
     waiting.delete(e.data.id);
   };
-  // 係が動かない端末では、これから先の絵も、ふつうの持ち方にする
-  w.onerror = () => {
-    astc = false;
-    for (const [id, f] of waiting) f({ id, error: 'worker' });
-    waiting.clear();
-  };
+  w.onerror = giveUp;
   return w;
+}
+/** 係が動かない端末では、これから先の絵も、ふつうの持ち方にする */
+function giveUp(): void {
+  astc = false;
+  for (const [id, f] of waiting) f({ id, error: 'worker' });
+  waiting.clear();
+}
+/** 頼んだのに、画面を見ている間に続けて12秒も返事が無ければ、あきらめる。画面を閉じている間は数えない */
+let quiet = 0;
+let watching = 0;
+function watch(): void {
+  if (watching) return;
+  quiet = 0;
+  watching = window.setInterval(() => {
+    if (waiting.size && !document.hidden && ++quiet > 12) giveUp();
+    if (waiting.size) return;
+    clearInterval(watching);
+    watching = 0;
+  }, 1000);
 }
 
 export interface PictureOptions {

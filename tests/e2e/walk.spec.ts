@@ -140,23 +140,53 @@ test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける'
 test('フランクの白い毛は、本人の右耳の先だけにある。画面でも左右が入れ替わらない', async ({ game: p }) => {
   const r = await p.evaluate(() => {
     const dog = fc.stage.frank, body = dog.meshes.find((m: any) => m.name === 'body'); // eslint-disable-line @typescript-eslint/no-explicit-any
-    const img = body.material.map.image, c = document.createElement('canvas');
-    c.width = img.width;
-    c.height = img.height;
-    const g = c.getContext('2d', { willReadFrequently: true })!;
-    g.drawImage(img, 0, 0);
+    // 絵は縮めた形で GPU にだけあるので、GPU が実際に映す色を、1点ずつ読み返す
+    const R = fc.gfx.renderer, gl: WebGL2RenderingContext = R.getContext(), prog = gl.createProgram()!;
+    for (const [kind, src] of [
+      [gl.VERTEX_SHADER, 'void main(){ gl_Position = vec4( float( gl_VertexID & 1 ) * 4. - 1., float( gl_VertexID >> 1 ) * 4. - 1., 0., 1. ); }'],
+      [gl.FRAGMENT_SHADER, 'precision highp float; uniform sampler2D t; uniform vec2 at; out vec4 c; void main(){ c = vec4( pow( textureLod( t, at, 0. ).rgb, vec3( 1. / 2.2 ) ), 1. ); }'],
+    ] as const) {
+      const s = gl.createShader(kind)!;
+      gl.shaderSource(s, `#version 300 es\n${src}`);
+      gl.compileShader(s);
+      gl.attachShader(prog, s);
+    }
+    gl.linkProgram(prog);
+    const out = gl.createTexture(), fb = gl.createFramebuffer();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, out);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 1, 1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
+    gl.bindTexture(gl.TEXTURE_2D, R.properties.get(body.material.map).__webglTexture);
+    gl.bindSampler(0, null);
+    gl.bindVertexArray(null);
+    for (const x of [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST]) gl.disable(x);
+    gl.colorMask(true, true, true, true);
+    gl.viewport(0, 0, 1, 1);
+    gl.useProgram(prog);
+    const at = gl.getUniformLocation(prog, 'at'), px4 = new Uint8Array(4);
+    const color = (u: number, v: number): number[] => {
+      gl.uniform2f(at, u, v);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px4);
+      return [...px4];
+    };
     const P = body.geometry.attributes.position, U = body.geometry.attributes.uv;
     // 休んでいる姿の、左右それぞれの耳のいちばん上。本人の右は x がマイナス
     const tip = (side: number) => {
       const v = [...Array(P.count).keys()].filter((i) => P.getX(i) * side > 0.02), top = Math.max(...v.map((i) => P.getY(i)));
-      const px = v.filter((i) => P.getY(i) > top - 0.025).map((i) => g.getImageData(Math.min(c.width - 1, U.getX(i) * c.width), Math.min(c.height - 1, U.getY(i) * c.height), 1, 1).data);
+      const px = v.filter((i) => P.getY(i) > top - 0.025).map((i) => color(U.getX(i), U.getY(i)));
       return [0, 1, 2].map((k) => Math.round(px.reduce((s, d) => s + d[k], 0) / px.length));
     };
     // 骨の位置でも確かめる: 右耳の骨は、本人の右側にある
-    const at = (n: string) => dog.root.worldToLocal(dog.bone(n).getWorldPosition(dog.root.position.clone())).x;
-    return { right: tip(-1), left: tip(1), boneR: at('ear2_R'), boneL: at('ear2_L'), det: body.matrixWorld.determinant() };
+    const side = (n: string) => dog.root.worldToLocal(dog.bone(n).getWorldPosition(dog.root.position.clone())).x;
+    const seen = { right: tip(-1), left: tip(1), err: gl.getError() };
+    R.resetState();
+    return { ...seen, boneR: side('ear2_R'), boneL: side('ear2_L'), det: body.matrixWorld.determinant() };
   });
   console.log(`  耳の先の色 右 ${r.right}・左 ${r.left}`);
+  expect(r.err).toBe(0);
   expect(r.boneR).toBeLessThan(0);
   expect(r.boneL).toBeGreaterThan(0);
   expect(r.det, '鏡写しになっていない').toBeGreaterThan(0);
