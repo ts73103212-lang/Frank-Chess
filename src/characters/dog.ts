@@ -3,8 +3,11 @@ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clamp, Spring } from '../core/math';
 
 /** すわったままの猫。骨組みと動かし方は cat.ts */
-export type CatId = 'tito' | 'adriano';
-export type DogId = 'frank' | 'daniele' | 'luca' | 'fabio' | 'ale' | 'marco' | 'rino' | CatId;
+/** 毛皮の犬。形と見た目の設定(looks.ts)が要る */
+export type FurDogId = 'frank' | 'daniele' | 'luca' | 'fabio' | 'ale' | 'marco' | 'rino';
+export type CatId = string;
+/** 犬の名前か、ねこの名前（街のねこは coat.ts の台帳にある） */
+export type DogId = string;
 
 /** くり返しの姿勢 */
 export type Pose = 'idle' | 'ready' | 'talk' | 'think' | 'wave' | 'sad' | 'sit_idle' | 'sit_think' | 'sit_happy' | 'sit_sad' | 'sit_bold';

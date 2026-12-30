@@ -3,6 +3,7 @@ import { parseUci } from '../chess/rules';
 import type { BgmName } from '../audio/audio';
 import type { Dog } from '../characters/dog';
 import type { SavedGame } from '../core/save';
+import { isCat } from '../characters/coat';
 import { FOES, type Foe } from '../data/foes';
 import type { App, Mode } from '../game/app';
 import { button, h, icon, leave, uiSound, wait } from '../ui/dom';
@@ -115,7 +116,7 @@ export class MatchMode implements Mode {
     app.ui.prepend(this.ui);
     this.d = seatDogs(app, v, this.foe)!;
     app.stage.rig.to(seatedShot(v), 0);
-    const own = v.id === 'terrace' ? 'terrace' : this.foe.id === 'daniele' ? null : 'cats';
+    const own = v.id === 'terrace' ? 'terrace' : (this.foe.bgm ?? (isCat(this.foe.id) ? 'cats' : null));
     if (own) app.audio.bgm(own as BgmName);
     else app.audio.matchBgm();
     app.audio.setTension(0);
@@ -485,7 +486,7 @@ export class MatchMode implements Mode {
     const { who, text } = this.foe.warn;
     this.d.mood = 'worry';
     this.foeP.face = 'thinking';
-    this.app.audio.sfx(`blip_${who}`, { gain: 0.9 });
+    this.app.blip(who, { gain: 0.9 });
     const again = { label: '考えなおす', run: () => this.s.answerWarn(true), tone: 'green' as const };
     const go = { label: 'このまま', run: () => this.s.answerWarn(false), tone: 'paper' as const };
     const reveal = () => {

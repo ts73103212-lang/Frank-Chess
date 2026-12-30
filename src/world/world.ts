@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AssetScope } from '../core/assets';
 import { smooth } from '../core/math';
 import type { Collider } from './collision';
+import { LIGHTS } from './lights';
 import { type FloorLight, bakedMaterial, detailTexture, floorMaterial, leafMaterial, panoMesh, shared, vertexMaterial, waterMaterial } from './shaders';
 import { type AreaDef, type AreaName, type FloorDef, inZone, type LightName, type RawTown, readTown, type Rect, type TownMap, type Zone } from './townmap';
 
@@ -55,8 +56,12 @@ class SunMap {
   }
 }
 
-/** 空の上のほうの色。遠景の絵の上端と同じ */
-const SKY: Record<LightName, string> = { day: '#5e9be9', sunset: '#3b3366' };
+/** 街の素材の名前のはじめ。ローマだけは、街が1つだったころの名前のまま */
+export const filePrefix = (city: string): string => (city === 'roma' || city === '_sample' ? 'rome' : city);
+/** 行き先の場所。見取り図を読んでから決めるなら、関数で */
+export type Pick = AreaName | ((t: TownMap) => AreaName);
+/** となりの場所の遠景へ溶かし替える時間(秒) */
+const MELT = 0.7;
 /** 同時に持っておく場所の数。いまいる所と、両どなり */
 const KEEP = 3;
 /** 読めなかったとなりを、もう一度ためすまでの間(ミリ秒) */
@@ -94,21 +99,26 @@ interface Pano {
 }
 
 /**
- * ローマの街。場所ごとに読みこみ、いまいる所と両どなりだけを持つ。
+ * いまいる街。1つの街だけを、場所ごとに読みこみ、いまいる所と両どなりだけを持つ。
  * 歩いてよい範囲(zones)と当たり判定(colliders)は、読みこんだ場所の分だけが入る同じ配列で、
  * 歩く・よける・道を探す・カメラの全員が、これを見る。
  */
-export class Rome {
+export class World {
   readonly group = new THREE.Group();
   readonly sun = new THREE.Vector3(0, 1, 0);
-  readonly skyColor = new THREE.Color(SKY.day);
+  readonly skyColor = new THREE.Color(LIGHTS.day.top);
   /** 床の盤の光: 8x8、各マスの色 */
   readonly glow: THREE.DataTexture;
   readonly colliders: Collider[] = [];
   readonly zones: Zone[] = [];
+  /** いまいる街（data/cities.ts の id） */
+  city = '';
   town!: TownMap;
   light: LightName = 'day';
-  area: AreaName = 'garden';
+  area: AreaName = '';
+  /** 街を手放す直前と、新しい見取り図を読んだ直後（場所を読む前） */
+  onLeave: (() => void) | null = null;
+  onArrive: (() => void) | null = null;
   /** 歩ける範囲か、よける物が変わった */
   onTown: (() => void) | null = null;
   /** 材質の用意。見せる前に済ませて、引っかかりをなくす */
@@ -123,30 +133,74 @@ export class Rome {
   private clock = 0;
   /** 離れた場所へ移るとちゅう。元の場所の光や遠景を、用意ができるまで変えない */
   private leaving = 0;
+  /** 何度めの街か。読みこみの途中で街を替えたら、前の街の分は捨てる */
+  era = 0;
+  /** くり返しの床。街ごとに手放す */
+  private tiles: AssetScope;
 
   constructor(
     private renderer: THREE.WebGLRenderer,
     private lowRes: boolean,
     private onProgress?: (done: number, total: number) => void,
   ) {
-    this.common = new AssetScope('rome', lowRes, onProgress);
-    this.group.name = 'rome';
+    this.common = new AssetScope('world', lowRes, onProgress);
+    this.tiles = new AssetScope('tiles', lowRes, onProgress);
+    this.group.name = 'world';
     this.glow = this.common.own(new THREE.DataTexture(new Uint8Array(8 * 8 * 4), 8, 8));
     this.glow.magFilter = this.glow.minFilter = THREE.NearestFilter;
     this.glow.needsUpdate = true;
     if (!shared.uDetail.value) shared.uDetail.value = detailTexture();
   }
 
+  /** はじめの読みこみ。題名画面は、ローマの庭 */
   async load(): Promise<void> {
-    this.town = readTown(await this.common.json<RawTown>('models/rome_map.json'));
-    this.setLight('day');
+    await this.start('roma', 'garden');
     await this.open('garden');
+  }
+
+  /** 街の見取り図を読み、前の街をまるごと手放す。2つの街を、同時には持たない */
+  private async start(city: string, pick: Pick): Promise<AreaName> {
+    const town = readTown(await this.common.json<RawTown>(`models/${filePrefix(city)}_map.json`));
+    const area = typeof pick === 'string' ? pick : pick(town);
+    if (this.town) {
+      this.onLeave?.();
+      this.era++;
+      this.pending.clear();
+      window.clearTimeout(this.again);
+      for (const n of [...this.places.keys()]) this.close(n);
+      this.tiles.dispose();
+      this.tiles = new AssetScope('tiles', this.lowRes);
+    }
+    this.city = city;
+    this.town = town;
+    this.area = area;
+    this.fade.clear();
+    this.setLight(town.areas[area].light);
+    this.onArrive?.();
+    return area;
+  }
+
+  /** 別の街へ行く（幕の裏で使う）。見取り図が読めなければ、前の街のまま失敗する */
+  async go(city: string, pick: Pick): Promise<void> {
+    if (city === this.city) return this.travel(typeof pick === 'string' ? pick : pick(this.town));
+    this.leaving++;
+    let area: AreaName;
+    try {
+      area = await this.start(city, pick);
+    } finally {
+      this.leaving--;
+    }
+    await this.travel(area);
+  }
+  /** 立てる場所が1つでもあるか。街を替える途中で読めなくなると、無くなる */
+  get alive(): boolean {
+    return this.places.size > 0;
   }
 
   /** 仕掛けの場所 */
   point(name: string): THREE.Vector3 {
     for (const a of Object.values(this.town.areas)) if (a.points[name]) return new THREE.Vector3(...a.points[name]);
-    throw new Error(`rome: ${name} という場所は無い`);
+    throw new Error(`world: ${name} という場所は無い`);
   }
   /** その場所にある形の、横と縦の半分の長さ。書いていなければ 0.3m */
   size(name: string): [number, number] {
@@ -170,13 +224,14 @@ export class Rome {
   }
   /** 形がもう用意されている場所か。作りかけの街でも遊べるように、無い所は飛ばす */
   exists(name: AreaName): boolean {
-    return this.town.areas[name].ready;
+    return !!this.town.areas[name]?.ready;
   }
   open(name: AreaName): Promise<void> {
     if (!this.exists(name) || this.places.has(name)) return Promise.resolve();
     let p = this.pending.get(name);
     if (!p) {
-      p = this.build(this.town.areas[name]).finally(() => this.pending.delete(name));
+      const mine = this.build(this.town.areas[name]).finally(() => this.pending.get(name) === mine && this.pending.delete(name));
+      p = mine;
       this.pending.set(name, p);
     }
     return p;
@@ -195,9 +250,11 @@ export class Rome {
   /** となりを順に読む。読めない所があっても、残りは読む。少しおいて、もう一度ためす（それまでは、見えない壁のまま） */
   private async around(name: AreaName): Promise<void> {
     let left = false;
-    for (const n of this.town.areas[name].near) if (this.area === name) await this.open(n).catch(() => (left = true));
+    const era = this.era, here = () => this.era === era && this.area === name;
+    for (const n of this.town.areas[name].near) if (here()) await this.open(n).catch(() => (left = true));
+    if (this.era !== era) return;
     this.trim();
-    if (!left || this.area !== name) return;
+    if (!left || !here()) return;
     window.clearTimeout(this.again);
     this.again = window.setTimeout(() => this.area === name && void this.around(name), RETRY);
   }
@@ -216,7 +273,7 @@ export class Rome {
   private setLight(l: LightName): void {
     this.light = l;
     this.sun.set(...this.town.lights[l].sun).normalize();
-    this.skyColor.set(SKY[l]);
+    this.skyColor.set(this.town.lights[l].sky ?? LIGHTS[l].top);
   }
 
   private distance(a: AreaName, b: AreaName): number {
@@ -264,23 +321,24 @@ export class Rome {
   }
 
   private tile(name: string): Promise<THREE.Texture> {
-    return this.common.texture(`textures/${name}.jpg`, { repeat: true, anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) });
+    return this.tiles.texture(`textures/${name}.jpg`, { repeat: true, anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) });
   }
 
   private async build(def: AreaDef): Promise<void> {
-    const { name } = def, s = new AssetScope(`rome_${name}`, this.lowRes, this.places.size ? undefined : this.onProgress);
+    const era = this.era, { name } = def, file = `${filePrefix(this.city)}_${name}`, s = new AssetScope(file, this.lowRes, this.places.size ? undefined : this.onProgress);
     const an = Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), big = { anisotropy: an, shrink: true };
     const floorTex = (f: FloorDef) => (f.tile ? this.tile(f.tex) : s.texture(`textures/${f.tex}.jpg`, { anisotropy: an * 2 }));
     const [gltf, ta, tb, leaf, sun, amb, pano, floors] = await all(s, [
-      s.model(`models/rome_${name}.glb`),
-      s.texture(`textures/rome_${name}_a.webp`, big),
-      s.texture(`textures/rome_${name}_b.webp`, big),
+      s.model(`models/${file}.glb`),
+      s.texture(`textures/${file}_a.webp`, big),
+      s.texture(`textures/${file}_b.webp`, big),
       this.common.texture('textures/foliage.webp', { anisotropy: 2 }),
-      s.texture(`textures/rome_${name}_sun.jpg`, { srgb: false, mipmaps: false, single: true }),
-      s.texture(`textures/rome_${name}_amb.jpg`, { srgb: false, mipmaps: false }),
+      s.texture(`textures/${file}_sun.jpg`, { srgb: false, mipmaps: false, single: true }),
+      s.texture(`textures/${file}_amb.jpg`, { srgb: false, mipmaps: false }),
       this.pano(def),
       Promise.all(def.floors.map(async (f) => ({ f, tex: await floorTex(f), gloss: f.gloss ? await s.texture(`textures/${f.gloss}.jpg`, { srgb: false, anisotropy: 2 }) : undefined }))),
     ]);
+    if (era !== this.era) return s.dispose();
     const g = new THREE.Group(), parts: Place['parts'] = new Map(), { colorScale, ambScale } = this.town, L = this.town.lights[def.light];
     g.name = name;
     const sunV = new THREE.Vector3(...L.sun).normalize();
@@ -309,6 +367,7 @@ export class Rome {
     }
     g.updateMatrixWorld(true);
     await Promise.all([this.send([ta, tb, sun, amb, pano.tex, ...floors.map((q) => q.tex)]), this.places.size ? this.prepare?.(g) : null]);
+    if (era !== this.era) return s.dispose();
     this.places.set(name, { def, scope: s, group: g, light: new SunMap(def.region, sunV, sun), parts, seenAt: ++this.clock });
     pano.users.add(name);
     this.colliders.push(...def.colliders);
@@ -320,10 +379,14 @@ export class Rome {
   private async pano(def: AreaDef): Promise<Pano> {
     const { tex: key, at, far } = def.pano, hit = this.panos.get(key);
     if (hit) return hit;
-    const s = new AssetScope(`pano_${key}`, this.lowRes, this.places.size ? undefined : this.onProgress), o = { mipmaps: false, shrink: true };
+    const era = this.era, s = new AssetScope(`pano_${key}`, this.lowRes, this.places.size ? undefined : this.onProgress), o = { mipmaps: false, shrink: true };
     const [tex, nt] = await Promise.all([s.texture(`textures/pano_${key}_far.jpg`, o), def.pano.near ? s.texture(`textures/pano_${key}_near.webp`, o) : null]);
     const again = this.panos.get(key);
     if (again) return s.dispose(), again;
+    if (era !== this.era) {
+      s.dispose();
+      throw new Error('街が替わった');
+    }
     // 遠景は街の外側の球に貼る。手前の木立を近い球に置き、歩くとわずかにずれて奥行きが出る
     const mesh = panoMesh(tex, Math.min(far, PANO_R), false), near = nt && panoMesh(nt, 42, true), c = new THREE.Vector3(...at);
     const solid = mesh.material as THREE.MeshBasicMaterial, veil = solid.clone();
@@ -375,8 +438,31 @@ export class Rome {
     return u ? { tSun: u.tSun, tAmb: u.tAmb, uRegion: u.uRegion, uSunE: u.uSunE, uAmbScale: u.uAmbScale } : null;
   }
 
-  /** 遠景の重なり具合。門や川べりを通る間だけ、2枚を重ねて溶かす */
+  private fade = new Map<string, number>();
+  private last = performance.now();
+  /** 遠景の重なり具合。となりの場所へ入ると、少しの間だけ2枚を重ねて溶かす */
+  private melt(): [string, number][] {
+    const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000), key = this.town.areas[this.area].pano.tex;
+    this.last = now;
+    if (!this.panos.has(key)) return [...this.fade];
+    if (!this.fade.size) this.fade.set(key, 1);
+    let rest = 1;
+    for (const [k, v] of this.fade) {
+      if (k === key) continue;
+      const n = this.panos.has(k) ? v - dt / MELT : 0;
+      if (n <= 0) this.fade.delete(k);
+      else {
+        this.fade.set(k, n);
+        rest -= n;
+      }
+    }
+    this.fade.delete(key);
+    this.fade.set(key, Math.max(0, rest));
+    return [...this.fade];
+  }
+  /** ローマは、門や川べりを通る位置で、2枚を重ねて溶かす */
   private weights(x: number, z: number): [string, number][] {
+    if (this.city !== 'roma') return this.melt();
     if (this.light === 'sunset') return [['terrace', 1]];
     if (z < -13) {
       const k = smooth(9, 11.5, x);
@@ -423,6 +509,7 @@ export class Rome {
   dispose(): void {
     for (const n of [...this.places.keys()]) this.close(n);
     this.group.removeFromParent();
+    this.tiles.dispose();
     this.common.dispose();
   }
 }

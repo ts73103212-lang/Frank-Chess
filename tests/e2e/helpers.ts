@@ -7,13 +7,15 @@ declare const fc: any;
 export const URL = './index.html?debug';
 
 /** 開いて、題名画面が出るまで待つ。途中のエラーと読み込みの失敗は、すべて試験の失敗にする */
-export const test = base.extend<{ game: Page }>({
-  game: async ({ page }, use) => {
+export const test = base.extend<{ game: Page; query: string }>({
+  /** 開く番地の後ろに足す文字。見本の街で試すときは '&sample' */
+  query: ['', { option: true }],
+  game: async ({ page, query }, use) => {
     const bad: string[] = [];
     page.on('pageerror', (e) => bad.push(`例外: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && bad.push(`記録: ${m.text()}`));
     page.on('requestfailed', (r) => bad.push(`読めない: ${r.url()}`));
-    await page.goto(URL);
+    await page.goto(URL + query);
     await booted(page);
     await use(page);
     expect(bad, '画面のエラーや、読めなかった資源').toEqual([]);

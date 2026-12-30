@@ -56,6 +56,7 @@ def glow(name, col, k):
 
 def lamp_light(p, watt=60, color=(1.0, .52, .22), size=.12):
     """たいまつや街灯の、まわりを照らす光（焼き込みにも入る）"""
+    # ローマのほかの街では、まわりの光（amb）として焼く。犬の影が、灯りの明るさまで消してしまわないように
     L = bpy.data.lights.new('lamp', 'POINT'); L.energy = watt; L.color = color; L.shadow_soft_size = size
     o = bpy.data.objects.new('lamp', L); o.location = p; bpy.context.scene.collection.objects.link(o)
     return o

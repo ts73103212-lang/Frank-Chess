@@ -23,7 +23,8 @@ interface Manifest {
   sfx: Record<string, SfxDef>;
 }
 
-export type BgmName = 'title' | 'rome_walk' | 'match_calm' | 'match_tense' | 'lifting' | 'talk_warm' | 'castle' | 'terrace' | 'cats';
+/** 曲の名前。街だけの曲は、その街の audio/<街>.json が足す */
+export type BgmName = string;
 export type JingleName = 'win' | 'lose' | 'draw' | 'lesson_clear' | 'ticket' | 'chapter' | 'lift_win' | 'lift_lose' | 'paw' | 'gate';
 
 export interface SfxOptions {
@@ -93,6 +94,23 @@ export class GameAudio {
       if (this.ctx) this.startWanted();
     })());
   }
+  private towns = new Set<string>();
+  /** 街だけの曲と効果音を足す。audio/<街>.json は、目録(manifest.json)と同じ形 */
+  async town(id: string): Promise<void> {
+    await this.init();
+    if (!this.man || this.towns.has(id)) return;
+    this.towns.add(id);
+    try {
+      const m = (await (await fetch(`${ASSET_BASE}audio/${id}.json`)).json()) as Partial<Manifest>;
+      Object.assign(this.man.bgm, m.bgm);
+      Object.assign(this.man.sfx, m.sfx);
+      Object.assign(this.man.jingle, m.jingle);
+      // もう音を出し始めていれば、足した分もここで使える形にする
+      if (this.ctx && this.ready) this.ready = this.ready.then(() => this.decode(m.sfx ?? {}));
+    } catch {
+      this.towns.delete(id);
+    }
+  }
   /** 効果音と、はじめに流す曲を取り寄せておく */
   async preload(...names: BgmName[]): Promise<void> {
     await this.init();
@@ -147,9 +165,12 @@ export class GameAudio {
 
   private async decodeAll(): Promise<void> {
     await this.init();
-    if (!this.man || !this.ctx) return;
+    if (this.man) await this.decode(this.man.sfx);
+  }
+  private async decode(sfx: Manifest['sfx']): Promise<void> {
     const c = this.ctx;
-    for (const [name, d] of Object.entries(this.man.sfx)) {
+    if (!c) return;
+    for (const [name, d] of Object.entries(sfx)) {
       if (d.loop) continue; // 環境音は、使う所に来てから
       const out: AudioBuffer[] = [];
       for (const f of d.src) {

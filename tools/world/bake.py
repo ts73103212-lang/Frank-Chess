@@ -3,7 +3,7 @@
     python bake.py <場所> compose                            … 焼いた光はそのまま、色調だけやり直す
     python bake.py <場所> cull                               … 残る面の数と、絵の細かさだけを調べる（1分ほど）
     python bake.py meta [場所…]                              … 当たり判定・歩ける範囲・床だけを rome_map.json へ書く（数秒）
-環境変数 THREADS=2 で、使うコアの数を抑えられる。
+環境変数 THREADS=2 で、使うコアの数を抑えられる。CITY=<街> で、ローマのほかの街を作る（cities/<街>/）。
 """
 from __future__ import annotations
 import fcntl
@@ -29,7 +29,7 @@ from foliage import Foliage  # noqa: E402
 from glb import Glb, F32, U8  # noqa: E402
 
 PUB = os.path.abspath(os.path.join(HERE, '../../public/assets'))
-CACHE = os.path.join(HERE, '.cache')
+CACHE = plan.CACHE
 COLOR_SCALE = 2.6  # 頂点色(8bit)に入れる明るさの上限
 T0 = time.time()
 
@@ -41,7 +41,7 @@ def log(*a):
 # ---------------------------------------------------------------- 見えない面を捨てる
 def cameras(chunk):
     c = []
-    if chunk not in ('garden', 'alley'):
+    if chunk not in rome.HOME:
         m = rome.module(chunk)
         return np.array(plan.eyes(chunk) + [tuple(q[0]) for q in getattr(m, 'CAMS', {}).values()] + list(getattr(m, 'EYES', [])), float)
     if chunk == 'garden':
@@ -289,7 +289,7 @@ SKY = [1.0]  # いま焼いている場所の、空の強さ
 def lights(sun=True, sky=True):
     for o in bpy.context.scene.objects:
         if o.type == 'LIGHT':
-            o.hide_render = not sun
+            o.hide_render = not (sky if o.name.startswith('lamp') and not plan.ROME else sun)   # 灯り（kit.py）は、まわりの光の側
     bpy.context.scene.world.node_tree.nodes['Background'].inputs[1].default_value = SKY[0] if sky else 0.0
 
 
@@ -383,7 +383,7 @@ def export(chunk, obs, F: Foliage, C):
     ch = [g.node(name=f'{chunk}_{n}', mesh=g.mesh(f'{chunk}_{n}', pr)) for n, pr, _ in out] + moving
     root = g.node(name=chunk, children=ch, extras={'placeholder': False, 'colorScale': COLOR_SCALE})
     g.j['scenes'][0]['nodes'] = [root]
-    p = os.path.join(PUB, 'models', f'rome_{chunk}.glb')
+    p = os.path.join(PUB, 'models', f'{plan.CITY}_{chunk}.glb')
     n = g.save(p)
     log('GLB', os.path.basename(p), n // 1024, 'KB', {k: t for k, _, t in out})
 
@@ -423,7 +423,7 @@ def main(chunk, res=2048, q=1.0):
             F[n].occluder('occ_' + n)
         if C[n].P:
             C[n].to_blender('cl_' + n)
-    if chunk in ('garden', 'alley'):  # 画面手前の木かげ（木そのものは描かない）
+    if chunk in rome.HOME:  # 画面手前の木かげ（木そのものは描かない）
         sh = Foliage()
         for i, (x, y, z) in enumerate(((3.2, -15.2, 6.2), (9.8, -14.8, 6.6), (-3.5, -15.6, 6.0), (17.5, -15.0, 6.4), (25, -15.4, 6.2), (32, -15.0, 6.5))):
             sh.crown((x, y, z), (3.4, 2.6, 1.0), ['bush_a'], 130, 1.1, seed=40 + i, core=.42, lobes=7)
@@ -499,9 +499,9 @@ def compose(chunk):
     rgb = fill(col * (dr + il) + (z['em'].astype(np.float32) if 'em' in z.files else 0), mask)
     o = np.clip(rome.grade(rgb[::-1]), 0, 1)
     im = Image.fromarray((o * 255 + .5).astype(np.uint8))
-    im.save(os.path.join(PUB, 'textures', f'rome_{chunk}.webp'), quality=86, method=6)
-    im.save(os.path.join(CACHE, f'rome_{chunk}.png'))
-    log('絵', im.size, os.path.getsize(os.path.join(PUB, 'textures', f'rome_{chunk}.webp')) // 1024, 'KB')
+    im.save(os.path.join(PUB, 'textures', f'{plan.CITY}_{chunk}.webp'), quality=86, method=6)
+    im.save(os.path.join(CACHE, f'{plan.CITY}_{chunk}.png'))
+    log('絵', im.size, os.path.getsize(os.path.join(PUB, 'textures', f'{plan.CITY}_{chunk}.webp')) // 1024, 'KB')
 
 
 def compose_floor(chunk):
@@ -515,17 +515,17 @@ def compose_floor(chunk):
     s = gaussian_filter(s, .8)
     amb = np.stack([gaussian_filter(a[..., i], 2.0) for i in range(3)], -1)
     np.save(os.path.join(CACHE, f'amb_{chunk}.npy'), amb)
-    Image.fromarray((s[::-1] * 255 + .5).astype(np.uint8)).save(os.path.join(PUB, 'textures', f'rome_{chunk}_sun.jpg'), quality=86)
+    Image.fromarray((s[::-1] * 255 + .5).astype(np.uint8)).save(os.path.join(PUB, 'textures', f'{plan.CITY}_{chunk}_sun.jpg'), quality=86)
     e = np.clip(amb[::-1] / 1.6, 0, 1) ** .5
     im = Image.fromarray((e * 255 + .5).astype(np.uint8))
     k = 512 / max(im.size)
-    im.resize((round(im.width * k), round(im.height * k)), Image.BICUBIC).save(os.path.join(PUB, 'textures', f'rome_{chunk}_amb.jpg'), quality=88, subsampling=0)
+    im.resize((round(im.width * k), round(im.height * k)), Image.BICUBIC).save(os.path.join(PUB, 'textures', f'{plan.CITY}_{chunk}_amb.jpg'), quality=88, subsampling=0)
     log('床', chunk, 'sun', s.mean().round(3), 'amb', amb.mean((0, 1)).round(3))
 
 
 def meta(names):
     """当たり判定と立ち位置を、作り直した場所の分だけ書きかえる。町割り（plan.py）の分は毎回そっくり入れ直す。"""
-    p = os.path.join(PUB, 'models', 'rome_map.json')
+    p = os.path.join(PUB, 'models', f'{plan.CITY}_map.json')
     os.makedirs(CACHE, exist_ok=True)
     with open(os.path.join(CACHE, 'meta.lock'), 'w') as lock:  # 何か所かを並べて焼いても、消し合わない
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -535,7 +535,7 @@ def meta(names):
             fresh = k in names
             a['colliders'] = rome.COLLIDERS[k] if fresh else old.get(k, {}).get('colliders', [])
             a['points'] = rome.POINTS[k] if fresh else old.get(k, {}).get('points', {})
-            a['ready'] = os.path.exists(os.path.join(PUB, 'models', f'rome_{k}.glb'))
+            a['ready'] = os.path.exists(os.path.join(PUB, 'models', f'{plan.CITY}_{k}.glb'))
         json.dump(j, open(p + '.tmp', 'w'), ensure_ascii=False, separators=(',', ':'))
         os.replace(p + '.tmp', p)
     log('meta', {k: len(a['colliders']) for k, a in j['areas'].items()})

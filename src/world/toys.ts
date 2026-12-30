@@ -3,7 +3,7 @@ import { clamp, damp, lerp, smooth } from '../core/math';
 import { BALL_R, FreeBall, OVER } from './ball';
 import { Fish } from './fish';
 import { makePigeons, setPigeon } from './pigeon';
-import { floorSquare } from './rome';
+import { floorSquare } from './world';
 import { shared } from './shaders';
 import type { Stage } from './stage';
 import { inZones } from './townmap';
@@ -13,6 +13,18 @@ export interface ToyHooks {
   ambience: (name: string, level: number) => void;
   /** 仕掛けで何かが起きた */
   on: (what: 'scale' | 'goal' | 'orange' | 'nasone' | 'pigeons', at?: THREE.Vector3) => void;
+}
+
+/** ローマのほかの街の、生きものと音 */
+export interface Life {
+  /** ボールを置く所。無ければ、この街ではボールを出さない */
+  ball?: readonly [number, number];
+  /** はとの居場所 */
+  flocks?: readonly [number, number][];
+  /** 環境音。at を省くと、いつも同じ大きさ。light を書くと、その光の場所にいる間だけ */
+  sounds?: readonly { name: string; level: number; at?: readonly [number, number]; near?: number; far?: number; light?: string }[];
+  /** 足音。省略すると石 */
+  step?: (x: number, z: number) => string;
 }
 
 /** 段ごとの色。ド(1段目)から高いド(8段目)へ、夕方から朝の色へ */
@@ -37,7 +49,7 @@ interface Pigeon {
 
 const _p = new THREE.Vector3();
 /** はとの居場所。路地、泉の広場、コロッセオ前、川べり、城の前 */
-const FLOCKS: [number, number][] = [
+const FLOCKS: readonly [number, number][] = [
   [21.6, -3.6], [22.4, -4.2], [22.9, -3.1], [21.9, -2.4], [29.2, -0.4], [29.9, 0.3], [16.2, 2.4], [16.9, 3.0],
   [27.4, -23.4], [28.1, -24.2], [28.6, -22.8], [26.9, -24.6], [38.2, -24.4], [39.0, -23.6], [13.6, -21.4],
   [3.4, -19.0], [2.6, -20.1], [4.2, -20.4], [-6.4, -18.6], [-7.2, -19.7],
@@ -77,31 +89,35 @@ export class Toys {
   constructor(
     private stage: Stage,
     private hooks: ToyHooks,
+    /** ローマのほかの街の分。ローマなら null */
+    private life: Life | null = null,
   ) {
+    const flocks = life ? (life.flocks ?? []) : FLOCKS;
     this.group.name = 'toys';
-    this.ball = new FreeBall(stage.rome.colliders, stage.rome.zones);
+    this.ball = new FreeBall(stage.world.colliders, stage.world.zones);
     this.ball.onLost = (x, z) => this.throwBack(x, z);
     this.ball.onBounce = (s) => hooks.sfx('ball_bounce', { gain: clamp(s / 5, 0.12, 0.8), rate: 1.05 });
     this.ball.onWall = (x, z, s) => this.onWall(x, z, s);
     this.water = this.makeStream();
     this.jet = this.makeJet();
     this.bow = this.makeRainbow();
-    const bird = makePigeons(FLOCKS.length);
+    const bird = makePigeons(Math.max(1, flocks.length));
     this.bodyI = bird.body;
     this.wingI = bird.wing;
     this.fish = new Fish((gain, pan) => hooks.sfx('splash', { gain, pan, rate: 0.94 + Math.random() * 0.12 }));
-    this.group.add(this.water, this.jet, this.bow, this.bodyI, this.wingI, this.fish.group);
-    for (const [x, z] of FLOCKS) this.birds.push({ x, y: 0, z, yaw: Math.random() * 6.28, hx: x, hz: z, mode: 'ground', t: Math.random() * 3, vx: 0, vy: 0, vz: 0, peck: 0, flap: 0, next: 1 + Math.random() * 3 });
+    this.group.add(this.bodyI, this.wingI);
+    if (!life) this.group.add(this.water, this.jet, this.bow, this.fish.group);
+    for (const [x, z] of flocks) this.birds.push({ x, y: 0, z, yaw: Math.random() * 6.28, hx: x, hz: z, mode: 'ground', t: Math.random() * 3, vx: 0, vy: 0, vz: 0, peck: 0, flap: 0, next: 1 + Math.random() * 3 });
   }
 
   // ---------------------------------------------------------------- 床の盤
 
   /** 足が着いた場所を伝える */
   step(x: number, z: number, run: number, loud = true): void {
-    const sq = floorSquare(x, z);
+    const sq = this.life ? null : floorSquare(x, z);
     if (!sq) {
       this.lastSq = -1;
-      if (loud) this.hooks.sfx(z > 5 ? 'step_grass' : 'step_stone', { gain: 0.65 + run * 0.35, rate: 0.95 + Math.random() * 0.1 });
+      if (loud) this.hooks.sfx(this.life ? (this.life.step?.(x, z) ?? 'step_stone') : z > 5 ? 'step_grass' : 'step_stone', { gain: 0.65 + run * 0.35, rate: 0.95 + Math.random() * 0.1 });
       return;
     }
     const [f, r] = sq, id = r * 8 + f;
@@ -129,7 +145,7 @@ export class Toys {
   private onWall(x: number, z: number, s: number): void {
     this.hooks.sfx('ball_bounce', { gain: clamp(s / 6, 0.15, 0.9), rate: 0.85 });
     // チョークのゴール: 東の塀 z -2.35..-0.55, 高さ 1.2
-    if (x > 7.7 && x < 8.2 && z < -0.5 && z > -2.4 && this.ball.pos.y < 1.2 && s > 1.2 && this.goalLock <= 0) {
+    if (!this.life && x > 7.7 && x < 8.2 && z < -0.5 && z > -2.4 && this.ball.pos.y < 1.2 && s > 1.2 && this.goalLock <= 0) {
       this.goalLock = 2.5;
       this.goals++;
       this.hooks.sfx('cheer', { gain: 0.8 });
@@ -154,9 +170,9 @@ export class Toys {
     return run;
   }
 
-  /** ボールを、庭のはじめの場所へ戻す */
+  /** ボールを、はじめの場所へ戻す */
   resetBall(): void {
-    this.ball.reset(1.9, 1.6);
+    this.ball.reset(...(this.life?.ball ?? ([1.9, 1.6] as const)));
   }
   /** 塀や川の向こうへ行ったボールは、だれかが投げ返してくれる */
   private throwBack(x: number, z: number): void {
@@ -169,7 +185,7 @@ export class Toys {
   // ---------------------------------------------------------------- オレンジの木
 
   shakeTree(): void {
-    const c = this.stage.rome.point('orange_tree');
+    const c = this.stage.world.point('orange_tree');
     shared.uShake.value.set(c.x, 3.1, c.z, 1);
     this.hooks.sfx('orange_rustle');
     if (this.t - this.lastShake < 0.9) return;
@@ -365,7 +381,7 @@ export class Toys {
     this.t += dt;
     this.goalLock -= dt;
     // 手放した場所に置いてきたボールは、そこを読み直すまで眠らせる
-    const awake = this.enabled && inZones(this.stage.rome.zones, this.ball.pos.x, this.ball.pos.z, -OVER - 0.2);
+    const awake = this.enabled && inZones(this.stage.world.zones, this.ball.pos.x, this.ball.pos.z, -OVER - 0.2);
     if (this.enabled) this.stage.ball.visible = awake;
     if (awake) {
       this.ball.update(dt);
@@ -417,14 +433,20 @@ export class Toys {
       u.uPx.value = this.stage.gfx.scale * (this.stage.gfx.height / 844);
       (this.bow.material as THREE.ShaderMaterial).uniforms.uK.value = smooth(0.5, 1, this.jetK);
     }
+    if (this.life) {
+      this.updateBirds(dt, fx, fz, fs);
+      for (const s of this.life.sounds ?? []) this.hooks.ambience(s.name, s.light && s.light !== this.stage.world.light ? 0 : s.level * (s.at ? smooth(s.far ?? 14, s.near ?? 2, Math.hypot(fx - s.at[0], fz - s.at[1])) : 1));
+      this.hooks.ambience('fire', Math.max(0, ...this.fires.map((f) => smooth(6, 0.8, Math.hypot(fx - f.x, fz - f.z)))));
+      return;
+    }
     // 庭にいる間は、塀の向こうの水もはとも見えない
     const garden = fx < 7 && fz > -13, dist = (x: number, z: number) => Math.hypot(fx - x, fz - z);
     this.water.visible = !garden && dist(this.spout.x, this.spout.z) < 20;
     if (garden) this.bodyI.visible = this.wingI.visible = false;
     else this.updateBirds(dt, fx, fz, fs);
     this.boat();
-    this.fish.update(dt, fz < -16 && fz > -46 && fx < 9 && this.stage.rome.shown('river'), fx, fz);
-    const high = this.stage.rome.light === 'sunset';
+    this.fish.update(dt, fz < -16 && fz > -46 && fx < 9 && this.stage.world.shown('river'), fx, fz);
+    const high = this.stage.world.light === 'sunset';
     this.hooks.ambience('nasone_loop', smooth(6.5, 0.8, dist(24.6, -2.0)));
     this.hooks.ambience('radio_murmur', smooth(8.5, 1.2, dist(12.54, -0.2)));
     this.hooks.ambience('birds_loop', high ? 0.15 : 0.55 + 0.45 * smooth(6, 1.5, dist(-5.35, -5.75)));
@@ -438,7 +460,7 @@ export class Toys {
   fires: THREE.Vector3[] = [];
   /** 川の小舟。もやい綱の届く分だけ、ゆっくり流れては戻る */
   private boat(): void {
-    for (const o of this.stage.rome.part('boat')) {
+    for (const o of this.stage.world.part('boat')) {
       const b = (o.userData.base ??= o.position.clone()) as THREE.Vector3, t = this.t;
       o.position.set(b.x + Math.sin(t * 0.11) * 1.4, b.y + Math.sin(t * 0.9) * 0.035, b.z + Math.sin(t * 0.17 + 1) * 0.35);
       o.rotation.set(Math.sin(t * 0.83) * 0.025, Math.sin(t * 0.13) * 0.1, Math.sin(t * 0.71 + 2) * 0.04);
@@ -447,7 +469,7 @@ export class Toys {
   /** ボールが転がっても盤は鳴る */
   private ballSq = -1;
   private step2(x: number, z: number): void {
-    const sq = floorSquare(x, z), id = sq ? sq[1] * 8 + sq[0] : -1;
+    const sq = this.life ? null : floorSquare(x, z), id = sq ? sq[1] * 8 + sq[0] : -1;
     if (id === this.ballSq) return;
     const pr = this.ballSq < 0 ? -1 : this.ballSq >> 3;
     this.ballSq = id;

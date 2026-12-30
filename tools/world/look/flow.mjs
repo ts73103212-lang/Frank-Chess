@@ -37,7 +37,7 @@ for (const s of steps.split(';').map((x) => x.trim()).filter(Boolean)) {
       await p.waitForFunction(() => { const m = fc.mode; return m?.table?.enabled && !fc.stage.rig.moving && (!m.s || m.s.phase === 'mine'); }, null, { timeout: 40000 });
       const sq = async (n) => { const at = await p.evaluate((n) => { const q = fc.mode.table.locate(n.charCodeAt(0) - 97 + (Number(n[1]) - 1) * 8); return [q.x, q.y]; }, n); await p.touchscreen.tap(at[0], at[1]); };
       await sq(v.slice(0, 2)); await p.waitForFunction(() => fc.mode.table.sel !== null, null, { timeout: 5000 }); await sq(v.slice(2, 4));
-    } else if (k === 'info') console.log('  ', JSON.stringify(await p.evaluate(() => ({ mode: fc.mode?.name, area: fc.stage.rome.area, open: fc.stage.rome.zones.map((q) => q.id).join(' '), step: fc.save.data.step, marks: fc.save.data.flags.marks ?? 0, goal: document.querySelector('.goal')?.textContent.replace(/[\u2060\u200b]/g, ''), act: document.querySelector('.act')?.textContent, pins: [...document.querySelectorAll('.pin')].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none').length, col: fc.stage.rome.colliders.length, cast: fc.stage.actors.map((d) => d.id + (d.root.visible ? '' : '-')).join(' '), calls: fc.gfx.renderer.info.render.calls, geo: fc.gfx.renderer.info.memory.geometries, tex: fc.gfx.renderer.info.memory.textures }))));
+    } else if (k === 'info') console.log('  ', JSON.stringify(await p.evaluate(() => ({ mode: fc.mode?.name, area: fc.stage.world.area, open: fc.stage.world.zones.map((q) => q.id).join(' '), step: fc.save.data.step, marks: fc.save.data.flags.marks ?? 0, goal: document.querySelector('.goal')?.textContent.replace(/[\u2060\u200b]/g, ''), act: document.querySelector('.act')?.textContent, pins: [...document.querySelectorAll('.pin')].filter((e) => e.offsetParent && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none').length, col: fc.stage.world.colliders.length, cast: fc.stage.actors.map((d) => d.id + (d.root.visible ? '' : '-')).join(' '), calls: fc.gfx.renderer.info.render.calls, geo: fc.gfx.renderer.info.memory.geometries, tex: fc.gfx.renderer.info.memory.textures }))));
     else if (k === 'go2') { // その場所まで、道を探して歩いていく
       const [x, z] = v.split(':').map(Number);
       const ok = await p.evaluate(([x, z]) => fc.mode.walker.goTo(x, z), [x, z]);
@@ -52,5 +52,5 @@ for (const s of steps.split(';').map((x) => x.trim()).filter(Boolean)) {
     }
   } catch (e) { console.log('✗', s, String(e).split('\n')[0]); await shot('x'); break; }
 }
-console.log(JSON.stringify(await p.evaluate(() => ({ mode: fc.mode?.name, area: fc.stage.rome.area, step: fc.save.data.step, flags: fc.save.data.flags, place: fc.save.data.place, goal: document.querySelector('.goal')?.textContent }))));
+console.log(JSON.stringify(await p.evaluate(() => ({ mode: fc.mode?.name, area: fc.stage.world.area, step: fc.save.data.step, flags: fc.save.data.flags, place: fc.save.data.place, goal: document.querySelector('.goal')?.textContent }))));
 await b.close(); S.close();

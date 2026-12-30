@@ -2,6 +2,7 @@
 // 文章は長くしない。考えている間に読み終わるくらいにする。
 import type { OpponentId } from '../core/save';
 import type { VenueId } from '../world/townmap';
+import type { BgmName } from '../audio/audio';
 import { MATCH_SAY, WARN } from './rome';
 
 export interface Foe {
@@ -9,8 +10,12 @@ export interface Foe {
   name: string;
   /** 大写しの帯の色 */
   color: string;
+  /** いる街。無ければローマ */
+  city?: string;
   /** いつもの席。フリーバトルも、ここで指す */
   venue: VenueId;
+  /** 対局の曲。無ければ、ねこはねこの曲、犬は緊張で変わる曲 */
+  bgm?: BgmName;
   /** すわる高さ(m)。兄は石のいす、ティトは柱の輪切り、アドリアーノは地面 */
   seatY: number;
   /** 真上から見る画面で顔を映すための、すわったときの頭の高さ(m) */
@@ -31,8 +36,10 @@ export interface Foe {
   warn: { who: 'frank' | 'daniele'; text: string };
 }
 
-const REMEMBER = { who: 'frank', text: '「指すまえに、もう一回だけ見てごらん」\n……って、兄ちゃんが言ってたっけ。' } as const;
+/** 兄のいない席での、危ない手の前の声かけ。どの街の相手にも使う */
+export const REMEMBER = { who: 'frank', text: '「指すまえに、もう一回だけ見てごらん」\n……って、兄ちゃんが言ってたっけ。' } as const;
 
+/** ローマの分。ほかの街の相手は、街のファイルが読みこまれたときに加わる（cities/index.ts） */
 export const FOES: Record<OpponentId, Foe> = {
   daniele: {
     id: 'daniele', name: 'ダニエレ', color: '#313a68', venue: 'garden', seatY: 0.2845, headY: 0.98,

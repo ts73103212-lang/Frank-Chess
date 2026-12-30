@@ -1,8 +1,10 @@
 import { button, fresh, h, icon, leave, wait } from './dom';
 import type { OpponentId } from '../core/save';
+import { FRIENDS } from '../data/friends';
+import { dyed, mobOf, modelOf } from '../characters/coat';
 import { phrase } from './phrase';
 
-export type Who = 'frank' | OpponentId;
+export type Who = OpponentId;
 export type FaceName = 'smile' | 'thinking' | 'check' | 'in-check' | 'win' | 'loss';
 
 export interface Line {
@@ -18,14 +20,24 @@ export interface Choice<T> {
   value: T;
 }
 
-export const NAMES: Record<Who, string> = { frank: 'フランク', daniele: 'ダニエレ', tito: 'ティト', adriano: 'アドリアーノ' };
-export const faceUrl = (who: string, face: FaceName): string => `./assets/portraits/${who}_${face}.webp`;
+export const NAMES: Record<Who, string> = { frank: 'フランク', tito: 'ティト', adriano: 'アドリアーノ', ...Object.fromEntries(Object.entries(FRIENDS).map(([k, f]) => [k, f.name])) };
+/** 街のねこの、染めた顔。preloadFaces が作る。できるまでは、もとのねこの顔 */
+const dyedFaces = new Map<string, string>();
+export const faceUrl = (who: string, face: FaceName): string => dyedFaces.get(`${who}_${face}`) ?? `./assets/portraits/${modelOf(who)}_${face}.webp`;
 
 /** 先に絵を読んでおき、表情が変わる瞬間に空白を出さない */
 const cache = new Map<string, HTMLImageElement>();
 export function preloadFaces(who: Who[]): void {
   for (const w of who)
     for (const f of ['smile', 'thinking', 'check', 'in-check', 'win', 'loss'] as const) {
+      const mob = mobOf(w), key = `${w}_${f}`;
+      if (mob) {
+        if (dyedFaces.has(key)) continue;
+        const im = new Image();
+        im.onload = () => dyedFaces.set(key, dyed(mob, im, im.naturalWidth >> 1, im.naturalHeight >> 1).toDataURL('image/webp', 0.9));
+        im.src = `./assets/portraits/${mob.base}_${f}.webp`;
+        continue;
+      }
       const u = faceUrl(w, f);
       if (cache.has(u)) continue;
       const im = new Image();

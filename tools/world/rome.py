@@ -21,9 +21,11 @@ import plan  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAINT = os.path.join(HERE, '.cache/paint')
+HOME = ('garden', 'alley') if plan.ROME else ()   # 形をこのファイルに持つ場所
 TEX = os.path.abspath(os.path.join(HERE, '../../public/assets/textures'))
 
 SUN = np.array(plan.sun('day'))
+os.makedirs(plan.CACHE, exist_ok=True)
 
 # 当たり判定と立ち位置。場所ごとに分けて持つ（いま作っている場所の分へ足される）
 COLLIDERS: dict[str, list[dict]] = {}   # {t:'box',a:[x,y],b:[x,y]} / {t:'cyl',c:[x,y],r}
@@ -677,12 +679,21 @@ def nasone(p, M, g):
 
 
 # ================================================================ 組み立て
+_mods = {}
+
+
 def module(name):
-    """場所を作る関数と、確認用のカメラを持つもの。庭と路地はこのファイル、ほかは areas/ にある"""
-    return sys.modules[__name__] if name in ('garden', 'alley') else importlib.import_module('areas.' + name)
+    """場所を作る関数と、確認用のカメラを持つもの。庭と路地はこのファイル、ローマのほかの場所は areas/、ほかの街は cities/<街>/ にある"""
+    if name in HOME:
+        return sys.modules[__name__]
+    if plan.ROME:
+        return importlib.import_module('areas.' + name)
+    if name not in _mods:
+        _mods[name] = plan.load(name)
+    return _mods[name]
 
 
-def build(names=('garden', 'alley')):
+def build(names):
     """names の場所を作る。戻り値は 材質, {場所: 葉}, {場所: 布}"""
     bl.reset()
     COLLIDERS.clear(); POINTS.clear()
@@ -695,7 +706,7 @@ def build(names=('garden', 'alley')):
         COLLIDERS[name], POINTS[name] = [], {}
         F[name], C[name] = Foliage(plan.AREAS[name]['light']), Cloth(plan.AREAS[name]['light'])
         m = module(name)
-        (getattr(m, name) if name in ('garden', 'alley') else m.build)(M, F[name], C[name])
+        (getattr(m, name) if name in HOME else m.build)(M, F[name], C[name])
         for g in (name, name + '_water'):
             bl.settle(g)
     return M, F, C
@@ -703,11 +714,11 @@ def build(names=('garden', 'alley')):
 
 def around(name):
     """その場所と、影を落とし合う隣。SOLO=1 なら隣は庭と路地だけ（隣が作りかけのとき用）"""
-    return [name] + [n for n in plan.AREAS[name]['near'] if has(n) and (n in ('garden', 'alley') or not os.environ.get('SOLO'))]
+    return [name] + [n for n in plan.AREAS[name]['near'] if has(n) and (n in HOME or not os.environ.get('SOLO'))]
 
 
 def has(name):
-    return name in ('garden', 'alley') or os.path.exists(os.path.join(HERE, 'areas', name + '.py'))
+    return name in HOME or os.path.exists(os.path.join(os.path.join(HERE, 'areas') if plan.ROME else plan.CITY_DIR, name + '.py'))
 
 
 def objects(names):
@@ -729,7 +740,7 @@ def world_light(sc, light='day', sun=True):
     if sun:
         L = bpy.data.lights.new('sun', 'SUN'); L.energy = L_['power']; L.color = L_['color']; L.angle = math.radians(1.6)
         o = bpy.data.objects.new('sun', L); o.rotation_euler = Vector(plan.sun(light)).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(o)
-    if sun and light == 'day':
+    if sun and light == 'day' and plan.ROME:
         # ぶどう棚の下は隣家の影になるので、葉ごしの木もれ日を足す
         L = bpy.data.lights.new('leak', 'SPOT'); L.energy = 5200; L.color = L_['color']; L.spot_size = math.radians(38); L.spot_blend = .35; L.shadow_soft_size = .10
         o = bpy.data.objects.new('leak', L); p = Vector((7.2, -1.5, 7.6)); o.location = p; o.rotation_euler = (p - Vector((5.4, 4.6, .4))).to_track_quat('Z', 'Y').to_euler(); sc.collection.objects.link(o)
@@ -738,7 +749,7 @@ def world_light(sc, light='day', sun=True):
 FLOOR_STAND_IN = dict(grass=('#7C9B42', '#6A8A38', 3), cobble=('#8D8078', '#746A66', 5), travertine=('#E4D6BA', '#D3C19E', 1.2), cotto=('#C98A64', '#B4734E', 1.6))
 
 
-def grounds(M, names=('garden', 'alley'), paint=False):
+def grounds(M, names, paint=False):
     """床。焼き込みでは光だけを別の絵にするので、ここでは色だけを合わせる。paint なら確認用に本物の絵を貼る。
     床の光は高さ .002 の板で受ける（bake.floor_light）。床がその板に届くと、そこが真っ黒になるので、必ず 0 より下に置く。"""
     for n in names:
@@ -747,7 +758,7 @@ def grounds(M, names=('garden', 'alley'), paint=False):
             if f.get('fit') or (paint and os.path.exists(file)):
                 m = material('fl_' + f['tex'], '#ffffff', image=bpy.data.images.load(file, check_existing=True), stain=0, grain=0)
             else:
-                a, b, c = FLOOR_STAND_IN[f['tex']]
+                a, b, c = {**FLOOR_STAND_IN, **plan.FLOORS}[f['tex']]
                 m = material('fs_' + f['tex'], a, b, c, stain=.3, grain=.2)
             if 'disc' in f:
                 cx, cy, r = f['disc']
@@ -801,7 +812,7 @@ def shot(cam):
         if has(n):
             q = getattr(module(n), 'CAMS', {}).get(cam)
             if q:
-                return ('garden' if n in ('garden', 'alley') and not cam.startswith('a_') else 'alley' if n in ('garden', 'alley') else n), *q, None
+                return ('garden' if n in HOME and not cam.startswith('a_') else 'alley' if n in HOME else n), *q, None
     raise SystemExit(f'カメラ {cam} がありません')
 
 
@@ -848,7 +859,7 @@ def props(area, M):
 def backdrop(eye, at, fov, w, h, pano):
     """遠景の絵を、カメラの向きに合わせて切り出す（色調はもう付いている）"""
     from PIL import Image
-    p = os.path.join(TEX, f"pano_{pano['tex']}_far.jpg")
+    p = os.path.join(TEX, f"pano_{plan.pano(pano['tex'])}_far.jpg")
     if not os.path.exists(p):
         return None
     a = np.asarray(Image.open(p).convert('RGB'), np.float32) / 255
@@ -898,7 +909,7 @@ def _look(area, shots, w, h, spp, tag):
         co.rotation_euler = (Vector(at) - Vector(eye)).to_track_quat('-Z', 'Y').to_euler()
         cd.angle = math.radians(fov)
         sc.render.resolution_x, sc.render.resolution_y = (w, h) if port else (int(h * 1.5), int(h * .84))
-        out = os.path.join(HERE, '.cache', f"look_{cam.replace(':', '_')}{tag}")
+        out = os.path.join(plan.CACHE, f"look_{cam.replace(':', '_')}{tag}")
         sc.render.filepath = out + '.exr'
         bpy.ops.render.render(write_still=True)
         im = bpy.data.images.load(out + '.exr'); im.colorspace_settings.name = 'Non-Color'

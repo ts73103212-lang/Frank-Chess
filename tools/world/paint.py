@@ -364,6 +364,13 @@ def signs():
     im.save(os.path.join(DIR, 'table.png'))
 
 
+def cache():
+    """.cache/paint の絵だけを描く（ゲームに入る床の絵には触らない）"""
+    note(); signs()
+    for i in range(3):
+        glass(i)
+
+
 if __name__ == '__main__':
     os.makedirs(TEX, exist_ok=True)
     import sys

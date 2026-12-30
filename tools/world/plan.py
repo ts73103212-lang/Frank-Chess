@@ -1,11 +1,20 @@
-"""ローマの町割り。場所・歩いてよい範囲・対局の場所・カメラの向き・光を、ここだけで決める。
+"""町割り。場所・歩いてよい範囲・対局の場所・カメラの向き・光を、ここだけで決める。
+ここに書いてあるのはローマの分。ほかの街は cities/<街>/plan.py に、同じ名前（AREAS, ZONES, VENUES）で書き、CITY=<街> を付けて道具を動かす。
 形を作る道具（rome.py, areas/*.py）、光の焼き込み（bake.py）、ゲーム（rome_map.json 経由）が、同じ数字を使う。
 座標: x=東, y=北, z=上 (m)。ゲームの中では z が南向きになる（z = -y）。
 
     python bake.py meta     … 当たり判定などと一緒に public/assets/models/rome_map.json へ書き出す
 """
 from __future__ import annotations
+import importlib.util
 import math
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CITY = os.environ.get('CITY', 'rome')               # 作る街。書き出す物の名前は、どれも <街>_<場所> になる
+ROME = CITY == 'rome'
+CITY_DIR = os.path.join(HERE, 'cities', CITY)       # ローマのほかは、町割りも場所の形も、ここに置く
+CACHE = os.path.join(HERE, '.cache') if ROME else os.path.join(HERE, '.cache', CITY)
 
 # ---------------------------------------------------------------- 光
 # az: 北から時計回りの角度、el: 高さ。top/hor/sky は、まわりを照らす空の上・地平・強さ。leaf は葉の日なたと日かげの色
@@ -17,6 +26,16 @@ LIGHTS = {
     'sunset': dict(az=285, el=12, color=(1.0, 0.57, 0.26), power=10.5, top=(0.34, 0.32, 0.82), hor=(1.22, 0.56, 0.48), sky=0.80,
                    leaf=((1.45, 0.72, 0.36), (0.46, 0.38, 0.52)),
                    dome=((.105, .085, .270), (.50, .235, .385), (1.80, .72, .25)), cloud=((2.1, .78, .36), (.34, .19, .33), .0), haze=((1.40, .58, .34), (.92, .42, .42)), glow=((1.6, .62, .16), 40)),
+    # ここから下はローマでは使っていない。はじめの目安なので、下見の絵を見て、街の plan.py の LIGHTS で直してよい（src/world/lights.ts の同じ名前と、色の感じをそろえる）
+    'morning': dict(az=112, el=22, color=(1.0, 0.88, 0.70), power=2.7, top=(0.62, 0.74, 0.92), hor=(1.0, 0.94, 0.86), sky=1.05,
+                    leaf=((1.10, 1.06, 0.88), (0.60, 0.68, 0.76)),
+                    dome=((.36, .54, .78), (.62, .74, .88), (1.0, .92, .80)), cloud=((1.15, 1.10, 1.02), (.84, .84, .88), .45), haze=((.96, .92, .86), (.80, .84, .90)), glow=((.5, .42, .28), 46)),
+    'dusk': dict(az=292, el=9, color=(1.0, 0.58, 0.34), power=2.2, top=(0.20, 0.27, 0.70), hor=(0.92, 0.50, 0.46), sky=0.62,
+                 leaf=((.74, .50, .42), (.26, .30, .50)),
+                 dome=((.030, .050, .190), (.140, .160, .400), (1.00, .46, .28)), cloud=((1.0, .46, .34), (.16, .14, .30), .5), haze=((.74, .40, .38), (.30, .27, .46)), glow=((.8, .34, .14), 36)),
+    'night': dict(az=200, el=64, color=(.62, .72, 1.0), power=.55, top=(0.07, 0.10, 0.28), hor=(0.18, 0.19, 0.36), sky=0.55,
+                  leaf=((.34, .38, .52), (.10, .13, .24)),
+                  dome=((.006, .010, .042), (.018, .026, .085), (.085, .080, .150)), cloud=((.10, .11, .20), (.03, .035, .08), .4), haze=((.12, .11, .20), (.05, .06, .13)), glow=None),
 }
 
 
@@ -96,6 +115,30 @@ VENUES = {
     'terrace': dict(area='terrace', kind='table', at=(0.0, 200.0)),
 }
 TABLE_TOP, SEAT_GAP = 0.578, 1.06
+
+
+# ---------------------------------------------------------------- ほかの街
+def load(name):
+    """cities/<街>/<name>.py を読む。場所の名前が道具の名前と同じでも、取りちがえない"""
+    s = importlib.util.spec_from_file_location(f'{CITY}_{name}', os.path.join(CITY_DIR, name + '.py'))
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
+
+
+FLOORS = {}                                          # 街で足す床の、下見と焼き込みに使う色 {絵の名前: (濃淡の2色, 大きさ)}
+if not ROME:
+    _c = load('plan')
+    AREAS, ZONES, VENUES = _c.AREAS, _c.ZONES, _c.VENUES
+    LIGHTS = {**LIGHTS, **getattr(_c, 'LIGHTS', {})}
+    FLOORS = getattr(_c, 'FLOORS', {})
+    for _z in ZONES:
+        assert _z['yaw'], f"{_z['id']}: yaw を書く（まっすぐ北を見るなら [(0, 0)]）"
+
+
+def pano(place):
+    """遠景の絵の名前。ローマのほかは、街の名前が頭に付く"""
+    return place if ROME else f'{CITY}_{place}'
 
 # 街歩きのカメラ: (うしろへの距離, 高さ)。src/world/camera.ts の FollowCamera と同じ
 FOLLOW = [(7.9, 3.35), (6.6, 2.6), (8.6, 3.0), (7.4, 2.4)]
@@ -178,8 +221,8 @@ def flat():
     def f_(f):
         return {k: (list(v) if isinstance(v, tuple) else v) for k, v in f.items()}
     return dict(
-        lights={k: dict(sun=[round(sun(k)[0], 5), round(sun(k)[2], 5), round(-sun(k)[1], 5)], irradiance=[round(c * v['power'] / math.pi, 5) for c in v['color']]) for k, v in LIGHTS.items()},
-        areas={k: dict(light=a['light'], region=list(a['region']), near=a['near'], seen=a['seen'], pano={k: (list(v) if isinstance(v, tuple) else v) for k, v in a['pano'].items()}, floors=[f_(f) for f in a['floors']]) for k, a in AREAS.items()},
+        lights={k: dict(sun=[round(sun(k)[0], 5), round(sun(k)[2], 5), round(-sun(k)[1], 5)], irradiance=[round(c * v['power'] / math.pi, 5) for c in v['color']]) for k, v in LIGHTS.items() if any(a['light'] == k for a in AREAS.values())},
+        areas={k: dict(light=a['light'], region=list(a['region']), near=a['near'], seen=a['seen'], pano={k: pano(v) if k == 'tex' else list(v) if isinstance(v, tuple) else v for k, v in a['pano'].items()}, floors=[f_(f) for f in a['floors']]) for k, a in AREAS.items()},
         zones=[z_(z) for z in ZONES],
         venues={k: {q: (list(w) if isinstance(w, tuple) else w) for q, w in v.items()} for k, v in VENUES.items()},
     )

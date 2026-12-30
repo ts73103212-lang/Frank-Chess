@@ -5,7 +5,39 @@ import { clamp, lerp, rng } from '../core/math';
 
 export type Side = 'player' | 'rival';
 export type Grade = 'perfect' | 'great' | 'good' | 'bad';
-export type SpecialKind = 'spin' | 'tempo';
+/**
+ * 得意技。フランクは回転(spin)、兄は緩急(tempo)、ルカはヘディング(header)、ファビオは吸収(absorb)、アーレは虹の軌道(rainbow)、
+ * マルコは低弾道(bullet)、リーノは速いテンポ(quick)、ジャンルイジは一度の救出(rescue)、アンドレアは滞空(float)
+ */
+export type SpecialKind = 'spin' | 'tempo' | 'header' | 'absorb' | 'rainbow' | 'bullet' | 'quick' | 'rescue' | 'float';
+interface Trick {
+  /** 届くまでの秒。least を下回らないので、必ず見てから間に合う */
+  dur: number;
+  least: number;
+  apex: number;
+  curve?: number;
+  warp?: number;
+  /** 蹴る前に、足もとで止めておく秒 */
+  hold?: number;
+  /** 空のてっぺんで止まって見える度合い 0..1 */
+  hang?: number;
+  /** このあとの何本かを、速いテンポにする */
+  rush?: number;
+}
+export const TRICKS: Record<SpecialKind, Trick> = {
+  spin: { dur: 0.855, least: 0.72, apex: 1.35, curve: 1.15 },
+  // 緩急。全体の時間は短くしないので、必ず見てから間に合う
+  tempo: { dur: 1.35, least: 1.12, apex: 2.0, warp: 1.35 },
+  header: { dur: 1.12, least: 0.92, apex: 1.0 },
+  absorb: { dur: 0.95, least: 0.8, apex: 1.5, hold: 0.55 },
+  rainbow: { dur: 1.75, least: 1.4, apex: 3.3, curve: 0.5 },
+  bullet: { dur: 0.8, least: 0.68, apex: 0.45 },
+  quick: { dur: 0.82, least: 0.68, apex: 0.95, rush: 3 },
+  rescue: { dur: 1.5, least: 1.25, apex: 2.7 },
+  float: { dur: 1.7, least: 1.4, apex: 2.5, hang: 0.8 },
+};
+/** 速いテンポの間の、届くまでの時間の倍率 */
+const RUSH = 0.87;
 /** ふつう / 本気（二周目に開く。開く条件は、遊ぶ人には知らせない） */
 export type LiftLevel = 'normal' | 'ex';
 
@@ -45,6 +77,8 @@ export interface Flight {
   special: SpecialKind | null;
   /** 緩急: 0 なら等速。大きいほど、はじめはゆっくり・あとから速い */
   warp: number;
+  /** 滞空: 0 なら等速。大きいほど、てっぺんで止まって見える */
+  hang: number;
 }
 
 export type LiftEvent =
@@ -162,7 +196,9 @@ export class LiftMatch {
   t = 0;
   private lockUntil = -1;
   /** 相手が蹴る予定。球が飛び始めた時点で一度だけ決める（こま数で結果が変わらない） */
-  private plan: { at: number; delta: number; grade: Grade | null } | null = null;
+  private plan: { at: number; delta: number; grade: Grade | null; saved?: boolean } | null = null;
+  /** 速いテンポが、あと何本続くか */
+  private rush = 0;
   private wait = 0;
   private rand: () => number;
   private readonly power: Power;
@@ -217,7 +253,11 @@ export class LiftMatch {
   /** 相手の次の動き。画面が、足を振る動きを先に始めるために使う。hit=false は取りこぼし */
   get rivalNext(): { at: number; hit: boolean; special: boolean } | null {
     const p = this.plan;
-    return p ? { at: p.at, hit: !!p.grade, special: this.armed.rival && !!p.grade && p.grade !== 'bad' } : null;
+    return p ? { at: p.at, hit: !!p.grade, special: this.uses('rival', p.grade, p.saved) } : null;
+  }
+  /** そろった次の1本が GOOD 以上なら得意技になる。救出だけは、取りこぼすはずだった球でしか出ない */
+  private uses(side: Side, grade: Grade | null, saved = false): boolean {
+    return this.armed[side] && !!grade && grade !== 'bad' && (this.specialOf[side] !== 'rescue' || saved);
   }
   /** 相手から始めるときの、蹴り出しの時刻 */
   get rivalServeAt(): number | null {
@@ -253,20 +293,20 @@ export class LiftMatch {
     const g = grade === 'serve' ? 'good' : grade, to = other(from), spot = grade === 'serve' ? HOME : this.aim(from, grade, delta);
     let dur = grade === 'serve' ? 1.2 : Math.max(0.56, FLIGHT[g] * this.pace);
     let apex = APEX[g] * (0.55 + 0.45 * this.pace);
-    let curve = (this.rand() - 0.5) * 0.24, warp = 0;
+    let curve = (this.rand() - 0.5) * 0.24, warp = 0, hang = 0, hold = 0;
     if (grade === 'bad') curve = (this.rand() < 0.5 ? -1 : 1) * (0.35 + this.rand() * 0.42);
-    if (special === 'spin') {
-      dur = Math.max(0.72, FLIGHT.great * 0.9 * this.pace);
-      apex = 1.35;
-      curve = 1.15;
-    } else if (special === 'tempo') {
-      // 緩急。全体の時間は短くしないので、必ず見てから間に合う
-      dur = Math.max(1.12, 1.35 * this.pace);
-      apex = 2.0;
-      warp = 1.35;
+    if (special) {
+      const k = TRICKS[special];
+      dur = Math.max(k.least, k.dur * this.pace);
+      ({ apex } = k);
+      ({ curve = 0, warp = 0, hang = 0, hold = 0 } = k);
+      this.rush = k.rush ?? 0;
+    } else if (this.rush > 0) {
+      this.rush--;
+      dur = Math.max(0.56, dur * RUSH);
     }
     const at = this.stand[to], run = Math.hypot(spot.x - at.x, spot.z - at.z) / (dur * DASH);
-    this.flight = { from, to, t0: t, dur, apex, grade, curve, spot, run, special, warp };
+    this.flight = { from, to, t0: t + hold, dur, apex, grade, curve, spot, run, special, warp, hang };
     this.stand[to] = { x: spot.x * (1 - BACK), z: spot.z * (1 - BACK) };
     this.plan = null;
     if (to === 'rival') this.planRival();
@@ -279,12 +319,16 @@ export class LiftMatch {
     if (f.special) slip = Math.max(slip * 2.6, 0.3);
     const lead = this.score.rival - this.score.player;
     slip *= lead > 0 ? 1 + TENSION.ahead * lead : TENSION.behind ** -lead;
-    const miss = this.rand() < Math.min(slip, 0.72);
+    let miss = this.rand() < Math.min(slip, 0.72);
+    const saved = miss && this.armed.rival && this.specialOf.rival === 'rescue';
+    if (saved) miss = false;
     const g = this.gauss() * this.power.sigma * (f.grade === 'perfect' ? 1.15 : 1) * (1 + CHASE.shaky * Math.min(1, f.run));
     let delta = miss ? WINDOW.bad + 0.02 : clamp(g, -WINDOW.bad, WINDOW.bad);
     // 走りつく前には蹴れない。そのときは、早すぎる分だけ遅れて蹴る
     if (delta < (f.run * f.dur * DASH) / SPRINT + 0.2 - f.dur) delta = -delta;
-    this.plan = { at: f.t0 + f.dur + delta, delta, grade: miss ? null : gradeOf(delta) };
+    // 救出: 落ちるぎりぎりで跳びついて、高くゆるく返す
+    if (saved) delta = WINDOW.good * 0.8;
+    this.plan = { at: f.t0 + f.dur + delta, delta, grade: miss ? null : saved ? 'good' : gradeOf(delta), saved };
   }
 
   private kick(side: Side, t: number, grade: Grade, delta: number, out: LiftEvent[]): void {
@@ -293,15 +337,14 @@ export class LiftMatch {
     this.stats.bestRally = Math.max(this.stats.bestRally, this.rally);
     if (side === 'player') this.stats[grade]++;
     let special: SpecialKind | null = null;
-    // そろった次の1本が GOOD 以上なら得意技になる
-    if (this.armed[side] && grade !== 'bad') {
+    if (this.uses(side, grade, this.plan?.saved)) {
       special = this.specialOf[side];
       this.armed[side] = false;
       this.streak[side] = 0;
       if (side === 'player') this.stats.specials++;
     } else if (grade === 'perfect') {
       this.streak[side]++;
-    } else {
+    } else if (!(this.armed[side] && this.specialOf[side] === 'rescue')) {
       this.streak[side] = 0;
       this.armed[side] = false;
     }
@@ -335,7 +378,7 @@ export class LiftMatch {
   }
 
   private serve(side: Side, t: number, out: LiftEvent[]): void {
-    this.rally = 0;
+    this.rally = this.rush = 0;
     this.state = 'rally';
     this.lockUntil = -1;
     out.push({ type: 'serve', t, side });
@@ -418,6 +461,7 @@ export interface BallPose {
 export function ballPose(f: Flight, t: number): BallPose {
   const u = clamp((t - f.t0) / f.dur, 0, 1.6);
   // 緩急: 着く時刻は変えずに、途中の進み方だけを曲げる
-  const k = f.warp > 0 && u < 1 ? u ** (1 + f.warp * 0.55) * (0.55 + 0.45 * u) : u;
+  let k = f.warp > 0 && u < 1 ? u ** (1 + f.warp * 0.55) * (0.55 + 0.45 * u) : u;
+  if (f.hang > 0 && u < 1) k = lerp(u, 0.5 + 4 * (u - 0.5) ** 3, f.hang);
   return { k, arc: 4 * f.apex * k * (1 - k), bend: Math.sin(Math.min(k, 1) * Math.PI) * f.curve, u };
 }

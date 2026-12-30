@@ -2,7 +2,7 @@
 // 街歩きのカメラは walk:<歩ける範囲の名前>:<東>:<北> と書く（町割り plan.py と同じ座標）。例: ?cam=walk:square:26:20.5
 import * as THREE from 'three';
 import { FollowCamera } from '../src/world/camera';
-import { Rome } from '../src/world/rome';
+import { World } from '../src/world/world';
 
 const q = new URLSearchParams(location.search);
 const CAMS: Record<string, [number[], number[], number]> = {
@@ -26,36 +26,36 @@ const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true
 r.setSize(w * cams.length, h);
 document.body.append(r.domElement);
 const scene = new THREE.Scene();
-const rome = new Rome(r, false);
+const world = new World(r, false);
 const frame = () => new Promise((ok) => requestAnimationFrame(ok)), p = new THREE.Vector3(), eye = new THREE.Vector3(), at = new THREE.Vector3();
-await rome.load();
-scene.background = rome.skyColor;
-scene.add(rome.group);
+await world.load();
+scene.background = world.skyColor;
+scene.add(world.group);
 r.setScissorTest(true);
 for (const [i, c] of cams.entries()) {
   let fov = 54;
   if (c.startsWith('walk:')) {
-    const [, zone, x, y] = c.split(':'), area = rome.town.zones.find((z) => z.id === zone)!.area;
+    const [, zone, x, y] = c.split(':'), area = world.town.zones.find((z) => z.id === zone)!.area;
     p.set(Number(x), 0, -Number(y));
     let done = false;
-    void rome.enter(area).then(() => (done = true));
-    for (let t = 0; !done || (t < 900 && rome.town.areas[area].near.some((n) => rome.exists(n) && !rome.isOpen(n))); t++) {
-      rome.update(p, eye);
+    void world.enter(area).then(() => (done = true));
+    for (let t = 0; !done || (t < 900 && world.town.areas[area].near.some((n) => world.exists(n) && !world.isOpen(n))); t++) {
+      world.update(p, eye);
       await frame();
     }
-    const f = new FollowCamera(rome.zones);
+    const f = new FollowCamera(world.zones);
     f.snap(p);
     const s = f.fn(w < h, w / h, 0);
     [eye.copy(s.eye), at.copy(s.at), (fov = s.fov)];
   } else {
     const [e, a, v] = CAMS[c];
-    if (c.startsWith('a_') || c === 'wide') await Promise.race([rome.open('alley'), (async () => { while (!rome.isOpen('alley')) (rome.update(p, eye), await frame()); })()]);
+    if (c.startsWith('a_') || c === 'wide') await Promise.race([world.open('alley'), (async () => { while (!world.isOpen('alley')) (world.update(p, eye), await frame()); })()]);
     [eye.fromArray(e), at.fromArray(a), p.set(a[0], 0, a[2]), (fov = v)];
   }
   const cam = new THREE.PerspectiveCamera(fov, w / h, 0.1, 300);
   cam.position.copy(eye);
   cam.lookAt(at);
-  rome.update(p, eye);
+  world.update(p, eye);
   r.setViewport(i * w, 0, w, h);
   r.setScissor(i * w, 0, w, h);
   r.render(scene, cam);

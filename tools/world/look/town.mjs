@@ -19,7 +19,7 @@ for (const s of spots.split(',')) {
     st.rig.to(st.follow.fn, 0);
   }, [x, z, yaw]);
   await p.waitForTimeout(1600);
-  const r = await p.evaluate(() => ({ area: fc.stage.rome.area, zones: fc.stage.rome.zones.map((q) => q.id).join(' '), calls: fc.gfx.renderer.info.render.calls, tris: fc.gfx.renderer.info.render.triangles, tex: fc.gfx.renderer.info.memory.textures, geo: fc.gfx.renderer.info.memory.geometries, pos: fc.stage.frank.root.position.toArray().map((v) => +v.toFixed(2)) }));
+  const r = await p.evaluate(() => ({ area: fc.stage.world.area, zones: fc.stage.world.zones.map((q) => q.id).join(' '), calls: fc.gfx.renderer.info.render.calls, tris: fc.gfx.renderer.info.render.triangles, tex: fc.gfx.renderer.info.memory.textures, geo: fc.gfx.renderer.info.memory.geometries, pos: fc.stage.frank.root.position.toArray().map((v) => +v.toFixed(2)) }));
   console.log(s, JSON.stringify(r));
   await p.screenshot({ path: `${name}_${i++}.png` });
 }

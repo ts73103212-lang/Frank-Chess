@@ -6,12 +6,18 @@ import type { AreaName } from './townmap';
 import type { Stage } from './stage';
 
 /** 石の上でくつろぐ、街のねこ。at は見取り図の点の名前 */
-const SPOTS: readonly { at: string; kind: AlleyKind; yaw: number }[] = [
-  { at: 'cat1', kind: 'loaf', yaw: 0.35 },
-  { at: 'cat2', kind: 'sit', yaw: 0.9 },
-  { at: 'cat3', kind: 'sleep', yaw: 0.2 },
-];
-const HOME: AreaName = 'arena';
+export interface StraySetting {
+  area: AreaName;
+  cats: readonly { at: string; kind: AlleyKind; yaw: number }[];
+}
+export const ROME_STRAYS: StraySetting = {
+  area: 'arena',
+  cats: [
+    { at: 'cat1', kind: 'loaf', yaw: 0.35 },
+    { at: 'cat2', kind: 'sit', yaw: 0.9 },
+    { at: 'cat3', kind: 'sleep', yaw: 0.2 },
+  ],
+};
 /** 毛の層。遠くの小さなねこなので、犬よりずっと少なくてよい */
 const FUR = 6;
 
@@ -22,16 +28,18 @@ export class Strays {
   private fur = -1;
   private eye = new THREE.Vector3();
 
-  constructor(private stage: Stage) {}
+  constructor(private stage: Stage, private set: StraySetting | null) {}
 
   sync(): void {
-    const { rome, scene, gfx, rig } = this.stage, open = rome.isOpen(HOME) && SPOTS.every((s) => rome.hasPoint(s.at));
+    const { world, scene, gfx, rig } = this.stage, { set } = this;
+    if (!set) return;
+    const open = world.isOpen(set.area) && set.cats.every((s) => world.hasPoint(s.at));
     if (open === !!this.scope) return;
     if (!open) return this.clear();
     const mine = (this.scope = new AssetScope('strays'));
     void mine.model('models/cats.glb').then(async (g) => {
       if (this.scope !== mine) return;
-      const c = new AlleyCats(g, SPOTS.map((s) => ({ kind: s.kind, yaw: s.yaw, ...rome.point(s.at) })));
+      const c = new AlleyCats(g, set.cats.map((s) => ({ kind: s.kind, yaw: s.yaw, ...world.point(s.at) })));
       c.root.visible = false;
       this.fur = -1;
       await gfx.renderer.compileAsync(c.root, rig.cam, scene).catch(() => undefined);
@@ -42,9 +50,9 @@ export class Strays {
   }
 
   update(dt: number): void {
-    const c = this.cats, { rome, frank, gfx, plain } = this.stage;
+    const c = this.cats, { world, frank, gfx, plain } = this.stage;
     if (!c) return;
-    c.root.visible = rome.shown(HOME);
+    c.root.visible = world.shown(this.set!.area);
     if (!c.root.visible) return;
     const n = plain ? 0 : gfx.quality === 'low' ? 3 : FUR, k = damp(9, dt);
     if (n !== this.fur) c.setFur((this.fur = n));
@@ -52,7 +60,7 @@ export class Strays {
     c.lookAt = frank.root.visible ? this.eye.set(p.x, p.y + 0.6, p.z) : null;
     for (const x of c.cats) {
       const q = x.root.position;
-      x.sunVis.value += (0.12 + 0.88 * rome.sunAt(q.x, q.z, q.y + 0.2) - x.sunVis.value) * k;
+      x.sunVis.value += (0.12 + 0.88 * world.sunAt(q.x, q.z, q.y + 0.2) - x.sunVis.value) * k;
     }
     c.update(dt);
   }

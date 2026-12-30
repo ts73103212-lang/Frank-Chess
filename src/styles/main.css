@@ -197,6 +197,8 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .city.on .no { background: var(--orange); color: #fff; }
 .city.off { color: #a596ae; }
 .city .mini { width: 54px; height: 54px; margin: -8px 0; object-fit: contain; }
+.city .fly { display: flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 14px 0 4px; border: 0; border-radius: 14px; background: var(--orange); color: #fff; font: inherit; font-weight: 900; font-size: 15px; box-shadow: 0 3px 0 #c9620f; }
+.city .fly:active { transform: translateY(2px); box-shadow: 0 1px 0 #c9620f; }
 .city small { display: block; font-size: 12.5px; color: var(--sub); line-height: 1.4; }
 .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 12px; }
 .nums div { padding: 10px 4px; border-radius: 16px; background: var(--cream); text-align: center; font-size: 12.5px; line-height: 1.3; }

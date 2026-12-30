@@ -5,6 +5,7 @@ import type { Color } from '../chess/types';
 import type { Level } from '../chess/profiles';
 import type { LiftLevel } from '../lifting/core';
 import type { VenueId } from '../world/townmap';
+import { KNOWN } from './registry';
 
 /** 2: 兄との城の上の一局が、旅の終わりに移った */
 export const SAVE_VERSION = 2;
@@ -21,8 +22,8 @@ export type StoryStep =
 
 const EXPERIENCES = ['new', 'rules', 'skilled'] as const;
 export type Experience = (typeof EXPERIENCES)[number];
-export type OpponentId = 'daniele' | 'tito' | 'adriano';
-const OPPONENTS: readonly OpponentId[] = ['daniele', 'tito', 'adriano'];
+/** 盤の向こうにすわる相手。街の友だちとねこは、台帳(registry.ts)に書き足される */
+export type OpponentId = string;
 
 export interface Tally {
   win: number;
@@ -93,6 +94,17 @@ export interface Settings {
   haptics: boolean;
 }
 
+/** ローマのほかの、街ひとつ分の進み */
+export interface Trip {
+  /** すんだ用事の id と、その日時 */
+  done: Record<string, number>;
+  flags: Record<string, number>;
+  place: { x: number; z: number; yaw: number } | null;
+  /** 物語の一局が決着してから、その後の場面を見終わるまでの印 */
+  outcome: { foe: OpponentId; result: 'win' | 'loss' | 'draw' } | null;
+}
+export const newTrip = (): Trip => ({ done: {}, flags: {}, place: null, outcome: null });
+
 export interface SaveData {
   v: number;
   createdAt: number;
@@ -104,6 +116,10 @@ export interface SaveData {
   exp: Experience | null;
   /** 訪れた街 */
   visited: string[];
+  /** いまいる街 */
+  city: string;
+  trips: Record<string, Trip>;
+  /** ローマでの居場所。ほかの街の分は trips にある */
   place: { x: number; z: number; yaw: number } | null;
   lessons: Record<string, number>;
   tally: Record<string, Tally>;
@@ -130,11 +146,16 @@ export const defaultSettings = (): Settings => ({
 
 export const defaultMatch = (): MatchOptions => ({ level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 });
 
-/** 二周目「もうひとつの夏」に入っているか。試作版では、終わりの駅まで来たら二周目とみなす */
-export const secondLap = (d: SaveData): boolean => d.step === 'done';
+/** 二周目「もうひとつの夏」に入っているか。ミラノができるまでは、ローマの駅まで来たら二周目とみなす */
+export const secondLap = (d: SaveData): boolean => d.step === 'done' && (!!d.flags.summer || !KNOWN.cities.has('milano'));
+/** その街での居場所を書く */
+export function setPlace(d: SaveData, city: string, p: { x: number; z: number; yaw: number }): void {
+  if (city === 'roma') d.place = p;
+  else (d.trips[city] ??= newTrip()).place = p;
+}
 
 export const newSave = (now = Date.now()): SaveData => ({
-  v: SAVE_VERSION, createdAt: now, updatedAt: now, playSec: 0, started: false, chapter: 0, step: 'opening', exp: null, visited: ['roma'], place: null,
+  v: SAVE_VERSION, createdAt: now, updatedAt: now, playSec: 0, started: false, chapter: 0, step: 'opening', exp: null, visited: ['roma'], city: 'roma', trips: {}, place: null,
   lessons: {}, tally: {}, lift: {}, found: {}, flags: {}, goals: 0, cosmetics: { board: 'walnut', ball: 'classic' },
   prefs: { match: defaultMatch(), lift: 'normal' }, game: null, free: null, last: 'story', settings: defaultSettings(),
 });
@@ -194,7 +215,7 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   fill(s as unknown as Record<string, unknown>, isObj(x.settings) ? x.settings : {});
   d.settings = s;
   d.v = SAVE_VERSION;
-  const playable = (g: unknown): boolean => isObj(g) && Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string') && isObj(g.options) && OPPONENTS.includes(g.opponent as OpponentId);
+  const playable = (g: unknown): boolean => isObj(g) && Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string') && isObj(g.options) && KNOWN.foes.has(g.opponent as string);
   if (!playable(d.game)) d.game = null;
   if (!playable(d.free)) d.free = null;
   if (d.last !== 'free') d.last = 'story';
@@ -203,6 +224,13 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   if (d.prefs.lift !== 'ex') d.prefs.lift = 'normal';
   // 置き場が1つだったころの記録
   if (d.game?.mode === 'free') [d.free, d.game, d.last] = [d.free ?? d.game, null, 'free'];
+  if (!KNOWN.cities.has(d.city)) d.city = 'roma';
+  for (const [id, t] of Object.entries(d.trips)) {
+    const n = newTrip();
+    if (isObj(t)) fill(n as unknown as Record<string, unknown>, t as unknown as Record<string, unknown>);
+    if (n.outcome && !KNOWN.foes.has(n.outcome.foe)) n.outcome = null;
+    d.trips[id] = n;
+  }
   if (x.v < 2) closeGate(d);
   return d;
 }

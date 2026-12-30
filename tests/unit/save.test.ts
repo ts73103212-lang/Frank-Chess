@@ -22,6 +22,19 @@ const game = (moves: string[]): SavedGame => ({
 });
 
 describe('自動保存', () => {
+  it('街が1つだったころの記録は、ローマにいるものとして読む。旅の記録は、そのまま戻る', () => {
+    for (const v of [1, 2]) {
+      const d = normalize({ v, started: true, step: 'town', flags: { marks: 3 }, visited: ['roma'], place: { x: 1, z: 2, yaw: 0 } })!;
+      expect([d.city, d.trips, d.step, d.flags.marks, d.place]).toEqual(['roma', {}, 'town', 3, { x: 1, z: 2, yaw: 0 }]);
+    }
+    const s = newSave(), trip = { done: { cafe: 1700000000000 }, flags: { met: 1 }, place: { x: 3, z: 4, yaw: 1 }, outcome: null };
+    Object.assign(s, { started: true, step: 'after', trips: { bari: trip } });
+    const back = normalize(JSON.parse(JSON.stringify(s)))!;
+    expect(back.trips.bari).toEqual(trip);
+    // その街がまだ入っていないゲームで開いたら、ローマから。旅の記録は消さない
+    const away = normalize({ ...JSON.parse(JSON.stringify(s)), city: 'atlantide', trips: { atlantide: trip } })!;
+    expect([away.city, away.trips.atlantide]).toEqual(['roma', trip]);
+  });
   it('章・位置・戦績・収集・設定・対局の手順が、そのまま戻る', () => {
     const st = new Mem(), a = new SaveManager(st);
     a.data.step = 'town';

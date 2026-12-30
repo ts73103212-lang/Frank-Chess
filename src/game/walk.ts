@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import type { Dog } from '../characters/dog';
+import { isCat } from '../characters/coat';
+import type { Dog, DogId } from '../characters/dog';
+import type { CityDef, CityPlace, Where } from '../cities/types';
+import { setPlace } from '../core/save';
 import type { BgmName } from '../audio/audio';
 import { clamp, smooth } from '../core/math';
 import { BROTHER_R, ROME_PLACES, TOWN_PLACES, type Place } from '../data/places';
@@ -43,7 +46,13 @@ export interface WalkOptions {
   onStation?: () => Promise<void> | void;
   onMenu: () => void;
   onNotebook: () => void;
-  /** 兄の立ち位置。近くにいないときは null */
+  /** ローマのほかの街 */
+  city?: CityDef;
+  /** brother にいる犬。省略すると兄。兄でなければ、先に stage.bring で呼んでおく */
+  who?: DogId;
+  /** 街の物にさわったとき、話のかわりにすること */
+  touch?: (p: CityPlace) => Promise<boolean> | boolean;
+  /** 兄（友だち）の立ち位置。近くにいないときは null */
   brother: { x: number; z: number; yaw: number } | null;
   errands?: Errand[];
   /** 金の足あとで案内する行き先 */
@@ -72,6 +81,8 @@ export class WalkMode implements Mode {
   private look: THREE.Vector3 = new THREE.Vector3();
   private lastHit = 0;
   private nav: NavGrid;
+  /** 兄か、その街の友だち */
+  private pal: Dog;
   /** いまいる場所と、名前の札を最後に出した時刻 */
   private area: AreaName | null = null;
   private named = -99;
@@ -83,15 +94,15 @@ export class WalkMode implements Mode {
     private o: WalkOptions,
   ) {
     const { stage, save } = app;
-    const { frank, daniele } = stage;
+    const { frank } = stage, daniele = (this.pal = (o.who && stage.actor(o.who)) || stage.daniele);
     this.input = new WalkInput(app.gfx.canvas);
     this.nav = stage.nav;
-    this.walker = new Walker(frank, stage.rome.colliders, this.nav);
+    this.walker = new Walker(frank, stage.world.colliders, this.nav);
     this.toys = new Toys(stage, {
       sfx: (n, p) => app.audio.sfx(n, p),
       ambience: (n, l) => app.audio.ambience(n, l),
       on: (w, at) => this.onToy(w, at),
-    });
+    }, o.city ? (o.city.life ?? {}) : null);
     this.toys.goals = save.data.goals;
     stage.scene.add(this.toys.group);
     frank.onStep = (_s, run) => this.toys.step(frank.root.position.x, frank.root.position.z, run);
@@ -102,6 +113,7 @@ export class WalkMode implements Mode {
     frank.mood = 'normal';
     frank.setVisible(true);
     const b = o.brother;
+    stage.daniele.setVisible(false);
     daniele.setVisible(!!b);
     if (b) {
       daniele.stopShot();
@@ -109,13 +121,13 @@ export class WalkMode implements Mode {
       daniele.setPose('idle', 0);
       daniele.mood = 'normal';
       this.brotherBox = { t: 'cyl', c: [b.x, b.z], r: BROTHER_R };
-      stage.rome.colliders.push(this.brotherBox);
+      stage.world.colliders.push(this.brotherBox);
       this.nav.refresh(b.x, b.z, BROTHER_R);
     }
-    app.props.seat('tito');
-    app.props.seat('adriano');
+    app.props.seatAll();
     // ボールは街を転がして歩ける。城のてっぺんからは、落とすと困る
-    stage.ball.visible = stage.rome.area !== 'terrace';
+    stage.ball.visible = o.city ? !!o.city.life?.ball : stage.world.area !== 'terrace';
+    this.toys.enabled = stage.ball.visible || !o.city;
     stage.ball.scale.setScalar(1);
     this.toys.resetBall();
     stage.shadowFocus = null;
@@ -140,7 +152,7 @@ export class WalkMode implements Mode {
     ]);
     app.hud.setGoal(o.goal ?? null);
     app.props.lead(o.lead ?? null);
-    this.enter(stage.rome.area, true);
+    this.enter(stage.world.area, true);
     if (o.tutorial) this.tutorial();
   }
 
@@ -148,6 +160,17 @@ export class WalkMode implements Mode {
   private enter(a: AreaName, first = false): void {
     const was = this.area, t = this.app.stage.time;
     this.area = a;
+    const { city } = this.o;
+    if (city) {
+      const own = city.areas[a], key = `at_${city.id}_${a}`, { flags } = this.app.save.data;
+      this.app.audio.bgm(own?.bgm ?? 'rome_walk');
+      if (own && (first ? !flags[key] : was !== null && t - this.named > 20)) {
+        this.named = t;
+        flags[key] = 1;
+        this.app.hud.place(...own.name);
+      }
+      return;
+    }
     this.app.audio.bgm((AREA_BGM[a] ?? 'rome_walk') as BgmName);
     // 境目を行ったり来たりしても、札はくり返さない。庭と路地は、はじめから知っている街
     if (first ? a !== 'garden' && !this.app.save.data.flags[`at_${a}`] : was !== null && a !== 'garden' && a !== 'alley' && t - this.named > 20) {
@@ -173,14 +196,28 @@ export class WalkMode implements Mode {
   // ---------------------------------------------------------------- 調べる場所
 
   private makeSpots(): Spot[] {
-    const app = this.app, { rome } = app.stage, at = ROME_PLACES, b = this.o.brother;
+    const app = this.app, { world } = app.stage, at = ROME_PLACES, b = this.o.brother;
     const say = (id: string, find?: string) => async () => {
       await this.speak(INSPECT[id]);
       if (find) this.found(find);
     };
     const list: Spot[] = [
-      ...(b ? [{ id: 'daniele', x: b.x, z: b.z, r: this.o.onDaniele ? 1.95 : 1.45, h: 1.42, label: '話す', icon: 'talk', goal: !!this.o.onDaniele, when: () => this.brotherSeen, run: () => this.talkBrother() } satisfies Spot] : []),
-      ...(this.o.errands ?? []).map((e): Spot => ({ ...e, when: () => rome.isOpen(e.area) && (e.when?.() ?? true) })),
+      ...(b ? [{ id: this.palId, x: b.x, z: b.z, r: this.o.onDaniele ? 1.95 : 1.45, h: 1.42, label: '話す', icon: 'talk', goal: !!this.o.onDaniele, when: () => this.brotherSeen, run: () => this.talkBrother() } satisfies Spot] : []),
+      ...(this.o.errands ?? []).map((e): Spot => ({ ...e, when: () => world.isOpen(e.area) && (e.when?.() ?? true) })),
+    ];
+    if (this.o.city) {
+      for (const t of this.o.city.places) {
+        const p = this.spotAt(t.at);
+        if (!p) continue;
+        list.push({ id: t.id, x: p.x, z: p.z, r: t.r, h: t.h, label: t.label, icon: t.icon, quiet: t.quiet, when: () => world.isOpen(t.area), run: async () => {
+          if (t.run && !(await this.o.touch?.(t))) return;
+          if (t.say.length) await this.speak(t.say);
+          if (t.find) this.found(t.find);
+        } });
+      }
+      return list;
+    }
+    list.push(
       { id: 'tree', ...at.tree, label: 'ゆする', icon: 'hand', quiet: true, run: () => this.shake() },
       { id: 'bowls', ...at.bowls, label: 'のぞく', icon: 'search', quiet: true, run: say('bowls') },
       { id: 'house', ...at.house, label: '見る', icon: 'search', quiet: true, run: say('house') },
@@ -193,21 +230,30 @@ export class WalkMode implements Mode {
       { id: 'arena', ...at.arena, label: 'ながめる', icon: 'eye', run: say('arena', 'arena') },
       { id: 'pine', ...at.pine, label: '見上げる', icon: 'eye', quiet: true, run: say('pine') },
       { id: 'station', ...at.station, label: '駅へ', icon: 'ticket', run: () => (this.o.onStation ? this.o.onStation() : say('station0')()) },
-    ];
+    );
     for (const t of TOWN_PLACES) {
-      if (typeof t.at === 'string' && !rome.hasPoint(t.at)) continue;
-      const p = typeof t.at === 'string' ? rome.point(t.at) : new THREE.Vector3(t.at[0], 0, t.at[1]);
+      if (typeof t.at === 'string' && !world.hasPoint(t.at)) continue;
+      const p = typeof t.at === 'string' ? world.point(t.at) : new THREE.Vector3(t.at[0], 0, t.at[1]);
       const run = t.id === 'bell' ? () => this.bell() : t.id.startsWith('cat') && t.find === 'gatti' ? () => this.pet(p) : say(t.id, t.find);
-      list.push({ id: t.id, x: p.x, z: p.z, r: t.r, h: t.h, label: t.label, icon: t.icon, quiet: t.quiet, run, when: () => rome.isOpen(t.area) });
+      list.push({ id: t.id, x: p.x, z: p.z, r: t.r, h: t.h, label: t.label, icon: t.icon, quiet: t.quiet, run, when: () => world.isOpen(t.area) });
     }
     // 同じ名前なら、物語の用事を先に。ぬけ道が開いたあとは、庭の戸がその入り口になる
     return list.filter((s, i) => list.findIndex((q) => q.id === s.id) === i);
   }
 
+  /** 点の名前か [x, z] を、場所に。まだ読みこんでいない点なら null */
+  private spotAt(at: Where): THREE.Vector3 | null {
+    const { world } = this.app.stage;
+    return typeof at !== 'string' ? new THREE.Vector3(at[0], 0, at[1]) : world.hasPoint(at) ? world.point(at) : null;
+  }
+  private get palId(): string {
+    return this.o.who ?? 'daniele';
+  }
+
   /** 兄の立っている場所が、もう描かれているか。城の門の前にいる間は、城がまだ読みこまれていないことがある */
   private get brotherSeen(): boolean {
-    const { rome } = this.app.stage, b = this.o.brother, a = b && rome.areaAt(b.x, b.z);
-    return !!a && rome.shown(a);
+    const { world } = this.app.stage, b = this.o.brother, a = b && world.areaAt(b.x, b.z);
+    return !!a && world.shown(a);
   }
 
   /** 物語が進んだ。歩いたまま、行き先と用事を差し替える */
@@ -264,16 +310,16 @@ export class WalkMode implements Mode {
   async speak(lines: Line[], cam = false): Promise<void> {
     this.hold();
     this.app.hud.show(false);
-    if (cam) this.app.stage.rig.to(this.app.talkShot(this.app.stage.frank.root.position, this.app.stage.daniele.root.position), 0.8);
+    if (cam) this.app.stage.rig.to(this.app.talkShot(this.app.stage.frank.root.position, this.pal.root.position, this.tall(this.pal)), 0.8);
     await this.app.converse(lines);
     this.release();
   }
   /** だれかと向き合って、用事をする。at があれば、先にそこまで歩いていく。場面が替わらなければ、歩きにもどる */
   async engage(who: Dog | null, run: () => Promise<void> | void, at?: P2): Promise<void> {
-    const { app } = this, { frank, daniele, rig } = app.stage;
+    const { app } = this, { frank, rig } = app.stage, daniele = this.pal;
     this.hold();
     if (who) {
-      const high = who === daniele ? undefined : who.headPosition().y + 0.15, near = !at || Math.hypot(at.x - frank.root.position.x, at.z - frank.root.position.z) < 0.25;
+      const high = this.tall(who), near = !at || Math.hypot(at.x - frank.root.position.x, at.z - frank.root.position.z) < 0.25;
       if (at && !near && this.walker.goTo(at.x, at.z)) {
         rig.to(app.talkShot(new THREE.Vector3(at.x, 0, at.z), who.root.position, high), 1.1);
         frank.lookAt = who;
@@ -288,9 +334,13 @@ export class WalkMode implements Mode {
     await run();
     if (app.mode === this) this.release();
   }
+  /** 会話の構図に渡す、頭の高さ。フランクと兄は、いつもの構図で */
+  private tall(d: Dog): number | undefined {
+    return d === this.app.stage.daniele ? undefined : d === this.pal ? Math.max(0.9, d.height * 0.93) : d.headPosition().y + 0.15;
+  }
   release(): void {
     for (const d of this.app.stage.actors) {
-      d.setPose(d.id === 'tito' || d.id === 'adriano' ? 'sit_idle' : 'idle');
+      d.setPose(isCat(d.id) ? 'sit_idle' : 'idle');
       d.mood = 'normal';
     }
     this.app.stage.rig.to(this.app.stage.follow.fn, 0.7);
@@ -309,7 +359,7 @@ export class WalkMode implements Mode {
   }
 
   private talkBrother(): Promise<void> {
-    return this.engage(this.app.stage.daniele, async () => {
+    return this.engage(this.pal, async () => {
       if (this.o.onDaniele) return this.o.onDaniele();
       const n = this.app.save.data.flags.chat ?? 0;
       this.app.save.data.flags.chat = n + 1;
@@ -349,7 +399,7 @@ export class WalkMode implements Mode {
     if (d.found[id]) return;
     d.found[id] = Date.now();
     this.app.save.save();
-    const f = FINDS.find((x) => x.id === id);
+    const f = (this.o.city?.finds ?? FINDS).find((x) => x.id === id);
     if (!f) return;
     this.app.audio.sfx('stamp');
     this.app.toast(`手帳に「${f.name}」を書いた`, { gold: true, sec: 3 });
@@ -369,9 +419,9 @@ export class WalkMode implements Mode {
       hud.bubble(this.toys.goals % 10 === 0 ? `${this.toys.goals}点目！` : 'ゴール！', () => at!.clone().setY(1.5), 1.6, true);
       if (!this.busy && this.walker.speed < 0.3) f.play('cheer');
       f.mood = 'joy';
-      if (this.o.brother && stage.daniele.root.position.distanceTo(at!) < 9) {
-        stage.daniele.play('wave1');
-        stage.daniele.mood = 'smile';
+      if (this.o.brother && this.pal.root.position.distanceTo(at!) < 9) {
+        this.pal.play('wave1');
+        this.pal.mood = 'smile';
       }
       this.app.vibrate([20, 40, 20]);
       this.found('goal');
@@ -400,7 +450,7 @@ export class WalkMode implements Mode {
     const f = stage.frank.root.position;
     for (const s of this.spots) {
       if ((s.when && !s.when()) || Math.hypot(s.x - f.x, s.z - f.z) > 24) continue;
-      const a = scr(s.top ? _v.copy(s.top).setY(s.top.y * 0.95) : _v.set(s.x, s.h * 0.95, s.z)), b = scr(_v.set(s.top?.x ?? s.x, s.id === 'daniele' ? 0.1 : s.h * 0.35, s.top?.z ?? s.z));
+      const a = scr(s.top ? _v.copy(s.top).setY(s.top.y * 0.95) : _v.set(s.x, s.h * 0.95, s.z)), b = scr(_v.set(s.top?.x ?? s.x, s.id === this.palId ? 0.1 : s.h * 0.35, s.top?.z ?? s.z));
       if (a[2] > 1) continue;
       const t = clamp(((px - a[0]) * (b[0] - a[0]) + (py - a[1]) * (b[1] - a[1])) / Math.max(1, (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), 0, 1);
       const d = Math.hypot(px - a[0] - (b[0] - a[0]) * t, py - a[1] - (b[1] - a[1]) * t);
@@ -445,7 +495,7 @@ export class WalkMode implements Mode {
 
   update(dt: number): void {
     const { stage, hud } = this.app;
-    const { frank, daniele, follow } = stage;
+    const { frank, follow } = stage, daniele = this.pal;
     const p = frank.root.position, yaw = follow.heading, m = this.input.move;
     const c = Math.cos(yaw), s = Math.sin(yaw);
     const dx = this.busy ? 0 : c * m.x - s * m.y, dz = this.busy ? 0 : -s * m.x - c * m.y;
@@ -460,7 +510,7 @@ export class WalkMode implements Mode {
     }
     this.toys.fires = this.app.props.burning;
     this.toys.update(dt, p.x, p.z, sp);
-    if (stage.rome.area !== this.area) this.enter(stage.rome.area);
+    if (stage.world.area !== this.area) this.enter(stage.world.area);
     if (!this.busy) follow.update(dt, p, this.walker.vx, this.walker.vz);
     this.moved += sp * dt;
 
@@ -469,7 +519,7 @@ export class WalkMode implements Mode {
     if (!this.busy && !this.input.settling)
       for (const q of this.spots) {
         if (q.when && !q.when()) continue;
-        const d = Math.hypot(q.x - p.x, q.z - p.z), k = d - (q.goal ? 0.9 : q.id === 'daniele' ? 0.5 : 0); // めあてが先。門の前では、兄のとなりにねこもいる
+        const d = Math.hypot(q.x - p.x, q.z - p.z), k = d - (q.goal ? 0.9 : q.id === this.palId ? 0.5 : 0); // めあてが先。門の前では、兄のとなりにねこもいる
         if (d < q.r && k < nd) {
           nd = k;
           near = q;
@@ -484,7 +534,7 @@ export class WalkMode implements Mode {
     }
     for (const q of this.spots) {
       const d = Math.hypot(q.x - p.x, q.z - p.z);
-      const show = !this.busy && (!q.when || q.when()) && (q.goal ? d < 14 : q.id !== 'daniele' && !q.quiet && d < 7 && d > q.r * 0.6);
+      const show = !this.busy && (!q.when || q.when()) && (q.goal ? d < 14 : q.id !== this.palId && !q.quiet && d < 7 && d > q.r * 0.6);
       hud.pin(q.id, show ? (q.top ? _v.copy(q.top) : _v.set(q.x, q.h, q.z)) : null, q.icon, !q.goal);
     }
 
@@ -493,7 +543,7 @@ export class WalkMode implements Mode {
     if (!this.busy) {
       const b = this.toys.ball.pos, bd = stage.ball.visible ? Math.hypot(b.x - p.x, b.z - p.z) : 99;
       const dd = this.o.brother ? Math.hypot(daniele.root.position.x - p.x, daniele.root.position.z - p.z) : 99;
-      if (near && near.id !== 'daniele') frank.lookAt = near.top ? this.look.copy(near.top).setY(near.top.y * 0.7) : this.look.set(near.x, near.h * 0.6, near.z);
+      if (near && near.id !== this.palId) frank.lookAt = near.top ? this.look.copy(near.top).setY(near.top.y * 0.7) : this.look.set(near.x, near.h * 0.6, near.z);
       else if (dd < 3.2) frank.lookAt = daniele;
       else if (bd < 2.6) frank.lookAt = this.look.copy(b);
       else frank.lookAt = null;
@@ -508,7 +558,7 @@ export class WalkMode implements Mode {
         daniele.play('wave1');
         daniele.mood = 'smile';
         if (this.o.onDaniele) hud.bubble('フランク！', () => daniele.headPosition().add(new THREE.Vector3(0, 0.42, 0)), 1.8);
-        this.app.audio.sfx('woof_daniele', { gain: 0.6 });
+        this.app.woof(this.palId, 0.6);
       }
       // 兄も、見られている間は少しだけ体を向ける
       if (see && !daniele.busy) {
@@ -540,7 +590,7 @@ export class WalkMode implements Mode {
 
   suspend(): void {
     const { frank } = this.app.stage, p = frank.root.position;
-    this.app.save.data.place = { x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +frank.yaw.toFixed(2) };
+    setPlace(this.app.save.data, this.app.stage.world.city, { x: +p.x.toFixed(2), z: +p.z.toFixed(2), yaw: +frank.yaw.toFixed(2) });
   }
 
   exit(): void {
@@ -551,7 +601,7 @@ export class WalkMode implements Mode {
     this.ring.removeFromParent();
     this.ring.geometry.dispose();
     (this.ring.material as THREE.Material).dispose();
-    const cs = this.app.stage.rome.colliders, b = this.brotherBox, i = b ? cs.indexOf(b) : -1;
+    const cs = this.app.stage.world.colliders, b = this.brotherBox, i = b ? cs.indexOf(b) : -1;
     if (b && i >= 0) {
       cs.splice(i, 1);
       this.nav.refresh(...b.c, BROTHER_R);
@@ -565,6 +615,6 @@ export class WalkMode implements Mode {
     this.app.hud.show(false);
     this.app.stage.frank.onStep = undefined;
     this.app.stage.frank.lookAt = null;
-    this.app.stage.daniele.lookAt = null;
+    this.pal.lookAt = null;
   }
 }

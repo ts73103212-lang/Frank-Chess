@@ -19,7 +19,7 @@ interface Bird {
 
 const _look = new THREE.Vector3();
 
-/** 庭の観客。ラリーが続くほど、鳩が一羽ずつ見に来る */
+/** リフティングの観客。ラリーが続くほど、鳩が一羽ずつ見に来る */
 export class Crowd {
   readonly group = new THREE.Group();
   private birds: Bird[] = [];

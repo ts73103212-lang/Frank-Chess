@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ballPose, gradeOf, LiftMatch, LOCK, POWER, REACH, STREAK, suggestOffset, TARGET, WINDOW, type Flight, type LiftEvent, type LiftLevel } from '../../src/lifting/core';
+import { ballPose, FLIGHT, gradeOf, LiftMatch, LOCK, POWER, REACH, STREAK, suggestOffset, TARGET, TRICKS, WINDOW, type Flight, type LiftEvent, type LiftLevel, type SpecialKind } from '../../src/lifting/core';
 import { rng } from '../../src/core/math';
 
 /** 決まったずれで蹴り返す人。毎回の予定を球ごとに一度だけ決める。aim: 相手のいない側へ、わざとずらして蹴る */
-function play(o: { level?: LiftLevel; seed?: number; sigma?: number; dt?: number; maxT?: number; mash?: number; perfect?: boolean; aim?: boolean; see?: (f: Flight, m: LiftMatch) => void }): { m: LiftMatch; ev: LiftEvent[]; time: number } {
-  const m = new LiftMatch({ level: o.level ?? 'normal', seed: o.seed ?? 1 });
+function play(o: { level?: LiftLevel; seed?: number; sigma?: number; dt?: number; maxT?: number; mash?: number; perfect?: boolean; aim?: boolean; rival?: SpecialKind; see?: (f: Flight, m: LiftMatch) => void }): { m: LiftMatch; ev: LiftEvent[]; time: number } {
+  const m = new LiftMatch({ level: o.level ?? 'normal', seed: o.seed ?? 1, rivalSpecial: o.rival });
   const r = rng((o.seed ?? 1) * 7919 + 13);
   const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r());
   const dt = o.dt ?? 1 / 60;
@@ -179,6 +179,34 @@ describe('リフティングの判定', () => {
       expect(ballPose(f, f.t0 + f.dur / 2).k).toBeLessThan(0.4);
     }
     expect(seen).toBeGreaterThan(2);
+  });
+
+  it('友だちの得意技は、どれも届くまで0.68秒以上あり、ぴったり押せば必ず返せる', () => {
+    for (const kind of (Object.keys(TRICKS) as SpecialKind[]).filter((k) => k !== 'spin')) {
+      let out = 0, back = 0;
+      for (const level of ['normal', 'ex'] as const)
+        for (let seed = 1; seed <= 60 && out < 12; seed++) {
+          const flights: Flight[] = [];
+          const { m } = play({ level, seed, perfect: true, rival: kind, maxT: 120, see: (f) => void flights.push(f) });
+          expect(['over', 'rally', 'serve', 'point'].includes(m.state)).toBe(true);
+          flights.forEach((f, i) => {
+            if (f.special !== kind || f.to !== 'player') return;
+            out++;
+            expect(f.dur, kind).toBeGreaterThanOrEqual(0.68);
+            const land = ballPose(f, f.t0 + f.dur);
+            expect(land.k, kind).toBeCloseTo(1, 5);
+            expect(land.arc, kind).toBeCloseTo(0, 5);
+            if (flights[i + 1]?.from === 'player' || !flights[i + 1]) back++;
+          });
+        }
+      expect(out, `${kind} が一度も出ない`).toBeGreaterThan(2);
+      expect(back, kind).toBe(out);
+    }
+  });
+  it('どの友だちが相手でも、「ふつう」の手ごわさは兄とあまり変わらない', () => {
+    const base = winRate(80, { rival: 'tempo', sigma: 0.07 });
+    for (const rival of ['header', 'absorb', 'rainbow', 'bullet', 'quick', 'rescue', 'float'] as const) expect(Math.abs(winRate(80, { rival, sigma: 0.07 }) - base), rival).toBeLessThan(0.22);
+    expect(FLIGHT.perfect).toBeGreaterThan(0.68);
   });
 
   it('1試合はおおむね30〜90秒に収まる', () => {

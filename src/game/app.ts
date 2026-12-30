@@ -14,6 +14,8 @@ import { Props } from '../world/props';
 import { Stage } from '../world/stage';
 import { AssetScope } from '../core/assets';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { isCat } from '../characters/coat';
+import { voiceOf } from '../audio/voice';
 import type { Dog } from '../characters/dog';
 
 /** 場面。歩く・指す・蹴る・題名のどれか一つだけが動く */
@@ -61,7 +63,7 @@ export class App {
     this.hud.show(false);
     this.talk = new Talk(this.ui);
     this.talk.speed = s.text;
-    this.talk.onBlip = (w) => this.audio.sfx(`blip_${w}`, { rate: 0.94 + Math.random() * 0.12 });
+    this.talk.onBlip = (w) => this.blip(w, { rate: 0.94 + Math.random() * 0.12 });
     this.talk.onSpeak = (w, on) => this.stage.actors.forEach((d) => (d.talking = on && w === d.id));
     this.ui.append(this.veilEl, this.fpsEl);
     setUiSound((n) => this.audio.sfx(n));
@@ -132,7 +134,7 @@ export class App {
     void this.audio.preload('title');
     preloadFaces(['frank', 'daniele']);
     // となりの場所は、始まりの画面が出てから、そっと読み始める
-    window.setTimeout(() => void this.stage.rome.enter(this.stage.rome.area).catch(() => undefined), 900);
+    window.setTimeout(() => void this.stage.world.enter(this.stage.world.area).catch(() => undefined), 900);
     this.warm();
     requestAnimationFrame((t) => {
       this.last = t;
@@ -264,7 +266,7 @@ export class App {
   /** 2匹が向き合う会話の構図。窓に隠れないよう、犬は画面の上半分に置く。high は、背の高い相手やいすの上の相手の、頭の高さ */
   talkShot(a: THREE.Vector3, b: THREE.Vector3, high = 0.9): ShotFn {
     const m = a.clone().add(b).multiplyScalar(0.5);
-    const cs = this.stage.rome.colliders, up = Math.max(0, high - 0.9), home = m.x < 8.2 && m.z > -13 && m.z < 13;
+    const cs = this.stage.world.colliders, up = Math.max(0, high - 0.9), home = m.x < 8.2 && m.z > -13 && m.z < 13;
     const d0 = 5.3 + up * 1.6 + Math.max(0, a.distanceTo(b) - 1.6) * 0.8;
     const base = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2;
     let best = 0, bs = -1e9;
@@ -297,7 +299,7 @@ export class App {
   act(l: Line): void {
     l.act?.();
     for (const d of this.stage.actors) {
-      const f = l.face ?? 'smile', cat = d.id === 'tito' || d.id === 'adriano', up = !cat && d.root.position.y < 0.05;
+      const f = l.face ?? 'smile', cat = isCat(d.id), up = !cat && d.root.position.y < 0.05;
       if (l.who !== d.id) {
         if (d.getPose() === 'talk') d.setPose('idle');
         // 聞いている側は、おだやかな顔にもどる
@@ -310,6 +312,17 @@ export class App {
       if (f === 'in-check') d.perk();
       if (up && f === 'win' && d.id === 'frank') d.play('cheer', { speed: 1.1 });
     }
+  }
+
+  /** 話し声と、ほえ声。録った声のない友だちは、高さを変えた声で */
+  blip(who: string, o: { rate?: number; gain?: number } = {}): void {
+    const v = voiceOf(who);
+    this.audio.sfx(`blip_${v.as}`, { ...o, rate: v.rate * (o.rate ?? 1) });
+  }
+  woof(who: string, gain = 1): void {
+    const v = voiceOf(who);
+    if (isCat(who)) this.audio.sfx('meow', { gain, rate: v.rate });
+    else this.audio.sfx(`woof_${v.as}`, { gain, rate: v.rate });
   }
 
   jingle(n: JingleName, delay?: number): number {

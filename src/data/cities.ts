@@ -77,7 +77,7 @@ export function mapSvg(here: string, visited: string[]): string {
   for (let i = 1; i < CITIES.length; i++) {
     const a = at.get(CITIES[i - 1].id)!, b = at.get(CITIES[i].id)!, on = visited.includes(CITIES[i].id);
     const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) * 0.14, my = (a[1] + b[1]) / 2 - (b[0] - a[0]) * 0.14;
-    rail += `<path d="M${a[0]} ${a[1]}Q${mx} ${my} ${b[0]} ${b[1]}" fill="none" stroke="${on || i === 1 ? '#d33d2c' : '#8a6a3c'}" stroke-width="${i === 1 ? 2.2 : 1.4}" stroke-dasharray="1 5" stroke-linecap="round" opacity="${i === 1 ? 1 : 0.55}"/>`;
+    rail += `<path d="M${a[0]} ${a[1]}Q${mx} ${my} ${b[0]} ${b[1]}" fill="none" stroke="${on || i === 1 ? '#d33d2c' : '#8a6a3c'}" stroke-width="${on || i === 1 ? 2.2 : 1.4}" stroke-dasharray="1 5" stroke-linecap="round" opacity="${i === 1 ? 1 : 0.55}"/>`;
   }
   const left = new Set(['torino', 'milano', 'firenze', 'napoli']);
   const cities = CITIES.map((c) => {
@@ -85,5 +85,5 @@ export function mapSvg(here: string, visited: string[]): string {
     const dx = now ? 15 : 8, lx = l ? x - dx : x + dx;
     return `<g>${now ? `<circle cx="${x}" cy="${y}" r="13" fill="#fffaf0" stroke="#d33d2c" stroke-width="2"/><g transform="translate(${x} ${y + 0.5}) rotate(-14)">${PAW}</g>` : `<circle cx="${x}" cy="${y}" r="4.500" fill="${seen ? '#d33d2c' : '#fffaf0'}" stroke="#6b4a24" stroke-width="1.600"/>`}<text x="${lx}" y="${y + 4.5}" text-anchor="${l ? 'end' : 'start'}" font-size="${now ? 15 : 12.5}" font-weight="900" fill="#4a3418" stroke="#fffaf0" stroke-width="3" paint-order="stroke">${c.name}</text></g>`;
   }).join('');
-  return `<svg class="map" viewBox="0 0 370 408" role="img" aria-label="イタリアの地図。いまはローマ"><rect width="370" height="408" fill="#bfe0ee"/><path d="M0 60Q90 90 60 200T120 408H0z" fill="#aed6e8" opacity=".6"/><path d="M370 150Q300 200 330 300T290 408H370z" fill="#aed6e8" opacity=".6"/>${waves}${wash}${alps}${hills}${rail}${cities}<g transform="translate(326 52)" fill="none" stroke="#6b4a24" stroke-width="1.500"><circle r="20" fill="#fffaf0b0"/><path d="M0-15L4 0 0 15-4 0z" fill="#d33d2c" stroke="none"/><path d="M-15 0L0-3.500 15 0 0 3.500z" fill="#6b4a24" stroke="none" opacity=".45"/></g><text x="326" y="26" text-anchor="middle" font-size="11" font-weight="900" fill="#6b4a24">N</text></svg>`;
+  return `<svg class="map" viewBox="0 0 370 408" role="img" aria-label="イタリアの地図。いまは${CITIES.find((c) => c.id === here)?.name ?? ''}"><rect width="370" height="408" fill="#bfe0ee"/><path d="M0 60Q90 90 60 200T120 408H0z" fill="#aed6e8" opacity=".6"/><path d="M370 150Q300 200 330 300T290 408H370z" fill="#aed6e8" opacity=".6"/>${waves}${wash}${alps}${hills}${rail}${cities}<g transform="translate(326 52)" fill="none" stroke="#6b4a24" stroke-width="1.500"><circle r="20" fill="#fffaf0b0"/><path d="M0-15L4 0 0 15-4 0z" fill="#d33d2c" stroke="none"/><path d="M-15 0L0-3.500 15 0 0 3.500z" fill="#6b4a24" stroke="none" opacity=".45"/></g><text x="326" y="26" text-anchor="middle" font-size="11" font-weight="900" fill="#6b4a24">N</text></svg>`;
 }

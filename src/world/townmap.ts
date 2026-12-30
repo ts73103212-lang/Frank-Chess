@@ -1,10 +1,11 @@
-// 街の見取り図。tools/world/plan.py で決めたことを bake.py が rome_map.json に書き出し、ここで読む。
+// 街の見取り図。tools/world の町割り(plan)で決めたことを bake.py が <街>_map.json に書き出し、ここで読む。
 // 見取り図は y が北向き、ゲームは z が南向き。読んだときに一度だけ裏返し、ゲームの中では三次元の座標だけを使う。
 import type { Collider } from './collision';
 
-export type AreaName = 'garden' | 'alley' | 'arena' | 'river' | 'castle' | 'terrace';
-export type LightName = 'day' | 'sunset';
-export type VenueId = 'garden' | 'cafe' | 'arena' | 'tito' | 'bridge' | 'gate' | 'terrace';
+/** 場所・光・指す席の名前。どれも街の見取り図（tools/world/…/plan.py）が決める。場所の名前は、その街の中だけで通じる */
+export type AreaName = string;
+export type LightName = string;
+export type VenueId = string;
 /** [西, 東, 北, 南] */
 export type Rect = [number, number, number, number];
 
@@ -60,6 +61,8 @@ export interface Venue {
 export interface LightDef {
   sun: [number, number, number];
   irradiance: [number, number, number];
+  /** 空の上のほうの色。無ければ、光の表(lights.ts)の色 */
+  sky?: string;
 }
 export interface TownMap {
   ambScale: number;
@@ -115,6 +118,38 @@ export function readTown(raw: RawTown): TownMap {
   for (const [k, v] of Object.entries(raw.venues) as [VenueId, RawTown['venues'][VenueId]][])
     venues[k] = { id: k, area: v.area, kind: v.kind, x: v.at[0], z: -v.at[1], sq: v.sq ?? TABLE_SQ };
   return { ambScale: raw.ambScale, colorScale: raw.colorScale, lights: raw.lights, areas, zones: raw.zones.map((z) => ({ ...z, ...shape(z) })), venues };
+}
+
+/** 場所の周りを囲む四角 */
+const box = (z: Zone): Rect => (z.rect ? z.rect : [z.disc![0] - z.disc![2], z.disc![0] + z.disc![2], z.disc![1] - z.disc![2], z.disc![1] + z.disc![2]]);
+/** 歩いてつながっている範囲ごとのまとまり。離れた場所（ローマの城の上など）は、道の地図を別に持つ */
+export function islands(zones: readonly Zone[]): { areas: Set<AreaName>; b: { x0: number; x1: number; z0: number; z1: number } }[] {
+  const left = [...zones], out: ReturnType<typeof islands> = [];
+  while (left.length) {
+    const mine = [left.shift()!];
+    for (let i = 0; i < mine.length; i++) {
+      const a = box(mine[i]);
+      for (let j = left.length - 1; j >= 0; j--) {
+        const b = box(left[j]);
+        if (a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3]) mine.push(left.splice(j, 1)[0]);
+      }
+    }
+    const l = mine.map(box), lo = (k: number) => Math.floor(Math.min(...l.map((r) => r[k])) - 1), hi = (k: number) => Math.ceil(Math.max(...l.map((r) => r[k])) + 1);
+    out.push({ areas: new Set(mine.map((z) => z.area)), b: { x0: lo(0), x1: hi(1), z0: lo(2), z1: hi(3) } });
+  }
+  return out;
+}
+/** 2つの場所の、歩いて通れる境目のまん中。つながっていなければ null */
+export function doorway(zones: readonly Zone[], a: AreaName, b: AreaName): { x: number; z: number } | null {
+  let best: { x: number; z: number } | null = null, most = 0;
+  for (const p of zones.filter((z) => z.area === a).map(box))
+    for (const q of zones.filter((z) => z.area === b).map(box)) {
+      const x0 = Math.max(p[0], q[0]), x1 = Math.min(p[1], q[1]), z0 = Math.max(p[2], q[2]), z1 = Math.min(p[3], q[3]), wide = Math.max(x1 - x0, z1 - z0);
+      if (x1 < x0 || z1 < z0 || wide <= most) continue;
+      most = wide;
+      best = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+    }
+  return best;
 }
 
 // ---------------------------------------------------------------- 見えない壁

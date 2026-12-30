@@ -97,7 +97,7 @@ export class Table {
   ) {
     const s = app.save.data, floor = venue.kind === 'floor';
     this.b3 = new Board3D(pieces, boardAt(venue), {
-      skin: floor ? 'piazza' : s.cosmetics.board, low: s.settings.quality === 'low', sun: app.stage.rome.sun, sq: floor ? venue.sq : SQ, floor: floor ? app.stage.rome.floorLight(venue.area) : null,
+      skin: floor ? 'piazza' : s.cosmetics.board, low: s.settings.quality === 'low', sun: app.stage.world.sun, sq: floor ? venue.sq : SQ, floor: floor ? app.stage.world.floorLight(venue.area) : null,
     });
     this.b3.camera = app.stage.rig.cam;
     app.stage.scene.add(this.b3.group);

@@ -2,7 +2,7 @@ import { lipUniforms, type LipUniforms } from './mouth';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { angDiff, clamp, damp, lerp, smooth, Spring } from '../core/math';
-import { CASTER_LAYER, Dog, type CatId, type DogId, type Mood } from './dog';
+import { CASTER_LAYER, Dog, type FurDogId, type Mood } from './dog';
 import { makeEyeball, type EyeballUniforms } from './eyes';
 import { growFur, type Fur } from './fur';
 import { FL, FR, HL, HR, Stepper, type FootIx, type Rest, type UprightFoot } from './gait';
@@ -98,7 +98,7 @@ export class FurDog extends Dog {
   private limit = -1;
   private px = 0;
 
-  constructor(id: Exclude<DogId, CatId>, gltf: GLTF) {
+  constructor(id: FurDogId, gltf: GLTF) {
     super(id, gltf, LOOKS[id].earStiff);
     const x = (this.x = this.model.userData as Extras), B = this.bones, sp = (this.taste = LOOKS[id]), k = this.height;
     this.faces = facesOf(sp);

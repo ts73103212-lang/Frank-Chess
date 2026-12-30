@@ -12,7 +12,7 @@ import { Gfx } from '../src/core/gfx';
 import { angDiff, clamp, damp, lerp, smooth } from '../src/core/math';
 import { button, h } from '../src/ui/dom';
 import { NavGrid } from '../src/world/nav';
-import { Rome } from '../src/world/rome';
+import { World } from '../src/world/world';
 import { floorShared, shared } from '../src/world/shaders';
 import { DropShadow } from '../src/world/shadow';
 import { FUR } from '../src/world/stage';
@@ -75,14 +75,14 @@ async function start(): Promise<void> {
     part[i] = Math.max(part[i], k);
     bar.style.width = `${Math.round((part[0] * 0.7 + part[1] * 0.3) * 100)}%`;
   };
-  const rome = new Rome(gfx.renderer, false, (d, t) => tick(0, d / Math.max(t, 12)));
-  const [gltf] = await Promise.all([scope.model(`models/${__DOG__}.glb`).then((g) => (tick(1, 1), g)), rome.load()]);
+  const world = new World(gfx.renderer, false, (d, t) => tick(0, d / Math.max(t, 12)));
+  const [gltf] = await Promise.all([scope.model(`models/${__DOG__}.glb`).then((g) => (tick(1, 1), g)), world.load()]);
   const dog = createDog(__DOG__, gltf) as FurDog, shadow = new DropShadow(true), size = dog.height;
   const sun = new THREE.DirectionalLight('#ffe2b8', 2.7);
-  sun.position.copy(rome.sun).multiplyScalar(10);
-  scene.background = rome.skyColor;
-  scene.add(new THREE.HemisphereLight('#dfeaff', '#c79a6a', 1.75), sun, sun.target, rome.group, dog.root);
-  const walker = new Walker(dog, rome.colliders, new NavGrid({ x0: -8, x1: 8, z0: -8, z1: 5 }, rome.colliders, DOG_RADIUS));
+  sun.position.copy(world.sun).multiplyScalar(10);
+  scene.background = world.skyColor;
+  scene.add(new THREE.HemisphereLight('#dfeaff', '#c79a6a', 1.75), sun, sun.target, world.group, dog.root);
+  const walker = new Walker(dog, world.colliders, new NavGrid({ x0: -8, x1: 8, z0: -8, z1: 5 }, world.colliders, DOG_RADIUS));
   dog.place(HOME.x, HOME.z, HOME.yaw);
   dog.setPose('idle', 0);
 
@@ -236,7 +236,7 @@ async function start(): Promise<void> {
     dog.lookAt = !act.meet || Math.abs(angDiff(dog.yaw, to)) > 1.5 ? null : art ? glance.set(p.x + Math.sin(to + 0.6) * 3, 1.6, p.z + Math.cos(to + 0.6) * 3) : eye;
     dog.lookWeight = 0.85;
     dog.update(dt);
-    const v = rome.sunAt(p.x, p.z, 0.55);
+    const v = world.sunAt(p.x, p.z, 0.55);
     dog.sunVis.value += (0.12 + 0.88 * v - dog.sunVis.value) * damp(9, dt);
     floorShared.uBlob.value[0].set(p.x, p.z, 0.34 * size, 0.62 * Math.exp(-p.y * 3.2));
   };
@@ -276,8 +276,8 @@ async function start(): Promise<void> {
     dog.fit((H * gfx.scale) / (2 * tan * dist));
   };
   const draw = (): void => {
-    const p = dog.root.position, s = rome.sun;
-    rome.update(p, cam.position);
+    const p = dog.root.position, s = world.sun;
+    world.update(p, cam.position);
     dogLook.sunView.value.copy(s).transformDirection(cam.matrixWorldInverse);
     shadow.render(gfx.renderer, scene, p.x - s.x * 0.7, p.z - s.z * 0.7, s);
     gfx.renderer.render(scene, cam);

@@ -41,7 +41,7 @@ export class BenchMode implements Mode {
     private done: () => void,
   ) {
     const { stage } = app;
-    this.walker = new Walker(stage.frank, stage.rome.colliders, stage.nav);
+    this.walker = new Walker(stage.frank, stage.world.colliders, stage.nav);
     this.ui.append(this.label);
     app.ui.prepend(this.ui);
     app.hud.show(false);
@@ -52,13 +52,13 @@ export class BenchMode implements Mode {
   private async run(): Promise<void> {
     const { app } = this, { stage, gfx } = app;
     // 1) 街歩き: 庭から路地の奥まで駆け抜けて戻り、つぎにコロッセオ前、天使の橋
-    const all = STROLLS.filter((s) => stage.rome.exists(s.area)), n = all.length + 2, walks: [string, FrameReport][] = [];
+    const all = STROLLS.filter((s) => stage.world.exists(s.area)), n = all.length + 2, walks: [string, FrameReport][] = [];
     for (const [k, s] of all.entries()) {
       this.label.textContent = `計測中 ${k + 1}/${n} ${s.name}`;
       this.walker.halt();
       try {
         await stage.travel(s.area);
-        await Promise.all([s.area, ...stage.rome.town.areas[s.area].near].map((a) => stage.rome.open(a)));
+        await Promise.all([s.area, ...stage.world.town.areas[s.area].near].map((a) => stage.world.open(a)));
       } catch {
         continue; // 読みこめない所は、はからずに先へ
       }

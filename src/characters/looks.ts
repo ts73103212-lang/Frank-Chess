@@ -1,5 +1,5 @@
 import type { LipShape } from './mouth';
-import type { CatId, DogId, Mood } from './dog';
+import type { FurDogId, Mood } from './dog';
 
 /** 顔。角度は度、まゆの高さは mm */
 export interface Face {
@@ -169,7 +169,7 @@ const FRANK: Look = {
 };
 
 /** 犬ごとの見た目。形と毛の色は tools/dogs/<犬>.py、動く顔と、光の下での色みはここ */
-export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
+export const LOOKS: Record<FurDogId, Look> = {
   frank: FRANK,
   // 設計書 tools/dogs/daniele.py と組。本人が見本ページで決めた形
   daniele: {

@@ -86,7 +86,7 @@ export class Town {
   }
 
   errands(): Errand[] {
-    const { app, d } = this, { stage, props } = app, { rome } = stage;
+    const { app, d } = this, { stage, props } = app, { world } = stage;
     if (!begun(d.step)) return [];
     const next = this.seeking ? this.next : -1;
     const list = STOPS.map((s, i): Errand => {
@@ -103,12 +103,12 @@ export class Town {
       { id: 'gate-set', ...this.gateway, r: 1.7, h: 2, label: '駒をはめる', icon: 'pawn', goal: true, when: () => d.step === 'final' && !d.flags.gate, run: () => this.openGate() },
       { id: 'gate-look', ...this.gateway, r: 1.7, h: 2.8, label: '見上げる', icon: 'eye', when: () => d.step !== 'final' && !d.flags.gate, run: () => this.walking.speak(GATE_LOOK(props.count)) },
     );
-    if (rome.hasPoint('stairs')) {
-      const p = rome.point('stairs');
+    if (world.hasPoint('stairs')) {
+      const p = world.point('stairs');
       list.push({ id: 'stairs', area: 'terrace', x: p.x, z: p.z, r: 1.3, h: 1.4, label: 'おりる', icon: 'paw', run: () => this.pass('castle', GATE_FRONT).then(() => undefined) });
     }
-    if (rome.hasPoint('shortcut')) {
-      const p = rome.point('shortcut'), at = { id: 'passetto', area: 'castle' as AreaName, x: p.x, z: p.z, r: 1.3, h: 1.7, quiet: true };
+    if (world.hasPoint('shortcut')) {
+      const p = world.point('shortcut'), at = { id: 'passetto', area: 'castle' as AreaName, x: p.x, z: p.z, r: 1.3, h: 1.7, quiet: true };
       const slip = (to: 'garden' | 'castle') => () => {
         app.audio.sfx('stone', { gain: 0.45 });
         return this.pass(to, PASSAGE[to]).then(() => undefined);
@@ -318,7 +318,7 @@ export class Town {
   }
 
   private async climb(): Promise<void> {
-    const { app, d } = this, { rome } = app.stage, first = !d.flags.top, p = rome.hasPoint('arrive') ? rome.point('arrive') : new THREE.Vector3(0.6, 0, -195.6);
+    const { app, d } = this, { world } = app.stage, first = !d.flags.top, p = world.hasPoint('arrive') ? world.point('arrive') : new THREE.Vector3(0.6, 0, -195.6);
     if (!(await this.pass('terrace', { x: p.x, z: p.z, yaw: Math.PI }, first ? CLIMB : [])) || !first) return;
     d.flags.top = 1;
     app.save.save();

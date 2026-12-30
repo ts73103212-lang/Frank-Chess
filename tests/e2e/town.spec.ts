@@ -39,7 +39,7 @@ test('兄の書き置き: 解くと金の足あとが1つ。つぎの盤まで�
     const out: number[][] = ((window as any).__out = []); // eslint-disable-line @typescript-eslint/no-explicit-any
     const look = (): void => {
       const { x, z } = fc.stage.frank.root.position;
-      const ok = fc.stage.rome.zones.some((q: any) => (q.rect ? x >= q.rect[0] - 1e-3 && x <= q.rect[1] + 1e-3 && z >= q.rect[2] - 1e-3 && z <= q.rect[3] + 1e-3 : Math.hypot(x - q.disc[0], z - q.disc[1]) <= q.disc[2] + 1e-3)); // eslint-disable-line @typescript-eslint/no-explicit-any
+      const ok = fc.stage.world.zones.some((q: any) => (q.rect ? x >= q.rect[0] - 1e-3 && x <= q.rect[1] + 1e-3 && z >= q.rect[2] - 1e-3 && z <= q.rect[3] + 1e-3 : Math.hypot(x - q.disc[0], z - q.disc[1]) <= q.disc[2] + 1e-3)); // eslint-disable-line @typescript-eslint/no-explicit-any
       if (!ok) out.push([x, z]);
       requestAnimationFrame(look);
     };
@@ -49,9 +49,9 @@ test('兄の書き置き: 解くと金の足あとが1つ。つぎの盤まで�
   const at = await p.evaluate(() => fc.stage.frank.root.position.toArray());
   expect(Math.hypot(at[0] - 19.6, at[2] + 20.6)).toBeLessThan(0.6);
   expect(await p.evaluate(() => (window as any).__out)).toEqual([]); // eslint-disable-line @typescript-eslint/no-explicit-any
-  expect(await p.evaluate(() => fc.stage.rome.area)).toBe('arena');
+  expect(await p.evaluate(() => fc.stage.world.area)).toBe('arena');
   // 遠くなった庭は手放し、いつも3か所まで
-  expect(await p.evaluate(() => ['garden', 'alley', 'arena', 'river', 'castle', 'terrace'].filter((n) => fc.stage.rome.isOpen(n)).length)).toBeLessThanOrEqual(3);
+  expect(await p.evaluate(() => ['garden', 'alley', 'arena', 'river', 'castle', 'terrace'].filter((n) => fc.stage.world.isOpen(n)).length)).toBeLessThanOrEqual(3);
   await expect(p.locator('#action')).toBeVisible();
 });
 
@@ -190,7 +190,7 @@ test('門番のねこに勝つ → 足あとが五つそろう → 門は開か�
   // 切符の話のあと、2匹で庭へもどる
   await talkOut(p);
   d = await data(p);
-  expect([d.flags.ticket, d.flags.gate, d.step, await p.evaluate(() => fc.stage.rome.area)]).toEqual([1, undefined, 'after', 'garden']);
+  expect([d.flags.ticket, d.flags.gate, d.step, await p.evaluate(() => fc.stage.world.area)]).toEqual([1, undefined, 'after', 'garden']);
   expect(await goal(p)).toContain('駅');
 });
 
@@ -207,7 +207,7 @@ test('旅の終わり: 七つの駒で門が開く → 城の上で、本気の�
   await p.evaluate(() => fc.stage.frank.place(-12, -50.6, Math.PI));
   await expect(p.locator('#action')).toContainText('のぼる', { timeout: 15_000 });
   await p.locator('#action').tap();
-  await p.waitForFunction(() => fc.stage.rome.area === 'terrace' && fc.save.data.flags.top === 1 && fc.talk.open, null, { timeout: 60_000 });
+  await p.waitForFunction(() => fc.stage.world.area === 'terrace' && fc.save.data.flags.top === 1 && fc.talk.open, null, { timeout: 60_000 });
   await talkOut(p);
   await p.evaluate(() => { const b = fc.stage.daniele.root.position; fc.stage.frank.place(b.x + 0.5, b.z + 1.1, Math.PI); });
   await expect(p.locator('#action')).toContainText('話す', { timeout: 15_000 });
@@ -225,10 +225,10 @@ test('城の上の一局が終わると、勝っても負けても、つぎの�
   await win(p);
   await p.locator('#result-next').tap();
   await p.waitForFunction(() => fc.talk.open, null, { timeout: 30_000 });
-  expect(await p.evaluate(() => fc.stage.rome.area)).toBe('terrace');
+  expect(await p.evaluate(() => fc.stage.world.area)).toBe('terrace');
   await talkOut(p);
   const d = await data(p);
-  expect([d.step, d.flags.outcome, d.tally.daniele.win, await p.evaluate(() => fc.stage.rome.area)]).toEqual(['done', undefined, 1, 'garden']);
+  expect([d.step, d.flags.outcome, d.tally.daniele.win, await p.evaluate(() => fc.stage.world.area)]).toEqual(['done', undefined, 1, 'garden']);
 });
 
 test('つぎの場所を読みこめなくても、いまいる所で遊びつづけられる', async ({ browser }) => {
@@ -246,11 +246,11 @@ test('つぎの場所を読みこめなくても、いまいる所で遊びつ�
   await p.locator('#action').tap();
   await expect(p.locator('.toast')).toContainText('読みこめませんでした', { timeout: 40_000 });
   await walking(p);
-  expect(await p.evaluate(() => fc.stage.rome.area)).toBe('castle');
+  expect(await p.evaluate(() => fc.stage.world.area)).toBe('castle');
   // 電波が戻れば、そのまま上がれる
   await p.unroute('**/rome_terrace*');
   await p.locator('#action').tap();
-  await p.waitForFunction(() => fc.stage.rome.area === 'terrace' && fc.mode?.name === 'walk', null, { timeout: 60_000 });
+  await p.waitForFunction(() => fc.stage.world.area === 'terrace' && fc.mode?.name === 'walk', null, { timeout: 60_000 });
   expect(thrown).toEqual([]);
   await c.close();
 });

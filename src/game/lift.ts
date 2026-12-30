@@ -6,11 +6,14 @@ import { button, h, leave, note } from '../ui/dom';
 import { confirmBox, openSettings, sheet } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl } from '../ui/talk';
+import { voiceOf } from '../audio/voice';
+import { type Friend, FRIENDS, TRICK_TIPS } from '../data/friends';
+import type { AreaName } from '../world/townmap';
 import { BALL_R } from '../world/ball';
 import { shot, type ShotFn } from '../world/camera';
 import { Crowd } from '../world/crowd';
 import { Sparks, TimingMark, Trail } from '../world/fx';
-import { floorSquare } from '../world/rome';
+import { floorSquare } from '../world/world';
 import type { App, Mode } from './app';
 
 export interface LiftEnd {
@@ -26,6 +29,9 @@ export interface LiftEnd {
 }
 export interface LiftOptionsUi {
   level: LiftLevel;
+  /** 相手と場所。省略すると、ローマの庭で兄と。相手は、先に stage.bring で呼んでおく */
+  rival?: string;
+  field?: LiftField;
   tutorial?: boolean;
   onEnd: (r: LiftEnd) => void;
   onQuit: () => void;
@@ -36,13 +42,31 @@ export interface LiftOptionsUi {
 /** 絵が目に届くまでのおよその遅れ(秒)。端末ごとの差は設定の「リフティングの判定」で合わせる */
 const LAG = 0.03;
 
-/** 2匹の立ち位置。床の盤のまん中、フランクが手前の左 */
-const C = new THREE.Vector3(-1.0, 0, -0.95);
-const SPOT: Record<Side, { x: number; z: number; yaw: number; foot: 'R' | 'L' }> = {
-  player: { x: C.x - 1.02, z: C.z + 0.4, yaw: 1.56, foot: 'R' },
-  rival: { x: C.x + 1.02, z: C.z - 0.4, yaw: -1.08, foot: 'L' },
+/**
+ * リフティングをする所。どの街でも、床の高さは 0、カメラは南から北を見る。
+ * まん中から左右 3.2m・奥 3m・手前 7m に、背の高い物を置かない（手前はカメラの通り道）。
+ */
+export interface LiftField {
+  area: AreaName;
+  x: number;
+  z: number;
+  /** 見物の鳩がとまる所。まん中からのずれ(m)。省略すると、ローマの庭と同じ並び */
+  seats?: [number, number][];
+  /** 転がった球が止まる範囲。まん中からの [左, 右, 奥, 手前] (m) */
+  room?: [number, number, number, number];
+  /** 球が地面ではねる音 */
+  bounce?: string;
+  /** 毎こま呼ばれる。波や光など、その場所だけのしかけに */
+  tick?: (dt: number, ball: THREE.Vector3) => void;
+}
+/** ローマの庭。床の盤のまん中 */
+export const GARDEN_FIELD: LiftField = { area: 'garden', x: -1, z: -0.95 };
+/** 2匹の立ち位置（まん中からのずれ）。フランクが手前の左 */
+const STAND: Record<Side, { x: number; z: number; yaw: number; foot: 'R' | 'L' }> = {
+  player: { x: -1.02, z: 0.4, yaw: 1.56, foot: 'R' },
+  rival: { x: 1.02, z: -0.4, yaw: -1.08, foot: 'L' },
 };
-const LANE = new THREE.Vector3(SPOT.rival.x - SPOT.player.x, 0, SPOT.rival.z - SPOT.player.z).normalize();
+const LANE = new THREE.Vector3(STAND.rival.x - STAND.player.x, 0, STAND.rival.z - STAND.player.z).normalize();
 /** 盤の手前(カメラ側)へ向く横の軸 */
 const SIDE = new THREE.Vector3(-LANE.z, 0, LANE.x);
 
@@ -52,12 +76,13 @@ const LOOK: Record<Grade, { text: string; color: string; trail: string; sfx: str
   good: { text: 'GOOD', color: '#2f9a57', trail: '#c9f2c4', sfx: 'kick_good' },
   bad: { text: 'BAD', color: '#7b6f95', trail: '#cfc6df', sfx: 'kick_bad' },
 };
-const SPECIAL_NAME: Record<Side, string> = { player: 'くるくるボール！', rival: '兄の緩急！' };
-/** 見物の鳩がとまる所。球の影や輪が動く範囲(z -2.4〜0.7)を、奥と手前と両わきから囲む */
-const SEATS: [number, number][] = [[-1.55, -2.85], [0.45, 1.25], [-2.5, 1.3], [-0.4, -2.75], [-0.1, 1.55], [-2.55, -2.95], [0.6, -3], [-1.75, 1.6], [1.35, 0.75], [-3.4, 0.5], [-1, -3.25], [-0.95, 1.8], [0.95, 1.6], [-3.3, -1.7]];
+/** 見物の鳩がとまる所（まん中からのずれ）。球の影や輪が動く範囲を、奥と手前と両わきから囲む */
+const SEATS: [number, number][] = [[-0.55, -1.9], [1.45, 2.2], [-1.5, 2.25], [0.6, -1.8], [0.9, 2.5], [-1.55, -2.0], [1.6, -2.05], [-0.75, 2.55], [2.35, 1.7], [-2.4, 1.45], [0, -2.3], [0.05, 2.75], [1.95, 2.55], [-2.3, -0.75]];
 
 const _a = new THREE.Vector3(), _q = new THREE.Quaternion();
 
+/** 球が転がって止まる範囲 */
+const ROOM = [-1.75, 1.75, -1.6, 1.5] as const;
 /** ふだんの足の速さ(m/秒)と、小また1歩の時間(秒)。間に合わないときは、もっと急ぐ */
 const PACE = 2.1, STEP = 0.2;
 /** 「あいている側」の案内を出すのは、これだけうまく蹴れるまで */
@@ -105,7 +130,13 @@ export class LiftMode implements Mode {
   private mark = new TimingMark();
   private trail = new Trail();
   private sparks = new Sparks(110);
-  private crowd = new Crowd(SEATS);
+  private crowd: Crowd;
+  private readonly rival: string;
+  private readonly pal: Friend;
+  private readonly field: LiftField;
+  /** まん中と、2匹の定位置 */
+  private readonly C = new THREE.Vector3();
+  private readonly SPOT: typeof STAND;
   private focus = new THREE.Vector3();
   private gaze: Record<Side, THREE.Vector3> = { player: new THREE.Vector3(), rival: new THREE.Vector3() };
   private taught = 0;
@@ -124,15 +155,21 @@ export class LiftMode implements Mode {
     private o: LiftOptionsUi,
   ) {
     const { stage } = app, off = app.save.data.settings.offset / 1000;
-    this.match = new LiftMatch({ level: o.level, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off) });
+    this.rival = o.rival ?? 'daniele';
+    this.pal = FRIENDS[this.rival];
+    this.field = o.field ?? GARDEN_FIELD;
+    const C = this.C.set(this.field.x, 0, this.field.z), at = (s: Side) => ({ ...STAND[s], x: C.x + STAND[s].x, z: C.z + STAND[s].z });
+    this.SPOT = { player: at('player'), rival: at('rival') };
+    this.crowd = new Crowd((this.field.seats ?? SEATS).map(([x, z]) => [C.x + x, C.z + z]));
+    this.match = new LiftMatch({ level: o.level, rivalSpecial: this.pal.trick, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off) });
     this.app.gfx.targetFps = 60;
     this.app.gfx.meter.reset();
-    const mk = (s: Side, who: 'frank' | 'daniele', label: string) => {
+    const mk = (s: Side, who: string, label: string) => {
       const img = h('img', { src: faceUrl(who, 'smile'), alt: label }), b = h('b', { 'aria-label': `${label}の得点` }, '0');
       const sp = h('div', { class: 'lf-sp', 'aria-hidden': 'true' }, ...Array.from({ length: STREAK }, () => h('i')));
       return { img, b, sp, el: h('div', { class: `lf-side ${s === 'rival' ? 'r' : ''}` }, img, h('div', null, b, sp)) };
     };
-    const a = mk('player', 'frank', 'フランク'), b = mk('rival', 'daniele', 'ダニエレ');
+    const a = mk('player', 'frank', 'フランク'), b = mk('rival', this.rival, this.pal.name);
     this.num = { player: a.b, rival: b.b };
     this.face = { player: a.img, rival: b.img };
     this.dots = { player: a.sp, rival: b.sp };
@@ -143,8 +180,9 @@ export class LiftMode implements Mode {
     );
     app.ui.prepend(this.ui);
 
+    if (this.rival !== 'daniele') app.stage.daniele.setVisible(false);
     for (const s of ['player', 'rival'] as const) {
-      const d = this.dog(s), p = SPOT[s];
+      const d = this.dog(s), p = this.SPOT[s];
       d.stopShot();
       d.place(p.x, p.z, p.yaw);
       d.setPose('ready', 0);
@@ -172,24 +210,24 @@ export class LiftMode implements Mode {
     app.audio.bgm('lifting', 0.6);
     window.addEventListener('pointerdown', this.onDown);
     window.addEventListener('keydown', this.onKey);
-    if (o.level === 'ex') this.setBig('本気のダニエレ', '縮む輪は出ない。影と高さで読もう', 2300);
+    if (o.level === 'ex') this.setBig(`本気の${this.pal.name}`, '縮む輪は出ない。影と高さで読もう', 2300);
     else this.setBig(`${TARGET}点先取`, '画面のどこかを、ワンタップで蹴る', 1900);
     app.audio.sfx('whistle_start', { delay: 0.5 });
   }
 
   private dog(s: Side): Dog {
-    return s === 'player' ? this.app.stage.frank : this.app.stage.daniele;
+    return s === 'player' ? this.app.stage.frank : (this.app.stage.actor(this.rival) ?? this.app.stage.daniele);
   }
 
   /** 蹴る足が球に触れる位置(球の中心)。at は、立っている所の定位置からのずれ */
   private contact(s: Side, out: THREE.Vector3, at: Spot = HOME): THREE.Vector3 {
-    const p = SPOT[s], k = this.dog(s).height, lx = (p.foot === 'R' ? -0.112 : 0.112) * k, lz = 0.3 * k;
+    const p = this.SPOT[s], k = this.dog(s).height, lx = (p.foot === 'R' ? -0.112 : 0.112) * k, lz = 0.3 * k;
     const c = Math.cos(p.yaw), n = Math.sin(p.yaw);
     return out.set(p.x + at.x + lx * c + lz * n, 0.47 * k, p.z + at.z - lx * n + lz * c);
   }
 
   private view: ShotFn = (portrait, aspect) => {
-    const f = this.focus, tilt = clamp((this.pos.y - 1.6) * 0.12, 0, 0.3), w = this.wide;
+    const { C } = this, f = this.focus, tilt = clamp((this.pos.y - 1.6) * 0.12, 0, 0.3), w = this.wide;
     // ゆれが大きいほど引いて、少し上から見る。奥と手前の差が、画面の上下に出る
     if (portrait) {
       const fov = 50 + 3 * w, d = clamp((1.44 + 0.44 * w) / (Math.tan((fov * Math.PI) / 360) * aspect), 4.6, 7.6 + 0.8 * w);
@@ -246,6 +284,7 @@ export class LiftMode implements Mode {
     this.trail.update(dt, this.pos, stage.rig.cam.position);
     this.sparks.update(dt, (gfx.height * gfx.scale) / (2 * Math.tan((stage.rig.cam.fov * Math.PI) / 360)));
     this.crowd.update(dt, this.pos);
+    this.field.tick?.(dt, this.pos);
     this.focus.lerp(this.pos, damp(2.2, dt));
     this.zoom(dt);
     this.bounceQuiet -= dt;
@@ -271,7 +310,7 @@ export class LiftMode implements Mode {
 
   /** 球が来る前に足を引き、蹴る瞬間に合わせて振りはじめる */
   private swing(s: Side): void {
-    const m = this.match, d = this.dog(s), a = this.act[s], clip = `kick_${SPOT[s].foot}` as const, hit = d.contact[clip] ?? 0.2;
+    const m = this.match, d = this.dog(s), a = this.act[s], clip = `kick_${this.SPOT[s].foot}` as const, hit = d.contact[clip] ?? 0.2;
     if (s === 'rival') {
       const serve = m.rivalServeAt, n = serve !== null ? { at: serve, hit: true, special: false } : m.state === 'rally' && m.flight?.to === 'rival' ? m.rivalNext : null;
       if (!n || a.swung) return;
@@ -281,7 +320,9 @@ export class LiftMode implements Mode {
       d.play(name, { from: Math.max(0.001, this.clock - (n.at - lead)) });
       if (n.special) {
         d.mood = 'bold';
-        this.app.audio.sfx('special_daniele', { pan: 0.4 });
+        this.app.audio.sfx('special_daniele', { pan: 0.4, rate: this.rival === 'daniele' ? 1 : voiceOf(this.rival).rate });
+        // 頭や体で受ける技は、球のほうへ跳ぶ
+        if (this.pal.trick === 'header' || this.pal.trick === 'rescue') Object.assign(a, { hopT: 0, hopA: this.pal.trick === 'header' ? 0.2 : 0.12 });
       }
       return;
     }
@@ -301,7 +342,7 @@ export class LiftMode implements Mode {
 
   private moveDogs(dt: number): void {
     for (const s of ['player', 'rival'] as const) {
-      const a = this.act[s], d = this.dog(s), p = SPOT[s], g = a.go;
+      const a = this.act[s], d = this.dog(s), p = this.SPOT[s], g = a.go;
       let y = 0;
       if (g) {
         // 進むのは宙にいる間だけ。踏み切りと着地では止まるので、足がすべらない
@@ -332,7 +373,7 @@ export class LiftMode implements Mode {
           this.pos.y = BALL_R;
           this.loose = true;
           this.vel.set(clamp(this.vel.x, -2.4, 2.4), clamp(-this.vel.y * 0.55, 1.6, 3.4), clamp(this.vel.z, -1.6, 1.6));
-          this.app.audio.sfx('ball_bounce', { gain: 0.6 });
+          this.app.audio.sfx(this.field.bounce ?? 'ball_bounce', { gain: 0.6 });
         }
       } else this.roll(dt);
     } else {
@@ -357,7 +398,7 @@ export class LiftMode implements Mode {
     if (this.loose) this.spin.multiplyScalar(Math.exp(-1.6 * dt));
     st.ball.position.copy(this.pos);
     this.mark.ball(this.pos.x, this.pos.z, this.pos.y - BALL_R, BALL_R);
-    const sq = floorSquare(this.pos.x, this.pos.z);
+    const sq = this.field === GARDEN_FIELD ? floorSquare(this.pos.x, this.pos.z) : null;
     if (sq && f && m.state === 'rally' && this.trail.strength > 0) st.glow(sq[0], sq[1], this.trail.color, 0.3 + this.trail.strength * 0.35);
   }
 
@@ -368,7 +409,10 @@ export class LiftMode implements Mode {
     this.from.copy(this.pos);
     this.contact(f.to, this.dest, f.spot);
     // 受ける側は、足を引くまでに着く。遠いときは、ぎりぎりまで走る。取りこぼすときは、あと少し届かない
-    const a = this.act[f.to], next = f.to === 'rival' ? this.match.rivalNext : null, far = Math.hypot(f.spot.x - a.x, f.spot.z - a.z);
+    const a = this.act[f.to], next = f.to === 'rival' ? this.match.rivalNext : null;
+    // ヘディングは、頭の高さで待つ
+    if (next?.special && this.pal.trick === 'header') this.dest.y = this.dog('rival').height * 0.95 + 0.12;
+    const far = Math.hypot(f.spot.x - a.x, f.spot.z - a.z);
     const short = next && !next.hit && f.run > 0.35 ? 0.62 : 1, to = { x: lerp(a.x, f.spot.x, short), z: lerp(a.z, f.spot.z, short) };
     this.run(f.to, to, Math.min(f.dur, next ? next.at - f.t0 : f.dur) - 0.07 - lerp(0.3, 0.12, clamp(far, 0, 1)), 0.07);
     a.swung = false;
@@ -386,7 +430,7 @@ export class LiftMode implements Mode {
     if (p.y < BALL_R) {
       p.y = BALL_R;
       if (v.y < -0.7) {
-        if (this.bounceQuiet <= 0) this.app.audio.sfx('ball_bounce', { gain: clamp(-v.y / 6, 0.08, 0.6) });
+        if (this.bounceQuiet <= 0) this.app.audio.sfx(this.field.bounce ?? 'ball_bounce', { gain: clamp(-v.y / 6, 0.08, 0.6) });
         this.bounceQuiet = 0.08;
         v.y *= -0.52;
       } else v.y = 0;
@@ -394,8 +438,9 @@ export class LiftMode implements Mode {
       v.x *= e;
       v.z *= e;
     }
-    p.x = clamp(p.x, C.x - 1.75, C.x + 1.75);
-    p.z = clamp(p.z, C.z - 1.6, C.z + 1.5);
+    const { C } = this, [x0, x1, z0, z1] = this.field.room ?? ROOM;
+    p.x = clamp(p.x, C.x + x0, C.x + x1);
+    p.z = clamp(p.z, C.z + z0, C.z + z1);
   }
 
   /** ゆれ幅に合わせて、少しずつカメラを引く。画面の外へ出そうなときは、急いで引く */
@@ -423,14 +468,14 @@ export class LiftMode implements Mode {
     // 相手のいない側。輪と同じく、本気の勝負では自分の目で読む
     const { way, room } = m.open, free = mine && this.o.level !== 'ex' && way !== 0 && room > 0.35;
     this.roomy += ((free ? 0.8 : 0) - this.roomy) * damp(free ? 9 : 14, dt);
-    if (free) this.mark.open(SPOT.rival.x - 0.46, SPOT.rival.z + way * REACH.z * 0.75, this.roomy, this.clock * 5);
+    if (free) this.mark.open(this.SPOT.rival.x - 0.46, this.SPOT.rival.z + way * REACH.z * 0.75, this.roomy, this.clock * 5);
     else this.mark.open(0, 0, 0);
     if (this.swayTip > 0) this.swayTip -= dt;
     const seen = this.app.save.data.flags.liftOpen ?? 0;
     // 案内
     if (serve) this.setHint('go', 'タップで、キックオフ！');
     else if (mine && m.armed.player) this.setHint('sp', '次のひと蹴りが、得意技になる！');
-    else if (m.state === 'rally' && f?.special === 'tempo') this.setHint('tempo', 'はじめはゆっくり、あとから速い！');
+    else if (m.state === 'rally' && f?.special && f.to === 'player') this.setHint('trick', TRICK_TIPS[f.special]);
     else if (this.o.tutorial && this.taught < 3 && m.state !== 'over') this.setHint('ring', '影が輪に重なったら、タップ！');
     else if (this.swayTip > 0 && m.state === 'rally') this.setHint('sway', 'ここからは、落ちる場所がゆれるよ！');
     else if (free && seen < LEARNED) this.setHint(way < 0 ? 'back' : 'front', way < 0 ? '奥があいてる！ すこし早めに' : '手前があいてる！ すこし遅めに');
@@ -457,7 +502,7 @@ export class LiftMode implements Mode {
       case 'serve': {
         if (!this.started) this.started = e.t;
         this.clearBig();
-        const d = this.dog(e.side), clip = `kick_${SPOT[e.side].foot}` as const;
+        const d = this.dog(e.side), clip = `kick_${this.SPOT[e.side].foot}` as const;
         if (e.side === 'player') d.play(clip, { from: 0.13 });
         this.act.player.swung = false;
         audio.sfx('kick_good', { pan: e.side === 'player' ? -0.3 : 0.3 });
@@ -470,7 +515,7 @@ export class LiftMode implements Mode {
         const L = LOOK[e.grade], me = e.side === 'player', d = this.dog(e.side), a = this.act[e.side];
         if (me) {
           a.swung = true;
-          const clip = e.special ? 'special' : (`kick_${SPOT.player.foot}` as const);
+          const clip = e.special ? 'special' : (`kick_${this.SPOT.player.foot}` as const);
           // 球が高いうちに押したら、跳んで届かせる
           a.hopA = clamp(this.pos.y - 0.62, 0, 0.45);
           a.hopT = a.hopA > 0.03 ? 0 : 9;
@@ -519,14 +564,14 @@ export class LiftMode implements Mode {
           this.dog('player').perk();
           this.face.player.src = faceUrl('frank', 'check');
         } else {
-          this.face.rival.src = faceUrl('daniele', 'check');
-          this.say('次は、ひと味ちがうぞ。');
+          this.face.rival.src = faceUrl(this.rival, 'check');
+          this.say(this.pal.armed);
         }
         break;
       case 'whiff':
         audio.sfx('kick_whiff', { pan: -0.3 });
         this.act.player.swung = false;
-        this.dog('player').play(`kick_${SPOT.player.foot}`, { from: 0.1, speed: 1.25 });
+        this.dog('player').play(`kick_${this.SPOT.player.foot}`, { from: 0.1, speed: 1.25 });
         this.pop('からぶり', 'まだ早い', '#7b6f95');
         break;
       case 'miss': {
@@ -553,7 +598,7 @@ export class LiftMode implements Mode {
         void n.offsetWidth;
         n.classList.add('hit');
         this.face.player.src = faceUrl('frank', me ? 'win' : 'loss');
-        this.face.rival.src = faceUrl('daniele', me ? 'loss' : 'win');
+        this.face.rival.src = faceUrl(this.rival, me ? 'loss' : 'win');
         audio.sfx('point', { delay: 0.12 });
         audio.sfx(me ? 'cheer' : 'aww', { gain: 0.7, delay: 0.1 });
         this.refreshDots();
@@ -565,9 +610,9 @@ export class LiftMode implements Mode {
         if (this.o.level === 'ex' && me && !this.roused && e.player - e.rival >= 2 && last < TARGET) {
           // 負けているほど、取りこぼさなくなる（core.ts の TENSION）。その合図
           this.roused = true;
-          setTimeout(() => !this.gone && this.say('……いい足だ。もう、手は抜かない。'), 1500);
+          setTimeout(() => !this.gone && this.say(this.pal.roused), 1500);
         }
-        if (last < TARGET) this.setBig(me ? 'フランクに 1点！' : 'ダニエレに 1点', last === TARGET - 1 ? 'あと1点で決着' : `ラリー ${e.rally}`, 1250);
+        if (last < TARGET) this.setBig(me ? 'フランクに 1点！' : `${this.pal.name}に 1点`, last === TARGET - 1 ? 'あと1点で決着' : `ラリー ${e.rally}`, 1250);
         break;
       }
       case 'ready': {
@@ -578,7 +623,7 @@ export class LiftMode implements Mode {
         this.act.player.swung = this.act.rival.swung = false;
         for (const s of ['player', 'rival'] as const) this.dog(s).mood = s === 'player' ? 'smile' : 'smile';
         this.face.player.src = faceUrl('frank', 'smile');
-        this.face.rival.src = faceUrl('daniele', 'smile');
+        this.face.rival.src = faceUrl(this.rival, 'smile');
         this.rallyEl.textContent = m.score.player === TARGET - 1 || m.score.rival === TARGET - 1 ? 'マッチポイント' : `${TARGET}点先取`;
         break;
       }
@@ -589,15 +634,15 @@ export class LiftMode implements Mode {
   }
 
   private special(s: Side): void {
-    const me = s === 'player', c = me ? ['#ff9a1f', '#ffe08a', '#ffffff'] : ['#7fb0ff', '#cfe0ff', '#ffffff'];
+    const me = s === 'player', c = me ? ['#ff9a1f', '#ffe08a', '#ffffff'] : [...this.pal.glow];
     if (me) this.app.audio.sfx('special_frank', { pan: -0.2 });
     this.trail.color.set(c[0]);
     this.trail.strength = 1.25;
     this.trail.life = 0.55;
     this.sparks.burst(this.pos, 22, c, { speed: 2.6, size: 0.22, life: 0.7 });
-    this.setBig(SPECIAL_NAME[s], null, 900);
+    this.setBig(me ? 'くるくるボール！' : this.pal.call, null, 900);
     this.app.stage.rig.shake(0.02);
-    this.face[s].src = faceUrl(me ? 'frank' : 'daniele', me ? 'smile' : 'smile');
+    this.face[s].src = faceUrl(me ? 'frank' : this.rival, 'smile');
   }
 
   private finish(win: boolean, t: number): void {
@@ -605,10 +650,10 @@ export class LiftMode implements Mode {
     const { audio } = this.app, m = this.match, f = this.dog('player'), d = this.dog('rival');
     audio.bgm(null, 0.5);
     this.setHint('', '');
-    this.setBig(win ? 'フランクの\n勝ち！' : 'ダニエレの\n勝ち', `${m.score.player} - ${m.score.rival}`, 2600);
+    this.setBig(win ? 'フランクの\n勝ち！' : `${this.pal.name}の\n勝ち`, `${m.score.player} - ${m.score.rival}`, 2600);
     setTimeout(() => {
       audio.jingle(win ? 'lift_win' : 'lift_lose');
-      if (win) this.sparks.burst(_a.copy(C).setY(2.6), 60, ['#ee7f1a', '#f4b63f', '#1d9b63', '#ffffff', '#d33d2c'], { speed: 1.6, up: 1.8, gravity: 2.2, life: 1.8, size: 0.16, spread: 2.2 });
+      if (win) this.sparks.burst(_a.copy(this.C).setY(2.6), 60, ['#ee7f1a', '#f4b63f', '#1d9b63', '#ffffff', '#d33d2c'], { speed: 1.6, up: 1.8, gravity: 2.2, life: 1.8, size: 0.16, spread: 2.2 });
       f.mood = win ? 'joy' : 'sad';
       d.mood = win ? 'smile' : 'grin';
       f.setPose(win ? 'idle' : 'sad');
@@ -654,7 +699,7 @@ export class LiftMode implements Mode {
     this.big = null;
   }
   private say(text: string): void {
-    const d = this.app.stage.daniele;
+    const d = this.dog('rival');
     this.app.hud.bubble(text, () => d.headPosition().add(new THREE.Vector3(0, 0.45, 0)), 1.5);
   }
 
@@ -702,7 +747,7 @@ export class LiftMode implements Mode {
     audio.silenceAmbience();
     stage.ball.layers.enable(CASTER_LAYER);
     stage.shadowFocus = null;
-    for (const d of [stage.frank, stage.daniele]) {
+    for (const d of [stage.frank, this.dog('rival')]) {
       d.stopShot();
       d.lookAt = null;
       d.air = false;

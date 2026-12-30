@@ -10,3 +10,5 @@ __pycache__/
 *.pyc
 .cache/
 .e2e/
+# 街の見本（tools/world/cities/_template）を試しに作ったもの
+public/assets/**/*_template_*

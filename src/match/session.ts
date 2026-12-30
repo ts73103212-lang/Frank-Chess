@@ -5,6 +5,7 @@ import { Game, squareName, START_FEN } from '../chess/rules';
 import type {
   AiProfile, Color, DrawReason, Effort, EndReason, GameRef, Move, MoveInput, MoveJudge, Suggestion, ThinkRequest, ThinkResult, Threat, TryResult, TurningPoint,
 } from '../chess/types';
+import { modelOf } from '../characters/coat';
 import type { MatchOptions, OpponentId, SavedGame } from '../core/save';
 import { STORY_GAMES } from '../data/storyGames';
 
@@ -48,7 +49,7 @@ export interface SessionOptions {
 /** 相手の強さと棋風。物語では、慣れている子のほかは、相手ごとに決めた「さくさく進める」強さ。兄だけは、いつも本気 */
 export function strengthOf(g: SavedGame): AiProfile {
   const { level } = g.options;
-  return profileFor(g.mode === 'story' && (level === 'easy' || g.opponent === 'daniele') ? STORY_GAMES[g.opponent].profile : `${g.opponent}-${level}`);
+  return profileFor(g.mode === 'story' && (level === 'easy' || g.opponent === 'daniele') ? STORY_GAMES[g.opponent].profile : `${modelOf(g.opponent)}-${level}`);
 }
 
 /** 声をかける損の大きさ（センチポーン） */

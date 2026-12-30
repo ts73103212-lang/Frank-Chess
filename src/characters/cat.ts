@@ -1,3 +1,4 @@
+import { type CatBase, dye, dyed, type Mob, mobOf, modelOf } from './coat';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clamp, damp, lerp, smooth, Spring } from '../core/math';
@@ -159,7 +160,7 @@ const TITO: Look = {
     rim: [0.35, 0.65],
   },
 };
-const LOOKS: Record<CatId, Look> = {
+const LOOKS: Record<CatBase, Look> = {
   tito: TITO,
   adriano: {
     iris: ['#ffd76a', '#dd9420', '#6e3a08', '#ffe08a'],
@@ -276,6 +277,16 @@ interface Arm {
 /** 1回きりの動きの長さ(秒) */
 const LONG: Partial<Record<string, number>> = { sit_move: 1.05, sit_surprise: 1.1, surprise: 1.1, cheer: 1.25, wave: 1.7 };
 
+/** 街のねこの、毛の染め分け。まゆの色や耳の内側も、毛に合わせる */
+function recolor(t: FurTint, m: Mob): FurTint {
+  const gray = (c: [number, number, number]): [number, number, number] => {
+    const y = 0.3 * c[0] + 0.55 * c[1] + 0.15 * c[2];
+    return [y, y, y];
+  };
+  const ear = dye(m, 0.55, 0.45, 0.38).map((v) => v ** 2.2 * 1.2 + 0.03) as [number, number, number];
+  return { ...t, root: [gray(t.root[0]), gray(t.root[1])], ear, brow: { ...t.brow, tint: gray(t.brow.tint), paint: t.brow.paint && (dye(m, 0.95, 0.95, 0.95).map((v) => v ** 2.2) as [number, number, number]) } };
+}
+
 export class Cat extends Dog {
   readonly fur: Fur;
   private taste: Look;
@@ -312,13 +323,20 @@ export class Cat extends Dog {
   asleep = false;
 
   constructor(id: CatId, gltf: GLTF) {
-    super(id, gltf, LOOKS[id].earStiff);
-    this.model.position.z = LOOKS[id].seat;
-    const x = this.model.userData as Extras, B = this.bones, sp = (this.taste = LOOKS[id]);
+    const own = LOOKS[modelOf(id) as CatBase], mob = mobOf(id);
+    super(id, gltf, own.earStiff);
+    this.model.position.z = own.seat;
+    const x = this.model.userData as Extras, B = this.bones, sp = (this.taste = mob ? { ...own, tint: recolor(own.tint, mob) } : own);
     this.faces = Object.fromEntries((Object.keys(FACES) as Mood[]).map((m) => [m, F({ ...FACES[m], ...sp.face.all, ...sp.face[m] })])) as Record<Mood, Face>;
     this.face = { ...this.faces.normal };
     const mesh = (n: string) => this.meshes.find((m) => m.name === n)!;
     const skin = mesh('body') as THREE.SkinnedMesh, sm = skin.material as THREE.MeshStandardMaterial;
+    if (sm.map && mob) {
+      const was = sm.map, im = was.image as ImageBitmap, t = new THREE.CanvasTexture(dyed(mob, im, im.width, im.height));
+      Object.assign(t, { flipY: was.flipY, colorSpace: was.colorSpace, wrapS: was.wrapS, wrapT: was.wrapT, channel: was.channel });
+      sm.map = t;
+      was.dispose();
+    }
     if (sm.map) sm.map.anisotropy = 4;
     const home = (b: THREE.Object3D): THREE.Vector3 => {
       const p = V();

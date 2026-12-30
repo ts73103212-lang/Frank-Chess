@@ -294,7 +294,7 @@ def city(M, dmin, dmax, n, base, gap=(), trees=0):
 
 def scene(place, layer):
     M = mats()
-    if place == 'garden':
+    if place == 'garden' and plan.ROME:
         eye = Vector((0, 0, 0)); base = -34
         if layer == 'far':
             hills(M, -30, ((6500, 420, .4), (4200, 230, 2.0), (2600, 96, 4.1)))
@@ -392,7 +392,7 @@ def render(place, layer, W=3072, spp=40):
     sc.render.resolution_x, sc.render.resolution_y = W, H
     sc.view_settings.view_transform = 'Raw'
     sc.render.image_settings.file_format = 'OPEN_EXR'; sc.render.image_settings.color_mode = 'RGBA'; sc.render.image_settings.color_depth = '32'
-    out = os.path.join(HERE, '.cache', f'pano_{place}_{layer}')
+    out = os.path.join(plan.CACHE, f'pano_{place}_{layer}')
     sc.render.filepath = out + '.exr'
     bpy.ops.render.render(write_still=True)
     im = bpy.data.images.load(out + '.exr'); im.colorspace_settings.name = 'Non-Color'
@@ -412,7 +412,7 @@ def denoise(a, it=1):
 
 
 def compose(place, layer):
-    a = np.load(os.path.join(HERE, '.cache', f'pano_{place}_{layer}.npy')).astype(np.float32)
+    a = np.load(os.path.join(plan.CACHE, f'pano_{place}_{layer}.npy')).astype(np.float32)
     h, w = a.shape[:2]
     al = np.clip(a[..., 3:4], 0, 1)
     if layer == 'far':
@@ -420,7 +420,7 @@ def compose(place, layer):
         rgb = denoise(rgb)
         o = np.clip(rome.grade(rgb), 0, 1)
         im = Image.fromarray((o * 255 + .5).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.7))
-        im.save(os.path.join(TEX, f'pano_{place}_far.jpg'), quality=84, subsampling=1, progressive=True)
+        im.save(os.path.join(TEX, f'pano_{plan.pano(place)}_far.jpg'), quality=84, subsampling=1, progressive=True)
     else:
         from sprites import bleed
         rgb = np.where(al > .01, a[..., :3] / np.maximum(al, .01), 0)
@@ -429,7 +429,7 @@ def compose(place, layer):
         b = bleed(np.concatenate([o, al], -1), 12)
         # 空しか写らない上側を切り、実行時の重ね塗りを減らす
         im = Image.fromarray((np.clip(b, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
-        im.save(os.path.join(TEX, f'pano_{place}_near.webp'), quality=82, method=6)
+        im.save(os.path.join(TEX, f'pano_{plan.pano(place)}_near.webp'), quality=82, method=6)
     print('pano', place, layer, im.size, flush=True)
 
 

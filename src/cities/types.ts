@@ -1,0 +1,130 @@
+// 街ひとつ分の約束。街を作るときは、src/cities/<街>/index.ts がこの形の `city` を1つ出すだけでよい。
+// 進み方・記録・地図・手帳・切符と列車は、journey.ts とまわりの仕組みが受け持つ。
+import type { BgmName } from '../audio/audio';
+import type { CatBase, Coat } from '../characters/coat';
+import type { DogId } from '../characters/dog';
+import type { MatchEnd } from '../match/match';
+import type { Foe } from '../data/foes';
+import type { Odds, StoryGame } from '../data/storyGames';
+import type { LiftField } from '../game/lift';
+import type { IconName } from '../ui/dom';
+import type { Line } from '../ui/talk';
+import type { AlleyKind } from '../characters/alleyCats';
+import type { LightLook } from '../world/lights';
+import type { Life } from '../world/toys';
+import type { AreaName, VenueId } from '../world/townmap';
+import type { Journey } from './journey';
+
+type MatchResult = MatchEnd['result'];
+export type P3 = { area: AreaName; x: number; z: number; yaw: number };
+/** 立てる所か、見取り図の点の名前 */
+export type Where = string | readonly [number, number];
+
+/** 手帳に書く物。gourmet 4つ、story（建物と風景）4つ、play 1つが目安 */
+export interface Find {
+  /** 全部の街で重ならない名前。街の id をはじめに付ける（bari_focaccia） */
+  id: string;
+  kind: 'gourmet' | 'story' | 'play';
+  name: string;
+  /** 2文まで。本当のことだけを書く（出典は docs/cities/<街>.md） */
+  text: string;
+  hint: string;
+}
+
+/** 近づくと調べられる物 */
+export interface CityPlace {
+  id: string;
+  area: AreaName;
+  at: Where;
+  /** ボタンが出る距離(m)。歩ける範囲から物までの間も入れる */
+  r: number;
+  /** 印の高さ(m) */
+  h: number;
+  label: string;
+  icon: IconName;
+  say: Line[];
+  /** 手帳に書く物の id */
+  find?: string;
+  /** 近づくまで印を出さない */
+  quiet?: boolean;
+  /** 話のかわりにすること。true を返すと、say と手帳へ進む */
+  run?: (j: Journey) => Promise<boolean> | boolean;
+}
+
+interface TaskBase {
+  id: string;
+  /** 画面の上に出る行き先。13文字まで */
+  goal: string;
+  /** 先にすませておく用事 */
+  needs?: readonly string[];
+}
+export type Task = TaskBase &
+  (
+    | { kind: 'talk'; /** 省略すると、友だちに話しかける */ at?: { area: AreaName; at: Where; r: number; h: number; label: string; icon: IconName }; lines: Line[] }
+    /** 街角の盤。puzzle は data/puzzles.ts の id */
+    | { kind: 'puzzle'; venue: VenueId; puzzle: string; before: Line[]; after: Line[] }
+    /** ねこと一局。勝つか、3局がんばればすむ */
+    | { kind: 'cat'; cat: string; before: Line[]; after: Record<MatchResult, Line[]> & { /** 3局がんばったあと */ give: Line[] } }
+    /** 友だちと一局。勝つか、3局がんばればすむ */
+    | { kind: 'match'; before: Line[]; after: Record<MatchResult, Line[]> & { give: Line[] } }
+    /** 友だちとリフティング。勝っても負けても、とばしてもすむ */
+    | { kind: 'lift'; before: Line[]; ask: Line; after: { win: Line[]; loss: Line[]; skip: Line[] } }
+    /** この街だけのしかけ。true を返すと、すんだことになる */
+    | { kind: 'play'; area: AreaName; at: Where; r: number; h: number; label: string; icon: IconName; run: (j: Journey) => Promise<boolean> }
+  );
+
+/** 街のねこ。ローマのねこの、名前と色だけを替える */
+export interface CityCat {
+  id: string;
+  base: CatBase;
+  coat: Coat;
+  /** 声の高さ。1 がもとのねこ */
+  voice?: number;
+  venue: VenueId;
+  hello: Line;
+  chats: Line[][];
+}
+
+export interface CityDef {
+  /** data/cities.ts の id */
+  id: string;
+  friend: DogId;
+  /** 名札（日本語、イタリア語）と曲 */
+  areas: Record<AreaName, { name: readonly [string, string]; bgm?: BgmName }>;
+  /** この街だけの光。無ければ world/lights.ts の表から */
+  lights?: Record<string, LightLook>;
+  /** この街だけの曲と効果音があるなら true（public/assets/audio/<街>.json。形は manifest.json と同じ） */
+  audio?: boolean;
+  arrive: P3;
+  station: { area: AreaName; at: Where; r: number; h: number };
+  /** 友だちの立つ所。after の用事がすむと、その行へ移る。はじめの行には after を書かない */
+  stand: readonly (P3 & { after?: string })[];
+  places: readonly CityPlace[];
+  finds: readonly Find[];
+  cats: readonly CityCat[];
+  /** 盤の向こうにすわる相手（友だちと、ねこ）のことばと席 */
+  foes: readonly Omit<Foe, 'city'>[];
+  games: Record<string, StoryGame>;
+  /** 上から順に、つぎの行き先になる。needs を満たしていれば、順番を変えてすませてもよい */
+  tasks: readonly Task[];
+  lift: LiftField;
+  /** 着いたときの語り（2〜3行）と、そのあとの話 */
+  opening: readonly string[];
+  hello: Line[];
+  /** 友だちとの世間話 */
+  chats: Line[][];
+  /** 用事がぜんぶすんだとき。小さな駒と切符を受けとる前と後 */
+  farewell: { before: Line[]; after: Line[] };
+  /** ミラノだけ。farewell のかわりに、花火とエンドロールへ。おわりに j.host.epilogue を呼ぶ */
+  finale?: (j: Journey) => Promise<void>;
+  /** 街の生きもの・音 */
+  life?: Life & {
+    /** 火やろうそくをともす、見取り図の点 */
+    fires?: readonly { area: AreaName; at: string }[];
+    /** くつろぐねこ。見取り図の点の名前 */
+    strays?: { area: AreaName; cats: readonly { at: string; kind: AlleyKind; yaw: number }[] };
+  };
+  /** 毎こま動かす物があるとき。街にいる間だけ生きている */
+  parts?: (j: Journey) => { update(dt: number): void; dispose(): void };
+}
+export type { Odds };
