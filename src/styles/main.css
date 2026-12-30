@@ -390,11 +390,15 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .tick { position: relative; display: grid; grid-template-columns: 1fr 92px; border-radius: 16px; background: var(--orange); color: #fff; box-shadow: 0 5px 0 var(--orange-d); -webkit-mask: radial-gradient(circle 9px at calc(100% - 92px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 92px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; mask: radial-gradient(circle 9px at calc(100% - 92px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 92px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
 .tick.big { width: min(400px, 100%); animation: pop 0.4s; }
 .tick b { white-space: pre-line; }
+/* 友だちがくれる切符。行き先の長い街（ヴェネツィア）でも、2行に収まる幅 */
+.tick.trip { grid-template-columns: 1fr 124px; -webkit-mask: radial-gradient(circle 9px at calc(100% - 124px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 124px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; mask: radial-gradient(circle 9px at calc(100% - 124px) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle 9px at calc(100% - 124px) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
 .endcard .two { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 .tick > div { padding: 14px 18px; }
 .tick > div + div { display: grid; place-items: center; border-left: 3px dashed #ffffffa0; }
 .tick small { display: block; font-size: 13px; opacity: 0.95; }
 .tick b { font-size: 25px; font-weight: 900; line-height: 1.3; }
+.tick.trip > div + div { padding-inline: 4px; }
+.tick.trip > div + div b { font-size: 16px; white-space: pre; text-align: center; }
 .fps { position: absolute; left: calc(10px + var(--l)); bottom: calc(6px + var(--b)); padding: 1px 8px; border-radius: 8px; background: #000000a0; color: #b8ffce; font: 700 12px/1.6 ui-monospace, monospace; pointer-events: none; z-index: 20; white-space: pre; }
 
 @keyframes fade { from { opacity: 0; } }

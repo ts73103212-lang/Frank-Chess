@@ -413,7 +413,7 @@ export class Journey {
     app.jingle('ticket');
     await new Promise<void>((done) => {
       const el = h('div', { class: 'endcard', data: fresh() },
-        h('div', { class: 'tick big' }, h('div', null, h('small', null, `${this.friend}から`), h('b', null, `小さな\n${f.piece ?? '駒'}`)), h('div', null, h('small', null, '切符'), h('b', null, `${cityName(city.id)}発\n${to?.name ?? ''}行き`))),
+        h('div', { class: 'tick big trip' }, h('div', null, h('small', null, `${this.friend}から`), h('b', null, `小さな\n${f.piece ?? '駒'}`)), h('div', null, h('small', null, '切符'), h('b', null, `${cityName(city.id)}発\n${to?.name ?? ''}行き`))),
         button('受けとる', { class: 'orange', icon: 'ticket', onTap: () => void leave(el, 200).then(done) }));
       app.ui.append(el);
     });
