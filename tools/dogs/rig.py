@@ -39,6 +39,7 @@ def bones(sp):
         out += [(f'arm1_{n}', 'chest', m(s)), (f'arm2_{n}', f'arm1_{n}', m(e)), (f'hand_{n}', f'arm2_{n}', m(w)),
                 (f'leg1_{n}', 'hips', m(j1)), (f'leg2_{n}', f'leg1_{n}', m(j2)), (f'foot_{n}', 'root', m(j3))]
     out += [('tail1', 'hips', sp['tail'][0]), ('pendant', 'chest', sp['pendant'])]
+    out += [(f'tail{i + 1}', f'tail{i}', p) for i, p in enumerate(sp['tail'][:-1]) if i]     # 長いしっぽは、点ひとつごとに骨をつなぐ
     return out
 
 

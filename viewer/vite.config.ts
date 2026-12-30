@@ -15,7 +15,7 @@ const FILES = [
   `models/${dog}.glb`, 'models/rome_garden.glb', 'models/rome.json',
   'textures/rome_garden_a.webp', 'textures/rome_garden_b.webp', 'textures/rome_garden_sun.jpg', 'textures/rome_garden_amb.jpg', 'textures/foliage.webp',
   'textures/pano_garden_far.jpg', 'textures/pano_garden_near.webp', 'textures/rome_floor.jpg', 'textures/rome_floor_gloss.jpg', 'textures/grass.jpg',
-  `portraits/${dog}_full.webp`, 'fonts/zenmaru-700.woff2', 'fonts/zenmaru-900.woff2', 'fonts/OFL.txt',
+  ...(me.art ? [`portraits/${dog}_full.webp`] : []), 'fonts/zenmaru-700.woff2', 'fonts/zenmaru-900.woff2', 'fonts/OFL.txt',
 ];
 const copyAssets = (): Plugin => {
   let out = '';
@@ -43,7 +43,7 @@ export default defineConfig({
   publicDir: pub,
   server: { fs: { allow: [resolve(here, '..')] } },
   define: { __DOG__: JSON.stringify(dog) },
-  plugins: [copyAssets(), { name: 'dog-words', transformIndexHtml: (html) => html.replaceAll('%DOG_NAME%', me.name).replaceAll('%DOG_WHO%', me.who) }],
+  plugins: [copyAssets(), { name: 'dog-words', transformIndexHtml: (html) => html.replaceAll('%DOG_NAME%', me.name).replaceAll('%DOG_WHO%', me.who).replaceAll('%DOG_ACTS%', me.acts ?? '立つ・歩く・走る') }],
   build: {
     outDir: resolve(here, '../dist-viewer'),
     emptyOutDir: true,

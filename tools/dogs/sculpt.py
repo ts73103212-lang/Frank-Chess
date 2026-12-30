@@ -12,7 +12,9 @@ def hp(sp, x, y, z):
 def body(S, sp):
     for bone, c, r, k, part in sp['trunk'].values():
         S.ell(bone, c, r, k, part=part)
-    S.cone('tail1', *sp['tail'], *sp['tail_r'], 0.040, part='tail')
+    p, r = sp['tail'], sp['tail_r']
+    for i in range(len(p) - 1):
+        S.cone(f'tail{i + 1}', p[i], p[i + 1], r[i], r[i + 1], 0.040, part='tail')
 
 
 FOOT_X = (-0.0435, -0.0148, 0.0148, 0.0435)     # 足の指の並び
@@ -28,12 +30,13 @@ def legs(S, sp):
         S.cone(f'leg1_{n}', J1 * m, J2 * m, a1, a2, 0.05, flat=a, bone_b=f'leg2_{n}', part='leg')
         S.ell(f'leg1_{n}', np.array(c) * m, r, 0.050, part='leg')
         S.cone(f'leg2_{n}', J2 * m, J3 * m, b1, b2, 0.035, flat=b, bone_b=f'foot_{n}', part='leg')
-        x = d * q['foot_x']
+        x, z = d * q['foot_x'], q['foot_z']
         f = f'foot_{n}'
-        S.ell(f, (x, 0.043 * k, 0.026 * k), (0.066 * k, 0.044 * k, 0.074 * k), 0.045, part='foot')
-        S.ell(f, (x, 0.042 * k, -0.016 * k), (0.055 * k, 0.042 * k, 0.054 * k), 0.025, part='foot')
+        S.ell(f, (x, 0.043 * k, 0.026 * k + z), (0.066 * k, 0.044 * k, 0.074 * k), 0.045, part='foot')
+        S.ell(f, (x, 0.042 * k, -0.016 * k + z), (0.055 * k, 0.042 * k, 0.054 * k), 0.025, part='foot')
+        w = 0.0235 * k * q['toe']
         for dx in FOOT_X:       # 指は、足の甲から先まで続く細長い丸み。間の溝が正面から見える
-            S.cone(f, (x + dx * 0.86 * k, 0.046 * k, 0.052 * k), (x + dx * k, 0.0240 * k, (0.103 - abs(dx) * 0.55) * k), 0.0235 * k, 0.0235 * k, 0.004, part='foot')
+            S.cone(f, (x + dx * 0.86 * k, 0.046 * k, 0.052 * k + z), (x + dx * k, 0.0240 * k + w - 0.0235 * k, (0.103 - abs(dx) * 0.55) * k + z), w, w, 0.004, part='foot')
 
 
 def arms(S, sp, rig):
@@ -145,7 +148,7 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
     e = sp['ear']
     for n, d in SIDES:
         S.ear(f'ear1_{n}', H(e['base'][0] * d, *e['base'][1:]), ear_frame(sp, d), e['L'] * k, e['w'] * k,
-              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], 0.042, part=f'ear_{n}')
+              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], e['k'], part=f'ear_{n}', wide=e['wide'], root=e['root'])
     # 目のくぼみ
     if not no_eyes:
         for n, d in SIDES:

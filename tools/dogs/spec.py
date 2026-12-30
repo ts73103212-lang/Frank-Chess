@@ -65,6 +65,6 @@ def muzzle(base, start, k):
 
 
 # 書かなくてよい項目（使わない犬の設計書には無い）
-FREE = ('white', 'marks', 'box')
+FREE = ('white', 'marks', 'box', 'hair', 'comb')
 # 中の名前を、好きに足してよい項目（trunk と skull は行の名前。charm は駒の種類ごとに、書くことがちがう）
 ROWS = ('trunk', 'skull', 'charm')

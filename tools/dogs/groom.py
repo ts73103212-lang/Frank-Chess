@@ -57,6 +57,21 @@ def head_local(sp, p):
     return (p - np.array(sp['HC'])) / sp['HS']
 
 
+def along(path, p):
+    """点の列 path（長いしっぽなど）に沿った位置 0..1, そこでの向き, 芯から外への向き。向きは角でなめらかにつなぐ"""
+    a = np.array(path, float)
+    from scipy.interpolate import CubicSpline
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(a, axis=0), axis=1))] / np.linalg.norm(np.diff(a, axis=0), axis=1).sum()
+    u = np.linspace(0, 1, 65)
+    c = CubicSpline(s, a)
+    from scipy.spatial import cKDTree
+    d, i = cKDTree(c(u)).query(p, k=4)
+    w = 1 / (d + 1e-4) ** 2
+    t = np.sum(u[i] * w, 1) / w.sum(1)
+    g, o = c(t, 1), p - c(t)
+    return t, g / np.linalg.norm(g, axis=1, keepdims=True), o / np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-9)
+
+
 def ear_local(sp, p, d):
     e = sp['ear']
     R = ear_frame(sp, d)
@@ -71,7 +86,7 @@ def pads(sp, rig, p, n, w):
         h = np.clip(0.5 + 0.5 * (b - a) / k, 0, 1)
         return b + (a - b) * h - k * h * (1 - h)
 
-    def paw(u, t, face, big, toes, r):
+    def paw(u, t, face, big, toes, r, seen=(0.30, -0.05)):
         """u: 指の並び, t: 指先の向き, face: 足の裏を向く度合い"""
         m = None
         for x, y, q in big:
@@ -79,7 +94,7 @@ def pads(sp, rig, p, n, w):
             m = c if m is None else melt(m, c, 0.014)
         for x, y in toes:
             m = np.minimum(m, (np.hypot((u - x) / r[0], (t - y) / r[1]) - 1) * r[0])
-        return m + 0.05 * ss(0.30, -0.05, face)
+        return m + 0.05 * ss(*seen, face)
     out = np.full(len(p), 0.05)
     kh, kf = sp['limb']['hand'], sp['limb']['foot']
     for m, d in SIDES:
@@ -88,7 +103,7 @@ def pads(sp, rig, p, n, w):
         e = (p - rig.pos[f'hand_{m}']) @ R / kh
         h = paw(e[:, 0], e[:, 1], -(n @ R[:, 2]), [(0, 0.033, 0.0165), (0.0150, 0.0200, 0.0145)], [(x, 0.0680 - abs(x) * 0.50) for x in HAND_X], (0.0106, 0.0128)) * kh
         x0 = rig.pos[f'foot_{m}'][0]
-        f = paw((p[:, 0] - x0) / kf, p[:, 2] / kf, -n[:, 1], [(0, 0.029, 0.0190), (0.0185, 0.0130, 0.0165)], [(x, 0.0790 - abs(x) * 0.50) for x in FOOT_X], (0.0124, 0.0145)) * kf
+        f = paw((p[:, 0] - x0) / kf, (p[:, 2] - sp['limb']['foot_z']) / kf, -n[:, 1], [(0, 0.029, 0.0190), (0.0185, 0.0130, 0.0165)], [(x, 0.0790 - abs(x) * 0.50) for x in FOOT_X], (0.0124, 0.0145), sp['limb']['sole']) * kf
         out = np.where(on, np.minimum(np.where(w.get('hand', 0) > 0.3, h, 0.05), np.where(w.get('foot', 0) > 0.3, f, 0.05)), out)
     return out
 
@@ -160,7 +175,7 @@ def length(sp, rig, p, n, w):
         R_ = ear_frame(sp, d)
         face = ss(0.05, 0.45, n @ R_[:, 2]) * ss(0.95, 0.60, side) * ss(-1.0, -0.80, side)
         L += w.get(f'ear_{m}', 0) * (e0 + e1 * ss(0.25, 0.85, side) * ss(0.85, 0.25, u) + e2 * ss(0.4, 0.95, np.abs(side)) + e3 * ss(0.20, 0.0, u)) * (1 - 0.80 * face)
-    return L
+    return sp['hair'](Place(sp, rig, p, n, w, None), L) if 'hair' in sp else L
 
 
 def tuft_size(sp, p, w):
@@ -175,6 +190,8 @@ def tuft_size(sp, p, w):
     s += hd * t['ruff'] * ruff + w.get('neck', 0) * t['neck']
     s += (w.get('ear_L', 0) + w.get('ear_R', 0)) * (t['ear'] - b)
     s += w.get('arm', 0) * (t['arm'] - b) + (w.get('hand', 0) + w.get('foot', 0)) * (t['paw'] - b) + w.get('leg', 0) * (t['leg'] - b)
+    if t['tail']:
+        s += w.get('tail', 0) * (t['tail'] - b)
     return s
 
 
@@ -206,6 +223,8 @@ def flow(sp, rig, p, n, w):
     ch = ss(0.030, -0.060, q[:, 1]) * ss(0.050, 0.120, np.abs(q[:, 0]) + np.maximum(0, -q[:, 1] - 0.05))
     v = v + ch[:, None] * np.stack([sp['fur']['cheek'][0] * np.sign(q[:, 0]), np.full(len(q), -0.90), np.full(len(q), -0.10)], 1)
     F += (w.get('head', np.zeros(len(p))) + w.get('muzzle', 0) + w.get('jaw', 0))[:, None] * v
+    if 'comb' in sp:
+        F = sp['comb'](Place(sp, rig, p, n, w, None), F)
     F = F - n * np.sum(F * n, 1, keepdims=True)
     m = np.linalg.norm(F, axis=1, keepdims=True)
     return F / np.maximum(m, 1e-6)
@@ -253,7 +272,7 @@ def white(sp, rig, p, n, w, j):
 
 
 class Place:
-    """犬ごとの柄の関数（設計書の white と marks）に渡す、毛の生えている場所。どれも、まっすぐ立った姿勢で考える。
+    """犬ごとの関数（設計書の white・marks と、毛の長さ hair(P, L)・流れ comb(P, F)）に渡す、毛の生えている場所。どれも、まっすぐ立った姿勢で考える。
 
     p 位置 / n 皮の向き / q 頭の座標 / w 部位の重み{'body','neck','leg','foot','arm','hand','tail','head','muzzle','jaw','ear_L','ear_R'}
     j 境目を毛束で乱す値(-1..1)。境目の式に足すと、毛のぎざぎざになる
@@ -304,7 +323,7 @@ def ear_inside(sp, p, n, w, j):
         e, R = ear_local(sp, p, d)
         u = e[:, 1] / sp['ear']['L']
         from implicit import ear_width
-        W = np.array([ear_width(float(x), 1.0) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
+        W = np.array([ear_width(float(x), 1.0, sp['ear']['wide'], sp['ear']['root']) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
         s = e[:, 0] * d / np.maximum(W, 1e-4)      # +1 が外側のふち
         band = ss(a0, a1, s + j * 0.12 * c['ear_rag']) * ss(b0, b1, s + j * 0.22 * c['ear_rag'] + 0.20 * ss(0.5, 0.1, u))
         I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, n @ R[:, 2]) * ss(0.02, 0.14, u + j * 0.06) * ss(0.93, 0.80, u + j * 0.05)

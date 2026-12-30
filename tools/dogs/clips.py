@@ -46,10 +46,14 @@ class Actor(Pose):
 
     def ears(self, x=0, out=0, tip=0):
         """x: 前後, out: + で外へ開く・垂れる"""
+        if self.rig.sp['ear']['hang']:      # 垂れ耳: ぴんと立てる所では先が外へ持ち上がり、垂れる所では動かさない（頭に入る）
+            x, out, tip = -0.6 * x, min(1.5, 1.4 * out), min(1.5, 1.2 * tip)
         self.rot('ear1_L', x, 0, -out).rot('ear1_R', x, 0, out)
         return self.rot('ear2_L', x * 0.5, 0, -tip).rot('ear2_R', x * 0.5, 0, tip)
 
     def tail(self, wag, lift=0):
+        for i in range(2, len(self.rig.sp['tail'])):     # 長いしっぽ: 先ほど遅れてついてくる分は、実行時に足す（furDog.ts）
+            self.rot(f'tail{i}', lift * 0.12, wag * 0.35, 0)
         return self.rot('tail1', lift * 0.5, wag, 0)
 
 
@@ -111,6 +115,11 @@ def wave(g, t, T):
     p.rot('head', -3, -4, -6 + 3 * sin(u)).rot('chest', 0, 0, -4).stand()
     a = 16 * sin(2 * u)
     tip = Rotation.from_euler('z', -a, degrees=True).apply((-0.10, 1, 0.12))
+    if g.sp['wave_hand'] == 'L':
+        p = base(g, t, T).rot('head', -3, 4, 6 - 3 * sin(u)).rot('chest', 0, 0, 4).stand()
+        up = g.sp['arm'][0][1] - 0.582      # 肩の高さのちがい
+        p.hand('L', (0.272 + 0.030 * sin(2 * u), 0.726 + up, 0.098), elbow=(0.8, -0.6, -0.1), face=((tip[0], tip[1], tip[2]), PALM[1]))
+        return p.hang('R', 2.0 * sin(2 * u), 3).tail(24 * sin(2 * u), 6)
     p.hand('R', (-0.272 - 0.030 * sin(2 * u), 0.726, 0.098), elbow=(0.8, -0.6, -0.1), face=((-tip[0], tip[1], tip[2]), PALM[1]))
     return p.hang('L', 2.0 * sin(2 * u), 3).tail(24 * sin(2 * u), 6)
 
@@ -310,7 +319,8 @@ CLIPS = [
     ('sit_happy', sit_happy, 1.2, True), ('sit_surprise', sit_surprise, 0.95, False), ('sit_sad', sit_sad, 3.0, True),
     ('sit_bold', sit_bold, 2.4, True),
 ]
-SPECIAL = {'frank': ('special', spin_kick, 0.92, False, 0.46), 'daniele': ('special', tempo_kick, 1.05, False, 0.62)}
+# luca は、得意技を作るまでフランクと同じ（案はヘディング。src/lifting/core.ts と組で作る）
+SPECIAL = {'luca': ('special', spin_kick, 0.92, False, 0.46), 'frank': ('special', spin_kick, 0.92, False, 0.46), 'daniele': ('special', tempo_kick, 1.05, False, 0.62)}
 CONTACT = {'kick_R': 0.20, 'kick_L': 0.20, 'sit_move': 0.42}
 
 

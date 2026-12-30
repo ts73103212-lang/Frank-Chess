@@ -57,7 +57,38 @@ def king(C, o, q):
     C.add(v, n, np.where(ci[:, None] == 1, np.array(GOLD), np.array((*srgb(q['color']), q['shine']))), f, 'pendant')
 
 
-KINDS = {'pawn': pawn, 'king': king}
+def rook(C, o, q):
+    """塔。上のふちは、へこみのある壁。首と胴の帯、台のふちが金。上に金の小さな輪"""
+    s = q['size']
+    o = o + np.array([0, 0.0040, 0])
+    v, n, f = H.torus(o + np.array([0, -0.0010, 0]), (0, 0, 1), 0.0078, 0.0028, seg=12, side=6)
+    C.add(v, n, GOLD, f, 'pendant')
+    wall, high = 0.0150 * s, max(y for _, y, _ in H.ROOK)
+    o = o - np.array([0, 0.0085 + high * s, 0])
+    red = np.array((*srgb(q['color']), q['shine']))
+    v, n, f, ci = H.lathe([(r * s, y * s, c) for r, y, c in H.ROOK], o, seg=18)
+    C.add(v, n, np.where(ci[:, None] == 1, np.array(GOLD), red), f, 'pendant')
+    top, m = o + np.array([0, high * s, 0]), 6
+    for i in range(m):          # 壁: ひとつずつ、面ごとに向きを持たせた箱
+        a = 2 * np.pi * (i + np.array([0.0, 0.34, 0.68])) / m
+        p = [np.array([[r * s * np.sin(t), y, r * s * np.cos(t)] for t in a]) for r, y in ((0.0262, 0.0), (0.0268, wall), (0.0170, wall), (0.0170, 0.0))]
+        V, N = [], []
+        for j in range(3):      # 外・上・内
+            for k in range(2):
+                V += [p[j][k], p[j][k + 1], p[j + 1][k + 1], p[j + 1][k]]
+        for k in (0, 2):        # 横
+            V += [p[0][k], p[1][k], p[2][k], p[3][k]]
+        V = np.array(V)
+        for k in range(0, len(V), 4):
+            g = np.cross(V[k + 1] - V[k], V[k + 2] - V[k])
+            N += [g / np.linalg.norm(g)] * 4
+        N, c = np.array(N), np.concatenate([x for x in p]).mean(0)
+        N = np.where(np.sum((V - c) * N, 1)[:, None] < 0, -N, N)
+        F = np.array([(k, k + 1, k + 2) for k in range(0, len(V), 4)] + [(k, k + 2, k + 3) for k in range(0, len(V), 4)])
+        C.add(V + top, N, red, F, 'pendant')
+
+
+KINDS = {'pawn': pawn, 'king': king, 'rook': rook}
 
 
 def hang(C, ring, q):

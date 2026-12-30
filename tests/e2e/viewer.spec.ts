@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { LOOKS } from '../../src/characters/looks';
 import { SAMPLES } from '../../viewer/dogs';
 
 declare const viewer: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /** どの犬のページを調べるか。DOG=<犬> npm run e2e -- viewer（ページの組み立ても、同じ DOG を見る） */
-const me = SAMPLES[(process.env.DOG || 'frank') as keyof typeof SAMPLES];
+const id = (process.env.DOG || 'frank') as keyof typeof SAMPLES, me = SAMPLES[id];
 
 /** 見本ページ（viewer/）。ゲームとは別の小さなページなので、開く所から自前で行う */
 async function open(p: Page): Promise<string[]> {
@@ -63,8 +64,11 @@ test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをは
 
   // 動くと4本足、止まると立つ
   const fours = () => p.evaluate(() => viewer.dog.fours);
-  await p.getByRole('button', { name: '歩く' }).tap();
-  await expect.poll(fours, { timeout: 20_000 }).toBe(1);
+  if (LOOKS[id].upright) for (const name of ['歩く', '走る']) await expect(p.getByRole('button', { name })).toHaveCount(0);
+  else {
+    await p.getByRole('button', { name: '歩く' }).tap();
+    await expect.poll(fours, { timeout: 20_000 }).toBe(1);
+  }
   await p.getByRole('button', { name: '立つ' }).tap();
   await expect.poll(fours, { timeout: 20_000 }).toBe(0);
 
@@ -101,10 +105,14 @@ test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをは
 
   // 歩き回ったあとでも、原画とならべるときは、はじめの見通しのよい場所に戻る（植木の葉が手前に来ない）
   const away = () => p.evaluate(() => Math.hypot(viewer.dog.root.position.x - viewer.home.x, viewer.dog.root.position.z - viewer.home.z));
-  await p.getByRole('button', { name: '走る' }).tap();
-  await expect.poll(away, { message: '走って離れた距離(m)', timeout: 20_000 }).toBeGreaterThan(0.6);
-  await p.getByRole('button', { name: '原画とならべる' }).tap();
-  await expect(p.getByAltText(me.art.alt)).toBeVisible();
+  if (!LOOKS[id].upright) {
+    await p.getByRole('button', { name: '走る' }).tap();
+    await expect.poll(away, { message: '走って離れた距離(m)', timeout: 20_000 }).toBeGreaterThan(0.6);
+  }
+  if (me.art) {
+    await p.getByRole('button', { name: '原画とならべる' }).tap();
+    await expect(p.getByAltText(me.art.alt)).toBeVisible();
+  } else await expect(p.getByRole('button', { name: '原画とならべる' })).toHaveCount(0);
   expect(await away(), '原画とならべたときの場所').toBeLessThan(0.05);
   await p.getByRole('button', { name: '速さをはかる' }).tap();
   // はかっている間は切り替えられない。終わったら、選んでいた細かさに戻る

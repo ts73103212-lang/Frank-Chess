@@ -74,8 +74,8 @@ class Shape:
         R = frame(B - A, u)
         self._push(sign, CONE, k, [*A, *R.T.ravel(), np.linalg.norm(B - A), r1, r2, flat], bone, part)
 
-    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0):
-        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow], bone, part)
+    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05):
+        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root], bone, part)
 
     def mouth(self, bone, o, th, par, k, part='mouth'):
         """口の切れこみ。o は作図座標の原点(頭の中心)。"""
@@ -134,13 +134,12 @@ def _smin(a, b, k):
 
 
 @njit(cache=True)
-def ear_width(u, w):
-    """耳の輪郭。u=0 が根もと、1 が先。戻り値は片側の幅。"""
-    u0 = 0.36
+def ear_width(u, w, u0=0.36, root=0.05):
+    """耳の輪郭。u=0 が根もと、1 が先。u0 はいちばん広い所、root は根もとで細くなる割合。戻り値は片側の幅。"""
     if u <= u0:
         d = (u0 - u) / u0
         low = max(0.0, 0.08 - u) / 0.22      # 付け根の下は丸く閉じて、頬へつなぐ
-        return w * (1 - 0.05 * d * d) * np.sqrt(max(0.05, 1 - low * low))
+        return w * (1 - root * d * d) * np.sqrt(max(0.05, 1 - low * low))
     if u >= 1.0:
         return 0.0
     return w * (1 - ((u - u0) / (1 - u0)) ** 2.15) ** 0.70
@@ -177,7 +176,7 @@ def _prim(t, q, x, y, z):
         L, w, cup0, cup1, t0, t1, bend, grow = q[12], q[13], q[14], q[15], q[16], q[17], q[18], q[19]
         u = b / L
         uc = min(1.0, max(-0.4, u))
-        W = max(ear_width(uc, w), 1e-4) + grow
+        W = max(ear_width(uc, w, q[20], q[21]), 1e-4) + grow
         s = min(1.0, abs(a) / W)
         cu = cup0 + (cup1 - cup0) * min(1.0, max(0.0, uc))
         z0 = cu * W * s * s + bend * uc * uc * L

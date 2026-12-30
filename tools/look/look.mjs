@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
+import { LOOKS } from '../../src/characters/looks.ts';
 
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const HELP = `使い方: node tools/look/look.mjs <すること> <犬> [...]        できた絵は .cache/look/<犬>/ （git には入らない）
@@ -49,6 +50,8 @@ const [cmd, dog = 'frank', ...rest] = args;
 const DIR = join(ROOT, '.cache/look', cmd === 'game' ? 'game' : dog), REF = join(DIR, 'ref'), LAYERS = Number(opts.layers ?? 24);
 /** 本人が見た目を決めた版。same は、ここと見くらべる。次の犬が決まったら足す */
 const DECIDED = { frank: 'a57f0e4', daniele: 'cfa7cdb' };
+/** 立つだけの犬。4本足の写真は撮らない */
+const STANDS = !!LOOKS[dog]?.upright;
 const NAMES = { side: '横', q: 'ななめ', front: '前', back: 'うしろ', side2: '横(左向き)', q2: 'ななめ(左向き)' };
 const say = (...x) => console.log(...x);
 const save = (name, url) => {
@@ -324,6 +327,7 @@ const DO = {
   // ---------------------------------------------------------------- 動きと顔
 
   async walk() {
+    if (STANDS) return say('立つだけの犬なので、歩く写真は無い');
     const act = rest[0] ?? 'walk', s = await studio(dog), list = refs() ?? {}, r = list.w_side ?? list.w_q;
     const base = { act, t: 1, mood: opts.mood ?? 'normal', layers: LAYERS, view: r ? [r.yaw, r.pitch] : [-75, 3], w: 480, h: 380, span: 1.02, at: [0, 0.47, 0.02], bg: '#fdfdfd' };
     const cells = step(0, 0.9, 0.1).map((p) => ({ label: `瞬間 ${p.toFixed(1)}`, snap: { ...base, phase: +p.toFixed(1) } }));
@@ -339,11 +343,12 @@ const DO = {
     const pair = Object.entries({ smile: 'joy', thinking: 'think', check: 'bold', 'in-check': 'surprise', win: 'grin', loss: 'sad' }).map(([f, m]) => [f, m, join(ROOT, `public/assets/portraits/${dog}_${f}.webp`)]).filter(([, , p]) => existsSync(p));
     if (pair.length) save('moods_pair', (await s.sheet(pair.flatMap(([f, m, p]) => [{ label: `絵 ${f}`, url: dataUrl(p) }, { label: `3D ${m}`, snap: face(m, [-28, 4]) }]), 4, 430)).url);
     for (const [n, view] of [['q', [-30, 4]], ['front', [0, 4]]]) save(`moods_${n}`, (await s.sheet(all.map((m) => ({ label: m, snap: face(m, view) })), 4, 430)).url);
-    save('moods_walk', (await s.sheet(['normal', 'smile', 'grin'].flatMap((m) => ['walk', 'run'].map((act) => ({ label: `${act === 'walk' ? '歩く' : '走る'}・${m}`, snap: { act, t: 1, phase: 0.4, mood: m, layers: LAYERS, view: [-40, 4], w: 520, h: 430, span: 1.1, at: [0, 0.47, 0.05], bg: '#cfdfe8' } }))), 3, 430)).url);
+    if (!STANDS) save('moods_walk', (await s.sheet(['normal', 'smile', 'grin'].flatMap((m) => ['walk', 'run'].map((act) => ({ label: `${act === 'walk' ? '歩く' : '走る'}・${m}`, snap: { act, t: 1, phase: 0.4, mood: m, layers: LAYERS, view: [-40, 4], w: 520, h: 430, span: 1.1, at: [0, 0.47, 0.05], bg: '#cfdfe8' } }))), 3, 430)).url);
     await s.close();
   },
 
   async change() {
+    if (STANDS) return say('立つだけの犬なので、立つ⇔歩くの写真は無い。足のすべりは tests/unit/dogs.test.ts が見る');
     const s = await studio(dog), base = { mood: opts.mood ?? 'normal', layers: LAYERS, view: [-75, 5], w: 380, h: 380, span: 1.35, at: [0, 0.55, 0] };
     const rows = { start: ['立つ→歩く', [0.5, 0.56, 0.62, 0.7, 0.8, 1]], stop: ['歩く→止まる', [1, 1.08, 1.16, 1.26, 1.4, 1.7]], stoprun: ['走る→止まる', [1, 1.08, 1.16, 1.26, 1.4, 1.7]] };
     const cells = Object.entries(rows).flatMap(([act, [name, ts]]) => ts.map((t) => ({ label: `${name} ${t.toFixed(2)}秒`, snap: { ...base, act, t } })));
@@ -371,7 +376,7 @@ const DO = {
       c('耳・本人の右', 'stand', [-20, 6], 'ear2_R', 0.30), c('耳・本人の左', 'stand', [20, 6], 'ear2_L', 0.30), c('胸とペンダント', 'stand', [-14, 6], [0, 0.58, 0.18], 0.34),
       c('手', 'stand', [-30, 6], [-0.17, 0.40, 0.08], 0.30), c('足もと', 'stand', [-25, 12], [0, 0.10, 0.05], 0.36), c('背中と尻', 'stand', [165, 8], [0, 0.42, -0.05], 0.80),
     ], 3, 520)).url);
-    save('close_walk', (await s.sheet([
+    if (!STANDS) save('close_walk', (await s.sheet([
       c('顔・ななめ', 'walk', [-35, 4], [0, 0.72, 0.35], 0.50), c('顔・正面', 'walk', [0, 4], [0, 0.72, 0.35], 0.50), c('首と胸', 'walk', [-60, 4], [0, 0.42, 0.28], 0.45),
       c('前足', 'walk', [-40, 8], [0, 0.12, 0.25], 0.36), c('おなか（低く横から）', 'walk', [-88, -6], [0, 0.22, 0], 0.55), c('後ろ足と尻', 'walk', [150, 10], [0, 0.26, -0.25], 0.62),
       c('背中（上から）', 'walk', [-140, 50], [0, 0.40, 0], 1.0), c('うしろ', 'walk', [180, 6], [0, 0.35, 0], 0.9), c('下から', 'walk', [-30, -25], [0, 0.30, 0.1], 0.9),
@@ -438,7 +443,8 @@ const DO = {
         shots.push({ tall: h > w, label: `${w}x${h} ${button ?? 'はじめ'}`, url: `data:image/png;base64,${(await p.screenshot()).toString('base64')}` });
       };
       await pic(null, 1);
-      for (const [button, sec] of h > w ? [['顔', 1.5], ['うしろ', 1.5], ['全身', 1.5], ['歩く', 3], ['走る', 3], ['原画とならべる', 4]] : [['走る', 3]]) await pic(button, sec);
+      for (const [button, sec] of h > w ? [['顔', 1.5], ['うしろ', 1.5], ['全身', 1.5], ['歩く', 3], ['走る', 3], ['手をふる', 1], ['よろこぶ', 0.6], ['原画とならべる', 4]] : [['走る', 3]])
+        if (['手をふる', 'よろこぶ'].includes(button) ? STANDS : await p.getByRole('button', { name: button, exact: true }).count()) await pic(button, sec);
       const small = await p.evaluate(() => [...document.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight; }).map((b) => b.textContent));
       const wide = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       say(`${w}x${h}  画面のエラー: ${bad.join(' / ') || 'なし'}  横はみ出し: ${wide}px  44px より小さい・画面の外のボタン: ${small.join('・') || 'なし'}`);

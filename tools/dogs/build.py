@@ -72,7 +72,7 @@ def build(name, draft=False):
     for b, k in (('ear_L', 0.58), ('ear_R', 0.58), ('hand', 0.72), ('foot', 0.55), ('leg', 0.30), ('arm', 0.32)):
         w = np.maximum(w, k * (near[b] < 0.006))
     w = np.maximum(w, 0.24)
-    v, f = M.decimate(v, f, 9000 if draft else 12600, w)
+    v, f = M.decimate(v, f, sp['tris'][1 if draft else 0], w)
     # 目玉の裏にかくれる面は捨てる
     drop = np.zeros(len(f), bool)
     for m, d in SIDES:
@@ -214,7 +214,7 @@ def build(name, draft=False):
     fq, sq, lq = grain(Q[:, :3], Q[:, 6:9], unit(Q[:, 9:12]))
     fur_side = Q[:, 12] < 0.5
     dens = np.full(len(Q), 1.0 / (per * tex / 2) ** 2) / np.maximum(scale(Q[:, :3]), 0.1) ** 2
-    tf = T.lay(Q[fur_side, 6:9], unit(Q[fur_side, 9:12]), fq[fur_side], sq[fur_side], dens[fur_side], lq[fur_side])
+    tf = T.lay(Q[fur_side, 6:9], unit(Q[fur_side, 9:12]), fq[fur_side], sq[fur_side], dens[fur_side], lq[fur_side], e=sp['tuft']['long'])
     ctr = tf[0]
     d1, d2, i1 = T.assign(Q[:, 6:9], sq, tf, lq)
     ridge = np.clip((d2 - d1) / np.maximum(d2 + d1, 1e-6), 0, 1)

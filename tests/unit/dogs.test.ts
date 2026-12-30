@@ -7,7 +7,7 @@ import type { Dog, DogId } from '../../src/characters/dog';
 import type { FurDog } from '../../src/characters/furDog';
 import { facesOf, LOOKS } from '../../src/characters/looks';
 import { rng } from '../../src/core/math';
-import { DOGS } from './kennel';
+import { DOGS, UPRIGHT, WALKERS } from './kennel';
 
 /** 絵を外したモデルを読む。骨と動きだけを使うので、画面のない所でも本物の犬を動かせる */
 async function load(id: DogId): Promise<GLTF> {
@@ -53,7 +53,7 @@ function go(d: Dog, sec: number, v: number, o: { dt?: number; turn?: number; eac
 const LIMBS = [['leg1_L', 'leg2_L', 'foot_L'], ['leg1_R', 'leg2_R', 'foot_R'], ['arm1_L', 'arm2_L', 'hand_L'], ['arm1_R', 'arm2_R', 'hand_R']];
 const lengths = (d: Dog): number[] => LIMBS.map(([a, b, c]) => at(d, a).distanceTo(at(d, b)) + at(d, b).distanceTo(at(d, c)));
 
-describe.each(DOGS)('%s の体', (id) => {
+describe.each(WALKERS)('%s の4本足', (id) => {
   it('駆けている途中で1こま長く止まっても、急に向きが変わっても、手足が間のびしない', async () => {
     const d = await furry(id), rest = lengths(d);
     let worst = 0;
@@ -108,7 +108,58 @@ describe.each(DOGS)('%s の体', (id) => {
     expect(off.filter((x) => x > 0.001).length / off.length, 'ずれていた割合').toBeLessThan(0.002);
     expect(Math.max(...off), 'いちばん大きなずれ(m)').toBeLessThan(0.02);
   });
+});
 
+describe.each(UPRIGHT)('立ったままの %s', (id) => {
+  it('横・前・うしろへ動いても、向きを変えても、4本足にならず、床に着いた足がすべらず、足が間のびしない', async () => {
+    const d = await furry(id), rest = lengths(d), bad: string[] = [];
+    // リフティングの位置取りくらいの速さ（1秒に身長の何倍か）と、進む向き
+    for (const v of [0.15, 0.35, 0.6])
+      for (const way of [0, Math.PI / 2, -Math.PI / 2, Math.PI])
+        for (const turn of [0, 1.5]) {
+          d.place(0, 0, 0);
+          let slip = 0, long = 0, four = 0, was: THREE.Vector3[] = [];
+          for (let t = 0; t < 2.4; t += H) {
+            // 1秒動いて、止まる
+            const s = t < 1.2 ? v * d.height * H : 0;
+            d.root.position.x += Math.sin(way) * s;
+            d.root.position.z += Math.cos(way) * s;
+            if (t < 1.2) d.yaw += turn * H;
+            const down = d.step.feet.map((f) => f.down);
+            d.update(H);
+            const now = [0, 1].map((i) => at(d, LIMBS[i][2]));
+            // 前のこまも今のこまも床に着いていた足は、動いていないこと
+            if (was.length) now.forEach((p, i) => (slip = Math.max(slip, down[i] && d.step.feet[i].down && d.step.feet[i].pitch === 0 ? Math.hypot(p.x - was[i].x, p.z - was[i].z) / d.height : 0)));
+            was = now;
+            lengths(d).forEach((l, i) => (long = Math.max(long, l / rest[i])));
+            four = Math.max(four, d.fours);
+          }
+          if (slip > 0.001 || long > 1.6 || four > 0) bad.push(`毎秒${v}身長・向き${way.toFixed(1)}・回る${turn}: すべり ${(slip * 1000).toFixed(1)}mm のび ${long.toFixed(2)} 4本足 ${four}`);
+        }
+    expect(bad).toEqual([]);
+  });
+
+  it('どの気分・仕草でも、垂れた耳の先が頭の中へ入らない', async () => {
+    const d = await furry(id), bad: string[] = [], q = new THREE.Quaternion();
+    /** 頭から見た、耳の先のほうの骨の、外への離れ(身長 1 あたり) */
+    const out = (n: 'L' | 'R'): number => {
+      const tip = new THREE.Vector3(0, 0.05 * d.height, 0).applyQuaternion(d.bone(`ear2_${n}`).getWorldQuaternion(q)).add(at(d, `ear2_${n}`)).sub(at(d, 'head')).applyQuaternion(d.bone('head').getWorldQuaternion(q).invert());
+      return (Math.abs(tip.x) * (Math.sign(tip.x) === (n === 'L' ? 1 : -1) ? 1 : -1)) / d.height;
+    };
+    const first = Math.min(out('L'), out('R'));
+    for (const mood of Object.keys(facesOf(LOOKS[id])) as Dog['mood'][])
+      for (const pose of ['idle', 'talk', 'think', 'wave', 'sad', 'sit_idle', 'sit_happy', 'sit_sad'] as const) {
+        d.mood = mood;
+        d.setPose(pose);
+        let least = 1;
+        go(d, 0.9, 0, { turn: 3, each: () => (least = Math.min(least, out('L'), out('R'))) });
+        if (least < first - 0.02) bad.push(`${mood}・${pose}: ${least.toFixed(3)}（立ち姿 ${first.toFixed(3)}）`);
+      }
+    expect(bad).toEqual([]);
+  });
+});
+
+describe.each(DOGS)('%s の体', (id) => {
   it('よろこぶ・びっくりを途中でやめても、手や頭が一瞬で飛ばない', async () => {
     const d = await furry(id);
     for (const shot of ['cheer', 'surprise'] as const)

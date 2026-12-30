@@ -91,6 +91,12 @@ export interface Look {
   irisSize: number;
   /** 耳のばねの硬さ。大きいほど、ゆれが小さく早くおさまる */
   earStiff: number;
+  /** 立つだけの犬。動いても4本足にならず、足を踏みかえてついていく。書かなければ、動くと4本足になる */
+  upright?: boolean;
+  /** 垂れ耳のゆれの向きと大きさ 0..1。設計書の ear.hang と組。書かなければ立ち耳 */
+  earHang?: number;
+  /** 長いしっぽ（骨 tail2 から先）をふる大きさ 0..1。そのぶん、おしりの振りを小さくする。書かなければ、しっぽの無い犬 */
+  tailWag?: number;
   /** 走っている間、口を開けて舌を出す度合い 0..1。0 なら、気分どおりの口のまま */
   pant: number;
   /**
@@ -162,6 +168,35 @@ export const LOOKS: Record<DogId, Look> = {
       socket: [0.024, 0.025, 0.044, 0.5],
       glow: [1.26, 1.30, 1.60],
       rim: [0, 0.35],
+    },
+  },
+  // 設計書 tools/dogs/luca.py と組。下書き中
+  luca: {
+    ...FRANK,
+    iris: ['#86400f', '#240c04', '#e88a22'],
+    irisSize: 0.86,
+    earStiff: 90,
+    upright: true,
+    earHang: 1,
+    tailWag: 1,
+    face: {
+      normal: { slant: -13, bt: -15, by: 5, jaw: -3, smile: 0.75 },
+      smile: { slant: -13, bt: -15, by: 7, jaw: 10, smile: 1 },
+      grin: { slant: -12, bt: -14, by: 8, jaw: 20 },
+      joy: { jaw: 21 },
+      sad: { jaw: -4, smile: -0.75 },
+      think: { jaw: -4, smile: 0.1 },
+      worry: { slant: -14, jaw: 0, smile: -0.3 },
+      sleepy: { jaw: -4, smile: 0.5 },
+    },
+    fur: {
+      ...FRANK.fur,
+      root: [[0.80, 0.62, 0.46], [0.95, 0.88, 0.79]],
+      brow: { tint: [0.62, 0.44, 0.32], paint: null, amount: 0.8, at: [0.30, 1.50, -12], size: [0.95, 0.30, 0.25, -0.40] },
+      ear: [0.75, 0.33, 0.09],
+      line: [0.050, 0.020, 0.010],
+      lineWide: 0.8,
+      mouth: [0.90, 0.68, 0.45],
     },
   },
 };

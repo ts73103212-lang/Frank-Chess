@@ -5,6 +5,7 @@ import './viewer.css';
 import { createDog } from '../src/characters/create';
 import type { DogId, Mood, Pose, Shot } from '../src/characters/dog';
 import type { FurDog } from '../src/characters/furDog';
+import { LOOKS } from '../src/characters/looks';
 import { dogLook } from '../src/characters/materials';
 import { AssetScope } from '../src/core/assets';
 import { Gfx } from '../src/core/gfx';
@@ -44,7 +45,8 @@ interface Act {
   /** こちらを見る */
   meet?: boolean;
 }
-const ACTS: Act[] = [
+/** 立つだけの犬には、歩く・走るを出さない */
+const ACTS: Act[] = ([
   { label: '立つ', mood: ME.moods.stand, meet: true },
   { label: '歩く', mood: ME.moods.walk, go: ME.walk ?? 0.52 },
   { label: '走る', mood: ME.moods.run, go: 1 },
@@ -53,7 +55,7 @@ const ACTS: Act[] = [
   { label: 'びっくり', mood: 'surprise', shot: 'surprise', every: 2.6 },
   { label: 'しょんぼり', mood: 'sad', pose: 'sad' },
   { label: '考える', mood: 'think', pose: 'think' },
-];
+] as Act[]).filter((a) => !a.go || !LOOKS[__DOG__].upright);
 const SPOTS = [
   { label: '全身', zoom: 1, pitch: 0.08, yaw: 0.52 },
   { label: '顔', zoom: 1.95, pitch: 0.02, yaw: 0.42 },
@@ -118,18 +120,19 @@ async function start(): Promise<void> {
     goal.pitch = l.pitch;
     goal.yaw = view.yaw + angDiff(view.yaw, dog.yaw + l.yaw);
   } }));
-  const picture = h('figure', { class: 'v-art', hidden: true }, h('img', { src: `./assets/portraits/${__DOG__}_full.webp`, alt: ME.art.alt }), h('figcaption', null, '原画'));
+  const picture = h('figure', { class: 'v-art', hidden: true }, ME.art && h('img', { src: `./assets/portraits/${__DOG__}_full.webp`, alt: ME.art.alt }), h('figcaption', null, '原画'));
   const bigBtn = button('大きく', { class: 'chip', onTap: () => {
     panel.hidden = !panel.hidden;
     bigBtn.setAttribute('aria-pressed', String(panel.hidden));
   } });
   bigBtn.setAttribute('aria-pressed', 'false');
   const artBtn = button('原画とならべる', { class: 'paper', onTap: () => {
+    if (!ME.art) return;
     art = !art;
     picture.hidden = !art;
     artBtn.setAttribute('aria-pressed', String(art));
     if (!art) return;
-    setAct(ACTS.find((a) => a.label === ME.art.act)!);
+    setAct(ACTS.find((a) => a.label === ME.art!.act)!);
     face = null;
     // 走っていった先では、植木の葉が手前に来ることがある。はじめの、見通しのよい場所に戻す
     if (Math.hypot(dog.root.position.x - HOME.x, dog.root.position.z - HOME.z) > 0.03) {
@@ -151,7 +154,7 @@ async function start(): Promise<void> {
     }),
     seg('毛の長さ', LENGTHS.map((l) => l.label), length, (i) => dog.setFluff(LENGTHS[(length = i)].k)),
     h('div', { class: 'v-acts', role: 'group', 'aria-label': '動き' }, acts),
-    h('div', { class: 'v-tools' }, artBtn, measureBtn),
+    h('div', { class: 'v-tools' }, ME.art && artBtn, measureBtn),
   );
   const panel = h('div', { class: 'v-panel' }, keys, note);
   app.append(h('div', { class: 'layer' }, picture, h('div', { class: 'v-top' }, h('h1', null, `${ME.name}の見本`), look, fps), panel));

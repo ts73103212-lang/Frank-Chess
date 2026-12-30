@@ -9,8 +9,10 @@ export interface Sample {
   moods: { stand: Mood; walk: Mood; run: Mood; wave: Mood };
   /** 「歩く」で、スティックを倒す量 0..1。書かなければ 0.52（小走り）。手本が、3本の足を床に着けたゆっくり歩きなら 0.12 */
   walk?: number;
-  /** 原画（portraits/<犬>_full.webp）の説明と、ならべるときの動き・見る向き(rad) */
-  art: { alt: string; act: '立つ' | '手をふる'; yaw: number };
+  /** 選べる動きを、説明文でどう言うか。書かなければ「立つ・歩く・走る」 */
+  acts?: string;
+  /** 原画（portraits/<犬>_full.webp）の説明と、ならべるときの動き・見る向き(rad)。まだ無い犬は書かない（「原画とならべる」を出さない） */
+  art?: { alt: string; act: '立つ' | '手をふる'; yaw: number };
 }
 
 export const SAMPLES: Record<DogId, Sample> = {
@@ -26,5 +28,11 @@ export const SAMPLES: Record<DogId, Sample> = {
     moods: { stand: 'normal', walk: 'normal', run: 'normal', wave: 'smile' },
     walk: 0.12,
     art: { alt: '原画のダニエレ。石だたみの広場に立ち、両手を腰に当て、口を閉じたまま笑っている', act: '立つ', yaw: 0.2 },
+  },
+  luca: {
+    name: 'ルカ',
+    who: 'バーリの友だち、こがね色のゴールデンレトリバー',
+    acts: '立つ・手をふる・よろこぶ',
+    moods: { stand: 'grin', walk: 'grin', run: 'grin', wave: 'grin' },
   },
 };

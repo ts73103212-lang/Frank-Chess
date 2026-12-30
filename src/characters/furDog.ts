@@ -202,6 +202,7 @@ export class FurDog extends Dog {
 
   /** 立ったまま動く場面か（いす・ボールの構え・その場の仕草） */
   private get stay(): boolean {
+    if (this.taste.upright) return true;
     return this.pose.startsWith('sit') || this.pose === 'ready' || (this.shot !== null && this.step.v < 0.35);
   }
 
@@ -262,7 +263,7 @@ export class FurDog extends Dog {
     const flex = m * D * 13 * c * cos(ph - 0.92 * TAU);           // 背を丸めて後ろ足を前へ、伸ばして後ろへ
     const swing = m * D * (6 * a + 5 * b);                          // 腰と肩を逆にひねる
     const rock = m * D * (4 * a * cos(ph - 0.3 * TAU) + 2 * b * cos(ph - 0.25 * TAU));
-    const wag = this.wag * (1 - 0.35 * w);
+    const wag = this.wag * (1 - 0.35 * w) * (1 - 0.6 * (this.taste.tailWag ?? 0));
     if (w > 0) {
       A.root.q.slerp(_q.identity(), w);
       A.root.p.multiplyScalar(1 - w);
@@ -438,10 +439,19 @@ export class FurDog extends Dog {
       const droop = (mood < 0 ? -mood * 0.95 : -mood * 0.1) + (n === 'L' ? this.face.outL : this.face.outR), fold = n === 'L' ? this.face.foldL : this.face.foldR;
       const rr = q.r.step(droop + (n === 'R' ? flick * 0.25 : 0), dt, g * yr * dt * 1.3);
       const pp = q.p.step(clamp(-vf * 0.12 - hv * 0.2, -0.55, 0.55) - (mood < 0 ? mood * 0.25 : 0), dt);
+      if (this.taste.earHang) {
+        // 垂れ耳: ぴんと立てる気分では先が外へ持ち上がり、しょんぼりでは頭に沿う。前後は、立ち耳と逆に遅れる。頭の中へは入れない
+        const s = this.taste.earHang, lift = Math.max((mood > 0 ? mood * 0.12 : mood * 0.04) - rr * 0.35 + (droop + Math.max(0, hv) * 0.12) * 0.4, -0.05) * s, swing = -pp * 0.7 * s;
+        this.add(`ear1_${n}`, swing * 0.6, 0, -g * lift * 0.7);
+        this.add(`ear2_${n}`, swing, 0, -g * lift * 0.6);
+        continue;
+      }
       this.add(`ear1_${n}`, pp * 0.5 + fold * 0.25, 0, g * (rr * 0.6 + fold * 0.10));
       this.add(`ear2_${n}`, pp * 0.8 + fold * 2.1, 0, g * rr * 0.75);
     }
     this.add('tail1', sad ? 0.4 : 0, Math.sin(this.t * 15) * (this.wag !== 0 ? 0.3 : 0.05), 0);
+    // 長いしっぽ: 根もとの振りが、先へ行くほど遅れて伝わる
+    if (this.taste.tailWag) this.sweep(this.taste.tailWag, sad);
     // 駒はいつも真下へ垂れる。胸がうしろへ傾いたときだけ、胸に沿う
     const P = this.pend, c = A.chest.q;
     _v.copy(X).applyQuaternion(c);
@@ -456,6 +466,11 @@ export class FurDog extends Dog {
     // 毛先は重さで下がり、風で後ろへ流れる
     const S = this.sway, u = this.fur.uniforms.uSway.value;
     u.set(S.x.step(clamp(yr * 0.05, -0.3, 0.3), dt), S.y.step(-0.10 - 0.16 * w - clamp(hv * 0.16, -0.25, 0.25), dt), S.z.step(clamp(-vf * 0.13, -0.4, 0.2), dt));
+  }
+
+  private sweep(k: number, sad: boolean): void {
+    const m = this.mood, big = m === 'joy' ? 0.34 : m === 'grin' ? 0.27 : m === 'smile' ? 0.17 : sad ? 0.02 : 0.07, f = m === 'joy' || m === 'grin' ? 11 : 6;
+    for (let i = 1; this.bones[`tail${i}`]; i++) this.add(`tail${i}`, i > 1 && sad ? -0.16 * k : 0, big * k * (i === 1 ? 1 : 0.55) * Math.sin(this.t * f - i * 0.55), 0);
   }
 
   private add(name: string, x: number, y: number, z: number): void {

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clamp, Spring } from '../core/math';
 
-export type DogId = 'frank' | 'daniele';
+export type DogId = 'frank' | 'daniele' | 'luca';
 
 /** くり返しの姿勢 */
 export type Pose = 'idle' | 'ready' | 'talk' | 'think' | 'wave' | 'sad' | 'sit_idle' | 'sit_think' | 'sit_happy' | 'sit_sad' | 'sit_bold';
