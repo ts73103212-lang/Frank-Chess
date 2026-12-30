@@ -126,9 +126,10 @@ test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける'
     expect(await p.evaluate(() => fc.save.data.step)).toBe('done');
   }
   console.log(`  描画: ${load.map((x) => `${x[0]}回/${(x[1] / 1000).toFixed(0)}k三角形 + 毛${(x[2] / 1000).toFixed(0)}k（最大${x[4]}層）`).join('、')}`);
-  // 毛を除いた目安は 25 回・10万三角形。物や犬を足して大きく超えたら、ここで気づく
-  expect(Math.max(...load.map((x) => x[0]))).toBeLessThan(36);
-  expect(Math.max(...load.map((x) => x[1]))).toBeLessThan(120_000);
+  // 犬の毛を除いた描く量。ローマを3倍に広げ、ねこ・街角の盤・となりの場所が加わって、いちばん多い広場で 58 回・17.8万三角形
+  // （広げる前は 23 回・7.2万）。物や犬を足して、ここから大きく増えたら気づく
+  expect(Math.max(...load.map((x) => x[0]))).toBeLessThan(62);
+  expect(Math.max(...load.map((x) => x[1]))).toBeLessThan(195_000);
   // 毛は、1匹あたり標準の24層で36万三角形まで（1層1.5万まで）。標準の層数は、それより増やさない
   expect(Math.max(...load.map((x) => x[3]))).toBeLessThan(15_000);
   expect(Math.max(...load.map((x) => x[4]))).toBeLessThanOrEqual(24);
