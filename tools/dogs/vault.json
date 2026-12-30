@@ -1,0 +1,17 @@
+{
+  "frank": {
+    "commit": "a57f0e4",
+    "bytes": 1539288,
+    "sha256": "98bb3153c7ad244148c7a4601c03c28d71b7dd372a8636da0ff213430e98d218"
+  },
+  "daniele": {
+    "commit": "cfa7cdb",
+    "bytes": 1542048,
+    "sha256": "f8a6aee26ca93999dd6a99b17a94a7b8e2fb500e11dbddacd8019456cb9338bf"
+  },
+  "luca": {
+    "commit": "c3c6a79",
+    "bytes": 1511300,
+    "sha256": "11f93cd301ba9c82acf3e34928ed0a504f00fc692c4d5dd719d3c3649f0b178d"
+  }
+}

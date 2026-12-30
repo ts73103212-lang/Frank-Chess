@@ -7,7 +7,7 @@ from groom import srgb, ss
 from implicit import polygonize
 from mesh import decimate
 from rig import SIDES
-from sculpt import eye_fit, eye_open, hp, nose_shape
+from sculpt import eye_fit, eye_open, hp, lid_drop, nose_shape
 from skin import lip_surface
 
 
@@ -78,11 +78,12 @@ def ribbon(P, W, T, up, seg=8):
     return np.array(v), np.array(n), np.array(f)
 
 
-def lid_shell(r, th0, th1, phi, nt, np_):
-    """目の横軸まわりの、球の一部。th=縁の仰角"""
+def lid_shell(r, th0, th1, phi, nt, np_, drop=None):
+    """目の横軸まわりの、球の一部。th=縁の仰角。drop(左右の角度) を渡すと、th0 の縁を、そのぶん下げる"""
     T = np.radians(np.linspace(th0, th1, nt))
     P = np.radians(np.linspace(-phi, phi, np_))
-    v = np.array([[r * np.sin(p), r * np.cos(p) * np.sin(t), r * np.cos(p) * np.cos(t)] for t in T for p in P])
+    low = np.zeros(np_) if drop is None else np.radians(drop(np.degrees(P)))
+    v = np.array([[r * np.sin(p), r * np.cos(p) * np.sin(t), r * np.cos(p) * np.cos(t)] for i, t0 in enumerate(T) for p, t in zip(P, t0 - low * (1 - i / (nt - 1)))])
     f = []
     for i in range(nt - 1):
         for k in range(np_ - 1):
@@ -114,16 +115,22 @@ def lids(sp):
     for m, d in SIDES:
         c, R, r = eye_fit(sp, d)
         for bone, a, b in ((f'lidU_{m}', 0, 95), (f'lidD_{m}', -95, 0)):
-            v, n, f = lid_shell(r * LID, a, b, 80, 8, 13)
+            if sp['eye']['arch'] and b > 0:    # 反った上まぶた。閉じたとき下まぶたに重なるので、わずかに外を通す
+                v, n, f = lid_shell(r * (LID + 0.004), a, b, 80, 8, 21, lambda p, d=d: lid_drop(sp, p, d))
+            else:
+                v, n, f = lid_shell(r * LID, a, b, 80, 8, 13)
             out.append((v @ R.T + c, n @ R.T, f, bone))
         # まぶたの縁: 眼球に沿う輪。濃い線は、まぶたの開きに合わせて実行時に描く（src/characters/fur.ts）
         prof = ((-2.0, 0.998), (0.2, 1.026), (1.8, 1.050), (4.5, 1.066), (8.0, 1.074), (13.0, 1.066), (19.0, 1.030), (25.0, 0.970))
-        P = np.linspace(0, 2 * np.pi, 49)[:-1]
-        o = eye_open(sp, P)
+        P = np.linspace(0, 2 * np.pi, 73 if sp['eye']['corner'] else 49)[:-1]
+        o = eye_open(sp, P, d)
         V = []
         for a, q in prof:
             t = np.radians(o + a)
-            V.append(np.stack([np.sin(P) * np.sin(t), np.cos(P) * np.sin(t), np.cos(t)], 1) * r * q)
+            u = np.stack([np.sin(P) * np.sin(t), np.cos(P) * np.sin(t), np.cos(t)], 1)
+            if sp['eye']['lap'] and a > 3:
+                q = lap(sp, c, u @ R.T, r, a, q)[:, None]
+            V.append(u * r * q)
         v = np.concatenate(V)
         f = H.grid_faces(len(prof), len(P), True)
         n = H.normals(v, f)
@@ -131,6 +138,21 @@ def lids(sp):
             f, n = f[:, ::-1], -n
         out.append((v @ R.T + c, n @ R.T, f, 'head'))
     return out
+
+
+def lap(sp, c, u, r, a, q):
+    """目のまわりの輪の外側を、顔の皮に重ねる。u: 眼球の中心からの向き, a: 開きの縁からの角度, q: ふだんの輪の高さ。返すのは、眼球の半径に対する高さ"""
+    from implicit import Shape
+    from sculpt import head
+    S = Shape()
+    head(S, sp, 0, no_eyes=True, no_mouth=True)
+    for _, d in SIDES:
+        S.ell('head', eye_fit(sp, d)[0], (r * 1.075,) * 3, 0.014, part='head')
+    t = np.full(len(u), 1.45 * r)
+    for _ in range(60):
+        t -= S.eval(c + u * t[:, None]) * 0.7
+    h = np.clip(t / r, 1.0, 1.30) + (sp['eye']['lap'] if a < 24 else -0.05)
+    return h if a > 6 else q + (h - q) * 0.6
 
 
 def sculpt_solid(sp, rig):
@@ -226,10 +248,14 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
     # まつ毛の線: まぶたの縁に沿う。まぶたの輪より低くして、輪の外では隠れるようにする
     for m, d in SIDES:
         cc, R, r = eye_fit(sp, d)
-        for bone, wd, th, ph in ((f'lidU_{m}', 0.0040, 0.0012, 60), (f'lidD_{m}', 0.0017, 0.0010, 60)):
-            P = np.radians(np.linspace(-ph, ph, 17))
+        wu, wl = (w * r for w in sp['eye']['liner']) if sp['eye']['liner'] else (0.0040, 0.0017)
+        for bone, wd, th, ph in ((f'lidU_{m}', wu, 0.0012, 60), (f'lidD_{m}', wl, 0.0010, 60)):
+            P = np.radians(np.linspace(-ph, ph, 29 if sp['eye']['arch'] and bone[3] == 'U' else 17))
             rr = r * (LID + 0.002)
             L = np.stack([rr * np.sin(P), np.zeros_like(P), rr * np.cos(P)], 1)
+            if bone[3] == 'U' and sp['eye']['arch']:     # 反った縁にそわせる
+                E = np.radians(lid_drop(sp, np.degrees(P), d))
+                L = rr * np.stack([np.sin(P), -np.cos(P) * np.sin(E), np.cos(P) * np.cos(E)], 1)
             taper = np.clip(1.10 - (np.abs(P) / np.radians(ph)) ** 3, 0.25, 1)
             v, n, f = ribbon(L, wd * taper, np.full(len(P), th), L / np.linalg.norm(L, axis=1, keepdims=True), 6)
             C.add(v @ R.T + cc, n @ R.T, (*srgb(sp['coat']['lash']), 0.03), f, bone)
@@ -242,8 +268,8 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
             back = R @ rx(q['open'])        # 開いた向き → まぶたを下ろした、作図の向き
             for a, ln, out, up, wd in q['hairs']:
                 P, O, U = np.radians(a), np.radians(out), np.radians(up)
-                o_ = np.array([np.sin(P), 0, np.cos(P)]) * q['r']
-                o_ = rx(-q['open']) @ o_
+                E = q['open'] - float(lid_drop(sp, np.degrees(P)))
+                o_ = np.array([np.sin(P), np.cos(P) * np.sin(np.radians(E)), np.cos(P) * np.cos(np.radians(E))]) * q['r']
                 w0 = np.array([np.sin(O) * np.cos(U), np.sin(U), np.cos(O) * np.cos(U)])
                 t = np.linspace(0, 1, 7)
                 L = o_ + w0 * (ln * t)[:, None] + np.array([0, 1.0, 0]) * (q['curl'] * ln * t ** 2)[:, None]

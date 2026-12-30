@@ -1,9 +1,10 @@
 """犬の3Dモデル(GLB)を作る。
 
-使い方: python build.py frank [--draft] [--check]
+使い方: python build.py frank [--draft] [--check] [--redo]
 出力  : public/assets/models/<id>.glb と、確認用の .cache/<id>_*.png
 --draft 粗い下書き（約15秒）。形と色を決める間はこちらで足りる
 --check 作り直して、いまの GLB と1バイトも違わないかだけを調べる（置きかえない）。共通の道具を直したら、決定済みの犬でこれを回す
+--redo  決定済みの犬(vault.json)を、本人の新しい決定で作り直すときだけ付ける。付けなければ、書きかえずに止まる
 """
 from __future__ import annotations
 import importlib
@@ -38,6 +39,16 @@ F = np.float32
 def quat(R):
     from scipy.spatial.transform import Rotation
     return Rotation.from_matrix(R).as_quat()
+
+
+def eye_more(e):
+    """切れ長の目の形。書いた犬だけ、GLB に入れる（src/characters/fur.ts が、まぶたの線を同じ形に引く）"""
+    out = {}
+    if e['high'] or e['corner']:
+        out['rim'] = [e['high'], *(e['corner'] or (0, 90, 1))]
+    if e['arch']:
+        out['arch'] = [x for q in e['arch'] for x in q]
+    return out
 
 
 def build(name, draft=False):
@@ -330,13 +341,13 @@ def build(name, draft=False):
     et = 0
     for m, d in SIDES:
         c, R, r = sculpt.eye_fit(sp, d)
-        ev, en, ef = parts.ball(r * k, sp['eye']['open'])
+        ev, en, ef = parts.ball(r * k, sp['eye']['open'] + (sp['eye']['corner'] or (0,))[0])
         et += len(ef)
         me = g.mesh(f'eye_{m}', [g.prim(ev, ef, eye_mat, en)])
         e = g.node(name=f'eye_{m}', mesh=me, translation=[float(x) * k for x in c - rig.pos['head']], rotation=[float(x) for x in quat(R)])
         g.j['nodes'][node['head']].setdefault('children', []).append(e)
     top = g.node(name=name, children=[node['root'], n1, n2])
-    ex = {'v': 2, 'height': k, 'fur': {'max': FURMAX * k, 'per': round(per / k, 5), 'tuft': TUFT * k}, 'eye': {'r': round(float(r) * k, 5), 'open': sp['eye']['open'], 'low': sp['eye'].get('low', 0)},
+    ex = {'v': 2, 'height': k, 'fur': {'max': FURMAX * k, 'per': round(per / k, 5), 'tuft': TUFT * k}, 'eye': {'r': round(float(r) * k, 5), 'open': sp['eye']['open'], 'low': sp['eye'].get('low', 0), **eye_more(sp['eye'])},
           'gait': {'walk': {'speed': 1.15 * k}, 'run': {'speed': 2.6 * k}}, 'brow': [round(sp['eye']['c'][0] * HS * k, 4), round((HC[1] + (sp['eye']['c'][1] + 0.059) * HS) * k, 4)]}
     import clips
     clips.export(g, node, rig, sp, ex)
@@ -363,5 +374,8 @@ def build(name, draft=False):
 
 
 if __name__ == '__main__':
+    import vault
     for a in [x for x in sys.argv[1:] if not x.startswith('--')]:
+        if a in vault.kept() and not {'--check', '--redo'} & set(sys.argv):
+            raise SystemExit(f'{a} は決定済みなので、書きかえない。変わっていないかを見るなら --check、本人の新しい決定で作り直すなら --redo')
         build(a, '--draft' in sys.argv)

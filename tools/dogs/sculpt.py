@@ -18,9 +18,9 @@ def body(S, sp):
             bone, c, r, k, part = row
             S.ell(bone, c, r, k, part=part)
     bulk(S, sp, ('body', 'neck'))
-    p, r = sp['tail'], sp['tail_r']
+    p, r, soft = sp['tail'], sp['tail_r'], sp['limb']['soft']
     for i in range(len(p) - 1):
-        S.cone(f'tail{i + 1}', p[i], p[i + 1], r[i], r[i + 1], 0.040, part='tail')
+        S.cone(f'tail{i + 1}', p[i], p[i + 1], r[i], r[i + 1], 0.040 * soft, part='tail')
 
 
 def bulk(S, sp, parts):
@@ -46,16 +46,16 @@ HAND_X = (-0.0372, -0.0126, 0.0126, 0.0372)     # 手の指の並び
 def legs(S, sp):
     J1, J2, J3 = (np.array(p) for p in sp['leg'])
     q = sp['limb']
-    (a1, a2, a), (b1, b2, b), (c, r), k = *q['leg'], q['thigh'], q['foot']
+    (a1, a2, a), (b1, b2, b), (c, r), k, soft = *q['leg'], q['thigh'], q['foot'], q['soft']
     for n, d in SIDES:
         m = np.array([d, 1, 1])
-        S.cone(f'leg1_{n}', J1 * m, J2 * m, a1, a2, 0.05, flat=a, bone_b=f'leg2_{n}', part='leg')
-        S.ell(f'leg1_{n}', np.array(c) * m, r, 0.050, part='leg')
-        S.cone(f'leg2_{n}', J2 * m, J3 * m, b1, b2, 0.035, flat=b, bone_b=f'foot_{n}', part='leg')
+        S.cone(f'leg1_{n}', J1 * m, J2 * m, a1, a2, 0.05 * soft, flat=a, bone_b=f'leg2_{n}', part='leg')
+        S.ell(f'leg1_{n}', np.array(c) * m, r, 0.050 * soft, part='leg')
+        S.cone(f'leg2_{n}', J2 * m, J3 * m, b1, b2, 0.035 * soft, flat=b, bone_b=f'foot_{n}', part='leg')
         x, z = d * q['foot_x'], q['foot_z']
         f = f'foot_{n}'
-        S.ell(f, (x, 0.043 * k, 0.026 * k + z), (0.066 * k, 0.044 * k, 0.074 * k), 0.045, part='foot')
-        S.ell(f, (x, 0.042 * k, -0.016 * k + z), (0.055 * k, 0.042 * k, 0.054 * k), 0.025, part='foot')
+        S.ell(f, (x, 0.043 * k, 0.026 * k + z), (0.066 * k, 0.044 * k, 0.074 * k), 0.045 * soft, part='foot')
+        S.ell(f, (x, 0.042 * k, -0.016 * k + z), (0.055 * k, 0.042 * k, 0.054 * k), 0.025 * soft, part='foot')
         w = 0.0235 * k * q['toe']
         for dx in FOOT_X:       # 指は、足の甲から先まで続く細長い丸み。間の溝が正面から見える
             S.cone(f, (x + dx * 0.86 * k, 0.046 * k, 0.052 * k + z), (x + dx * k, 0.0240 * k + w - 0.0235 * k, (0.103 - abs(dx) * 0.55) * k + z), w, w, 0.004, part='foot')
@@ -65,14 +65,14 @@ def legs(S, sp):
 def arms(S, sp, rig):
     A, E, W = (np.array(p) for p in sp['arm'])
     (a1, a2, a), (b1, b2, b) = sp['limb']['arm']
-    k = sp['limb']['hand']
+    k, soft = sp['limb']['hand'], sp['limb']['soft']
     for n, d in SIDES:
         m = np.array([d, 1, 1])
-        S.cone(f'arm1_{n}', A * m, E * m, a1, a2, 0.050, flat=a, bone_b=f'arm2_{n}', part='arm')
-        S.cone(f'arm2_{n}', E * m, W * m, b1, b2, 0.022, flat=b, bone_b=f'hand_{n}', part='arm')
+        S.cone(f'arm1_{n}', A * m, E * m, a1, a2, 0.050 * soft, flat=a, bone_b=f'arm2_{n}', part='arm')
+        S.cone(f'arm2_{n}', E * m, W * m, b1, b2, 0.022 * soft, flat=b, bone_b=f'hand_{n}', part='arm')
         R = hand_frame(rig, n)
         h = f'hand_{n}'
-        S.ell(h, W * m + R @ np.array([0, 0.026 * k, -0.006 * k]), (0.054 * k, 0.052 * k, 0.041 * k), 0.022, R=R, part='hand')
+        S.ell(h, W * m + R @ np.array([0, 0.026 * k, -0.006 * k]), (0.054 * k, 0.052 * k, 0.041 * k), 0.022 * soft, R=R, part='hand')
         g = sp['limb']['fist']
         if g:                   # 軽くにぎった手: 指は短く、先を手のひらの側へ折る。親指は体の側
             at = lambda x, y, z: W * m + R @ (np.array([x, y, z]) * k)  # noqa: E731, B023
@@ -92,10 +92,26 @@ def hand_frame(rig, n):
     return frame(rig.pos[f'hand_{n}'] - rig.pos[f'arm2_{n}'], hand_back(rig, n))
 
 
-def eye_open(sp, P):
-    """目の開きの縁の角度(度)。P: 目の正面から見た向き(rad)。0 が上、pi が下。下は浅く、ゆるい弧にする"""
+def eye_open(sp, P, d=1):
+    """目の開きの縁の角度(度)。P: 目の正面から見た向き(rad)。0 が上、pi が下。下は浅く、ゆるい弧にする。d: 1=本人の左目 -1=右目"""
     e = sp['eye']
-    return e['open'] - e.get('low', 0) * np.maximum(0.0, -np.cos(P)) ** 1.5
+    o = e['open'] - e.get('low', 0) * np.maximum(0.0, -np.cos(P)) ** 1.5
+    if e['high']:
+        o = o - e['high'] * np.maximum(0.0, np.cos(P)) ** 1.5
+    if e['corner']:
+        deg, at, wide = e['corner']
+        o = o + deg * np.exp(-(((np.degrees(-P * d) - at + 180) % 360 - 180) / wide) ** 2)
+    return o
+
+
+def lid_drop(sp, p, d=1):
+    """上まぶたの縁が、まん中よりどれだけ下がるか(度)。p: まん中から左右への角度(度)。src/characters/fur.ts の lidDrop と同じ式"""
+    p = np.asarray(p, float)
+    if not sp['eye']['arch']:
+        return 0.0 * p
+    k = np.minimum(np.abs(p), 62) / 50
+    (a, m), (b, n) = sp['eye']['arch']
+    return np.where(p * d > 0, a * k ** m, b * k ** n)
 
 
 _fit = {}
@@ -181,7 +197,7 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
     e = sp['ear']
     for n, d in SIDES:
         S.ear(f'ear1_{n}', H(e['base'][0] * d, *e['base'][1:]), ear_frame(sp, d), e['L'] * k, e['w'] * k,
-              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], e['k'], part=f'ear_{n}', wide=e['wide'], root=e['root'], lens=e['lens'], fold=ear_fold(sp, d, k))
+              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], e['k'], part=f'ear_{n}', wide=e['wide'], root=e['root'], lens=e['lens'], fold=ear_fold(sp, d, k), point=e['point'])
     # 目のくぼみ
     if not no_eyes:
         for n, d in SIDES:
@@ -191,13 +207,17 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
             t, b = np.radians(eye_open(sp, np.array([0.0, np.pi])) + 7)  # 上と下の縁。縁そのものは parts.lids の輪でかくす
             S.ell('head', c + R @ np.array([0, (np.sin(t) - np.sin(b)) / 2, (np.cos(t) + np.cos(b)) / 2]) * rr,
                   np.array([np.sin(t) * 1.005, (np.sin(t) + np.sin(b)) / 2 * 1.005, 0.90]) * rr, 0.004, R=R, sign=-1, part='socket')
+            if sp['eye']['corner']:
+                P = -d * np.radians(sp['eye']['corner'][1])
+                q = np.radians(eye_open(sp, P, d) + 7 - 21)
+                S.ell('head', c + R @ np.array([np.sin(P) * np.sin(q), np.cos(P) * np.sin(q), np.cos(q)]) * rr * 1.04, (rr * np.sin(np.radians(21)),) * 3, 0.004, sign=-1, part='socket')
     # 口
     if no_mouth:
         return
     q = sp['lip']
     jy, jz = sp['jaw_axis']
     S.mouth('head', sp['HC'], np.radians(th), [jy * k, jz * k, q['ax'] * k, q['cz'] * k, q['az'] * k, q['y0'] * k, q['y1'] * k,
-                                               q['z0'] * k, q['z1'] * k, q['wave'] * k, q['curl'] * k], 0.004)
+                                               q['z0'] * k, q['z1'] * k, q['wave'] * k, q['curl'] * k, q['dip']], 0.004)
     for bone, (c, a) in zip(('head', 'jaw'), sp['mouth']):
         S.ell(bone, H(*c), r(*a), 0.008, sign=-1, part='mouth')
 

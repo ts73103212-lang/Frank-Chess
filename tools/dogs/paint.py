@@ -20,7 +20,7 @@ def shut_lids(sp, a, lid):
         k, Q = (lid > 0.5) & (a[:, 0] * d > 0), (R @ E @ R.T).T
         q = (a[k] - c) @ Q
         x, y, z = (q @ R / np.linalg.norm(q, axis=1, keepdims=True)).T
-        rim = np.degrees(np.arccos(np.clip(z, -1, 1))) - eye_open(sp, np.arctan2(x, y))
+        rim = np.degrees(np.arccos(np.clip(z, -1, 1))) - eye_open(sp, np.arctan2(x, y), d)
         out.append((k, lambda v, c=c, Q=Q: (v - c) @ Q + c, lambda n, Q=Q: n @ Q, rim))
     return out
 
@@ -83,7 +83,7 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     whi = mix(np.broadcast_to(srgb(c['white_dark']), (N, 3)), srgb(c['white']), np.clip(wt, 0, 1))
     col = mix(org, whi, wh)
     # 3つ目からの色（目のまわりの濃い毛、黒い背中、そばかすなど）。設計書の marks が [(範囲 0..1, 色, 濃い色, 明るい色)] を返す
-    for m, *hexes in (sp['marks'](G.Place(sp, rig, ac, na, w, jt, wh)) if 'marks' in sp else ()):
+    for m, *hexes in (sp['marks'](G.Place(sp, rig, ac, na, w, jt, wh, a)) if 'marks' in sp else ()):
         mid, dark, light = (np.broadcast_to(srgb(x), (N, 3)) for x in hexes)
         col = mix(col, np.where((tone < 0)[:, None], mix(mid, dark, np.clip(-tone * 3.0, 0, 1)), mix(mid, light, np.clip(tone * 3.0, 0, 1))), m)
         wh = wh * (1 - m) + m * (srgb(hexes[0]).mean() > 0.6)
@@ -183,7 +183,7 @@ def fur(sp, rig, S, p, a, na, lid):
     L = L * ss(0.95, 1.25, nose)
     L = under_cord(sp, a, L, w) * ss(0.0, 0.008, G.pads(sp, rig, a, na, w))
     for k, _, _, th in shut_lids(sp, a, lid):  # まぶた: 閉じたとき、まわりの輪に接する所は短く
-        L[k] = 0.0024 * (1 - 0.58 * ss(-16, 1, th))
+        L[k] = sp['fur']['lid'] * (1 - 0.58 * ss(-16, 1, th))
     fl = G.flow(sp, rig, a, na, w)
     lean = 0.86 + 0.05 * w.get('body', 0) - sp['fur']['neck_up'] * w.get('neck', 0) - sp['fur']['tail_up'] * w.get('tail', 0) + 0.04 * ss(0.02, 0.008, L)
     lean -= 0.12 * w.get('body', 0) * ss(0.2, 0.8, na[:, 2]) * ss(0.38, 0.55, Y) + 0.12 * hd * ss(0.02, 0.045, L)

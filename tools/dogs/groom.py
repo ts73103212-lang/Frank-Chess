@@ -83,7 +83,7 @@ def ear_local(sp, p, d):
     from implicit import NP, rx, unfold
     f = ear_fold(sp, d)
     par = np.zeros(NP)
-    par[12:27] = [e[k] for k in ('L', 'w', 'cup0', 'cup1', 't0', 't1', 'bend')] + [0, e['wide'], e['root'], e['lens'], *f]
+    par[12:32] = [e[k] for k in ('L', 'w', 'cup0', 'cup1', 't0', 't1', 'bend')] + [0, e['wide'], e['root'], e['lens'], *f[:5], e['point'], *f[5:]]
     q, th = unfold(par, np.ascontiguousarray(q, float))
     c, s = np.cos(f[2]), np.sin(f[2])
     Q = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1.0]])      # 折り目にそった向き, 折り目から先への向き, 内側
@@ -300,9 +300,11 @@ class Place:
     p 位置 / n 皮の向き / q 頭の座標 / w 部位の重み{'body','neck','leg','foot','arm','hand','tail','head','muzzle','jaw','ear_L','ear_R'}
     j 境目を毛束で乱す値(-1..1)。境目の式に足すと、毛のぎざぎざになる
     W 白い毛の範囲 0..1（marks のときだけ）。白い所に塗りたくない柄は、(1 - P.W) を掛ける
+    r 毛束の中心へ寄せる前の、頭の座標（marks のときだけ q とちがう）。傷のような細い線は、q で塗ると毛束ごとに折れるので、こちらで塗る
     """
-    def __init__(self, sp, rig, p, n, w, j, W=None):
+    def __init__(self, sp, rig, p, n, w, j, W=None, raw=None):
         self.sp, self.rig, self.p, self.n, self.w, self.j, self.W, self.q = sp, rig, p, n, w, j, W, head_local(sp, p)
+        self.r = self.q if raw is None else head_local(sp, raw)
 
     def part(self, *names):
         """部位の重みの合計"""
@@ -346,7 +348,7 @@ def ear_inside(sp, p, n, w, j):
         e, R = ear_local(sp, p, d)
         u = e[:, 1] / sp['ear']['L']
         from implicit import ear_width
-        W = np.array([ear_width(float(x), 1.0, sp['ear']['wide'], sp['ear']['root']) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
+        W = np.array([ear_width(float(x), 1.0, sp['ear']['wide'], sp['ear']['root'], sp['ear']['point']) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
         s = e[:, 0] * d / np.maximum(W, 1e-4)      # +1 が外側のふち
         band = ss(a0, a1, s + j * 0.12 * c['ear_rag']) * ss(b0, b1, s + j * 0.22 * c['ear_rag'] + 0.20 * ss(0.5, 0.1, u))
         I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, facing(n, axis(R, 2))) * ss(0.02, 0.14, u + j * 0.06) * ss(0.93, 0.80, u + j * 0.05)

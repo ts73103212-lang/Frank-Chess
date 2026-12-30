@@ -120,8 +120,9 @@ export interface FurOptions {
   mouth: THREE.Vector3;
   /** 左耳の付け根と折れ目の位置。右耳は左右を返して使う */
   ear: { base: THREE.Vector3; fold: THREE.Vector3 };
-  /** 左目の中心・向き・半径と、開きの縁の角度(度)、下側だけ浅くする角度、目頭と目尻へ広げる角度（猫）。右目は左右を返して使う */
-  eye: { p: THREE.Vector3; q: THREE.Quaternion; r: number; open: number; low: number; wide?: number };
+  /** 左目の中心・向き・半径と、開きの縁の角度(度)、下側だけ浅くする角度、目頭と目尻へ広げる角度（猫）。右目は左右を返して使う。
+   * 切れ長の目だけ: rim=上側を浅くする角度・目頭を広げる角度・その向き・幅(度) / arch=上まぶたの縁の反り(目尻側の量・効き方、目頭側の量・効き方) */
+  eye: { p: THREE.Vector3; q: THREE.Quaternion; r: number; open: number; low: number; wide?: number; rim?: [number, number, number, number]; arch?: [number, number, number, number] };
   /** まぶたの骨の番号 */
   lids: [number, number, number, number];
   /** 作図の姿勢で、これより上だけを顔として扱う高さ(m) */
@@ -143,9 +144,13 @@ export interface Fur {
 
 /** 目の開きの縁からの角度(度)。d は目の正面から見た向きの単位ベクトル。tools/dogs/sculpt.py の eye_open と同じ式 */
 const EYE_RIM = /* glsl */ `
-uniform vec4 uEyeP; uniform mat3 uEyeM; uniform vec2 uEyeOpen, uShut; uniform float uChin, uEyeWide;
+uniform vec4 uEyeP; uniform mat3 uEyeM; uniform vec2 uEyeOpen, uShut; uniform float uChin, uEyeWide; uniform vec4 uEyeRim;
 float eyeRim( vec3 d ) {
   float th = degrees( acos( clamp( d.z, -1.0, 1.0 ) ) ) - uEyeOpen.x + uEyeOpen.y * pow( max( - d.y / max( length( d.xy ), 1e-4 ), 0.0 ), 1.5 );
+  if ( uEyeRim.x + uEyeRim.y > 0.0 ) {
+    float q = ( degrees( atan( - d.x, d.y ) ) - uEyeRim.z ) / uEyeRim.w;
+    th += uEyeRim.x * pow( max( d.y / max( length( d.xy ), 1e-4 ), 0.0 ), 1.5 ) - uEyeRim.y * exp( - q * q );
+  }
   return uEyeWide > 0.0 ? th - uEyeWide * pow( abs( d.x ) / max( length( d.xy ), 1e-4 ), 3.0 ) : th;
 }`;
 
@@ -162,7 +167,13 @@ uniform vec3 uRimColor, uSunView; uniform float uRimStrength, uWrap, uSunVis; un
 varying float vH; varying float vLen; varying float vLid; varying vec3 vStrand; varying vec3 vBind; varying vec2 vStep;
 uniform vec4 uBrowL, uBrowR, uLidL, uLidR, uEar, uPout; uniform vec2 uFold;
 uniform vec3 uRootTint, uRootWhite, uBrowTint, uEarFur, uLine, uMouthFur; uniform vec4 uBrowSize, uBrowPaint; uniform float uLineWide, uBrowKeep; uniform vec4 uSocket; uniform vec3 uGlow;
+uniform vec4 uArch; uniform float uLineLow, uLineOut;
 float gH, gRel, gLong, gLine = 0.0; vec3 gT; vec2 gCv;
+// 反った上まぶたの縁が、まん中よりどれだけ下がるか(度)。x: 目の正面から見た向きの、外への成分。tools/dogs/sculpt.py の lid_drop と同じ式
+float lidDrop( float x ) {
+  float k = max( min( abs( degrees( asin( clamp( x, -1.0, 1.0 ) ) ) ), 62.0 ) / 50.0, 1e-3 );
+  return x > 0.0 ? uArch.x * pow( k, uArch.y ) : uArch.z * pow( k, uArch.w );
+}
 // 長い毛と短い毛の柄を、毛の長さでつなぐ。x=高さ y=毛ごとの乱数
 vec2 strandAt( vec2 p, float k ) {
   vec4 t = texture2D( uStrandMap, p, 0.5 );
@@ -215,7 +226,8 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
         #endif
         vLen = _fur.w * uMax;
         vBind = position;
-        vLid = any( equal( vec4( floor( skinIndex.x + 0.5 ) ), uLids ) ) ? 1.0 : 0.0;
+        bvec4 onLid = equal( vec4( floor( skinIndex.x + 0.5 ) ), uLids );
+        vLid = onLid.x || onLid.z ? 2.0 : onLid.y || onLid.w ? 1.0 : 0.0;   // 2=上まぶた 1=下まぶた
         vec3 comb = _fur.xyz * uComb;
         float lean = length( comb );
         // 根もとは立ち、先へ行くほど流れに沿って寝る
@@ -311,22 +323,31 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
             float th = eyeRim( dir ), eu = atan( cos( ld.y ) * dir.y - sin( ld.y ) * dir.x, dir.z ), el = atan( cos( ld.w ) * dir.y - sin( ld.w ) * dir.x, dir.z );
             // まぶたが下りている所では、輪の線も輪の内側の壁も塗らない。塗ると、まぶたの上に丸い線が浮く
             float top = ld.x + mix( 0.05, 0.24, smoothstep( 0.35, 0.75, ld.x ) );
+            float wing = uLineOut * smoothstep( 0.10, 0.75, dir.x );
+            if ( uArch.x + uArch.z > 0.0 ) top += radians( wing - lidDrop( cos( ld.y ) * dir.x + sin( ld.y ) * dir.y ) );
             // 下まぶたが輪の奥へ下がっているときは、上から見ると輪の奥の溝まで見える。溝の底まで塗る
             float deep = gone * ( 1.0 - smoothstep( 6.0, 10.0, degrees( ld.z ) + uEyeOpen.x - uEyeOpen.y ) );
             float part = ( 1.0 - smoothstep( top, top + 0.12, eu ) ) * max( smoothstep( ld.z - 0.10, ld.z - 0.02, el ), deep );
             if ( vLid > 0.5 ) {
               // 開いている間は、まぶたの縁から輪の奥まで続けて塗る
               float le = degrees( atan( ed.y, ed.z ) ), w;
-              if ( le > 0.0 ) {
+              bool upper = le > 0.0;
+              if ( uArch.x + uArch.z > 0.0 ) {
+                upper = vLid > 1.5;
+                if ( upper ) le += lidDrop( dir.x );
+              }
+              if ( upper ) {
                 w = mix( 7.0, 10.0, smoothstep( -0.7, 0.2, ed.x ) );
-                w = mix( w, max( w, uEyeOpen.x - degrees( ld.x ) + 4.0 ), smoothstep( 0.64, 0.76, ld.x ) );
+                w = mix( w, max( w, uEyeOpen.x - uEyeRim.x - degrees( ld.x ) + 4.0 ), smoothstep( 0.64, 0.76, ld.x ) );
               } else w = mix( mix( 2.6, 5.0, gone ), 30.0, deep );
-              if ( le > 0.0 || deep < 0.01 ) w *= mix( 1.0, uLineWide, gone );   // 閉じた目の線は、細くしない
+              if ( upper || deep < 0.01 ) w *= mix( 1.0, upper ? uLineWide : uLineLow, gone );   // 閉じた目の線は、細くしない
+              if ( upper ) w += wing;
               line = 1.0 - smoothstep( w - 0.9, w + 0.9, abs( le ) );
             } else {
               float an = atan( dir.x, dir.y ), tail = ( an - 1.35 ) / 0.42;   // 輪の線。上が太く、下は細い
               float w = 2.4 + 4.2 * pow( max( 0.5 + 0.5 * cos( an ), 0.0 ), 1.2 ) + 1.0 * exp( - tail * tail );
               w *= uLineWide;
+              if ( uLineLow != uLineWide ) w *= mix( 1.0, uLineLow / uLineWide, smoothstep( 0.1, -0.3, dir.y ) );
               // 下のふちは、上から見ると輪と顔の毛の間がのぞく。輪（顔の皮より低い所）は、毛のきわまで塗る
               w += 12.0 * smoothstep( 0.0, 0.5, - dir.y ) * ( 1.0 - smoothstep( 1.074, 1.082, er ) );
               // 輪の内側の壁は、毛の長さが 0
@@ -419,9 +440,9 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
   const uniforms = {
     ...own,
     uEar: { value: new THREE.Vector4(o.ear.base.x, o.ear.base.y, ex / e2, ey / e2) },
-    uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) }, uEyeWide: { value: o.eye.wide ?? 0 },
+    uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) }, uEyeWide: { value: o.eye.wide ?? 0 }, uEyeRim: { value: new THREE.Vector4(...(o.eye.rim ?? [0, 0, 90, 1])) }, uArch: { value: new THREE.Vector4(...(o.eye.arch ?? [0, 1, 0, 1])) },
     uEyeM: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(o.eye.q)) },
-    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uLineWide: { value: T.lineWide }, uSocket: { value: new THREE.Vector4(...T.socket) }, uGlow: rgb(T.glow), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
+    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uLineWide: { value: T.lineWide }, uLineLow: { value: T.lineLow ?? T.lineWide }, uLineOut: { value: T.lineOut ?? 0 }, uSocket: { value: new THREE.Vector4(...T.socket) }, uGlow: rgb(T.glow), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
     uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) }, uBrowKeep: { value: b3.keep ?? 0 },
     uStrandMap: { value: furStrands() }, uTuftMap: { value: o.tufts }, uTuft: { value: o.tuft * o.per },
     uLids: { value: new THREE.Vector4(...o.lids) }, uTile: { value: 1 / (o.per * TILE) }, uFlow: { value: 2 * o.per }, uMax: max, uCount: count, uSolid: solid, uBase: base,

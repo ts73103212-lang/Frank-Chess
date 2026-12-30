@@ -74,8 +74,8 @@ class Shape:
         R = frame(B - A, u)
         self._push(sign, CONE, k, [*A, *R.T.ravel(), np.linalg.norm(B - A), r1, r2, flat], bone, part)
 
-    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05, lens=0.0, fold=()):
-        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root, lens, *fold], bone, part)
+    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05, lens=0.0, fold=(), point=0.0):
+        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root, lens, *(fold[:5] or (0,) * 5), point, *fold[5:]], bone, part)
 
     def mouth(self, bone, o, th, par, k, part='mouth'):
         """口の切れこみ。o は作図座標の原点(頭の中心)。"""
@@ -134,15 +134,15 @@ def _smin(a, b, k):
 
 
 @njit(cache=True)
-def ear_width(u, w, u0=0.36, root=0.05):
-    """耳の輪郭。u=0 が根もと、1 が先。u0 はいちばん広い所、root は根もとで細くなる割合。戻り値は片側の幅。"""
+def ear_width(u, w, u0=0.36, root=0.05, point=0.0):
+    """耳の輪郭。u=0 が根もと、1 が先。u0 はいちばん広い所、root は根もとで細くなる割合、point は先のとがり具合。戻り値は片側の幅。"""
     if u <= u0:
         d = (u0 - u) / u0
         low = max(0.0, 0.08 - u) / 0.22      # 付け根の下は丸く閉じて、頬へつなぐ
         return w * (1 - root * d * d) * np.sqrt(max(0.05, 1 - low * low))
     if u >= 1.0:
         return 0.0
-    return w * (1 - ((u - u0) / (1 - u0)) ** 2.15) ** 0.70
+    return w * (1 - ((u - u0) / (1 - u0)) ** (2.15 - 0.95 * point)) ** (0.70 + 0.15 * point)
 
 
 @njit(cache=True)
@@ -151,7 +151,11 @@ def _ear(q, a, b, c):
     L, w, cup0, cup1, t0, t1, bend, grow = q[12], q[13], q[14], q[15], q[16], q[17], q[18], q[19]
     u = b / L
     uc = min(1.0, max(-0.4, u))
-    W = max(ear_width(uc, w, q[20], q[21]), 1e-4) + grow
+    W = max(ear_width(uc, w, q[20], q[21], q[28]), 1e-4) + grow
+    if a * q[27] < 0:   # 折れ耳: 垂れた先の、頭の側のふちを引っこめて、耳の口を正面へ開く
+        h = (np.sin(q[25]) * a + np.cos(q[25]) * (b - q[24] * L)) / q[26]       # 折り目から先へ。丸みの半径を 1 とする
+        h = min(1.0, max(0.0, (h - 1.0) / max(q[23] - 1.0, 0.1)))
+        W *= 1 - abs(q[27]) * h * h * (3 - 2 * h)
     s = min(1.0, abs(a) / W)
     cu = cup0 + (cup1 - cup0) * min(1.0, max(0.0, uc))
     z0 = cu * W * s * s + bend * uc * uc * L
@@ -173,14 +177,19 @@ def _unfold(q, a, b, c):
     """折れ耳: 点を、折る前のまっすぐな耳の座標へ戻す。根もとの面・折り目の丸み・垂れた先の3つのうち、いちばん近いもの。
     戻り値は (距離, 幅, 付け根から先へ, 内側へ, 折れた角度)"""
     ang, at, r = q[23], q[24] * q[12], q[26]
+    b += q[29] * a * a / q[13]          # 折り目を山なりにする（ふちほど付け根の側へ下げる）
     cs, sn = np.cos(q[25]), np.sin(q[25])
     y = b - at
     e, f = cs * a - sn * y, sn * a + cs * y         # 折り目にそって / 折り目から先へ
-    best = (_ear(q, a, b, c), a, b, c, 0.0) if f <= 0 else (9.0, a, b, c, 0.0)
+    ang += q[31] * min(1.2, max(-1.2, e / q[13]))   # 折る角度を、内と外で変える
+    lean = q[30]                                    # 垂れた先を、横へかたむける
+    A = a - lean * max(0.0, y)
+    best = (_ear(q, A, b, c), A, b, c, 0.0) if f <= 0 else (9.0, A, b, c, 0.0)
     th = np.arctan2(f, r - c)
     if 0 <= th <= ang:
         s, n = r * th, r - np.sqrt(f * f + (r - c) ** 2)
         A, B = cs * e + sn * s, at - sn * e + cs * s
+        A -= lean * max(0.0, B - at)
         d = _ear(q, A, B, n)
         if d < best[0]:
             best = (d, A, B, n, th)
@@ -190,6 +199,7 @@ def _unfold(q, a, b, c):
     if s >= 0:
         s += r * ang
         A, B = cs * e + sn * s, at - sn * e + cs * s
+        A -= lean * max(0.0, B - at)
         d = _ear(q, A, B, n)
         if d < best[0]:
             best = (d, A, B, n, ang)
@@ -239,13 +249,13 @@ def _prim(t, q, x, y, z):
         hy, hz = q[13], q[14]            # あごの軸
         ax, cz, az = q[15], q[16], q[17]  # 口の広がり(だ円)
         y0, y1, z0, z1 = q[18], q[19], q[20], q[21]
-        wave, curl = q[22], q[23]
-        f = _lip(a, c, y0, y1, z0, z1, wave, curl, ax)
+        wave, curl, dip = q[22], q[23], q[24]
+        f = _lip(a, c, y0, y1, z0, z1, wave, curl, ax, dip)
         cs, sn = np.cos(-th), np.sin(-th)
         yy, zz = b - hy, c - hz
         yr = yy * cs - zz * sn + hy
         zr = yy * sn + zz * cs + hz
-        g = _lip(a, zr, y0, y1, z0, z1, wave, curl, ax)
+        g = _lip(a, zr, y0, y1, z0, z1, wave, curl, ax, dip)
         up = b - f
         lo = g - yr
         e = np.sqrt((a / ax) ** 2 + ((c - cz) / az) ** 2)
@@ -257,12 +267,12 @@ def _prim(t, q, x, y, z):
 
 
 @njit(cache=True)
-def _lip(x, z, y0, y1, z0, z1, wave, curl, ax):
+def _lip(x, z, y0, y1, z0, z1, wave, curl, ax, dip):
     """閉じたときのくちびるの線の高さ。奥(z0)で y0、手前(z1)で y1。"""
     t = min(1.0, max(0.0, (z - z0) / (z1 - z0)))
     t = t * t * (3 - 2 * t)
     s = min(1.3, abs(x) / ax)
-    return y0 + (y1 - y0) * t + curl * s * s - wave * np.sin(min(1.0, abs(x) / (ax * 0.62)) * np.pi) * t
+    return y0 + (y1 - y0) * t + curl * s * s - wave * np.sin(min(1.0, abs(x) / (ax * dip)) * np.pi) * t
 
 
 @njit(cache=True, parallel=True)

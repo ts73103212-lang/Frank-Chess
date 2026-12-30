@@ -14,7 +14,7 @@ interface Joint {
 }
 interface Extras {
   fur: { max: number; per: number; tuft: number };
-  eye: { r: number; open: number; low: number };
+  eye: { r: number; open: number; low: number; rim?: [number, number, number, number]; arch?: [number, number, number, number] };
   /** root は、脚・前足の付け根の位置（腰・胸の骨から見て） */
   quad: { body: Record<Part, Joint>; hind: Joint & { root: [number, number, number] }; fore: Joint & { root: [number, number, number] }; pendant: [number, number, number] };
 }
@@ -116,7 +116,7 @@ export class FurDog extends Dog {
       map: sm.map, tufts: sm.aoMap!, tuft: x.fur.tuft, sunVis: this.sunVis, max: x.fur.max, per: x.fur.per,
       ear: { base: home(B.ear1_L), fold: home(B.ear2_L) },
       mouth: home(B.lip_L),
-      eye: { p: home(left), q: left.quaternion, r: x.eye.r, open: x.eye.open, low: x.eye.low },
+      eye: { p: home(left), q: left.quaternion, r: x.eye.r, open: x.eye.open, low: x.eye.low, rim: x.eye.rim, arch: x.eye.arch },
       lids: (['lidU_L', 'lidD_L', 'lidU_R', 'lidD_R'] as const).map((n) => skin.skeleton.bones.indexOf(B[n] as THREE.Bone)) as [number, number, number, number],
       chin: home(B.neck).y - 0.04 * k,
       tint: sp.fur,
@@ -530,7 +530,7 @@ export class FurDog extends Dog {
       g.y += (ty - g.y) * ge;
       y.u.uView.value += ((near || this.gaze ? 0.12 : 0.30) - y.u.uView.value) * ge;
       // ---- まぶた。視線に少しついて動く。にっこり閉じる高さは、まぶたの柄を塗った高さ（tools/dogs/paint.py の HAPPY）に合わせてある
-      const follow = g.y * 26, odd = f.odd * y.s, slant = f.slant - odd * 6, low = clamp(slant * 0.3, -3, 3);
+      const follow = g.y * 26, odd = f.odd * y.s, slant = f.slant - odd * 6, low = clamp(slant * 0.3, -3, 3) + (this.taste.lidLow ?? 0);
       let a = lerp(f.up + odd * 9 + follow * (1 - f.happy), 28, f.happy), b = lerp(f.down + follow * 0.6, 27, f.happy);
       a = lerp(a, -23, bl * (1 - f.happy));
       b = lerp(b, -24, bl * (1 - f.happy));

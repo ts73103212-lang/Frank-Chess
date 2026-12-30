@@ -75,8 +75,8 @@ def fit(g, p):
 def base(rig, t, T, amt=1.0):
     """息づかい"""
     p = Actor(rig)
-    b, s = sin(TAU * t / T), sin(TAU * t / T + 0.7)
-    p.move('hips', 0.006 * s * amt, 0.0035 * b - 0.004, 0).rot('hips', 0, 0, 0.9 * s * amt)
+    b, s, (drop, bob) = sin(TAU * t / T), sin(TAU * t / T + 0.7), rig.sp['breath']
+    p.move('hips', 0.006 * s * amt, bob * b - drop, 0).rot('hips', 0, 0, 0.9 * s * amt)
     p.rot('spine', 0.8 * b, 0, -0.6 * s * amt)
     p.move('chest', 0, 0.004 * b, 0.002 * b)
     p.rot('head', -1.2 * sin(TAU * t / T - 0.6), 0, 1.0 * sin(TAU * t / T + 0.4) * amt)

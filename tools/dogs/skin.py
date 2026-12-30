@@ -12,7 +12,7 @@ def lip_surface(sp, x, z):
     t = np.clip((z - q['z0']) / (q['z1'] - q['z0']), 0, 1)
     t = t * t * (3 - 2 * t)
     s = np.minimum(1.3, np.abs(x) / q['ax'])
-    return q['y0'] + (q['y1'] - q['y0']) * t + q['curl'] * s * s - q['wave'] * np.sin(np.minimum(1.0, np.abs(x) / (q['ax'] * 0.62)) * np.pi) * t
+    return q['y0'] + (q['y1'] - q['y0']) * t + q['curl'] * s * s - q['wave'] * np.sin(np.minimum(1.0, np.abs(x) / (q['ax'] * q['dip'])) * np.pi) * t
 
 
 def jaw_weight(sp, q, th):
@@ -29,7 +29,7 @@ def jaw_weight(sp, q, th):
     lo = y + yl * c - (zz - z) * s
     gap = np.maximum(up - lo, 0.010)
     a = ss(0.0, 1.0, (up - q[:, 1]) / gap)
-    b = ss(0.000, 0.062, q[:, 2]) * ss(0.128, 0.082, np.abs(q[:, 0])) * ss(-0.175, -0.120, q[:, 1])
+    b = ss(0.000, 0.062, q[:, 2]) * ss(*sp['lip']['side'], np.abs(q[:, 0])) * ss(-0.175, -0.120, q[:, 1])
     return a * b
 
 

@@ -53,20 +53,23 @@ def ear_frame(sp, d):
 
 
 def ear_fold(sp, d, k=1.0):
-    """折れ耳の折り方。形(implicit)と毛(groom)の両方で使う: 折る角度, 折る所, 折り目の傾き, 丸みの半径。折れ耳でなければ空"""
+    """折れ耳の折り方。形(implicit)と毛(groom)の両方で使う: 折る角度, 折る所, 折り目の傾き, 丸みの半径, 口の開き, 折り目の山なり, 先の横への傾き, 折る角度の内外の差。折れ耳でなければ空"""
     f = sp['ear']['fold']
-    return (np.radians(f['deg']), f['at'], -d * np.radians(f['skew']), f['r'] * k) if f else ()
+    return (np.radians(f['deg']), f['at'], -d * np.radians(f['skew']), f['r'] * k, d * f.get('open', 0.0), f.get('arch', 0.0), d * f.get('lean', 0.0), d * np.radians(f.get('twist', 0.0))) if f else ()
 
 
 def ear_tip(sp, d):
     """折れ耳の、垂れた先。折り目の骨 ear2 から見た位置（作図の姿勢）。試験で、先が頭に入らないかを見るのに使う"""
-    ang, at, sk, r = ear_fold(sp, d)
+    ang, at, sk, r, _, arch, lean, twist = ear_fold(sp, d)
     L = sp['ear']['L']
     c, s = np.cos(sk), np.sin(sk)
     y = L * (1 - at)
-    e, f = -s * y, c * y - r * ang
+    e = c * lean * y - s * y
+    ang += twist * np.clip(e / sp['ear']['w'], -1.2, 1.2)
+    f = s * lean * y + c * y - r * ang
     y1, z1 = r * np.sin(ang) + f * np.cos(ang), r - r * np.cos(ang) + f * np.sin(ang)
-    return ear_frame(sp, d) @ np.array([c * e + s * y1, -s * e + c * y1, z1]) * sp['HS']
+    x = c * e + s * y1
+    return ear_frame(sp, d) @ np.array([x, -s * e + c * y1 - arch * x * x / sp['ear']['w'], z1]) * sp['HS']
 
 
 class Rig:

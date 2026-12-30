@@ -297,7 +297,7 @@ const DO = {
     const list = refs();
     if (!list) throw new Error('手本がまだ無い。先に refs');
     known(list);
-    const s = await studio(dog), K = 2.4, only = rest.length ? rest : ['s_q', 's_side', 'w_front'];
+    const s = await studio(dog), K = 2.4, only = rest.length ? rest : ['s_q', 's_side', 'w_front', 's_front'].filter((n) => list[n]);
     aged();
     const shoot = async (page, name) => {
       const r = list[name], a = (r.yaw * Math.PI) / 180, sx = (r.w / 2 - r.x) / r.px, sy = (r.floor - r.h / 2) / r.px;
