@@ -10,6 +10,8 @@ export interface EyeballUniforms {
   /** 上まぶたの縁の仰角と、まぶたの傾き(rad)。落ち影に使う */
   uLid: { value: THREE.Vector2 };
   uLight: { value: THREE.Color };
+  /** 虹彩の大きさ（目の向きに直した正弦）。驚いたときに小さくする */
+  uSize: { value: number };
   /** 見る人の側へ黒目を寄せる割合。横から見ても黒目がかくれないようにする。何かを見つめている間は小さくする */
   uView: { value: number };
 }
