@@ -8,6 +8,7 @@
 |---|---|---|---|
 | 枝 | `claude/fabio-3d` | `claude/ale-3d` | `claude/luca-3d`（2匹の出発点。ルカのチャット） |
 | 設計書 | `tools/dogs/fabio.py` | `tools/dogs/ale.py` | |
+| 手本のページ（本人だけが開ける） | https://claude.ai/artifact/43YYEEurR5d79xC8bs1sP3 slug `18a656fa-92e6-46a2-819a-1f4487fe40a6` | https://claude.ai/artifact/BS3Z3Yk5H26SP1wWVhATz7 slug `547a8dca-9523-4152-ab62-3671f5b93a40` | 完成した犬の保管庫: https://claude.ai/artifact/WzxBcYHKJKuZvkx1mDwciC slug `f2f06c7a-c6f7-4ee1-9b2b-013badbfbc71` |
 
 ## 始め方
 
@@ -19,6 +20,8 @@ git apply tools/dogs/wip/<犬>.patch && git rm -q --cached tools/dogs/wip/<犬>.
 # 手本のページのファイルを .cache/look/<犬>/ へ: src/tachi.png src/aruki.png kao.jpg ref/refs.json ref/s_*.png
 .cache/venv/bin/python tools/dogs/build.py <犬> --draft && node tools/look/look.mjs compare <犬>
 ```
+
+手本のファイルは、`list_files` で名前を見て、`read_file` に `slug` と `paths`（1回に合わせて 4MB まで）を渡すと、元のまま作業場に保存される。保存された所から、同じ名前で `.cache/look/<犬>/` の下へ写す。`dogu/*.txt` は、終わりの `.txt` を取る。
 
 最後の compare と同じ数字（設計書の頭の注釈）が出れば、引き継ぎは成功している。`refs` をかけ直すのは、形が大きく変わってからでよい（`refs.json` は目で合わせ直してある）。
 
