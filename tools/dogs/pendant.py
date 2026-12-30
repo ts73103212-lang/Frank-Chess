@@ -10,6 +10,11 @@ from groom import srgb
 GOLD = (*srgb('#E6B04A'), 0.95)
 
 
+def metal(q):
+    """金具・帯の色。charm の metal に書かなければ金。つや 1 は、みがいた金属の映りこみ（src/characters/materials.ts）"""
+    return (*srgb(q['metal']), 1.0) if 'metal' in q else GOLD
+
+
 def pawn(C, o, q):
     """o: 金具につながる点。頭のてっぺんに小さな金の輪"""
     s = q['size']
@@ -62,12 +67,12 @@ def rook(C, o, q):
     s = q['size']
     o = o + np.array([0, 0.0040, 0])
     v, n, f = H.torus(o + np.array([0, -0.0010, 0]), (0, 0, 1), 0.0078, 0.0028, seg=12, side=6)
-    C.add(v, n, GOLD, f, 'pendant')
+    C.add(v, n, metal(q), f, 'pendant')
     wall, high = 0.0150 * s, max(y for _, y, _ in H.ROOK)
     o = o - np.array([0, 0.0085 + high * s, 0])
     red = np.array((*srgb(q['color']), q['shine']))
     v, n, f, ci = H.lathe([(r * s, y * s, c) for r, y, c in H.ROOK], o, seg=18)
-    C.add(v, n, np.where(ci[:, None] == 1, np.array(GOLD), red), f, 'pendant')
+    C.add(v, n, np.where(ci[:, None] == 1, np.array(metal(q)), red), f, 'pendant')
     top, m = o + np.array([0, high * s, 0]), 6
     for i in range(m):          # 壁: ひとつずつ、面ごとに向きを持たせた箱
         a = 2 * np.pi * (i + np.array([0.0, 0.34, 0.68])) / m
@@ -88,11 +93,58 @@ def rook(C, o, q):
         C.add(V + top, N, red, F, 'pendant')
 
 
-KINDS = {'pawn': pawn, 'king': king, 'rook': rook}
+_horse = {}
+
+
+def horse():
+    """馬の頭と首。高さ 1、台の底が 0。鼻先は -X（正面から見て左）、厚みは z。形はどの犬でも同じなので、1度だけ彫る"""
+    if not _horse:
+        from implicit import Shape, polygonize
+        from mesh import decimate
+        S = Shape()
+        S.cone('', (0.020, 0.250, 0), (0.075, 0.520, 0), 0.215, 0.160, 0, flat=0.80)            # 首
+        S.cone('', (0.075, 0.520, 0), (0.030, 0.800, 0), 0.160, 0.135, 0.05, flat=0.78)
+        S.cone('', (0.000, 0.810, 0), (-0.235, 0.660, 0), 0.128, 0.078, 0.05, flat=0.80)        # 頭から鼻先
+        S.ell('', (-0.268, 0.638, 0), (0.082, 0.072, 0.064), 0.03)
+        S.ell('', (-0.040, 0.735, 0), (0.115, 0.105, 0.112), 0.03)                              # ほほ
+        S.ell('', (-0.120, 0.500, 0), (0.090, 0.120, 0.200), 0.05, sign=-1)                     # のどのくびれ
+        back = [(-0.005, 0.925), (0.085, 0.915), (0.160, 0.865), (0.212, 0.790), (0.240, 0.705), (0.252, 0.615), (0.255, 0.525), (0.252, 0.435), (0.242, 0.350)]
+        for x, y in back:                                                                       # たてがみ: 首のうしろに並ぶ房
+            S.ell('', (x, y, 0), (0.050, 0.050, 0.062), 0.006)
+        for z in (1, -1):
+            S.cone('', (-0.040, 0.880, 0.050 * z), (-0.078, 0.995, 0.058 * z), 0.040, 0.010, 0.02, flat=0.7)     # 耳
+            S.ell('', (-0.112, 0.790, 0.106 * z), (0.036, 0.024, 0.018), 0.008, sign=-1, part='eye')             # 目
+            S.ell('', (-0.112, 0.788, 0.094 * z), (0.020, 0.017, 0.014), 0.002)
+            S.ell('', (-0.318, 0.662, 0.040 * z), (0.016, 0.013, 0.018), 0.006, sign=-1, part='eye')             # 鼻の穴
+            S.cone('', (-0.370, 0.600, 0.050 * z), (-0.215, 0.628, 0.088 * z), 0.009, 0.007, 0.004, sign=-1, part='eye')       # 口
+        v, f = polygonize(S, (-0.45, 0.24, -0.28), (0.40, 1.03, 0.28), 0.014)
+        v, f = decimate(v, f, 1000)
+        v = S.snap(v, 3)
+        _horse['it'] = (v, S.grad(v, 0.004), f, np.clip(1 - S.carve(v, 'eye') / 0.012, 0, 1))
+    return _horse['it']
+
+
+def knight(C, o, q):
+    """馬。正面から見て、鼻先が左を向く。台の上下の帯と、頭の上の小さな輪が金"""
+    s, body = q['size'] * 0.118, np.array((*srgb(q['color']), q['shine']))
+    v, n, f = H.torus(o + np.array([0, 0.0030, 0]), (0, 0, 1), 0.0072, 0.0026, seg=12, side=6)
+    C.add(v, n, metal(q), f, 'pendant')
+    o = o + np.array([0.070 * s, -0.0045 - 0.945 * s, 0])       # 輪は、耳のすぐうしろに通す
+    v, n, f, dark = horse()
+    c = np.tile(body, (len(v), 1))
+    c[:, :3] *= (1 - 0.72 * dark)[:, None]
+    C.add(v * s + o, n, c, f, 'pendant')
+    prof = [(0.0, 0.0, 0), (0.280, 0.0, 1), (0.296, 0.016, 1), (0.296, 0.044, 1), (0.284, 0.056, 1), (0.284, 0.056, 0), (0.298, 0.095, 0), (0.286, 0.145, 0), (0.246, 0.190, 0), (0.226, 0.212, 0),
+            (0.226, 0.212, 1), (0.246, 0.226, 1), (0.246, 0.246, 1), (0.226, 0.260, 1), (0.226, 0.260, 0), (0.205, 0.290, 0), (0.0, 0.300, 0)]
+    v, n, f, ci = H.lathe([(r * s, y * s, k) for r, y, k in prof], o, seg=18)
+    C.add(v, n, np.where(ci[:, None] == 1, np.array(metal(q)), body), f, 'pendant')
+
+
+KINDS = {'pawn': pawn, 'king': king, 'rook': rook, 'knight': knight}
 
 
 def hang(C, ring, q):
     """ring: 革ひもの下端に通した、金具の輪の中心"""
     v, n, f = H.torus(ring + np.array([0, 0, 0.002]), (1, 0, 0), 0.0135, 0.0034, seg=16, side=6)
-    C.add(v, n, GOLD, f, 'pendant')
+    C.add(v, n, metal(q), f, 'pendant')
     KINDS[q['kind']](C, ring + np.array([0, -0.0205, 0.004]), q)

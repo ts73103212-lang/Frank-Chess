@@ -62,9 +62,9 @@ export interface FurTint {
   /**
    * まゆ。毛を染める（tint を掛ける）か、塗りかえる（paint。白いまゆなど）。効き具合は amount 0..1（0 で描かない）。
    * at は目の中心から見た位置(外, 上)と傾き(度)、size は [長さの半分, 太さの半分, 外の端の細さ, 目頭から太くなりきる所(-1=目頭 1=外の端)]。長さの単位は眼球の半径。
-   * paint のときは、縁を毛束の形にぎざぎざにする
+   * paint のときは、縁を毛束の形にぎざぎざにする。keep は、白い毛を染めずに残す度合い 0..1（まゆを横切る白い傷など。書かなければ 0）
    */
-  brow: { tint: Rgb; paint: Rgb | null; amount: number; at: [number, number, number]; size: [number, number, number, number] };
+  brow: { tint: Rgb; paint: Rgb | null; amount: number; at: [number, number, number]; size: [number, number, number, number]; keep?: number };
   /** 折れた耳のすき間からのぞく所を塗る、外の毛の色 */
   ear: Rgb;
   /** 目のまわりの線 */
@@ -95,6 +95,8 @@ export interface Look {
   upright?: boolean;
   /** 垂れ耳のゆれの向きと大きさ 0..1。設計書の ear.hang と組。書かなければ立ち耳 */
   earHang?: number;
+  /** 折れ耳の、垂れた先のゆれの大きさ 0..1。設計書の ear.fold と組。ぴんと立てる気分では、折り目が少し開いて先が上がる */
+  earFold?: number;
   /** 長いしっぽ（骨 tail2 から先）をふる大きさ 0..1。そのぶん、おしりの振りを小さくする。書かなければ、しっぽの無い犬 */
   tailWag?: number;
   /** 走っている間、口を開けて舌を出す度合い 0..1。0 なら、気分どおりの口のまま */

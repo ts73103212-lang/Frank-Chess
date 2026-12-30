@@ -124,7 +124,7 @@ export class FurDog extends Dog {
     sm.dispose();
     this.hard = mesh('accessory');
     (this.hard.material as THREE.Material).dispose();
-    this.hard.material = makeHardMaterial(this.sunVis);
+    this.hard.material = makeHardMaterial(this.sunVis, this.hard.geometry);
     for (const [n, s] of [['L', 1], ['R', -1]] as const) {
       const m = mesh(`eye_${n}`), e = makeEyeball(...sp.iris, x.eye.open, sp.irisSize);
       (m.material as THREE.Material).dispose();
@@ -444,6 +444,13 @@ export class FurDog extends Dog {
         const s = this.taste.earHang, lift = Math.max((mood > 0 ? mood * 0.12 : mood * 0.04) - rr * 0.35 + (droop + Math.max(0, hv) * 0.12) * 0.4, -0.05) * s, swing = -pp * 0.7 * s;
         this.add(`ear1_${n}`, swing * 0.6, 0, -g * lift * 0.7);
         this.add(`ear2_${n}`, swing, 0, -g * lift * 0.6);
+        continue;
+      }
+      if (this.taste.earFold) {
+        // 折れ耳: 根もとは立ち耳と同じに動き、下を向いた先は逆に遅れる。折り目は、内側の上から外側の下へ斜めに走る
+        const s = this.taste.earFold, open = (Math.max(0, mood) * 0.28 - fold * 0.25) * s;
+        this.add(`ear1_${n}`, pp * 0.5 + fold * 0.2, 0, g * rr * 0.6);
+        this.add(`ear2_${n}`, -0.91 * open - pp * 0.5 * s, -g * 0.41 * open, -g * rr * 0.3 * s);
         continue;
       }
       this.add(`ear1_${n}`, pp * 0.5 + fold * 0.25, 0, g * (rr * 0.6 + fold * 0.10));

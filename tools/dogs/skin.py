@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 from groom import ear_local, level, ss
 from mesh import adjacency
-from rig import SIDES
+from rig import SIDES, ear_fold
 
 
 def lip_surface(sp, x, z):
@@ -82,6 +82,9 @@ def weights(sp, rig, S, v, f, a, qh, names, smooth=10):
         u = e[:, 1] / sp['ear']['L']
         t = W[:, I[f'ear1_{m}']] + W[:, I[f'ear2_{m}']]
         g = ss(0.26, 0.58, u)
+        if sp['ear']['fold']:       # 折れ耳: 折り目から先を ear2 に
+            f = ear_fold(sp, s)
+            g = ss(-0.10, 0.10, (np.sin(f[2]) * e[:, 0] + np.cos(f[2]) * (e[:, 1] - f[1] * sp['ear']['L'])) / sp['ear']['L'])
         W[:, I[f'ear1_{m}']] = t * (1 - g)
         W[:, I[f'ear2_{m}']] = t * g
     H = I['head']

@@ -48,6 +48,8 @@ class Actor(Pose):
         """x: 前後, out: + で外へ開く・垂れる"""
         if self.rig.sp['ear']['hang']:      # 垂れ耳: ぴんと立てる所では先が外へ持ち上がり、垂れる所では動かさない（頭に入る）
             x, out, tip = -0.6 * x, min(1.5, 1.4 * out), min(1.5, 1.2 * tip)
+        elif self.rig.sp['ear']['fold']:    # 折れ耳: 垂れた先は下を向いているので、外へ開くには逆へ回す。大きくは動かさない
+            tip = -0.5 * tip
         self.rot('ear1_L', x, 0, -out).rot('ear1_R', x, 0, out)
         return self.rot('ear2_L', x * 0.5, 0, -tip).rot('ear2_R', x * 0.5, 0, tip)
 
@@ -59,6 +61,15 @@ class Actor(Pose):
 
 rest = lambda g: g.pos['hand_L']            # noqa: E731  体の横に垂らした手首の位置（作図の姿勢と同じ）
 READY = np.array([0.246, 0.452, 0.098])
+
+
+def fit(g, p):
+    """手を持っていく所。フランクの体で決めた位置を、その犬の肩の高さと前後・腕の長さ・体の幅に合わせる（設計書の reach。書かなければそのまま）"""
+    r = g.sp['reach']
+    if r is None:
+        return p
+    a = g.sp['arm'][0]
+    return np.array([p[0] * r['x'], a[1] + (p[1] - 0.582) * r['k'], a[2] + (p[2] - 0.048) * r['k'] + r['z']])
 
 
 def base(rig, t, T, amt=1.0):
@@ -83,8 +94,8 @@ def talk(g, t, T):
     p = base(g, t, T, 1.4)
     u = TAU * t / T
     p.rot('head', 3.5 * sin(2 * u) + 1.0, 5 * sin(u), 3 * sin(u + 0.5)).rot('chest', 0, 3.5 * sin(u), 0).stand()
-    p.hand('L', (0.178 + 0.012 * sin(u), 0.492 + 0.030 * sin(2 * u + 0.4), 0.158 + 0.016 * sin(u)))
-    p.hand('R', (-0.186, 0.470 + 0.026 * sin(2 * u + 2.0), 0.148 + 0.020 * sin(u + 1.5)))
+    p.hand('L', fit(g, (0.178 + 0.012 * sin(u), 0.492 + 0.030 * sin(2 * u + 0.4), 0.158 + 0.016 * sin(u))))
+    p.hand('R', fit(g, (-0.186, 0.470 + 0.026 * sin(2 * u + 2.0), 0.148 + 0.020 * sin(u + 1.5))))
     return p.tail(12 * sin(2 * u))
 
 
@@ -94,6 +105,9 @@ CHIN = ((-0.30, 1, 0.22), (0.16, 0.05, 1))                  # 手をあごに添
 def chin(g, x, y, z):
     """あごに添える手の位置。フランクの頭で決めた数字を、その犬の頭の高さと前後に合わせる"""
     _, hy, hz = g.sp['HC']
+    if g.sp['reach']:       # 頭の大きさも手の大きさもちがう犬は、ずらす量を設計書に書く
+        a, b, c = g.sp['reach']['chin']
+        return x + a, y + (hy - 0.848) + b, z + (hz - 0.052) + c
     return x, y + (hy - 0.848), z + (hz - 0.052)
 
 
@@ -102,7 +116,7 @@ def think(g, t, T):
     u = TAU * t / T
     p.rot('head', 5 + 1.5 * sin(u), 9 + 3 * sin(u), -8 + 1.5 * sin(u)).rot('chest', 3, -4, 0).stand()
     p.hand('R', chin(g, -0.046, 0.664 + 0.005 * sin(2 * u), 0.196), elbow=(0.9, -0.55, 0.1), face=CHIN)
-    p.hand('L', (0.030, 0.505, 0.186), elbow=(0.9, -0.5, 0.0))
+    p.hand('L', fit(g, (0.030, 0.505, 0.186)), elbow=(0.9, -0.5, 0.0))
     return p.tail(5 * sin(u))
 
 
@@ -118,9 +132,9 @@ def wave(g, t, T):
     if g.sp['wave_hand'] == 'L':
         p = base(g, t, T).rot('head', -3, 4, 6 - 3 * sin(u)).rot('chest', 0, 0, 4).stand()
         up = g.sp['arm'][0][1] - 0.582      # 肩の高さのちがい
-        p.hand('L', (0.272 + 0.030 * sin(2 * u), 0.726 + up, 0.098), elbow=(0.8, -0.6, -0.1), face=((tip[0], tip[1], tip[2]), PALM[1]))
+        p.hand('L', fit(g, (0.272 + 0.030 * sin(2 * u), 0.726 + (0 if g.sp['reach'] else up), 0.098)), elbow=(0.8, -0.6, -0.1), face=((tip[0], tip[1], tip[2]), PALM[1]))
         return p.hang('R', 2.0 * sin(2 * u), 3).tail(24 * sin(2 * u), 6)
-    p.hand('R', (-0.272 - 0.030 * sin(2 * u), 0.726, 0.098), elbow=(0.8, -0.6, -0.1), face=((-tip[0], tip[1], tip[2]), PALM[1]))
+    p.hand('R', fit(g, (-0.272 - 0.030 * sin(2 * u), 0.726, 0.098)), elbow=(0.8, -0.6, -0.1), face=((-tip[0], tip[1], tip[2]), PALM[1]))
     return p.hang('L', 2.0 * sin(2 * u), 3).tail(24 * sin(2 * u), 6)
 
 
@@ -133,7 +147,7 @@ def cheer(g, t, T):
     p.rot('hips', -4 * j + 6 * crouch).rot('head', -12 * j + 6 * crouch, 0, 5 * sin(TAU * u))
     k = smooth(0.10, 0.32, u) * (1 - smooth(0.82, 1.0, u))
     p.feet('L', 0.02 * j, -0.020 * j, -0.05 * j, 38 * j).feet('R', -0.02 * j, -0.020 * j, 0.03 * j, 26 * j)
-    p.hands(rest(g) + (np.array([0.252, 0.742, 0.062]) - rest(g)) * k)
+    p.hands(rest(g) + (fit(g, np.array([0.252, 0.742, 0.062])) - rest(g)) * k)
     p.ears(-10 * j + 8 * crouch, -8 * j + 14 * crouch, -10 * j + 16 * crouch)
     return p.tail(26 * sin(TAU * u * 3), 14 * j)
 
@@ -142,7 +156,7 @@ def sad(g, t, T):
     p = base(g, t, T, 0.6)
     u = TAU * t / T
     p.move('hips', 0, -0.010, 0).rot('spine', 5).rot('chest', 8).rot('neck', 8).rot('head', 12 + 1.2 * sin(u), 4 * sin(u), 3).stand()
-    p.hand('L', (0.150, 0.352, 0.128)).hand('R', (-0.150, 0.348, 0.128))
+    p.hand('L', fit(g, (0.150, 0.352, 0.128))).hand('R', fit(g, (-0.150, 0.348, 0.128)))
     return p.ears(4, 4, 4).tail(4 * sin(u), -34)
 
 
@@ -154,7 +168,7 @@ def surprise(g, t, T):
     p.move('root', 0, 0.085 * j, 0)
     p.rot('spine', -6 * k).rot('chest', -6 * k).rot('head', -7 * k)
     p.feet('L', 0, 0, 0, 16 * j).feet('R', 0, 0, 0, 16 * j)
-    p.hands(rest(g) + (np.array([0.180, 0.600, 0.160]) - rest(g)) * k)
+    p.hands(rest(g) + (fit(g, np.array([0.180, 0.600, 0.160])) - rest(g)) * k)
     return p.ears(-8 * k, -10 * k, -12 * k).tail(0, 26 * k)
 
 
@@ -165,7 +179,7 @@ def ready(g, t, T):
     b = 0.5 - 0.5 * cos(u)
     p.move('hips', 0, -0.030 + 0.016 * b, -0.010).rot('hips', 9).rot('spine', 3).rot('head', -13 + 2 * b, 0, 2 * sin(u))
     p.feet('L', 0.014, 0, 0.030, 0, 12).feet('R', -0.014, 0, -0.030, 0, 12)
-    return p.hands(READY + (0, 0.012 * b, 0)).ears(-4, -3 * b, -5 * b).tail(12 * sin(u))
+    return p.hands(fit(g, READY + (0, 0.012 * b, 0))).ears(-4, -3 * b, -5 * b).tail(12 * sin(u))
 
 
 def kick(side):
@@ -183,8 +197,8 @@ def kick(side):
         p.feet(side, -0.016 * s * k + 0.014 * s * (1 - k), 0.205 * k + 0.035 * a, 0.205 * k - 0.095 * a - 0.02 * (1 - k), -26 * k + 34 * a, 10)
         p.feet(o, -s * 0.014, 0, 0.012, 0, 12)
         op, fw = np.array([0.268, 0.560, -0.020]), np.array([0.222, 0.500, 0.170])
-        p.hand(o, (READY + (fw - READY) * k) * (1 if o == 'L' else -1, 1, 1))
-        p.hand(side, (READY + (op - READY) * k) * (s, 1, 1))
+        p.hand(o, fit(g, (READY + (fw - READY) * k) * (1 if o == 'L' else -1, 1, 1)))
+        p.hand(side, fit(g, (READY + (op - READY) * k) * (s, 1, 1)))
         return p.ears(-8 * k + 4 * a, -5 * k, -9 * k).tail(14 * k * s, 10 * k)
     return f
 
@@ -200,7 +214,7 @@ def spin_kick(g, t, T):
     p.feet('R', 0.016 * k, 0.210 * k + 0.03 * j, 0.205 * k - 0.05 * j * (1 - k), -26 * k + 20 * j * (1 - k))
     p.feet('L', 0.0, -0.01 * j, 0.0, 22 * j)
     tw, cl = np.array([0.262, 0.570, 0.0]), np.array([0.140, 0.490, 0.170])
-    p.hands(READY + (cl - READY) * smooth(0.08, 0.2, t) * (1 - smooth(0.34, 0.46, t)) + (tw - READY) * k)
+    p.hands(fit(g, READY + (cl - READY) * smooth(0.08, 0.2, t) * (1 - smooth(0.34, 0.46, t)) + (tw - READY) * k))
     return p.ears(-6, -10 * j, -16 * j).tail(26 * j, 12 * j)
 
 
@@ -213,8 +227,8 @@ def tempo_kick(g, t, T):
     p.rot('hips', 6 - 16 * k, 10 * w, -4 * k).rot('chest', 0, 12 * w - 6 * k).rot('head', -8 + 10 * k + 4 * w, -14 * w, 5 * w)
     p.feet('R', 0.016 * k, 0.205 * k + 0.08 * w, 0.205 * k - 0.105 * w, -26 * k + 46 * w).feet('L', 0.014, 0, 0.012, 0, 12)
     a, b = np.array([0.262, 0.545, -0.030]), np.array([0.170, 0.540, 0.166])
-    p.hand('L', READY + (b - READY) * w + (a - READY) * k)
-    p.hand('R', (READY + (a - READY) * max(w, k)) * (-1, 1, 1))
+    p.hand('L', fit(g, READY + (b - READY) * w + (a - READY) * k))
+    p.hand('R', fit(g, (READY + (a - READY) * max(w, k)) * (-1, 1, 1)))
     return p.ears(4 * w - 6 * k, -6 * w, -8 * k).tail(10 * sin(TAU * t * 1.4), 8 * k)
 
 
@@ -224,7 +238,7 @@ def miss(g, t, T):
     d = smooth(0.18, 0.40, t) * (1 - smooth(0.70, T, t))
     p.move('hips', 0, -0.028 - 0.030 * d, 0.030 * k).rot('hips', 14 * k).rot('chest', 8 * d).rot('head', -6 + 20 * d, 0, 9 * sin(TAU * t * 1.6) * d)
     p.feet('L', 0.014, 0, 0.02, 0, 12).feet('R', -0.024, 0, 0.075 * k, 0, 14)
-    p.hands(READY + (np.array([0.208, 0.392, 0.150]) - READY) * k)
+    p.hands(fit(g, READY + (np.array([0.208, 0.392, 0.150]) - READY) * k))
     return p.ears(8 * d, 32 * d, 28 * d).tail(0, -20 * d)
 
 
@@ -234,10 +248,11 @@ TABLE_HAND = np.array([0.138, 0.452, 0.222])
 
 def sit(p, t, T, amt=1.0):
     """椅子に腰かける。root は座面より 0.105 低い位置に置く。足は前へ投げ出す。"""
-    b = sin(TAU * t / T)
-    p.move('hips', 0, -0.088 + 0.002 * b, 0.0).rot('spine', 1.0 * b * amt).move('chest', 0, 0.004 * b, 0)
+    b, q = sin(TAU * t / T), p.rig.sp['sit']
+    p.move('hips', 0, -q['drop'] + 0.002 * b, 0.0).rot('spine', 1.0 * b * amt).move('chest', 0, 0.004 * b, 0)
+    x, y, z = q['foot']
     for n, s in SIDES:
-        p.feet(n, s * 0.012, 0.128 + 0.005 * sin(TAU * t / T + s), 0.176, -46, 10)
+        p.feet(n, s * x, y + 0.005 * sin(TAU * t / T + s), z, q['pitch'], 10)
     return p
 
 
@@ -245,7 +260,7 @@ def sit_idle(g, t, T):
     p = Actor(g)
     u = TAU * t / T
     p.rot('hips', 4).rot('chest', 5).rot('head', 0 - 1.5 * sin(u - 0.6), 3 * sin(u), 1.5 * sin(u + 1))
-    sit(p, t, T).hands(TABLE_HAND)
+    sit(p, t, T).hands(fit(g, TABLE_HAND))
     return p.ears(0, 1.5 * sin(u - 0.9), 2 * sin(u - 1.3)).tail(8 * sin(2 * u))
 
 
@@ -255,7 +270,7 @@ def sit_think(g, t, T):
     p.rot('hips', 5).rot('chest', 8, -3).rot('head', 6 + 1.2 * sin(u), 6 + 5 * sin(u), -7)
     sit(p, t, T, 0.7)
     p.hand('R', chin(g, -0.040, 0.610 + 0.005 * sin(2 * u), 0.262), elbow=(0.9, -0.55, 0.1), face=CHIN)
-    p.hand('L', (0.060, 0.456, 0.240), elbow=(0.9, -0.4, 0.0))
+    p.hand('L', fit(g, (0.060, 0.456, 0.240)), elbow=(0.9, -0.4, 0.0))
     return p.tail(4 * sin(u))
 
 
@@ -267,8 +282,8 @@ def sit_move(g, t, T):
     p.rot('hips', 4 + 13 * k).rot('spine', 9 * k).rot('chest', 5 + 12 * k, 9 * k).rot('head', -14 * k, -5 * k)
     sit(p, 0, 1)
     a, b = TABLE_HAND * (-1, 1, 1), np.array([-0.075, 0.545 - 0.055 * d, 0.400])
-    p.hand('R', a + (b - a) * k, elbow=(0.9, 0.1, -0.4), wrist=(18 * k, 0, 0))
-    p.hand('L', TABLE_HAND)
+    p.hand('R', fit(g, a + (b - a) * k), elbow=(0.9, 0.1, -0.4), wrist=(18 * k, 0, 0))
+    p.hand('L', fit(g, TABLE_HAND))
     return p.ears(-4 * k, -4 * k, -5 * k).tail(6 * sin(TAU * t / T))
 
 
@@ -277,7 +292,7 @@ def sit_happy(g, t, T):
     u = TAU * t / T
     b = 0.5 - 0.5 * cos(2 * u)
     p.move('hips', 0, 0.012 * b, 0).rot('chest', -2).rot('head', -5 + 3 * b, 0, 6 * sin(u))
-    sit(p, t, T).hands((0.188, 0.560 + 0.025 * b, 0.160))
+    sit(p, t, T).hands(fit(g, (0.188, 0.560 + 0.025 * b, 0.160)))
     return p.ears(-4, -6 * b, -8 * b).tail(26 * sin(2 * u), 6)
 
 
@@ -287,7 +302,7 @@ def sit_surprise(g, t, T):
     k = smooth(0, 0.10, u) * (1 - smooth(0.70, 1.0, u))
     j = sin(np.pi * np.clip(u / 0.34, 0, 1))
     p.move('hips', 0, 0.040 * j, -0.01 * k).rot('hips', 4 * (1 - k)).rot('spine', -5 * k).rot('chest', 5 - 10 * k).rot('head', -8 * k)
-    sit(p, 0, 1).hands(TABLE_HAND + (np.array([0.172, 0.560, 0.170]) - TABLE_HAND) * k)
+    sit(p, 0, 1).hands(fit(g, TABLE_HAND + (np.array([0.172, 0.560, 0.170]) - TABLE_HAND) * k))
     return p.ears(-9 * k, -11 * k, -13 * k).tail(0, 24 * k)
 
 
@@ -295,7 +310,7 @@ def sit_sad(g, t, T):
     p = Actor(g)
     u = TAU * t / T
     p.rot('hips', 4).rot('spine', 6).rot('chest', 10).rot('neck', 7).rot('head', 10 + 1.2 * sin(u), 3 * sin(u), 3)
-    sit(p, t, T, 0.6).hands((0.104, 0.408, 0.232))
+    sit(p, t, T, 0.6).hands(fit(g, (0.104, 0.408, 0.232)))
     return p.ears(4, 4, 4).tail(3 * sin(u), -26)
 
 
@@ -305,7 +320,7 @@ def sit_bold(g, t, T):
     u = TAU * t / T
     p.rot('hips', 7).rot('spine', 4).rot('chest', 9, 5).rot('head', -8 + 1.5 * sin(u), 4, -7)
     sit(p, t, T)
-    p.hand('L', (0.140, 0.450, 0.262)).hand('R', (-0.156, 0.482 + 0.01 * sin(2 * u), 0.272))
+    p.hand('L', fit(g, (0.140, 0.450, 0.262))).hand('R', fit(g, (-0.156, 0.482 + 0.01 * sin(2 * u), 0.272)))
     return p.ears(-5, -5, -6).tail(16 * sin(2 * u), 4)
 
 
@@ -319,8 +334,8 @@ CLIPS = [
     ('sit_happy', sit_happy, 1.2, True), ('sit_surprise', sit_surprise, 0.95, False), ('sit_sad', sit_sad, 3.0, True),
     ('sit_bold', sit_bold, 2.4, True),
 ]
-# luca は、得意技を作るまでフランクと同じ（案はヘディング。src/lifting/core.ts と組で作る）
-SPECIAL = {'luca': ('special', spin_kick, 0.92, False, 0.46), 'frank': ('special', spin_kick, 0.92, False, 0.46), 'daniele': ('special', tempo_kick, 1.05, False, 0.62)}
+# luca・fabio・ale は、得意技を作るまでフランクと同じ（案は、ヘディング・吸収・虹の軌道。src/lifting/core.ts と組で作る）
+SPECIAL = {**{n: ('special', spin_kick, 0.92, False, 0.46) for n in ('luca', 'fabio', 'ale')}, 'frank': ('special', spin_kick, 0.92, False, 0.46), 'daniele': ('special', tempo_kick, 1.05, False, 0.62)}
 CONTACT = {'kick_R': 0.20, 'kick_L': 0.20, 'sit_move': 0.42}
 
 

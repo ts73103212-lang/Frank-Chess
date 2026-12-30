@@ -27,7 +27,7 @@ def bones(sp):
         b = np.array(sp['ear']['base'])
         R = ear_frame(sp, d)
         p1 = np.array(H(b[0] * d, b[1], b[2]))
-        p2 = p1 + R[:, 1] * sp['ear']['L'] * sp['HS'] * 0.40
+        p2 = p1 + R[:, 1] * sp['ear']['L'] * sp['HS'] * (sp['ear']['fold']['at'] if sp['ear']['fold'] else 0.40)
         x, y, z = *sp['eye']['c'], 0.09
         out += [(f'ear1_{n}', 'head', tuple(p1)), (f'ear2_{n}', f'ear1_{n}', tuple(p2)),
                 (f'brow_{n}', 'head', H(x * d, y + 0.058, z + 0.030)),
@@ -50,6 +50,23 @@ def ear_frame(sp, d):
     y = (d * np.sin(a), np.cos(a) * np.cos(b), -np.sin(b) * np.cos(a))
     t = np.radians(e['turn'] + (e.get('turn_l', 0) if d > 0 else 0))
     return frame(y, (d * np.sin(t), 0, np.cos(t)))
+
+
+def ear_fold(sp, d, k=1.0):
+    """折れ耳の折り方。形(implicit)と毛(groom)の両方で使う: 折る角度, 折る所, 折り目の傾き, 丸みの半径。折れ耳でなければ空"""
+    f = sp['ear']['fold']
+    return (np.radians(f['deg']), f['at'], -d * np.radians(f['skew']), f['r'] * k) if f else ()
+
+
+def ear_tip(sp, d):
+    """折れ耳の、垂れた先。折り目の骨 ear2 から見た位置（作図の姿勢）。試験で、先が頭に入らないかを見るのに使う"""
+    ang, at, sk, r = ear_fold(sp, d)
+    L = sp['ear']['L']
+    c, s = np.cos(sk), np.sin(sk)
+    y = L * (1 - at)
+    e, f = -s * y, c * y - r * ang
+    y1, z1 = r * np.sin(ang) + f * np.cos(ang), r - r * np.cos(ang) + f * np.sin(ang)
+    return ear_frame(sp, d) @ np.array([c * e + s * y1, -s * e + c * y1, z1]) * sp['HS']
 
 
 class Rig:

@@ -158,7 +158,7 @@ uniform float uTile, uTuft, uCount, uSolid;
 uniform vec3 uRimColor, uSunView; uniform float uRimStrength, uWrap, uSunVis; uniform vec2 uRim;
 varying float vH; varying float vLen; varying float vLid; varying vec3 vStrand; varying vec3 vBind; varying vec2 vStep;
 uniform vec4 uBrowL, uBrowR, uLidL, uLidR, uEar, uPout; uniform vec2 uFold;
-uniform vec3 uRootTint, uRootWhite, uBrowTint, uEarFur, uLine, uMouthFur; uniform vec4 uBrowSize, uBrowPaint; uniform float uLineWide; uniform vec4 uSocket; uniform vec3 uGlow;
+uniform vec3 uRootTint, uRootWhite, uBrowTint, uEarFur, uLine, uMouthFur; uniform vec4 uBrowSize, uBrowPaint; uniform float uLineWide, uBrowKeep; uniform vec4 uSocket; uniform vec3 uGlow;
 float gH, gRel, gLong, gLine = 0.0; vec3 gT; vec2 gCv;
 // 長い毛と短い毛の柄を、毛の長さでつなぐ。x=高さ y=毛ごとの乱数
 vec2 strandAt( vec2 p, float k ) {
@@ -293,6 +293,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
           tx.rgb = mix( tx.rgb, uEarFur, fold * pink * ( 1.0 - smoothstep( 0.95, 1.30, eu ) ) );
         }
         if ( vBind.y > uChin && vBind.z > 0.0 ) {
+          if ( uBrowKeep > 0.0 ) bw *= 1.0 - uBrowKeep * smoothstep( 0.42, 0.62, lum );
           tone *= mix( vec3( 1.0 ), uBrowTint, bw );
           // 目のまわりの線。まぶたの縁は上が太く、下は細い。輪には、上下のまぶたの間だけに引く
           if ( uSocket.a > 0.0 && vLid < 0.5 ) {
@@ -416,7 +417,7 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
     uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) },
     uEyeM: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(o.eye.q)) },
     uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uLineWide: { value: T.lineWide }, uSocket: { value: new THREE.Vector4(...T.socket) }, uGlow: rgb(T.glow), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
-    uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) },
+    uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) }, uBrowKeep: { value: b3.keep ?? 0 },
     uStrandMap: { value: furStrands() }, uTuftMap: { value: o.tufts }, uTuft: { value: o.tuft * o.per },
     uLids: { value: new THREE.Vector4(...o.lids) }, uTile: { value: 1 / (o.per * TILE) }, uFlow: { value: 2 * o.per }, uMax: max, uCount: count, uSolid: solid, uBase: base,
     uRimColor: dogLook.rimColor, uRimStrength: dogLook.rimStrength, uWrap: dogLook.wrap, uSunView: dogLook.sunView, uSunVis: o.sunVis,

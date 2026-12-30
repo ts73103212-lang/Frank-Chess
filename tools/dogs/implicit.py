@@ -74,8 +74,8 @@ class Shape:
         R = frame(B - A, u)
         self._push(sign, CONE, k, [*A, *R.T.ravel(), np.linalg.norm(B - A), r1, r2, flat], bone, part)
 
-    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05, lens=0.0):
-        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root, lens], bone, part)
+    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05, lens=0.0, fold=()):
+        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root, lens, *fold], bone, part)
 
     def mouth(self, bone, o, th, par, k, part='mouth'):
         """口の切れこみ。o は作図座標の原点(頭の中心)。"""
@@ -146,6 +146,66 @@ def ear_width(u, w, u0=0.36, root=0.05):
 
 
 @njit(cache=True)
+def _ear(q, a, b, c):
+    """まっすぐな耳までの距離。a=幅, b=付け根から先へ, c=内側へ"""
+    L, w, cup0, cup1, t0, t1, bend, grow = q[12], q[13], q[14], q[15], q[16], q[17], q[18], q[19]
+    u = b / L
+    uc = min(1.0, max(-0.4, u))
+    W = max(ear_width(uc, w, q[20], q[21]), 1e-4) + grow
+    s = min(1.0, abs(a) / W)
+    cu = cup0 + (cup1 - cup0) * min(1.0, max(0.0, uc))
+    z0 = cu * W * s * s + bend * uc * uc * L
+    T = (t0 + (t1 - t0) * min(1.0, max(0.0, uc))) * np.sqrt(max(0.0, 1 - s ** 4)) + grow
+    dz = abs(c - z0) - T
+    if q[22] > 0:       # 先をレンズのように薄く丸める。大きく曲げた耳は、板の面に垂直な厚みで測る
+        e = max(0.0, uc - 1 + q[22]) / q[22]
+        T = (T - grow) * np.sqrt(max(0.20, 1 - e * e)) + grow
+        dz = abs(c - z0) / np.sqrt(1 + (2 * bend * max(0.0, uc)) ** 2) - T
+    dx = abs(a) - W
+    dy = b - L if b > L else (-0.12 * L - b if b < -0.12 * L else -1.0)
+    o = np.sqrt(max(dz, 0) ** 2 + max(dx, 0) ** 2 + max(dy, 0) ** 2)
+    i = min(max(dz, dx, dy), 0.0)
+    return (o + i) * 0.80
+
+
+@njit(cache=True)
+def _unfold(q, a, b, c):
+    """折れ耳: 点を、折る前のまっすぐな耳の座標へ戻す。根もとの面・折り目の丸み・垂れた先の3つのうち、いちばん近いもの。
+    戻り値は (距離, 幅, 付け根から先へ, 内側へ, 折れた角度)"""
+    ang, at, r = q[23], q[24] * q[12], q[26]
+    cs, sn = np.cos(q[25]), np.sin(q[25])
+    y = b - at
+    e, f = cs * a - sn * y, sn * a + cs * y         # 折り目にそって / 折り目から先へ
+    best = (_ear(q, a, b, c), a, b, c, 0.0) if f <= 0 else (9.0, a, b, c, 0.0)
+    th = np.arctan2(f, r - c)
+    if 0 <= th <= ang:
+        s, n = r * th, r - np.sqrt(f * f + (r - c) ** 2)
+        A, B = cs * e + sn * s, at - sn * e + cs * s
+        d = _ear(q, A, B, n)
+        if d < best[0]:
+            best = (d, A, B, n, th)
+    ca, sa = np.cos(ang), np.sin(ang)
+    y1, z1 = f - r * sa, c - r + r * ca
+    s, n = y1 * ca + z1 * sa, z1 * ca - y1 * sa
+    if s >= 0:
+        s += r * ang
+        A, B = cs * e + sn * s, at - sn * e + cs * s
+        d = _ear(q, A, B, n)
+        if d < best[0]:
+            best = (d, A, B, n, ang)
+    return best
+
+
+@njit(cache=True)
+def unfold(q, p):
+    """耳の座標 p を、折る前の座標と、折れた角度(rad)に直す"""
+    out, th = np.empty_like(p), np.empty(len(p))
+    for i in range(len(p)):
+        _, out[i, 0], out[i, 1], out[i, 2], th[i] = _unfold(q, p[i, 0], p[i, 1], p[i, 2])
+    return out, th
+
+
+@njit(cache=True)
 def _prim(t, q, x, y, z):
     x -= q[0]; y -= q[1]; z -= q[2]
     a = q[3] * x + q[4] * y + q[5] * z
@@ -173,24 +233,7 @@ def _prim(t, q, x, y, z):
             d = qx * aa + b * bb - r1
         return d * (0.5 + 0.5 * fl) if fl < 1 else d
     if t == 2:  # 耳
-        L, w, cup0, cup1, t0, t1, bend, grow = q[12], q[13], q[14], q[15], q[16], q[17], q[18], q[19]
-        u = b / L
-        uc = min(1.0, max(-0.4, u))
-        W = max(ear_width(uc, w, q[20], q[21]), 1e-4) + grow
-        s = min(1.0, abs(a) / W)
-        cu = cup0 + (cup1 - cup0) * min(1.0, max(0.0, uc))
-        z0 = cu * W * s * s + bend * uc * uc * L
-        T = (t0 + (t1 - t0) * min(1.0, max(0.0, uc))) * np.sqrt(max(0.0, 1 - s ** 4)) + grow
-        dz = abs(c - z0) - T
-        if q[22] > 0:       # 先をレンズのように薄く丸める。大きく曲げた耳は、板の面に垂直な厚みで測る
-            e = max(0.0, uc - 1 + q[22]) / q[22]
-            T = (T - grow) * np.sqrt(max(0.20, 1 - e * e)) + grow
-            dz = abs(c - z0) / np.sqrt(1 + (2 * bend * max(0.0, uc)) ** 2) - T
-        dx = abs(a) - W
-        dy = b - L if b > L else (-0.12 * L - b if b < -0.12 * L else -1.0)
-        o = np.sqrt(max(dz, 0) ** 2 + max(dx, 0) ** 2 + max(dy, 0) ** 2)
-        i = min(max(dz, dx, dy), 0.0)
-        return (o + i) * 0.80
+        return _unfold(q, a, b, c)[0] if q[23] > 0 else _ear(q, a, b, c)
     if t == 3:  # 口: 上くちびるの面と、あごごと回した面のあいだ
         th = q[12]
         hy, hz = q[13], q[14]            # あごの軸

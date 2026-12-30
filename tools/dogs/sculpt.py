@@ -1,8 +1,8 @@
 """犬の造形。寸法は犬ごとの設計書（frank.py など）にあり、「まっすぐ立った姿勢」で組み立てて、骨と一緒に好きな姿勢へ動かす。"""
 from __future__ import annotations
 import numpy as np
-from implicit import Shape, frame, rx, ry
-from rig import SIDES, ear_frame, hand_back
+from implicit import Shape, frame, rx, ry, rz
+from rig import SIDES, ear_fold, ear_frame, hand_back
 
 
 def hp(sp, x, y, z):
@@ -10,11 +10,33 @@ def hp(sp, x, y, z):
 
 
 def body(S, sp):
-    for bone, c, r, k, part in sp['trunk'].values():
-        S.ell(bone, c, r, k, part=part)
+    for row in sp['trunk'].values():
+        if row[0] == 'cone':        # 長い首など。('cone', 骨, 始点, 終点, 太さ, 太さ, 前後の平たさ, なじみ, 部位[, 終点の骨])
+            _, bone, a, b, r1, r2, flat, k, part, *to = row
+            S.cone(bone, a, b, r1, r2, k, flat=flat, bone_b=to[0] if to else None, part=part)
+        else:
+            bone, c, r, k, part = row
+            S.ell(bone, c, r, k, part=part)
+    bulk(S, sp, ('body', 'neck'))
     p, r = sp['tail'], sp['tail_r']
     for i in range(len(p) - 1):
         S.cone(f'tail{i + 1}', p[i], p[i + 1], r[i], r[i + 1], 0.040, part='tail')
+
+
+def bulk(S, sp, parts):
+    """設計書の bulk: 左右に足す丸み（肩・力こぶ・ももの筋肉など）。本人の左だけを書く"""
+    for kind, bone, *row in sp['bulk']:
+        for n, d in SIDES:
+            b, m = f'{bone}_{n}' if bone[:3] in ('arm', 'leg', 'han', 'foo') else bone, np.array([d, 1, 1])
+            if kind == 'cone':
+                p, q, r1, r2, flat, k, part = row
+                if part in parts:
+                    S.cone(b, np.array(p) * m, np.array(q) * m, r1, r2, k, flat=flat, part=part)
+            else:
+                c, r, k, part, *turn = row
+                if part in parts:
+                    x, y, z = turn[0] if turn else (0, 0, 0)
+                    S.ell(b, np.array(c) * m, r, k, R=ry(d * y) @ rx(x) @ rz(d * z), part=part)
 
 
 FOOT_X = (-0.0435, -0.0148, 0.0148, 0.0435)     # 足の指の並び
@@ -37,6 +59,7 @@ def legs(S, sp):
         w = 0.0235 * k * q['toe']
         for dx in FOOT_X:       # 指は、足の甲から先まで続く細長い丸み。間の溝が正面から見える
             S.cone(f, (x + dx * 0.86 * k, 0.046 * k, 0.052 * k + z), (x + dx * k, 0.0240 * k + w - 0.0235 * k, (0.103 - abs(dx) * 0.55) * k + z), w, w, 0.004, part='foot')
+    bulk(S, sp, ('leg', 'foot'))
 
 
 def arms(S, sp, rig):
@@ -50,8 +73,18 @@ def arms(S, sp, rig):
         R = hand_frame(rig, n)
         h = f'hand_{n}'
         S.ell(h, W * m + R @ np.array([0, 0.026 * k, -0.006 * k]), (0.054 * k, 0.052 * k, 0.041 * k), 0.022, R=R, part='hand')
+        g = sp['limb']['fist']
+        if g:                   # 軽くにぎった手: 指は短く、先を手のひらの側へ折る。親指は体の側
+            at = lambda x, y, z: W * m + R @ (np.array([x, y, z]) * k)  # noqa: E731, B023
+            for dx in HAND_X:
+                y = 0.0660 - abs(dx) * 0.40
+                S.cone(h, at(dx * 0.84, 0.026, 0.0140), at(dx * 1.04, y, 0.0040), 0.0185 * k, 0.0195 * k, 0.004, part='hand')
+                S.cone(h, at(dx * 1.04, y, 0.0040), at(dx * 0.94, y - 0.016 * g, 0.0040 - 0.034 * g), 0.0195 * k, 0.0160 * k, 0.004, part='hand')
+            S.cone(h, at(d * 0.034, 0.006, -0.012), at(d * 0.043, 0.046, -0.026), 0.0190 * k, 0.0165 * k, 0.006, part='hand')
+            continue
         for dx in HAND_X:       # 指は、手の甲の中ほどから先まで続く細長い丸み
             S.cone(h, W * m + R @ np.array([dx * 0.84 * k, 0.030 * k, 0.0125 * k]), W * m + R @ np.array([dx * k, (0.0815 - abs(dx) * 0.50) * k, -0.0030 * k]), 0.0175 * k, 0.0168 * k, 0.004, part='hand')
+    bulk(S, sp, ('arm', 'hand'))
 
 
 def hand_frame(rig, n):
@@ -148,7 +181,7 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
     e = sp['ear']
     for n, d in SIDES:
         S.ear(f'ear1_{n}', H(e['base'][0] * d, *e['base'][1:]), ear_frame(sp, d), e['L'] * k, e['w'] * k,
-              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], e['k'], part=f'ear_{n}', wide=e['wide'], root=e['root'], lens=e['lens'])
+              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], e['k'], part=f'ear_{n}', wide=e['wide'], root=e['root'], lens=e['lens'], fold=ear_fold(sp, d, k))
     # 目のくぼみ
     if not no_eyes:
         for n, d in SIDES:

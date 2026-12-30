@@ -26,7 +26,7 @@ import skin  # noqa: E402
 import tufts as T  # noqa: E402
 from glb import Glb, F32, I16, I8, U8  # noqa: E402
 from implicit import polygonize  # noqa: E402
-from rig import SIDES  # noqa: E402
+from rig import SIDES, ear_tip  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(HERE, '../..'))
 OUT = os.path.join(ROOT, 'public/assets/models')
@@ -285,6 +285,9 @@ def build(name, draft=False):
     for b in names:
         if rig.parent[b]:
             g.j['nodes'][node[rig.parent[b]]].setdefault('children', []).append(node[b])
+    if sp['ear']['fold']:
+        for m, d in SIDES:
+            g.j['nodes'][node[f'ear2_{m}']]['extras'] = {'tip': [round(float(x) * k, 5) for x in ear_tip(sp, d)]}
     ibm = np.zeros((len(names), 4, 4), F)
     for i, b in enumerate(names):
         R, p = rig.world(bind, b)

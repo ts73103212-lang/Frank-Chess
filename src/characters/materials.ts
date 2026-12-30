@@ -9,9 +9,15 @@ export const dogLook = {
   sunView: { value: new THREE.Vector3(0.3, 0.6, -0.7) },
 };
 
-/** 鼻・革ひも・金具・ペンダント。頂点色のアルファがつや。つやの弱い所ほど光を広くぼかす */
-export function makeHardMaterial(sunVis = { value: 1 }): THREE.MeshPhongMaterial {
+/**
+ * 鼻・革ひも・金具・ペンダント。頂点色のアルファがつや。つやの弱い所ほど光を広くぼかす。
+ * アルファ 1 は、みがいた金属（銀の駒）。まわりの空と地面が映りこんだように、面の向きで明るさを変える。
+ * その計算は、アルファ 1 の点がある形だけに入れる（無い犬の絵は、ふちの1画素も変わらない）
+ */
+export function makeHardMaterial(sunVis = { value: 1 }, of?: THREE.BufferGeometry): THREE.MeshPhongMaterial {
   const m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0xffffff });
+  const c = of?.getAttribute('color'), polished = !!c && c.itemSize === 4 && Array.from({ length: c.count }, (_, i) => c.getW(i)).some((w) => w > 0.995);
+  m.customProgramCacheKey = () => (polished ? 'hard-polished' : 'hard');
   m.onBeforeCompile = (s) => {
     s.uniforms.uSunVis = sunVis;
     s.fragmentShader = s.fragmentShader
@@ -19,7 +25,21 @@ export function makeHardMaterial(sunVis = { value: 1 }): THREE.MeshPhongMaterial
       .replace('#include <common>', '#include <common>\nuniform float uSunVis;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= 0.25 + 0.75 * uSunVis; reflectedLight.directSpecular *= 0.3 + 0.7 * uSunVis;')
       .replace('#include <specularmap_fragment>', 'float specularStrength = vColor.a * 0.85;')
-      .replace('#include <opaque_fragment>', 'diffuseColor.a = 1.0;\n#include <opaque_fragment>');
+      .replace(
+        '#include <opaque_fragment>',
+        /* glsl */ `
+        #if ${polished ? 'NUM_DIR_LIGHTS' : 0} > 0
+        if ( vColor.a > 0.985 ) {
+          vec3 rf = reflect( - normalize( vViewPosition ), normal );
+          float env = 0.20 + 0.75 * smoothstep( -0.05, 0.75, rf.y ) + 0.22 * smoothstep( -0.25, -0.85, rf.y )
+            + 1.15 * exp( - pow( ( rf.x + 0.48 ) / 0.17, 2.0 ) ) * smoothstep( -0.75, 0.1, rf.y ) + 0.45 * exp( - pow( ( rf.x - 0.62 ) / 0.10, 2.0 ) );
+          vec3 lit = reflectedLight.indirectDiffuse + diffuseColor.rgb * RECIPROCAL_PI * directionalLights[ 0 ].color * ( 0.25 + 0.75 * uSunVis ) * 0.55;
+          outgoingLight = lit * env * 1.35 + reflectedLight.directSpecular * 0.6;
+        }
+        #endif
+        diffuseColor.a = 1.0;
+        #include <opaque_fragment>`,
+      );
   };
   return m;
 }

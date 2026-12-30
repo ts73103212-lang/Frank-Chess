@@ -1,7 +1,7 @@
 """毛の長さ・流れ・色分け。位置はすべて「まっすぐ立った姿勢」の座標で考える。"""
 from __future__ import annotations
 import numpy as np
-from rig import SIDES, ear_frame
+from rig import SIDES, ear_fold, ear_frame
 from sculpt import FOOT_X, HAND_X, hp, hand_frame
 
 
@@ -73,11 +73,33 @@ def along(path, p):
 
 
 def ear_local(sp, p, d):
+    """耳の座標（幅, 付け根から先へ, 内側へ）と、その向き。折れ耳は、折る前のまっすぐな耳に戻した座標と、点ごとの向き (N,3,3)"""
     e = sp['ear']
     R = ear_frame(sp, d)
     b = hp(sp, e['base'][0] * d, *e['base'][1:])
     q = (p - b) @ R / sp['HS']
-    return q, R
+    if not e['fold']:
+        return q, R
+    from implicit import NP, rx, unfold
+    f = ear_fold(sp, d)
+    par = np.zeros(NP)
+    par[12:27] = [e[k] for k in ('L', 'w', 'cup0', 'cup1', 't0', 't1', 'bend')] + [0, e['wide'], e['root'], e['lens'], *f]
+    q, th = unfold(par, np.ascontiguousarray(q, float))
+    c, s = np.cos(f[2]), np.sin(f[2])
+    Q = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1.0]])      # 折り目にそった向き, 折り目から先への向き, 内側
+    X = np.zeros((len(p), 3, 3))
+    X[:, 0, 0], X[:, 1, 1], X[:, 2, 2], X[:, 1, 2], X[:, 2, 1] = 1, np.cos(th), np.cos(th), -np.sin(th), np.sin(th)
+    return q, R @ Q @ X @ Q.T
+
+
+def axis(R, i):
+    """ear_local の向きの、i 番目の軸"""
+    return R[:, i] if R.ndim == 2 else R[:, :, i]
+
+
+def facing(n, a):
+    """皮の向き n が、軸 a をどれだけ向いているか"""
+    return n @ a if a.ndim == 1 else np.sum(n * a, 1)
 
 
 def pads(sp, rig, p, n, w):
@@ -104,6 +126,8 @@ def pads(sp, rig, p, n, w):
         h = paw(e[:, 0], e[:, 1], -(n @ R[:, 2]), [(0, 0.033, 0.0165), (0.0150, 0.0200, 0.0145)], [(x, 0.0680 - abs(x) * 0.50) for x in HAND_X], (0.0106, 0.0128)) * kh
         x0 = rig.pos[f'foot_{m}'][0]
         f = paw((p[:, 0] - x0) / kf, (p[:, 2] - sp['limb']['foot_z']) / kf, -n[:, 1], [(0, 0.029, 0.0190), (0.0185, 0.0130, 0.0165)], [(x, 0.0790 - abs(x) * 0.50) for x in FOOT_X], (0.0124, 0.0145), sp['limb']['sole']) * kf
+        if sp['limb']['fist']:      # にぎった手では、肉球は指の中にかくれる
+            h = np.full(len(p), 0.05)
         out = np.where(on, np.minimum(np.where(w.get('hand', 0) > 0.3, h, 0.05), np.where(w.get('foot', 0) > 0.3, f, 0.05)), out)
     return out
 
@@ -168,12 +192,11 @@ def length(sp, rig, p, n, w):
     L += w.get('jaw', 0) * (g['jaw'][0] + g['jaw'][1] * under)
     e0, e1, e2, e3 = g['ear']
     for m, d in SIDES:
-        e = ear_local(sp, p, d)[0]
+        e, R_ = ear_local(sp, p, d)
         u = e[:, 1] / sp['ear']['L']
         # 内側のふち（頭の中心寄り）の毛束
         side = (e[:, 0] * (-d)) / sp['ear']['w']
-        R_ = ear_frame(sp, d)
-        face = ss(0.05, 0.45, n @ R_[:, 2]) * ss(0.95, 0.60, side) * ss(-1.0, -0.80, side)
+        face = ss(0.05, 0.45, facing(n, axis(R_, 2))) * ss(0.95, 0.60, side) * ss(-1.0, -0.80, side)
         L += w.get(f'ear_{m}', 0) * (e0 + e1 * ss(0.25, 0.85, side) * ss(0.85, 0.25, u) + e2 * ss(0.4, 0.95, np.abs(side)) + e3 * ss(0.20, 0.0, u)) * (1 - sp['ear']['bare'] * face)
     return sp['hair'](Place(sp, rig, p, n, w, None), L) if 'hair' in sp else L
 
@@ -216,7 +239,7 @@ def flow(sp, rig, p, n, w):
         e, Re = ear_local(sp, p, d)
         k = np.clip(e[:, 0] / sp['ear']['w'], -1, 1)
         lo = ss(0.22, 0.02, e[:, 1] / sp['ear']['L'])[:, None]      # 付け根の下では、頬の毛に合わせて下と外へ流す
-        F += w.get(f'ear_{m}', np.zeros(len(p)))[:, None] * ((1 - lo) * (Re[:, 1] + Re[:, 0] * (k * 0.5)[:, None]) + lo * np.array([d * 0.45, -0.85, -0.10]))
+        F += w.get(f'ear_{m}', np.zeros(len(p)))[:, None] * ((1 - lo) * (axis(Re, 1) + axis(Re, 0) * (k * 0.5)[:, None]) + lo * np.array([d * 0.45, -0.85, -0.10]))
     # 顔: 鼻先から外へ。頬は下と後ろへ流れる
     v = q - np.array(sp['whorl'])
     v = v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-6)
@@ -326,5 +349,5 @@ def ear_inside(sp, p, n, w, j):
         W = np.array([ear_width(float(x), 1.0, sp['ear']['wide'], sp['ear']['root']) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
         s = e[:, 0] * d / np.maximum(W, 1e-4)      # +1 が外側のふち
         band = ss(a0, a1, s + j * 0.12 * c['ear_rag']) * ss(b0, b1, s + j * 0.22 * c['ear_rag'] + 0.20 * ss(0.5, 0.1, u))
-        I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, n @ R[:, 2]) * ss(0.02, 0.14, u + j * 0.06) * ss(0.93, 0.80, u + j * 0.05)
+        I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, facing(n, axis(R, 2))) * ss(0.02, 0.14, u + j * 0.06) * ss(0.93, 0.80, u + j * 0.05)
     return np.clip(I, 0, 1)

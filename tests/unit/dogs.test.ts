@@ -141,9 +141,10 @@ describe.each(UPRIGHT)('立ったままの %s', (id) => {
 
   it('どの気分・仕草でも、垂れた耳の先が頭の中へ入らない', async () => {
     const d = await furry(id), bad: string[] = [], q = new THREE.Quaternion();
-    /** 頭から見た、耳の先のほうの骨の、外への離れ(身長 1 あたり) */
+    /** 頭から見た、耳の先のほうの骨の、外への離れ(身長 1 あたり)。折れ耳は、垂れた先の位置がモデルに書いてある */
     const out = (n: 'L' | 'R'): number => {
-      const tip = new THREE.Vector3(0, 0.05 * d.height, 0).applyQuaternion(d.bone(`ear2_${n}`).getWorldQuaternion(q)).add(at(d, `ear2_${n}`)).sub(at(d, 'head')).applyQuaternion(d.bone('head').getWorldQuaternion(q).invert());
+      const fold = d.bone(`ear2_${n}`).userData.tip as [number, number, number] | undefined;
+      const tip = new THREE.Vector3(...(fold ?? [0, 0.05 * d.height, 0])).applyQuaternion(d.bone(`ear2_${n}`).getWorldQuaternion(q)).add(at(d, `ear2_${n}`)).sub(at(d, 'head')).applyQuaternion(d.bone('head').getWorldQuaternion(q).invert());
       return (Math.abs(tip.x) * (Math.sign(tip.x) === (n === 'L' ? 1 : -1) ? 1 : -1)) / d.height;
     };
     const first = Math.min(out('L'), out('R'));

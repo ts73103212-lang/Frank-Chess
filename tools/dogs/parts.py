@@ -233,6 +233,36 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
             taper = np.clip(1.10 - (np.abs(P) / np.radians(ph)) ** 3, 0.25, 1)
             v, n, f = ribbon(L, wd * taper, np.full(len(P), th), L / np.linalg.norm(L, axis=1, keepdims=True), 6)
             C.add(v @ R.T + cc, n @ R.T, (*srgb(sp['coat']['lash']), 0.03), f, bone)
+    # 目尻のまつ毛の束。上まぶたに付けるので、まばたきと一緒に動く。形は、上まぶたを open だけ上げたときの向きで書く
+    if sp['lashes']:
+        from implicit import rx
+        q = sp['lashes']
+        for m, d in SIDES:
+            cc, R, r = eye_fit(sp, d)
+            back = R @ rx(q['open'])        # 開いた向き → まぶたを下ろした、作図の向き
+            for a, ln, out, up, wd in q['hairs']:
+                P, O, U = np.radians(a), np.radians(out), np.radians(up)
+                o_ = np.array([np.sin(P), 0, np.cos(P)]) * q['r']
+                o_ = rx(-q['open']) @ o_
+                w0 = np.array([np.sin(O) * np.cos(U), np.sin(U), np.cos(O) * np.cos(U)])
+                t = np.linspace(0, 1, 7)
+                L = o_ + w0 * (ln * t)[:, None] + np.array([0, 1.0, 0]) * (q['curl'] * ln * t ** 2)[:, None]
+                L = (L * r * np.array([d, 1, 1])) @ back.T + cc
+                w_ = np.maximum(wd * r * (1 - t ** 1.6), 0.0001)
+                v, n, f = ribbon(L, w_, w_ * 0.45, np.tile(R[:, 2], (len(t), 1)), 6)
+                C.add(v, n, (*srgb(sp['coat']['lash']), 0.03), f, f'lidU_{m}')
+    # 足の爪: 指の先の、前の下に1本ずつ
+    if sp['claw']:
+        from implicit import rx
+        from sculpt import FOOT_X
+        q, u = sp['claw'], sp['limb']['foot']
+        w = 0.0235 * u * sp['limb']['toe']
+        for m, d in SIDES:
+            for dx in FOOT_X:
+                e = np.array([d * sp['limb']['foot_x'] + dx * u, 0.0240 * u + w - 0.0235 * u, (0.103 - abs(dx) * 0.55) * u + sp['limb']['foot_z']])
+                a = np.radians(q['down'])
+                v, n, f = H.ellipsoid(e + np.array([0, -np.sin(a), np.cos(a)]) * (w + q['out']), np.array([0.40, 1.0, 0.46]) * q['size'], R=rx(q['down'] - 12), seg=8, rings=7)
+                C.add(v, n, (*srgb(q['color']), 0.45), f, f'foot_{m}')
     # ひげ: 鼻づらの横から2本ずつ。背景があるときだけ見えるくらい細く、白い毛の上では消えるよう上向きの法線で明るくする
     for s in (1, -1):
         for x, y, z, a, b, ln in sp['whisker']:
