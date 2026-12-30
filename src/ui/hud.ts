@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { button, h, icon, leave, type IconName } from './dom';
 import { phrase } from './phrase';
+import type { StreetMap } from './streetmap';
 
 /** 街歩きの表示。必要なときだけ現れ、画面の中央は空けておく */
 export class Hud {
@@ -24,6 +25,21 @@ export class Hud {
   setButtons(list: { icon: IconName; aria: string; onTap: () => void }[]): void {
     this.btns.replaceChildren(...list.map((b) => button(null, { class: 'paper round', icon: b.icon, aria: b.aria, onTap: b.onTap })));
   }
+
+  /** 小さな地図。押すと大きくなる。null なら消す */
+  setMap(m: StreetMap | null, onTap: () => void = () => undefined): void {
+    this.map?.remove();
+    this.map = null;
+    if (!m) return;
+    this.map = button(null, { class: 'mini-map', aria: '街の地図をひらく', onTap, sfx: 'none', id: 'mini-map' });
+    this.map.append(m.el);
+    this.root.append(this.map);
+  }
+  /** 話している間や、地図に無い所では隠す */
+  showMap(on: boolean): void {
+    this.map?.classList.toggle('off', !on);
+  }
+  private map: HTMLButtonElement | null = null;
 
   setGoal(text: string | null): void {
     this.goal.hidden = !text;

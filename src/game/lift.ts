@@ -535,6 +535,8 @@ export class LiftMode implements Mode {
         this.trail.color.set(L.trail);
         this.trail.strength = { perfect: 1, great: 0.6, good: 0.35, bad: 0.25 }[e.grade];
         this.trail.life = e.grade === 'perfect' ? 0.34 : 0.24;
+        this.trail.bow = 0;
+        this.trail.width = 0.13;
         if (e.grade === 'perfect') {
           this.sparks.burst(this.pos, calm ? 6 : 14, ['#ffd45e', '#fff6d8', '#ff9d2e'], { speed: 2.1, size: 0.2 });
           stage.rig.shake(0.014);
@@ -639,6 +641,7 @@ export class LiftMode implements Mode {
     this.trail.color.set(c[0]);
     this.trail.strength = 1.25;
     this.trail.life = 0.55;
+    if (!me && this.pal.trick === 'rainbow') Object.assign(this.trail, { bow: 1, width: 0.3, life: 1.1, strength: 1 });
     this.sparks.burst(this.pos, 22, c, { speed: 2.6, size: 0.22, life: 0.7 });
     this.setBig(me ? 'くるくるボール！' : this.pal.call, null, 900);
     this.app.stage.rig.shake(0.02);

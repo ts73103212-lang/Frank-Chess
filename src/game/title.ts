@@ -16,6 +16,8 @@ export interface TitleActions {
   onClass: () => void;
   onNotebook: () => void;
   onSettings: () => void;
+  /** 節目へ飛ぶ、確認用のボタン。無ければ出さない */
+  onCheck?: () => void;
 }
 
 /** 題名画面。朝の庭で、2匹がこちらを見ている */
@@ -71,9 +73,8 @@ export class TitleMode implements Mode {
         a.onContinue ? button([h('b', null, 'つづきから'), a.where ? h('small', null, a.where) : null], { class: 'orange go', onTap: a.onContinue, id: 'continue' }) : null,
         button('はじめから', { class: a.onContinue ? 'paper' : 'orange', onTap: a.onNew, id: 'new-game' }),
         h('div', { class: 'sub' }, tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
-        app.save.status === 'ok'
-          ? h('p', { class: 'title-foot' }, phrase('ローマ編・試作版です'))
-          : h('p', { class: 'title-foot warn', role: 'status' }, phrase(NOT_KEPT)),
+        app.save.status === 'ok' ? null : h('p', { class: 'title-foot warn', role: 'status' }, phrase(NOT_KEPT)),
+        h('div', { class: 'title-foot pick' }, h('span', null, 'ローマ編・試作版'), a.onCheck ? button('場面をえらぶ（確認用）', { class: 'chip', icon: 'skip', onTap: a.onCheck, id: 'check' }) : null),
       ),
     );
     app.ui.prepend(this.ui);

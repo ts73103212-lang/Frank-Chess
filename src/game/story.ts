@@ -21,7 +21,7 @@ import { ReviewMode } from '../match/review';
 import { seatDogs, seatedShot } from '../match/seat';
 import { DRAW_TEXT, newGame } from '../match/session';
 import { button, fresh, h, icon, leave, note, wait } from '../ui/dom';
-import { type ClassPick, confirmBox, keptNote, openClass, openFree, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
+import { type ClassPick, confirmBox, keptNote, openCheck, openClass, openFree, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl, type Line } from '../ui/talk';
 import { shot, type ShotFn } from '../world/camera';
@@ -30,7 +30,9 @@ import { inZone, type AreaName } from '../world/townmap';
 import { Walker } from '../world/walker';
 import type { App } from './app';
 import { BenchMode } from './bench';
+import { GatherMode } from './gather';
 import { LiftMode, type LiftEnd } from './lift';
+import { chapters, CHECKING, type Milestone } from './milestones';
 import { SceneMode } from './scene';
 import { TitleMode } from './title';
 import { TO_GATE, Town, type At, type Plan, type TownHost } from './town';
@@ -129,8 +131,13 @@ export class Story implements TownHost, JourneyHost {
   // ---------------------------------------------------------------- 題名
 
   async title(): Promise<void> {
-    const { app, d } = this;
+    const { app } = this;
     await app.stage.go('roma', 'garden');
+    if (app.save.peeking) {
+      app.setMode(() => new SceneMode()); // 前の場面の居場所を、本人の記録に書かせない
+      app.save.unpeek();
+    }
+    const { d } = this;
     app.props.read();
     app.setMode(() =>
       new TitleMode(app, {
@@ -138,13 +145,35 @@ export class Story implements TownHost, JourneyHost {
         where: this.where(),
         onNew: () => void this.newGame(),
         onFree: () => void this.free('title'),
-        onLift: () => openLift(app, 'daniele', (lv, foe) => void this.go(() => this.lift(lv, 'title', foe)), true),
+        onLift: () => openLift(app, 'daniele', (lv, foe) => void this.go(() => this.lift(lv, 'title', foe)), 'met'),
         onClass: () => openClass(app, (p) => void this.go(() => this.klass(p))),
         onNotebook: () => openNotebook(app),
         onSettings: () => this.settings(),
+        onCheck: this.check,
       }),
     );
   }
+  // ---------------------------------------------------------------- 節目へ飛ぶ（確認用）
+
+  private check = CHECKING ? () => openCheck(this.app, chapters(), (m) => void this.jump(m)) : undefined;
+  /** 本人の記録には触らず、その場面の直前から始める */
+  private async jump(m: Milestone): Promise<void> {
+    const { app } = this;
+    if (this.turning) return;
+    await app.veil(true, 320);
+    app.setMode(() => new SceneMode());
+    app.save.peek(m.data);
+    app.props.read();
+    if (m.act === 'duel') return void (await this.must(() => this.match(this.storyGame('daniele'), false)));
+    if (m.act === 'gather') return void (await this.must(async () => (await app.stage.go('roma', 'garden'), void app.setMode(() => new GatherMode(app, () => void this.go(() => this.title()))))));
+    if (m.act === 'sendoff') {
+      await this.must(() => this.pair('garden', BY_BOARD));
+      return this.sendOff();
+    }
+    if (m.act === 'lift') return void (await this.must(() => this.walk()), openLift(app, 'luca', (lv, foe) => void this.go(() => this.lift(lv, 'walk', foe)), 'all'));
+    this.resume();
+  }
+
   private settings(): void {
     openSettings(this.app, {
       onBench: () => void this.go(async () => {
@@ -336,8 +365,10 @@ export class Story implements TownHost, JourneyHost {
   menu(): void {
     const sh = sheet(this.app, 'メニュー');
     sh.body.append(keptNote(this.app, 'ここまでの記録は、自動で保存されています。'));
+    const { check } = this;
     sh.foot.append(
       button('もどる', { onTap: () => sh.close() }),
+      check ? button('場面をえらぶ（確認用）', { class: 'paper', icon: 'skip', onTap: () => (sh.close(), check()) }) : '',
       button('設定', { class: 'paper', icon: 'gear', onTap: () => openSettings(this.app) }),
       button('タイトルへ', { class: 'paper', icon: 'back', onTap: () => { sh.close(); void this.go(() => this.title()); } }),
     );
@@ -637,7 +668,7 @@ export class Story implements TownHost, JourneyHost {
   }
 
   async lift(level: LiftLevel, from: Place, foe = 'daniele'): Promise<void> {
-    const { stage } = this.app, home = FOES[foe].city ?? 'roma', field = CITY.get(home)?.lift;
+    const { stage } = this.app, home = FOES[foe]?.city ?? 'roma', field = CITY.get(home)?.lift;
     await stage.go(home, field?.area ?? 'garden');
     await stage.bring(foe);
     this.app.setMode(() => new LiftMode(this.app, {

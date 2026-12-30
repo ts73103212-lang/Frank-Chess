@@ -95,6 +95,8 @@ export interface Settings {
   /** リフティングの判定をずらす(ミリ秒)。+なら遅めに押しても合う */
   offset: number;
   haptics: boolean;
+  /** 街歩きで、小さな地図を出す */
+  map: boolean;
 }
 
 /** ローマのほかの、街ひとつ分の進み */
@@ -144,7 +146,7 @@ export interface SaveData {
 }
 
 export const defaultSettings = (): Settings => ({
-  master: 0.9, bgm: 0.7, sfx: 0.9, text: 1, quality: 'auto', fur: null, fps: false, view: '3d', confirm: false, calm: false, offset: 0, haptics: true,
+  master: 0.9, bgm: 0.7, sfx: 0.9, text: 1, quality: 'auto', fur: null, fps: false, view: '3d', confirm: false, calm: false, offset: 0, haptics: true, map: true,
 });
 
 /** 指で操作する端末（スマホ・タブレット）か */
@@ -311,11 +313,32 @@ export class SaveManager {
     this.slot = 1 - best;
   }
 
+  /** 確認のために節目へ飛んでいる間の、本人の記録 */
+  private own: SaveData | null = null;
+  get peeking(): boolean {
+    return !!this.own;
+  }
+  /** 作りかけの場面を見る間だけ、別の記録に差しかえる。unpeek までは何も書かないので、途中で閉じても本人の記録が残る */
+  peek(patch: Partial<SaveData>): void {
+    if (!this.own) {
+      this.save();
+      this.own = this.data;
+    }
+    const { settings, prefs } = this.own;
+    this.data = { ...newSave(), settings, prefs, ...structuredClone(patch) };
+  }
+  unpeek(): void {
+    if (!this.own) return;
+    this.data = this.own;
+    this.own = null;
+  }
+
   /** すぐに書く。会話の区切り・1手ごと・画面を離れるときに呼ぶ */
   save(now = Date.now()): boolean {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.dirty = false;
+    if (this.own) return true;
     this.data.updatedAt = now;
     if (!this.store) return false;
     try {
@@ -345,6 +368,7 @@ export class SaveManager {
 
   /** はじめから。設定だけは引き継ぐ */
   reset(): void {
+    this.unpeek();
     const keep = this.data.settings, prefs = this.data.prefs;
     this.data = newSave();
     this.data.settings = keep;
@@ -354,7 +378,7 @@ export class SaveManager {
 
   /** 引き継ぎコード */
   export(): string {
-    const body = JSON.stringify(this.data);
+    const body = JSON.stringify(this.own ?? this.data);
     const bytes = new TextEncoder().encode(body);
     let bin = '';
     for (const b of bytes) bin += String.fromCharCode(b);
@@ -368,6 +392,7 @@ export class SaveManager {
       if (checksum(body) !== sum) return false;
       const d = normalize(JSON.parse(body));
       if (!d) return false;
+      this.own = null;
       this.data = d;
       this.save();
       return true;

@@ -131,7 +131,7 @@ test('保存が使えないブラウザーでも、断りを出して遊べる',
   await booted(p);
   expect(await p.evaluate(() => fc.save.status)).toBe('unavailable');
   await p.waitForTimeout(500);
-  await expect(p.locator('.title-foot')).toContainText('記録を残せません');
+  await expect(p.locator('.title-foot.warn')).toContainText('記録を残せません');
   await p.locator('#new-game').tap();
   await p.locator('.choice').nth(1).waitFor();
   await p.waitForTimeout(350);

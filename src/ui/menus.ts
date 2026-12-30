@@ -9,10 +9,12 @@ import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
 import { STOPS } from '../data/town';
 import type { App } from '../game/app';
+import { CHECKING, type Chapter, type Milestone } from '../game/milestones';
 import { type LiftLevel, TARGET } from '../lifting/core';
 import { button, fresh, h, icon, type IconName, leave, note, uiSound } from './dom';
 import { modelOf } from '../characters/coat';
 import type { Find } from '../cities/types';
+import type { StreetMap } from './streetmap';
 import { faceUrl } from './talk';
 
 export interface Sheet {
@@ -49,7 +51,7 @@ export function sheet(app: App, title: string, o: { onClose?: () => void; full?:
 
 export const NOT_KEPT = 'この画面では、記録を残せません。閉じる前に、設定の「引き継ぎコード」を控えてください。';
 /** 保存の約束を書く注記。記録を残せない画面では、約束の代わりに断りを出す */
-export const keptNote = (app: App, text: string): HTMLElement => note(app.save.status === 'ok' ? text : NOT_KEPT);
+export const keptNote = (app: App, text: string): HTMLElement => note(app.save.peeking ? '確認中です。ここでの進みは保存されません。タイトルへもどると、いつもの記録にもどります。' : app.save.status === 'ok' ? text : NOT_KEPT);
 
 export function confirmBox(app: App, o: { title: string; text?: string; yes: string; no: string; danger?: boolean }): Promise<boolean> {
   return new Promise((resolve) => {
@@ -165,6 +167,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     h('h3', null, '読みやすさ・操作'),
     segRow('会話の速さ', [[0, 'ゆっくり'], [1, 'ふつう'], [2, 'はやい'], [3, '一度に']], s.text, (v) => set('text', v)),
     switchRow('画面のゆれや点滅を減らす', s.calm, (v) => set('calm', v)),
+    switchRow('街歩きで、小さな地図を出す', s.map, (v) => set('map', v), '次に街へ入ったときから変わります'),
     switchRow('振動', s.haptics, (v) => {
       set('haptics', v);
       if (v) app.vibrate(30);
@@ -237,6 +240,28 @@ function openTransfer(app: App): void {
   );
 }
 
+// ---------------------------------------------------------------- 節目へ飛ぶ（確認用）
+
+export function openCheck(app: App, l: Chapter[], go: (m: Milestone) => void): void {
+  const sh = sheet(app, '場面をえらぶ', { full: true });
+  sh.foot.remove();
+  sh.body.append(
+    note('確認用です。どの場面へ飛んでも、あなたの記録は変わりません。タイトルへもどると、いつもの記録にもどります。'),
+    h('div', { class: 'class-list' }, ...l.flatMap((c) => [
+      h('h3', null, c.title),
+      ...c.list.map((m, i) => h('button', { class: 'lesson', type: 'button', data: { id: m.id }, on: { click: () => { uiSound('ui_tap'); sh.close(); go(m); } } }, h('span', { class: 'mk' }, i + 1), h('span', null, h('b', null, m.name), h('small', null, m.about)))),
+    ])),
+  );
+}
+
+// ---------------------------------------------------------------- 街の地図
+
+export function openStreets(app: App, city: string, map: StreetMap): void {
+  const sh = sheet(app, `${cityName(city)}の街`, { full: true });
+  sh.foot.remove();
+  sh.body.append(map.el, note('オレンジの三角がフランク、赤い肉球がつぎの行き先です。地面に光る足あとをたどっても、たどり着けます。', { marginTop: '12px' }));
+}
+
 // ---------------------------------------------------------------- 手帳
 
 const FIND_ICON: Record<'gourmet' | 'story' | 'play', IconName> = { gourmet: 'paw', story: 'eye', play: 'ball' };
@@ -305,6 +330,7 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip', 
 const foesOf = (city?: string): OpponentId[] => Object.values(FOES).filter((f) => !city || (f.city ?? 'roma') === city).map((f) => f.id);
 /** リフティングで遊べる相手。兄と、街の友だち */
 const friendsOf = (): OpponentId[] => [...new Set(ROUTE.map((c) => CITY.get(c)?.friend ?? 'daniele'))];
+const nameOf = (id: OpponentId): string => FRIENDS[id]?.name ?? FOES[id].name;
 const pawsOf = (app: App, city: string): string => {
   const t = CITY.get(city)?.tasks, got = app.save.data.trips[city]?.done;
   return t && got ? `・金の足あと ${t.filter((x) => got[x.id]).length}/${t.length}` : '';
@@ -312,20 +338,20 @@ const pawsOf = (app: App, city: string): string => {
 /** もう会ったか。ねこは、街で話しかけると名前がわかる */
 const met = (app: App, id: OpponentId): boolean => id === 'daniele' || !!app.save.data.flags[id];
 
-/** 相手の顔ならべ。まだ会っていない相手は、影だけ */
-function cast(app: App, all: readonly OpponentId[], now: OpponentId, pick: (id: OpponentId) => void): HTMLElement {
+/** 相手の顔ならべ。まだ会っていない相手は、影だけ。open なら、全員の顔を出す */
+function cast(app: App, all: readonly OpponentId[], now: OpponentId, pick: (id: OpponentId) => void, open = false): HTMLElement {
   const shade = (id: string, where: string) => h('button', { type: 'button', disabled: true, 'aria-label': `${where}でまだ会っていない相手` }, h('span', { class: 'shade', style: { '--m': `url("${new URL(`./assets/portraits/${id}_shade.webp`, document.baseURI).href}")` } }), '？？？');
   const mine = all.map((id) => {
-    if (!met(app, id)) return shade(modelOf(id), cityName(FOES[id].city ?? 'roma'));
+    if (!open && !met(app, id)) return shade(modelOf(id), cityName(FOES[id].city ?? 'roma'));
     const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(id === now), data: { id }, on: { click: () => {
       if (b.getAttribute('aria-checked') === 'true') return;
       uiSound('ui_toggle');
       mine.forEach((x) => x.hasAttribute('aria-checked') && x.setAttribute('aria-checked', String(x === b)));
       pick(id);
-    } } }, h('img', { src: faceUrl(id, 'smile'), alt: '' }), FOES[id].name);
+    } } }, h('img', { src: faceUrl(id, 'smile'), alt: '' }), nameOf(id));
     return b;
   });
-  return h('div', { class: 'cast', role: 'radiogroup', 'aria-label': '相手' }, mine, CITIES.filter((c) => c.id !== 'roma' && !CITY.has(c.id)).map((c) => shade(c.shade, c.name)));
+  return h('div', { class: 'cast', role: 'radiogroup', 'aria-label': '相手' }, mine, open ? [] : CITIES.filter((c) => c.id !== 'roma' && !CITY.has(c.id)).map((c) => shade(c.shade, c.name)));
 }
 
 export type PlayTab = 'foe' | 'puzzle';
@@ -372,8 +398,8 @@ export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => 
   );
 }
 
-/** any を true にすると、ほかの街の相手も選べる */
-export function openLift(app: App, foe: OpponentId, start: (level: LiftLevel, foe: OpponentId) => void, any = false): void {
+/** who は、選べる相手。one はその場の相手だけ、met は会ったことのある相手、all は、まだ街のできていない友だちも（試作版だけ） */
+export function openLift(app: App, foe: OpponentId, start: (level: LiftLevel, foe: OpponentId) => void, who: 'one' | 'met' | 'all' = 'one'): void {
   const d = app.save.data, open = !!d.lift[foe]?.ex;
   const sh = sheet(app, 'リフティング対決');
   // はじめから遊び直すと、選んだ強さは残っても、本気は閉じている
@@ -384,7 +410,8 @@ export function openLift(app: App, foe: OpponentId, start: (level: LiftLevel, fo
   how.setAttribute('role', 'status');
   how.hidden = true;
   sh.body.append(
-    cast(app, any ? friendsOf() : [foe], foe, (id) => (sh.close(), openLift(app, id, start, any))),
+    cast(app, who === 'all' ? Object.keys(FRIENDS) : who === 'met' ? friendsOf() : [foe], foe, (id) => (sh.close(), openLift(app, id, start, who)), who === 'all'),
+    who === 'met' && CHECKING ? button('先の街の友だちも出す（試作版）', { class: 'paper wide lift-all', icon: 'eye', id: 'lift-all', onTap: () => (sh.close(), openLift(app, foe, start, 'all')) }) : '',
     segRow<LiftLevel>('強さ', [['normal', 'ふつう'], ['ex', '本気', !open]], d.prefs.lift, (v) => (d.prefs.lift = v), open ? '本気では、タイミングを知らせる「縮む輪」が出ません' : undefined, () => {
       how.hidden = false;
       how.classList.remove('nudge');

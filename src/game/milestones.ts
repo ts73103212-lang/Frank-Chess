@@ -1,0 +1,80 @@
+// 節目まで飛んで、大事な場面と演出を確かめるための一覧。作っている間だけの、確認用の機能。
+// 飛んでいる間は何も保存しないので、本人の記録は変わらない（core/save.ts の peek）。
+// 完成したら CHECKING を false にする。ボタンも一覧も消える。
+import { CITY, cityName, ROUTE } from '../cities';
+import { newTrip, type SaveData, type SavedGame } from '../core/save';
+import { BASIC } from '../data/lessons';
+import { FRIENDS } from '../data/friends';
+import { STOPS } from '../data/town';
+import { newGame } from '../match/session';
+
+export const CHECKING = true;
+
+export interface Milestone {
+  id: string;
+  name: string;
+  about: string;
+  /** その場面の直前の記録 */
+  data: Partial<SaveData>;
+  /** 記録だけでは始められない場面 */
+  act?: 'sendoff' | 'duel' | 'lift' | 'gather';
+}
+export interface Chapter {
+  title: string;
+  list: Milestone[];
+}
+
+const DAY = 1;
+/** しるしを n 個集めたところ */
+const paws = (n: number) => (1 << n) - 1;
+const base = (o: Partial<SaveData>): Partial<SaveData> => ({ started: true, exp: 'rules', ...o, flags: { lifted: 1, ...o.flags } });
+const town = (n: number, place: SaveData['place'], flags: Record<string, number> = {}): Partial<SaveData> => base({ step: 'town', place, flags: { marks: paws(n), ...flags } });
+/** 白の次の一手（クイーンで f7 をとる）で、チェックメイトになる盤 */
+const almost = (): SavedGame => ({ ...newGame('tito', 'story', { level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 }, 1), venue: 'tito', moves: 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6'.split(' ') });
+
+function rome(): Milestone[] {
+  const n = STOPS.length, all = Object.fromEntries(Object.keys(FRIENDS).filter((k) => k !== 'daniele').map((k) => [`piece_${k}`, 1])), end = { ticket: 1, marks: paws(n), tito: 1, adriano: 1, beat_tito: 1, beat_adriano: 1, ...all };
+  return [
+    { id: 'opening', name: 'はじまりの朝', about: '幕開けの語りと、兄との出会い', data: { started: true, exp: null, step: 'opening' } },
+    { id: 'lesson', name: 'チェス入門', about: '兄に、駒の動かし方を教わる', data: { started: true, exp: 'new', step: 'lesson' } },
+    { id: 'ball', name: '入門のあと、ボール遊びへ', about: '席を立って、リフティングにさそわれる', data: { started: true, exp: 'new', step: 'lesson', lessons: Object.fromEntries(BASIC.map((l) => [l.id, DAY])) } },
+    { id: 'sendoff', name: '兄が、先に街へ出る', about: '城の話をして、足あと集めが始まる', data: base({ step: 'ball' }), act: 'sendoff' },
+    { id: 'arena', name: 'コロッセオ前の大きな盤', about: '床の盤で、詰めチェス', data: town(1, { x: 19.6, z: -20.2, yaw: 3.1 }) },
+    { id: 'tito', name: 'ねこのティトと一局', about: 'ハンデを選んで対局', data: town(2, { x: 31.6, z: -25.2, yaw: 2.4 }) },
+    { id: 'mate', name: 'あと一手でチェックメイト', about: 'h5 のクイーンで f7 をとると、勝ちの演出', data: { ...town(2, { x: 31.6, z: -25.2, yaw: 2.4 }, { tito: 1 }), game: almost() } },
+    { id: 'bridge', name: '天使の橋の盤', about: '橋のまんなかで、詰めチェス', data: town(3, { x: -12, z: -30.4, yaw: 3.1 }) },
+    { id: 'gate', name: '門番のアドリアーノ', about: '石の像が、目をあける', data: town(4, { x: -10.6, z: -46, yaw: 3.5 }) },
+    { id: 'paws', name: '足あとが、五つそろう', about: '門番に勝ったところ。門の肉球が光る', data: town(4, { x: -10.6, z: -47.4, yaw: 3.5 }, { adriano: 1, tries_adriano: 1, beat_adriano: 1, outcome: 21 }) },
+    { id: 'ticket', name: '兄から、切符をもらう', about: '門の前の兄に話しかける', data: town(n, { x: -10.4, z: -49.2, yaw: 2.4 }) },
+    { id: 'station', name: '駅で、ローマ編のおわり', about: '「駅へ」を押す', data: base({ step: 'after', place: { x: 29.6, z: 1.4, yaw: 1.5 }, flags: { ticket: 1, marks: paws(n) } }) },
+    { id: 'final', name: '七つの駒で、城の門が開く', about: '旅のおわり。門の前で「駒をはめる」', data: base({ step: 'final', place: { x: -11.6, z: -48.8, yaw: 3.1 }, flags: end }) },
+    { id: 'top', name: '夕焼けの、城の上', about: '兄が待っている', data: base({ step: 'final', place: { x: 0.6, z: -195.6, yaw: 3.1 }, flags: { ...end, gate: 1, top: 1 } }) },
+    { id: 'duel', name: '兄との、最後の一局', about: 'モノクルをつけた兄と、夕焼けの盤で', data: base({ step: 'final', flags: { ...end, gate: 1, top: 1, met: 1 } }), act: 'duel' },
+    { id: 'morning', name: '最後の一局のあと', about: '兄に勝ったところから、つぎの朝へ', data: base({ step: 'final', flags: { ...end, gate: 1, top: 1, met: 1, outcome: 1 } }) },
+  ];
+}
+
+/** ローマのほかの街は、街の用事（tasks）の順に、自動で並ぶ */
+function abroad(id: string): Milestone[] {
+  const c = CITY.get(id)!, visited = ROUTE.slice(0, ROUTE.indexOf(id) + 1), at = (n: number, met: boolean): Partial<SaveData> =>
+    base({ step: 'after', city: id, visited, flags: { ticket: 1, marks: paws(STOPS.length) }, trips: { [id]: { ...newTrip(), done: Object.fromEntries(c.tasks.slice(0, n).map((t) => [t.id, DAY])), flags: met ? { met: 1 } : {} } } });
+  return [
+    { id: `${id}-0`, name: '列車で着いたところ', about: '友だちとの出会い', data: at(0, false) },
+    ...c.tasks.map((t, i) => ({ id: `${id}-${t.id}`, name: t.goal, about: `金の足あと ${i} / ${c.tasks.length} から`, data: at(i, true) })),
+    { id: `${id}-end`, name: '用事が、ぜんぶすんだところ', about: '小さな駒と切符をもらう', data: at(c.tasks.length, true) },
+  ];
+}
+
+export function chapters(): Chapter[] {
+  const lift = Object.fromEntries(Object.keys(FRIENDS).map((k) => [k, { win: 0, loss: 0, rally: 0, perfect: 0, ex: { win: 0, loss: 0 } }]));
+  return [
+    { title: 'ローマ', list: rome() },
+    ...ROUTE.filter((c) => c !== 'roma').map((c) => ({ title: cityName(c), list: abroad(c) })),
+    {
+      title: 'メインキャラみんな', list: [
+        { id: 'lift', name: 'みんなとリフティング', about: '相手と強さを、ぜんぶ選べる', data: base({ step: 'done', lift }), act: 'lift' },
+        { id: 'gather', name: '9匹の集合写真', about: '大勢が並んだときの速さをはかる（約40秒）', data: base({ step: 'done' }), act: 'gather' },
+      ],
+    },
+  ];
+}

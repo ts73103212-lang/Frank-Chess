@@ -125,8 +125,11 @@ export class Stage {
     return this.world.town.venues[id];
   }
 
-  /** 兄弟のほかの出演者を呼ぶ。もう来ていれば、その子を返す */
-  bring(id: DogId): Promise<Dog> {
+  /**
+   * 兄弟のほかの出演者を呼ぶ。もう来ていれば、その子を返す。
+   * small は、大勢を並べる場面用。絵の縦横を半分にして、GPU の記憶を4分の1で済ませる
+   */
+  bring(id: DogId, small = false): Promise<Dog> {
     if (id === 'frank' || id === 'daniele') return Promise.resolve(this[id]);
     const have = this.cast.get(id);
     if (have) return Promise.resolve(have);
@@ -134,7 +137,7 @@ export class Stage {
     if (!p) {
       const scope = new AssetScope(id, this.lowRes), { era } = this.world;
       p = scope
-        .model(`models/${modelOf(id)}.glb`, !isCat(id))
+        .model(`models/${modelOf(id)}.glb`, !isCat(id), small)
         .then(async (g) => {
           const d = createDog(id, g);
           if (this.world.era !== era) {

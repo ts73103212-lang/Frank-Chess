@@ -14,6 +14,8 @@ export class Trail {
   strength = 0;
   life = 0.3;
   width = 0.13;
+  /** 1 なら、色のかわりに七色の帯 */
+  bow = 0;
   private t = 0;
 
   constructor() {
@@ -26,9 +28,9 @@ export class Trail {
     for (let i = 0; i < this.n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3);
     g.setIndex(idx);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: { c: { value: this.color } },
-      vertexShader: 'attribute float a; varying float k; void main(){ k = a; gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }',
-      fragmentShader: 'uniform vec3 c; varying float k; void main(){ gl_FragColor = vec4( c * k, k * 0.75 ); }',
+      uniforms: { c: { value: this.color }, bow: { value: 0 } },
+      vertexShader: 'attribute float a; varying float k; varying float s; void main(){ k = a; s = float( gl_VertexID % 2 ); gl_Position = projectionMatrix * viewMatrix * vec4( position, 1.0 ); }',
+      fragmentShader: 'uniform vec3 c; uniform float bow; varying float k; varying float s; void main(){ vec3 b = clamp( abs( mod( ( floor( s * 6.99 ) * 0.125 ) * 6.0 + vec3( 0.0, 4.0, 2.0 ), 6.0 ) - 3.0 ) - 1.0, 0.0, 1.0 ) * 0.85 + 0.1; gl_FragColor = vec4( mix( c, b, bow ) * k, k * 0.75 ); }',
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -52,6 +54,7 @@ export class Trail {
     const on = this.strength > 0.02 && this.pts.length > 2;
     this.mesh.visible = on;
     if (!on) return;
+    this.mat.uniforms.bow.value = this.bow;
     const at = (age: number, out: THREE.Vector3): THREE.Vector3 => {
       const T = this.t - age;
       for (let i = 1; i < this.pts.length; i++)

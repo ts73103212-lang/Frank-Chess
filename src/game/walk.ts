@@ -7,8 +7,11 @@ import type { BgmName } from '../audio/audio';
 import { clamp, smooth } from '../core/math';
 import { BROTHER_R, ROME_PLACES, TOWN_PLACES, type Place } from '../data/places';
 import { CHATS, FINDS, INSPECT } from '../data/rome';
+import { ROME_SKETCH } from '../data/romeMap';
 import { AREA_BGM, AREA_NAMES } from '../data/town';
 import { type IconName, wait } from '../ui/dom';
+import { openStreets } from '../ui/menus';
+import { plainMarks, type Sketch, StreetMap } from '../ui/streetmap';
 import type { Line } from '../ui/talk';
 import { WalkInput } from '../world/input';
 import type { NavGrid, P2 } from '../world/nav';
@@ -153,6 +156,7 @@ export class WalkMode implements Mode {
     ]);
     app.hud.setGoal(o.goal ?? null);
     app.props.lead(o.lead ?? null);
+    this.drawMap();
     this.enter(stage.world.area, true);
     if (o.tutorial) this.tutorial();
   }
@@ -265,6 +269,33 @@ export class WalkMode implements Mode {
     this.near = null;
     this.app.hud.setGoal(this.o.goal ?? null);
     this.app.props.lead(this.o.lead ?? null);
+    this.map?.lead(this.o.lead ?? null);
+  }
+
+  // ---------------------------------------------------------------- 街の地図
+
+  private map: StreetMap | null = null;
+  private mapT = 0;
+  private drawMap(): void {
+    const { app, o } = this, { zones } = app.stage.world.town;
+    if (!app.save.data.settings.map) return;
+    const sketch = o.city ? (o.city.map ?? { marks: plainMarks(zones, (a) => o.city!.areas[a]?.name[0]) }) : ROME_SKETCH;
+    this.map = new StreetMap(zones, sketch);
+    this.map.lead(o.lead ?? null);
+    app.hud.setMap(this.map, () => this.free(() => openStreets(app, o.city?.id ?? 'roma', this.bigMap(sketch))));
+    this.showMap();
+  }
+  private bigMap(sketch: Sketch): StreetMap {
+    const { stage } = this.app, m = new StreetMap(stage.world.town.zones, sketch, true), p = stage.frank.root.position;
+    m.here(p.x, p.z, stage.frank.yaw);
+    m.lead(this.o.lead ?? null);
+    return m;
+  }
+  private showMap(): void {
+    if (!this.map) return;
+    const { frank, world } = this.app.stage, p = frank.root.position;
+    this.app.hud.showMap(!this.busy && this.map.areas.has(world.area));
+    this.map.here(p.x, p.z, frank.yaw);
   }
 
   private pets = 0;
@@ -517,6 +548,11 @@ export class WalkMode implements Mode {
     if (stage.world.area !== this.area) this.enter(stage.world.area);
     if (!this.busy) follow.update(dt, p, this.walker.vx, this.walker.vz);
     this.moved += sp * dt;
+    // 地図の印は、毎こま動かすまでもない
+    if ((this.mapT += dt) > 0.12) {
+      this.mapT = 0;
+      this.showMap();
+    }
 
     // 近くにある調べられる物。会話の窓と同じ所にボタンが出るので、窓が消えた直後は出さない
     let near: Spot | null = null, nd = 1e9;
@@ -615,6 +651,7 @@ export class WalkMode implements Mode {
     this.app.hud.clearAction();
     this.app.hud.clearPins();
     this.app.hud.setGoal(null);
+    this.app.hud.setMap(null);
     this.app.hud.setButtons([]);
     this.app.hud.show(false);
     this.app.stage.frank.onStep = undefined;

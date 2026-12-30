@@ -10,7 +10,7 @@ for (const [w, h] of [[320, 568], [360, 600], [390, 844], [360, 780], [820, 1180
     await expect(p.locator('#continue')).toContainText('フリーバトル ダニエレとの対局・10手目');
     await p.setViewportSize({ width: w, height: h });
     await p.waitForTimeout(900);
-    await expect(p.locator('.title-foot')).toHaveText(/試作版です$/);
+    await expect(p.locator('.title-foot')).toContainText('試作版');
     const r = await p.evaluate(() => {
       const box = (e: Element) => e.getBoundingClientRect();
       const inside = (a: DOMRect, x0: number, y0: number, x1: number, y1: number) => a.left >= x0 - 0.6 && a.top >= y0 - 0.6 && a.right <= x1 + 0.6 && a.bottom <= y1 + 0.6;

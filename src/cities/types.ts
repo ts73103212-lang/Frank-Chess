@@ -8,6 +8,7 @@ import type { Foe } from '../data/foes';
 import type { Odds, StoryGame } from '../data/storyGames';
 import type { LiftField } from '../game/lift';
 import type { IconName } from '../ui/dom';
+import type { Sketch } from '../ui/streetmap';
 import type { Line } from '../ui/talk';
 import type { AlleyKind } from '../characters/alleyCats';
 import type { LightLook } from '../world/lights';
@@ -95,6 +96,8 @@ export interface CityDef {
   friend: DogId;
   /** 名札（日本語、イタリア語）と曲 */
   areas: Record<AreaName, { name: readonly [string, string]; bgm?: BgmName }>;
+  /** 小さな地図のかざり（川や海、目じるしの絵）。無ければ、場所の名前だけを書く */
+  map?: Sketch;
   /** この街だけの光。無ければ world/lights.ts の表から */
   lights?: Record<string, LightLook>;
   /** この街だけの曲と効果音があるなら true（public/assets/audio/<街>.json。形は manifest.json と同じ） */
