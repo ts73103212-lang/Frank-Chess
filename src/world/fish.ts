@@ -89,9 +89,9 @@ export class Fish {
       this.next -= dt;
       if (this.next > 0) return;
       this.next = 5 + Math.random() * 7;
-      // 橋の下は見えないので、橋の外側の水面から
+      // 橋の下は見えないので、橋の外側の水面から。岸からは、手前の水が石の縁に隠れるので、沖で
       const side = x < -12 ? -1 : 1, far = x < -5 && x > -19;
-      this.at.set(clamp(far ? -12 + side * (7 + Math.random() * 6) : x + (Math.random() - 0.5) * 9, -30, 9), WATER, clamp(z - 6 - Math.random() * 8, -39, -27.5));
+      this.at.set(clamp(far ? -12 + side * (7 + Math.random() * 6) : x + (Math.random() - 0.5) * 9, -30, 9), WATER, z > -23 ? -31.5 - Math.random() * 6 : clamp(z - 6 - Math.random() * 8, -39, -27.5));
       this.yaw = Math.random() < 0.5 ? 1.35 : -1.35;
       this.t = 0;
       this.ripple(this.at.x, this.at.z, 0.9);
