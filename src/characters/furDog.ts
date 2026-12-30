@@ -238,7 +238,7 @@ export class FurDog extends Dog {
       u.z = f.p.z;
       u.yaw = Math.atan2(_w.x, _w.z);
       c.y = f.p.y - this.ankle;
-      u.free = c.y > 0.006 * k;
+      u.free = this.air || c.y > 0.006 * k;
       c.q.setFromAxisAngle(Y, -u.yaw).multiply(f.q);
     }
     st.update({ dt, root: { x: r.position.x, z: r.position.z, yaw: this.yaw }, stay: this.stay, going: this.going, up: this.up, hand: this.wrist });

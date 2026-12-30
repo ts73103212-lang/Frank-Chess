@@ -89,6 +89,29 @@ test('AIが考えている間も画面は止まらず、「つよい」でも待
   expect(Math.max(0, ...r.long)).toBeLessThan(200);
 });
 
+test('投了: 下の道具からいつでも選べ、たしかめてから負けになる', async ({ game: p }) => {
+  await seed(p, story(savedGame('e2e4 e7e5 g1f3 b8c6', { hints: false, undo: false })));
+  await p.locator('#continue').tap();
+  await myTurn(p);
+  const ask = async () => {
+    await p.locator('#resign').tap();
+    await expect(p.locator('.dialog')).toContainText('投了しますか');
+    await p.waitForTimeout(400);
+  };
+  await expect(p.locator('#resign')).toHaveText('投了');
+  // 押しまちがえても、そのまま続けられる
+  await ask();
+  await p.locator('.dialog .btn', { hasText: 'つづける' }).tap();
+  await expect(p.locator('.dialog')).toHaveCount(0);
+  await play(p, 'f1', 'c4');
+  await myTurn(p, 6);
+  await ask();
+  await p.locator('.dialog .btn', { hasText: '投了する' }).tap();
+  await expect(p.locator('.result .card')).toContainText('投了', { timeout: 15_000 });
+  expect(await p.evaluate(() => [fc.mode.s.phase, fc.save.data.game])).toEqual(['over', null]);
+  expect(await p.evaluate(() => fc.save.data.tally.daniele)).toMatchObject({ win: 0, loss: 1 });
+});
+
 /** 盤のどのマスも、ボタンや窓の下に隠れていないこと。道具は指で押せる大きさであること */
 async function layout(p: Page): Promise<void> {
   await seed(p, story(savedGame('e2e4 e7e5 g1f3 b8c6')));

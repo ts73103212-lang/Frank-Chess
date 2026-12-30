@@ -3,18 +3,31 @@ import { expect, mode, seed, test } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-async function start(p: Page, level: string): Promise<void> {
+async function menu(p: Page): Promise<void> {
   await p.waitForTimeout(350);
   await p.locator('.tile', { hasText: 'リフティング' }).tap();
   await p.waitForTimeout(350);
+}
+async function start(p: Page, level = 'ふつう'): Promise<void> {
+  await menu(p);
   await p.locator('.seg button', { hasText: level }).tap();
   await p.locator('.sheet .btn.orange').tap();
   await p.waitForFunction(() => fc.mode?.name === 'lift', null, { timeout: 15_000 });
 }
+/** あと1点で負ける形から、蹴り出すだけで返さずに試合を終える */
+async function lose(p: Page): Promise<void> {
+  await p.evaluate(() => (fc.mode.match.score.rival = 2));
+  for (let i = 0; i < 100 && !(await p.evaluate(() => fc.mode.ended)); i++) {
+    if (await p.evaluate(() => fc.mode.match.state === 'serve' && fc.mode.match.server === 'player')) await p.touchscreen.tap(200, 500);
+    await p.waitForTimeout(200);
+  }
+  await p.locator('#result-next').waitFor({ timeout: 15_000 });
+  await p.waitForTimeout(350);
+}
 const score = (p: Page): Promise<number[]> => p.evaluate(() => [fc.mode.match.score.player, fc.mode.match.score.rival]);
 
-test('5点で終わる: 蹴り出すだけで返さなければ 0-5。6点目は入らず、「もう一回」で 0-0 から始まる', async ({ game: p }) => {
-  await start(p, 'ふつう');
+test('3点で終わる: 蹴り出すだけで返さなければ 0-3。4点目は入らず、「もう一回」で 0-0 から始まる', async ({ game: p }) => {
+  await start(p);
   await p.evaluate(() => {
     const w = window as unknown as { seen: string[] };
     w.seen = [];
@@ -30,8 +43,8 @@ test('5点で終わる: 蹴り出すだけで返さなければ 0-5。6点目は
     await p.waitForTimeout(200);
   }
   await p.locator('#result-next').waitFor({ timeout: 15_000 });
-  expect(await p.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['0-1', '0-2', '0-3', '0-4', '0-5', 'over']);
-  await expect(p.locator('.result .card')).toContainText('0 - 5');
+  expect(await p.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['0-1', '0-2', '0-3', 'over']);
+  await expect(p.locator('.result .card')).toContainText('0 - 3');
   expect(await p.evaluate(() => fc.save.data.lift.daniele)).toMatchObject({ win: 0, loss: 1 });
   await p.waitForTimeout(350);
   await p.locator('.result .btn', { hasText: 'もう一回' }).tap();
@@ -62,7 +75,7 @@ const volley = (p: Page, bias: number[], limit = 999): Promise<{ pts: string[]; 
     const wait = (ms: number) => new Promise((f) => setTimeout(f, ms));
     let last = -1, n = 0;
     const t0 = performance.now();
-    while (!m.ended && got.length < limit && performance.now() - t0 < 80_000) {
+    while (!m.ended && got.length < limit && performance.now() - t0 < 120_000) {
       if (m.match.state === 'serve' && m.match.server === 'player') {
         press(performance.now());
         await wait(250);
@@ -85,14 +98,15 @@ const volley = (p: Page, bias: number[], limit = 999): Promise<{ pts: string[]; 
     return { pts, got, late, err: got.map((g, i) => Math.abs(g - want[i])), sec: (performance.now() - t0) / 1000, score: m.match.score };
   }, [bias, limit] as const);
 
-test('勝っても5点ちょうどで終わる。押した時刻どおりに判定される', async ({ game: p }) => {
-  await start(p, 'やさしい');
+test('勝っても3点ちょうどで終わる。押した時刻どおりに判定される', async ({ game: p }) => {
+  test.setTimeout(170_000);
+  await start(p);
   const r = await volley(p, [0, 0.02, -0.02]);
   const err = r.err.sort((a, b) => a - b);
   const late = r.late.sort((a, b) => a - b);
   console.log(`  ${r.pts.join(' ')} / ${r.sec.toFixed(0)}秒、判定のずれ 中央値 ${(err[err.length >> 1] * 1000).toFixed(1)}ms・最大 ${(err.at(-1)! * 1000).toFixed(1)}ms (${err.length}回。合図の届く遅れは 中央値 ${late[late.length >> 1].toFixed(0)}ms・最大 ${late.at(-1)!.toFixed(0)}ms)`);
-  expect(Math.max(r.score.player, r.score.rival)).toBe(5);
-  expect(r.pts.at(-1)).toMatch(/^5-|-5$/);
+  expect(Math.max(r.score.player, r.score.rival)).toBe(3);
+  expect(r.pts.at(-1)).toMatch(/^3-|-3$/);
   expect(err.at(-1)!).toBeLessThan(0.004);
   await p.locator('#result-next').waitFor({ timeout: 15_000 });
   // 狙いどおりに押せている人には、補正をすすめない
@@ -100,8 +114,8 @@ test('勝っても5点ちょうどで終わる。押した時刻どおりに判�
 });
 
 test('いつも遅めに押す人は、試合の後のひと押しで判定が合う', async ({ game: p }) => {
-  test.setTimeout(150_000);
-  await start(p, 'やさしい');
+  test.setTimeout(190_000);
+  await start(p);
   const late = [0.045, 0.055, 0.035];
   await volley(p, late);
   await p.locator('#tune').waitFor({ timeout: 15_000 });
@@ -122,7 +136,7 @@ test('いつも遅めに押す人は、試合の後のひと押しで判定が�
 
 test('途中でやめられる。一時停止の間は時計が進まない', async ({ game: p }) => {
   await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1 }, place: { x: 0, z: 2.5, yaw: 0 } });
-  await start(p, 'つよい');
+  await start(p);
   await p.waitForTimeout(1500);
   await p.locator('#lift-menu').tap();
   await p.waitForTimeout(350);
@@ -138,11 +152,90 @@ test('途中でやめられる。一時停止の間は時計が進まない', as
 });
 
 test('ボタンを押した指では蹴らない', async ({ game: p }) => {
-  await start(p, 'ふつう');
+  await start(p);
   await p.waitForFunction(() => fc.mode.clock > 1.2);
   await p.locator('#lift-menu').tap();
   await p.waitForTimeout(400);
   await p.locator('.sheet .btn', { hasText: 'つづける' }).tap();
   await p.waitForTimeout(400);
   expect(await p.evaluate(() => fc.mode.match.state)).toBe('serve');
+});
+
+test('強さは「ふつう」と「本気」の2つ。本気は、二周目にリフティングをすると開き、開いたまま残る', async ({ game: p }) => {
+  test.setTimeout(150_000);
+  const ex = () => p.locator('.seg button', { hasText: '本気' });
+  // 一周目: 鍵がかかっていて選べない。遊んでも開かない
+  await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place: { x: 0, z: 2.5, yaw: 0 } });
+  await menu(p);
+  await expect(p.locator('.seg button')).toHaveCount(2);
+  await expect(ex()).toHaveAttribute('aria-disabled', 'true');
+  await ex().tap({ force: true });
+  await expect(ex()).toHaveAttribute('aria-checked', 'false');
+  // どうすれば開くかは、画面のどこにも書かない
+  await expect(p.locator('#lift-how')).toContainText('まだ');
+  await expect(p.locator('.sheet')).not.toContainText(/二周目|もうひとつの夏|駅|開きます/);
+  await p.locator('.sheet .btn.orange').tap();
+  await p.waitForFunction(() => fc.mode?.name === 'lift', null, { timeout: 15_000 });
+  await lose(p);
+  await expect(p.locator('.result .opened')).toHaveCount(0);
+  expect(await p.evaluate(() => fc.save.data.lift.daniele.ex ?? null)).toBeNull();
+
+  // 二周目: 一度遊ぶと開き、そのまま挑める
+  await seed(p, { step: 'done' });
+  await start(p);
+  await lose(p);
+  await expect(p.locator('.result .opened')).toContainText('本気');
+  await p.locator('#lift-ex').tap();
+  await p.waitForFunction(() => fc.mode?.name === 'lift' && !fc.mode.ended && fc.mode.match.level === 'ex', null, { timeout: 15_000 });
+  await lose(p);
+  await expect(p.locator('.result .card')).toContainText('本気・0 - 3');
+  await expect(p.locator('.result .opened')).toHaveCount(0);
+  expect(await p.evaluate(() => fc.save.data.lift.daniele)).toMatchObject({ loss: 3, ex: { win: 0, loss: 1 } });
+
+  // 閉じて開き直しても、選べるまま
+  await seed(p, {});
+  await menu(p);
+  await expect(p.locator('#lift-how')).toHaveCount(0);
+  await expect(ex()).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(ex()).toHaveAttribute('aria-checked', 'true');
+});
+
+test('ラリーが続くと落ちる場所がゆれ、2匹とも、球が着くまでに足を運んでいる。足は床をすべらない', async ({ game: p }) => {
+  test.setTimeout(150_000);
+  await start(p);
+  const r = await p.evaluate(async () => {
+    const m = fc.mode, far: number[] = [], gap: Record<string, number[]> = { player: [], rival: [] }, slide: number[] = [], out: number[] = [];
+    // ときどき、わざと乱れた球（BAD）も蹴る
+    let n = 0;
+    m.o.auto = () => (++n % 4 ? 0 : 0.2 * m.match.tight * (n % 8 ? 1 : -1));
+    const on = m.on.bind(m);
+    m.on = (e: { type: string; side: string }) => {
+      // 蹴った瞬間の、立っている所と球の落ちる所との差
+      if (e.type === 'kick' && m.cur && m.cur.to === e.side) gap[e.side].push(Math.hypot(m.act[e.side].x - m.cur.spot.x, m.act[e.side].z - m.cur.spot.z));
+      on(e);
+    };
+    const was: Record<string, { x: number; z: number; y: number }> = {}, up = m.update.bind(m);
+    m.update = (dt: number) => {
+      up(dt);
+      if (m.cur) far.push(Math.hypot(m.cur.spot.x, m.cur.spot.z));
+      for (const s of ['player', 'rival']) {
+        const q = m.dog(s).root.position, b = was[s];
+        // 足が床にあるこまどうしで、体が横へ動いていないか
+        if (b && b.y === 0 && q.y === 0) slide.push(Math.hypot(q.x - b.x, q.z - b.z));
+        was[s] = { x: q.x, y: q.y, z: q.z };
+        // 体の外側のはしまで、画面に入っているか
+        const v = q.clone().setY(0.6);
+        v.x += s === 'player' ? -0.2 : 0.2;
+        out.push(Math.abs(v.project(fc.stage.rig.cam).x));
+      }
+    };
+    const t0 = performance.now();
+    while (!m.ended && gap.player.length + gap.rival.length < 60 && performance.now() - t0 < 90_000) await new Promise((f) => setTimeout(f, 50));
+    const max = (a: number[]) => a.reduce((x, y) => Math.max(x, y), 0);
+    return { best: m.match.stats.bestRally, far: max(far), n: [gap.player.length, gap.rival.length], gap: [max(gap.player), max(gap.rival)], slide: max(slide), out: max(out) };
+  });
+  console.log(`  最長ラリー${r.best}、落ちる所のずれ 最大${r.far.toFixed(2)}m、蹴った時の足の位置の差 弟${(r.gap[0] * 100).toFixed(1)}cm・兄${(r.gap[1] * 100).toFixed(1)}cm（${r.n.join('・')}回）、床にいる間の横ずれ ${(r.slide * 1000).toFixed(1)}mm、画面の端まで ${((1 - r.out) * 100).toFixed(0)}%`);
+  expect(r.far).toBeGreaterThan(0.4);
+  expect(Math.max(...r.gap)).toBeLessThan(0.12);
+  expect(r.out).toBeLessThan(1);
 });

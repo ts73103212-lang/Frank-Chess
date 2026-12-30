@@ -50,6 +50,18 @@ describe('自動保存', () => {
     expect([b.game!.moves, b.free!.moves, b.last]).toEqual([['e2e4', 'e7e5'], ['d2d4'], 'free']);
   });
 
+  it('リフティングの強さが3段階だったころの記録は「ふつう」になり、戦績は残る。「本気」を開いた印と戦績も残る', () => {
+    for (const lift of ['easy', 'normal', 'hard', undefined]) expect(normalize({ v: 1, prefs: { lift } })!.prefs.lift).toBe('normal');
+    const old = normalize({ v: 1, lift: { daniele: { win: 3, loss: 1, rally: 12, perfect: 20 } } })!;
+    expect(old.lift.daniele).toEqual({ win: 3, loss: 1, rally: 12, perfect: 20 });
+    const st = new Mem(), a = new SaveManager(st);
+    a.data.prefs.lift = 'ex';
+    a.data.lift.daniele = { win: 1, loss: 2, rally: 14, perfect: 9, ex: { win: 0, loss: 1 } };
+    a.save();
+    const b = new SaveManager(st).data;
+    expect([b.prefs.lift, b.lift.daniele]).toEqual(['ex', a.data.lift.daniele]);
+  });
+
   it('置き場が1つだったころの記録でも、フリーバトルの続きは失われない', () => {
     const d = normalize({ v: 1, started: true, game: { ...game(['e2e4']), mode: 'free' } })!;
     expect([d.game, d.free!.moves, d.last]).toEqual([null, ['e2e4'], 'free']);

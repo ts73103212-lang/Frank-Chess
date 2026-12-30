@@ -3,19 +3,19 @@
 import { profileFor } from '../chess/profiles';
 import { Game, squareName, START_FEN } from '../chess/rules';
 import type {
-  Color, DrawReason, EndReason, GameRef, Move, MoveInput, MoveJudge, Suggestion, ThinkRequest, ThinkResult, Threat, TryResult, TurningPoint,
+  Color, DrawReason, Effort, EndReason, GameRef, Move, MoveInput, MoveJudge, Suggestion, ThinkRequest, ThinkResult, Threat, TryResult, TurningPoint,
 } from '../chess/types';
 import type { MatchOptions, OpponentId, SavedGame } from '../core/save';
 
 /** 進行役が使うAIの窓口。EngineClient がそのまま当てはまる */
 export interface EngineLike {
   think(req: ThinkRequest): Promise<ThinkResult>;
-  threats(req: GameRef & { timeMs?: number; max?: number }): Promise<Threat[]>;
-  suggest(req: GameRef & { timeMs?: number; count?: number }): Promise<Suggestion[]>;
-  judge(req: GameRef & { timeMs?: number }): Promise<MoveJudge>;
-  evaluate(req: GameRef & { timeMs?: number }): Promise<{ scoreCp: number; mateIn?: number }>;
-  review(req: GameRef & { playerColor: Color; max?: number; timeMs?: number }, onProgress?: (d: number, t: number) => void): Promise<TurningPoint[]>;
-  tryMove(req: { fen: string; uci: string; best?: string; playedUci?: string; timeMs?: number }): Promise<TryResult>;
+  threats(req: GameRef & Partial<Effort> & { max?: number }): Promise<Threat[]>;
+  suggest(req: GameRef & Partial<Effort> & { count?: number }): Promise<Suggestion[]>;
+  judge(req: GameRef & Partial<Effort>): Promise<MoveJudge>;
+  evaluate(req: GameRef & Partial<Effort>): Promise<{ scoreCp: number; mateIn?: number }>;
+  review(req: GameRef & Partial<Effort> & { playerColor: Color; max?: number }, onProgress?: (d: number, t: number) => void): Promise<TurningPoint[]>;
+  tryMove(req: { fen: string; uci: string; best?: string; playedUci?: string } & Partial<Effort>): Promise<TryResult>;
   cancel(): void;
 }
 
@@ -185,7 +185,7 @@ export class MatchSession {
     this.setPhase('check');
     let j: MoveJudge | null = null;
     try {
-      j = await this.engine.judge({ ...this.ref, timeMs: 350 });
+      j = await this.engine.judge(this.ref);
     } catch {
       j = null;
     }
@@ -367,14 +367,14 @@ export class MatchSession {
   /** 次に何を狙われている？ 何も無ければ null、調べられなければ undefined */
   async threat(): Promise<Threat | null | undefined> {
     if (this.phase !== 'mine') return undefined;
-    const r = await this.ask(() => this.engine.threats({ ...this.ref, timeMs: 450, max: 1 }));
+    const r = await this.ask(() => this.engine.threats({ ...this.ref, max: 1 }));
     if (!r) return undefined;
     this.saved.hintsUsed++;
     return r[0] ?? null;
   }
   async suggest(): Promise<Suggestion | undefined> {
     if (this.phase !== 'mine') return undefined;
-    const r = await this.ask(() => this.engine.suggest({ ...this.ref, timeMs: 700, count: 1 }));
+    const r = await this.ask(() => this.engine.suggest({ ...this.ref, count: 1 }));
     if (r?.length) this.saved.hintsUsed++;
     return r?.[0];
   }

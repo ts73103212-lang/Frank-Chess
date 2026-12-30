@@ -5,6 +5,7 @@ import { Game, START_FEN } from '../rules';
 import { LOST_CP } from '../types';
 import type {
   Color,
+  Effort,
   GameRef,
   MoveJudge,
   PieceType,
@@ -59,7 +60,7 @@ import {
 } from './board';
 import { evaluate } from './eval';
 import { publicScore, winChance } from './score';
-import { MATE, MATE_BOUND, type RootLine, mateDistance, resetTable, scoreMove, searchPosition, tableSize } from './search';
+import { MATE, MATE_BOUND, type RootLine, clearMemory, mateDistance, resetTable, scoreMove, searchPosition } from './search';
 
 const TYPE_NAMES = ' pnbrqk';
 const nameOf = (type: number): PieceType => TYPE_NAMES[type] as PieceType;
@@ -67,9 +68,30 @@ const nameOf = (type: number): PieceType => TYPE_NAMES[type] as PieceType;
 /** 詰みの点を、駒の損得と同じ物差しで比べられる大きさに縮める */
 const flatten = (score: number): number => Math.max(-2000, Math.min(2000, score));
 
-/** 分析には、直前の思考で使った表をそのまま使ってよい。小さすぎるときだけ作り直す */
-function roomyTable(megabytes = 4): void {
-  if (tableSize() < megabytes) resetTable(megabytes);
+/**
+ * 教えるための読みも、相手の強さと同じく、局面の数で量を決める。
+ * 時間で決めると、端末の速さやそのときの混み具合で、同じ局面でも答えが変わってしまう。
+ * timeMs は、遅い端末で待たせすぎないための上限で、ふだんは届かない。
+ */
+export const EFFORT = {
+  threats: { nodes: 160_000, timeMs: 1600 },
+  suggest: { nodes: 240_000, timeMs: 2000 },
+  judge: { nodes: 160_000, timeMs: 1200 },
+  evaluate: { nodes: 80_000, timeMs: 800 },
+  tryMove: { nodes: 160_000, timeMs: 1600 },
+  review: { nodes: 2_400_000, timeMs: 10_000 },
+} satisfies Record<string, Effort>;
+
+const effortOf = (kind: keyof typeof EFFORT, ask: Partial<Effort>): Effort => ({
+  nodes: ask.nodes ?? EFFORT[kind].nodes,
+  timeMs: ask.timeMs ?? EFFORT[kind].timeMs,
+});
+const part = (e: Effort, k: number): Effort => ({ nodes: Math.round(e.nodes * k), timeMs: e.timeMs * k });
+
+/** まっさらな記憶から始める。直前に何を読んでいても、同じ局面には同じ答えを返すため */
+function fresh(megabytes = 4): void {
+  resetTable(megabytes);
+  clearMemory();
 }
 
 function load(ref: GameRef): void {
@@ -78,12 +100,12 @@ function load(ref: GameRef): void {
 
 // ---------------------------------------------------------------- 形勢
 
-export function evaluatePosition(ref: GameRef & { timeMs?: number }): { scoreCp: number; mateIn?: number } {
-  roomyTable();
+export function evaluatePosition(ref: GameRef & Partial<Effort>): { scoreCp: number; mateIn?: number } {
+  fresh();
   load(ref);
   const sign = st[S_SIDE] === 0 ? 1 : -1;
   if (legalMoves().length === 0) return checkers() !== 0 ? { scoreCp: sign * -100000, mateIn: 0 } : { scoreCp: 0 };
-  const best = searchPosition({ depth: 60, timeMs: ref.timeMs ?? 250 }).lines[0];
+  const best = searchPosition({ depth: 60, ...effortOf('evaluate', ref) }).lines[0];
   const mate = mateDistance(best.score);
   const result: { scoreCp: number; mateIn?: number } = { scoreCp: sign * publicScore(best.score) };
   if (mate !== undefined) result.mateIn = sign * mate;
@@ -167,13 +189,13 @@ const victimSquare = (m: number): number =>
 // ---------------------------------------------------------------- 狙い
 
 /** 手番側がこのまま何もしなければ、相手が何をしてくるか */
-export function findThreats(ref: GameRef & { timeMs?: number; max?: number }): Threat[] {
-  roomyTable();
+export function findThreats(ref: GameRef & Partial<Effort> & { max?: number }): Threat[] {
+  fresh();
   load(ref);
-  const timeMs = ref.timeMs ?? 260;
+  const effort = effortOf('threats', ref);
   const max = ref.max ?? 3;
   if (legalMoves().length === 0) return [];
-  const found = checkers() !== 0 ? threatsInCheck(timeMs) : threatsAfterPass(timeMs);
+  const found = checkers() !== 0 ? threatsInCheck(effort) : threatsAfterPass(effort);
   const rank = (t: Threat): number => (t.kind === 'check' ? 3e5 : t.kind === 'mate' ? 2e5 - (t.mateIn ?? 0) : t.lossCp);
   return found.sort((a, b) => rank(b) - rank(a)).slice(0, max);
 }
@@ -191,7 +213,7 @@ function describeThreat(kind: Threat['kind'], m: number, targets: Target[], loss
 }
 
 /** 王手されているときは、まずその王手のことを伝える */
-function threatsInCheck(timeMs: number): Threat[] {
+function threatsInCheck(effort: Effort): Threat[] {
   const side = st[S_SIDE];
   const king = kingOf(side);
   const out: Threat[] = [];
@@ -210,7 +232,7 @@ function threatsInCheck(timeMs: number): Threat[] {
   }
 
   const standing = evaluate();
-  const best = searchPosition({ depth: 40, timeMs }).lines[0];
+  const best = searchPosition({ depth: 40, ...effort }).lines[0];
   const mate = mateDistance(best.score);
   if (mate !== undefined && mate < 0 && mate >= -3 && best.pv.length > 1) {
     const t = describeThreat('mate', best.pv[1], [{ square: king, type: KING }], 100000 - (MATE + best.score));
@@ -241,26 +263,19 @@ function givesCheckFrom(s: number, king: number): boolean {
 }
 
 /** 手番を相手に渡して、本当に損をする手だけを拾う */
-function threatsAfterPass(timeMs: number): Threat[] {
+function threatsAfterPass(effort: Effort): Threat[] {
   const start = performance.now();
   const side = st[S_SIDE];
-  const mine = flatten(searchPosition({ depth: 40, timeMs: timeMs * 0.35 }).lines[0].score);
+  const mine = flatten(searchPosition({ depth: 40, ...part(effort, 0.35) }).lines[0].score);
   const still = flatten(evaluate());
   // 損の基準になる「何も起きないとき」の形勢。自分に大きな得のある手が残っているときは、
   // それを逃した分まで「狙われている」と数えてしまわないよう、いまの駒の損得を使う
   const calm = mine > still + 120 ? still : Math.max(mine, still);
 
   makeNull();
-  const outcome = searchPosition({
-    depth: 40,
-    timeMs: timeMs * 0.3,
-    totalMs: timeMs * 0.62,
-    start: performance.now(),
-    window: 700,
-    shallower: 3,
-    keepMemory: true,
-  });
-  const left = (): number => timeMs - (performance.now() - start);
+  const { nodes, timeMs } = part(effort, 0.62);
+  const outcome = searchPosition({ depth: 40, nodes, timeMs: timeMs / 2, totalMs: timeMs, window: 700, shallower: 3, keepMemory: true });
+  const left = (): number => effort.timeMs - (performance.now() - start);
   const lines = outcome.lines.filter((l) => l.exact);
   const top = lines.length > 0 ? flatten(lines[0].score) : 0;
   const out: Threat[] = [];
@@ -337,7 +352,7 @@ function forkThreat(line: RootLine, cost: number, left: () => number): Threat | 
   if (targets.length >= 2) {
     let pv = line.pv.slice(1);
     if (pv.length < 2 && left() > 5) {
-      pv = searchPosition({ depth: 6, timeMs: Math.min(40, left()), keepMemory: true }).lines[0]?.pv ?? [];
+      pv = searchPosition({ depth: 6, nodes: 10_000, timeMs: Math.min(200, left()), keepMemory: true }).lines[0]?.pv ?? [];
     }
     if (pv.length >= 2 && capOf(pv[1]) !== 0) {
       makeMove(pv[0]);
@@ -372,13 +387,13 @@ function hanging(side: number): { square: number; loss: number }[] {
   return [...worst].map(([square, loss]) => ({ square, loss }));
 }
 
-export function suggestMoves(ref: GameRef & { timeMs?: number; count?: number }): Suggestion[] {
-  roomyTable();
+export function suggestMoves(ref: GameRef & Partial<Effort> & { count?: number }): Suggestion[] {
+  fresh();
   load(ref);
-  const timeMs = ref.timeMs ?? 400;
+  const { nodes, timeMs } = effortOf('suggest', ref);
   const wanted = ref.count ?? 3;
   if (legalMoves().length === 0) return [];
-  const outcome = searchPosition({ depth: 40, timeMs: timeMs * 0.45, totalMs: timeMs, window: 130, shallower: 2 });
+  const outcome = searchPosition({ depth: 40, nodes, timeMs: timeMs * 0.45, totalMs: timeMs, window: 130, shallower: 2 });
   const lines = outcome.lines.filter((l) => l.exact);
   if (lines.length === 0) lines.push(outcome.lines[0]);
   const side = st[S_SIDE];
@@ -445,14 +460,13 @@ function tagsFor(line: RootLine, side: number, inDanger: { square: number; loss:
 
 // ---------------------------------------------------------------- 直前の1手の採点
 
-export function judgeLastMove(ref: GameRef & { timeMs?: number }): MoveJudge {
+export function judgeLastMove(ref: GameRef & Partial<Effort>): MoveJudge {
   if (ref.moves.length === 0) throw new Error('まだ1手も指されていません');
-  roomyTable();
-  const timeMs = ref.timeMs ?? 400;
+  fresh();
   load({ startFen: ref.startFen, moves: ref.moves.slice(0, -1) });
   const played = fromUci(ref.moves[ref.moves.length - 1]);
   if (played === 0) throw new Error(`${ref.moves[ref.moves.length - 1]} は指せません`);
-  const pair = comparePlayed(played, timeMs);
+  const pair = comparePlayed(played, effortOf('judge', ref));
   const result: MoveJudge = {
     bestCp: publicScore(pair.best.score),
     playedCp: publicScore(pair.played.score),
@@ -466,13 +480,14 @@ export function judgeLastMove(ref: GameRef & { timeMs?: number }): MoveJudge {
 }
 
 /** 最善手と実際の手を、同じ深さの本当の点で並べる */
-function comparePlayed(played: number, timeMs: number): { best: RootLine; played: RootLine } {
-  const outcome = searchPosition({ depth: 40, timeMs: timeMs * 0.6 });
+function comparePlayed(played: number, effort: Effort): { best: RootLine; played: RootLine; nodes: number } {
+  const outcome = searchPosition({ depth: 40, ...part(effort, 0.6) });
   const best = outcome.lines[0];
-  if (best.move === played) return { best, played: best };
-  const line = scoreMove(played, outcome.depth, timeMs * 0.4);
+  if (best.move === played) return { best, played: best, nodes: outcome.nodes };
+  const line = scoreMove(played, outcome.depth, part(effort, 0.4));
+  const nodes = outcome.nodes + line.nodes;
   // 指した手の方が良く見えたなら、最善手の側の読み落とし。損はなかったことにする
-  return line.score > best.score ? { best: line, played: line } : { best, played: line };
+  return line.score > best.score ? { best: line, played: line, nodes } : { best, played: line, nodes };
 }
 
 // ---------------------------------------------------------------- 負けた対局のふり返り
@@ -488,15 +503,17 @@ const LESSON: Record<TurningTheme, number> = {
 };
 
 export function reviewGame(
-  ref: GameRef & { playerColor: Color; max?: number; timeMs?: number },
+  ref: GameRef & Partial<Effort> & { playerColor: Color; max?: number },
   onProgress?: (done: number, total: number) => void,
 ): TurningPoint[] {
   const max = ref.max ?? 2;
-  const budget = ref.timeMs ?? 4500;
+  const effort = effortOf('review', ref);
   const n = ref.moves.length;
   const player = ref.playerColor === 'w' ? 0 : 1;
   const start = performance.now();
-  resetTable(16);
+  /** ここまでに読んだ局面の数 */
+  let spent = 0;
+  fresh(16);
 
   load({ startFen: ref.startFen, moves: [] });
   const firstSide = st[S_SIDE];
@@ -507,12 +524,17 @@ export function reviewGame(
   // 1回目: 終わりから初手へさかのぼって全局面をざっと読む。先の局面の読みが置換表に残っているので、
   // 前から順に読むより、少ない時間で「どこで流れが変わったか」が正確に分かる
   const scores = new Array<number>(n + 1).fill(0);
-  const slice = Math.min(60, (budget * 0.5) / (n + 1));
+  const slice = part(effort, 0.5 / (n + 1));
+  slice.nodes = Math.min(GLANCE, slice.nodes);
   for (let i = n; i >= 0; i--) {
     load({ startFen: ref.startFen, moves: ref.moves.slice(0, i) });
     const sign = st[S_SIDE] === player ? 1 : -1;
     if (legalMoves().length === 0) scores[i] = checkers() !== 0 ? sign * -MATE : 0;
-    else scores[i] = sign * searchPosition({ depth: 30, timeMs: slice, keepMemory: true }).lines[0].score;
+    else {
+      const outcome = searchPosition({ depth: 30, ...slice, keepMemory: true });
+      scores[i] = sign * outcome.lines[0].score;
+      spent += outcome.nodes;
+    }
     onProgress?.(n + 1 - i, total);
   }
 
@@ -534,9 +556,12 @@ export function reviewGame(
   const spare: { point: TurningPoint; value: number }[] = [];
   const picks = [...drops, ...slips].slice(0, shortlist);
   for (let k = 0; k < picks.length; k++) {
-    const left = budget - (performance.now() - start);
-    const share = Math.max(60, left / (picks.length - k));
-    const point = examine(ref, picks[k].ply, share);
+    const waiting = picks.length - k;
+    const { point, nodes } = examine(ref, picks[k].ply, {
+      nodes: Math.max(GLANCE, Math.round((effort.nodes - spent) / waiting)),
+      timeMs: Math.max(60, (effort.timeMs - (performance.now() - start)) / waiting),
+    });
+    spent += nodes;
     // 言葉で説明しにくい場面は、はっきり流れが変わったときだけ取り上げる
     if (point && point.winDrop >= (point.theme === 'positional' ? 0.12 : 0.08)) {
       points.push({ point, value: point.winDrop * LESSON[point.theme] * playable(point.bestCp) });
@@ -562,21 +587,23 @@ export function reviewGame(
   return chosen.sort((a, b) => a.ply - b.ply);
 }
 
+/** 1局面をざっと見るときに読む局面の数 */
+const GLANCE = 18_000;
 /** 勝敗が決まった後でも、これだけの損(百分の一ポーン)なら、覚えておく値打ちがある */
 const SLIP = 150;
 
 /** まだ勝負になっていた局面ほど大きい重み */
 const playable = (score: number): number => 0.35 + 0.65 * Math.min(1, winChance(score) * 1.6);
 
-function examine(ref: GameRef, ply: number, timeMs: number): TurningPoint | null {
+function examine(ref: GameRef, ply: number, effort: Effort): { point: TurningPoint | null; nodes: number } {
   const moves = ref.moves.slice(0, ply);
   load({ startFen: ref.startFen, moves });
   const played = fromUci(ref.moves[ply]);
-  if (played === 0) return null;
-  const pair = comparePlayed(played, timeMs);
-  if (pair.best.move === played) return null;
+  if (played === 0) return { point: null, nodes: 0 };
+  const { nodes, ...pair } = comparePlayed(played, effort);
+  if (pair.best.move === played) return { point: null, nodes };
   const { theme, focus } = themeOf(pair.best, pair.played);
-  return {
+  const point: TurningPoint = {
     ply,
     fen: Game.fromMoves(ref.startFen, moves).fen(),
     played: toUci(played),
@@ -589,6 +616,7 @@ function examine(ref: GameRef, ply: number, timeMs: number): TurningPoint | null
     theme,
     focus,
   };
+  return { point, nodes };
 }
 
 interface Spoils {
@@ -665,20 +693,19 @@ function themeOf(best: RootLine, played: RootLine): { theme: TurningTheme; focus
 
 // ---------------------------------------------------------------- 分岐点での指し直し
 
-export function tryAgain(req: { fen: string; uci: string; best?: string; playedUci?: string; timeMs?: number }): TryResult {
-  roomyTable();
+export function tryAgain(req: { fen: string; uci: string; best?: string; playedUci?: string } & Partial<Effort>): TryResult {
+  fresh();
   load({ startFen: req.fen, moves: [] });
   const tried = fromUci(req.uci);
   if (tried === 0) throw new Error(`${req.uci} は指せません`);
-  const timeMs = req.timeMs ?? 600;
-  const outcome = searchPosition({ depth: 40, timeMs: timeMs * 0.4 });
+  const effort = effortOf('tryMove', req);
+  const outcome = searchPosition({ depth: 40, ...part(effort, 0.4) });
   let best = outcome.lines[0];
-  const share = (timeMs * 0.6) / 3;
   const known = new Map<number, RootLine>([[best.move, best]]);
   const scoreOf = (uci: string): RootLine | undefined => {
     const m = fromUci(uci);
     if (m === 0) return undefined;
-    const line = known.get(m) ?? scoreMove(m, outcome.depth, share);
+    const line = known.get(m) ?? scoreMove(m, outcome.depth, part(effort, 0.2));
     known.set(m, line);
     return line;
   };

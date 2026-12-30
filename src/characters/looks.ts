@@ -61,7 +61,7 @@ export interface FurTint {
   root: [Rgb, Rgb];
   /**
    * まゆ。毛を染める（tint を掛ける）か、塗りかえる（paint。白いまゆなど）。効き具合は amount 0..1（0 で描かない）。
-   * at は目の中心から見た位置(外, 上)と傾き(度)、size は [長さの半分, 太さ, 外の端の細さ, 目頭から太くなりきる所(-1=目頭 1=外の端)]。長さの単位は眼球の半径。
+   * at は目の中心から見た位置(外, 上)と傾き(度)、size は [長さの半分, 太さの半分, 外の端の細さ, 目頭から太くなりきる所(-1=目頭 1=外の端)]。長さの単位は眼球の半径。
    * paint のときは、縁を毛束の形にぎざぎざにする
    */
   brow: { tint: Rgb; paint: Rgb | null; amount: number; at: [number, number, number]; size: [number, number, number, number] };

@@ -1,15 +1,16 @@
 import * as THREE from 'three';
-import type { MatchOptions, SavedGame, Tally } from '../core/save';
+import { secondLap, type MatchOptions, type SavedGame, type Tally } from '../core/save';
 import { BASIC, type LessonDef } from '../data/lessons';
 import { BROTHER_AT } from '../data/places';
 import {
-  AFTER, BEFORE_FIRST, LIFT_AFTER, LIFT_FIRST, MEET_NEW, MEET_RULES, MEET_SKILLED, OPENING, OPENING_TALK, RETURN_TO_MATCH, TICKET, CHATS,
+  AFTER, BEFORE_FIRST, LIFT_AFTER, LIFT_FIRST, LIFT_OPEN, MEET_NEW, MEET_RULES, MEET_SKILLED, OPENING, OPENING_TALK, RETURN_TO_MATCH, TICKET, CHATS,
 } from '../data/rome';
+import type { LiftLevel } from '../lifting/core';
 import { LessonMode } from '../match/lesson';
 import { MatchMode, seatDogs, seatedShot, type MatchEnd } from '../match/match';
 import { ReviewMode } from '../match/review';
 import { DRAW_TEXT, newGame } from '../match/session';
-import { button, fresh, h, leave, note, wait } from '../ui/dom';
+import { button, fresh, h, icon, leave, note, wait } from '../ui/dom';
 import { confirmBox, keptNote, openClass, openFree, openLift, openNotebook, openSettings, sheet } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl } from '../ui/talk';
@@ -408,7 +409,7 @@ export class Story {
     const { app, d } = this;
     if (!d.flags.lifted) {
       await app.converse(LIFT_FIRST);
-      return this.go(() => this.lift(d.exp === 'skilled' ? 'normal' : 'easy', 'walk'));
+      return this.go(() => this.lift('normal', 'walk'));
     }
     const c = await app.talk.choose({ who: 'daniele', face: 'smile', text: 'どうした、フランク。' }, [
       { label: 'リフティングで勝負！', value: 'lift' as const },
@@ -429,7 +430,7 @@ export class Story {
     }
   }
 
-  private async lift(level: 'easy' | 'normal' | 'hard', from: Place): Promise<void> {
+  private async lift(level: LiftLevel, from: Place): Promise<void> {
     this.app.setMode(() => new LiftMode(this.app, {
       level,
       tutorial: !this.d.flags.lifted,
@@ -451,17 +452,21 @@ export class Story {
     });
     return h('div', { class: 'tune' }, text, b);
   }
-  private async liftEnd(r: LiftEnd, level: 'easy' | 'normal' | 'hard', from: Place): Promise<void> {
+  private async liftEnd(r: LiftEnd, level: LiftLevel, from: Place): Promise<void> {
     const { app, d } = this;
     const t = (d.lift.daniele ??= { win: 0, loss: 0, rally: 0, perfect: 0 });
     t[r.win ? 'win' : 'loss']++;
     t.rally = Math.max(t.rally, r.rally);
     t.perfect += r.perfect;
+    // 二周目に一度でも遊ぶと、その相手の「本気」が開く
+    const opened = !t.ex && secondLap(d);
+    if (opened) t.ex = { win: 0, loss: 0 };
+    if (level === 'ex' && t.ex) t.ex[r.win ? 'win' : 'loss']++;
     const first = !d.flags.lifted && from === 'walk';
     if (from === 'walk') d.flags.lifted = 1;
     app.save.save();
-    const again = await new Promise<boolean>((resolve) => {
-      const done = (v: boolean) => {
+    const again = await new Promise<LiftLevel | null>((resolve) => {
+      const done = (v: LiftLevel | null) => {
         void leave(card, 200);
         resolve(v);
       };
@@ -471,17 +476,22 @@ export class Story {
         h(
           'div',
           { class: 'card' },
-          h('div', { class: 'top' }, h('img', { src: faceUrl('frank', r.win ? 'win' : 'loss'), alt: '' }), h('div', null, h('h2', null, r.win ? 'フランクの勝ち！' : 'ダニエレの勝ち'), h('p', null, `${r.me} - ${r.foe}・${Math.round(r.sec)}秒`))),
+          h('div', { class: 'top' }, h('img', { src: faceUrl('frank', r.win ? 'win' : 'loss'), alt: '' }), h('div', null, h('h2', null, r.win ? 'フランクの勝ち！' : 'ダニエレの勝ち'), h('p', null, `${level === 'ex' ? '本気・' : ''}${r.me} - ${r.foe}・${Math.round(r.sec)}秒`))),
           h('div', { class: 'nums' }, h('div', null, h('b', null, r.rally), '最長ラリー'), h('div', null, h('b', null, r.perfect), 'PERFECT'), h('div', null, h('b', null, r.specials), '得意技')),
           r.offset === null ? null : this.tune(r.offset),
-          h('div', { class: 'two' }, button('もう一回', { class: 'paper', onTap: () => done(true) }), button(from === 'walk' ? '庭にもどる' : 'おわる', { class: 'orange', onTap: () => done(false), id: 'result-next' })),
+          opened ? h('div', { class: 'opened', role: 'status' }, icon('ball'), h('p', null, phrase('ダニエレの「本気」が選べるようになりました。'))) : null,
+          h('div', { class: 'two' }, opened ? button('本気に挑む', { class: 'paper', onTap: () => done('ex'), id: 'lift-ex' }) : button('もう一回', { class: 'paper', onTap: () => done(level) }), button(from === 'walk' ? '庭にもどる' : 'おわる', { class: 'orange', onTap: () => done(null), id: 'result-next' })),
         ),
       );
       app.ui.append(card);
     });
-    if (again) return void this.go(() => this.lift(level, from));
+    if (again) {
+      d.prefs.lift = again;
+      return void this.go(() => this.lift(again, from));
+    }
     if (from === 'title') return void this.go(() => this.title());
     if (first) await app.converse(LIFT_AFTER[r.win ? 'win' : 'loss']);
+    if (opened) await app.converse(LIFT_OPEN);
     void this.go(() => {
       d.place = { x: -0.4, z: -0.4, yaw: 1.2 };
       this.walk();

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { ballPose, gradeOf, LiftMatch, LOCK, STREAK, suggestOffset, TARGET, WINDOW, type LiftEvent, type LiftLevel } from '../../src/lifting/core';
+import { ballPose, gradeOf, LiftMatch, LOCK, POWER, REACH, STREAK, suggestOffset, TARGET, WINDOW, type Flight, type LiftEvent, type LiftLevel } from '../../src/lifting/core';
 import { rng } from '../../src/core/math';
 
-/** 決まったずれで蹴り返す人。毎回の予定を球ごとに一度だけ決める */
-function play(o: { level?: LiftLevel; seed?: number; sigma?: number; dt?: number; maxT?: number; mash?: number; perfect?: boolean }): { m: LiftMatch; ev: LiftEvent[]; time: number } {
+/** 決まったずれで蹴り返す人。毎回の予定を球ごとに一度だけ決める。aim: 相手のいない側へ、わざとずらして蹴る */
+function play(o: { level?: LiftLevel; seed?: number; sigma?: number; dt?: number; maxT?: number; mash?: number; perfect?: boolean; aim?: boolean; see?: (f: Flight, m: LiftMatch) => void }): { m: LiftMatch; ev: LiftEvent[]; time: number } {
   const m = new LiftMatch({ level: o.level ?? 'normal', seed: o.seed ?? 1 });
   const r = rng((o.seed ?? 1) * 7919 + 13);
   const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r());
   const dt = o.dt ?? 1 / 60;
   const ev: LiftEvent[] = [];
-  let planned = -1, tapAt = Infinity, lastMash = 0;
+  let planned = -1, tapAt = Infinity, lastMash = 0, seen: Flight | null = null;
   for (let i = 1; i * dt < (o.maxT ?? 400) && m.state !== 'over'; i++) {
     const t = i * dt;
     // こまの途中で押された分は、押した時刻のまま渡す
@@ -25,7 +25,8 @@ function play(o: { level?: LiftLevel; seed?: number; sigma?: number; dt?: number
         tapAt = Math.max(m.t, t - dt) + 0.35;
       } else if (m.state === 'rally' && m.flight!.to === 'player' && planned !== m.flight!.t0) {
         planned = m.flight!.t0;
-        tapAt = m.arrival + (o.perfect ? 0 : gauss() * (o.sigma ?? 0.07));
+        const want = o.aim && m.sway > 0.25 && !m.armed.player ? m.open.way * 0.04 * Math.min(1, m.tight * 1.2) : 0;
+        tapAt = m.arrival + (o.perfect ? 0 : want + gauss() * (o.sigma ?? 0.07));
       }
       if (tapAt <= t) {
         const at = tapAt;
@@ -36,9 +37,15 @@ function play(o: { level?: LiftLevel; seed?: number; sigma?: number; dt?: number
       break;
     }
     ev.push(...m.advance(t));
+    if (m.flight && m.flight !== seen) o.see?.((seen = m.flight), m);
   }
   return { m, ev, time: m.t };
 }
+const winRate = (n: number, o: Parameters<typeof play>[0]): number => {
+  let w = 0;
+  for (let seed = 1; seed <= n; seed++) if (play({ ...o, seed }).m.winner === 'player') w++;
+  return w / n;
+};
 
 describe('リフティングの判定', () => {
   it('中心からのずれで PERFECT→GREAT→GOOD→BAD→空振り と段階的に下がる', () => {
@@ -54,14 +61,15 @@ describe('リフティングの判定', () => {
     const m = new LiftMatch({ level: 'normal', seed: 3, first: 'rival' });
     const ev = m.advance(1.2);
     expect(ev.map((e) => e.type)).toEqual(['serve']);
-    const dead = m.arrival + WINDOW.bad;
+    const dead = m.arrival + WINDOW.bad * m.tight;
     expect(m.advance(dead - 0.001)).toEqual([]);
     const lost = m.advance(dead + 0.001);
     expect(lost.map((e) => e.type)).toEqual(['miss', 'point']);
     expect(m.score).toEqual({ player: 0, rival: 1 });
   });
 
-  it('5点を取った瞬間に終わり、デュースはない', () => {
+  it('3点を取った瞬間に終わり、デュースはない', () => {
+    expect(TARGET).toBe(3);
     for (let seed = 1; seed <= 60; seed++) {
       const { m, ev } = play({ seed, sigma: 0.09 });
       expect(m.state).toBe('over');
@@ -101,7 +109,7 @@ describe('リフティングの判定', () => {
     let wins = 0, games = 0;
     for (const mash of [4, 6, 8, 10, 14])
       for (let seed = 1; seed <= 30; seed++) {
-        const { m } = play({ seed, mash, level: 'easy' });
+        const { m } = play({ seed, mash, level: 'normal' });
         games++;
         if (m.winner === 'player') wins++;
       }
@@ -122,22 +130,24 @@ describe('リフティングの判定', () => {
     const at = (d: number) => {
       const m = new LiftMatch({ level: 'normal', seed: 9, first: 'rival' });
       m.advance(1.2);
-      m.tap(m.arrival + d);
+      m.tap(m.arrival + d * m.tight);
       return m.flight!;
     };
     const p = at(0), g = at(0.09), o = at(0.15), b = at(0.22);
+    expect([p, g, o, b].map((f) => f.grade)).toEqual(['perfect', 'great', 'good', 'bad']);
     expect(p.dur).toBeLessThan(g.dur);
     expect(g.dur).toBeLessThan(o.dur);
     expect(o.dur).toBeLessThan(b.dur);
     expect(p.apex).toBeLessThan(o.apex);
-    expect(Math.abs(b.off)).toBeGreaterThan(0.2);
-    expect(p.off).toBe(0);
+    // BAD だけは、打ち始めから乱れる
+    expect(Math.hypot(b.spot.x, b.spot.z)).toBeGreaterThan(0.1);
+    for (const f of [p, g, o]) expect(Math.hypot(f.spot.x, f.spot.z)).toBe(0);
   });
 
   it('PERFECT を3回続けると得意技がたまり、次の一本で出る。途中で乱れると消える', () => {
     let seen = 0;
     for (let seed = 1; seed <= 40 && seen < 5; seed++) {
-      const { ev } = play({ seed, perfect: true, level: 'hard' });
+      const { ev } = play({ seed, perfect: true, level: 'ex' });
       const mine = ev.filter((e) => (e.type === 'kick' && e.side === 'player') || (e.type === 'armed' && e.side === 'player') || e.type === 'point');
       const i = mine.findIndex((e) => e.type === 'armed');
       if (i < 0) continue;
@@ -152,7 +162,7 @@ describe('リフティングの判定', () => {
   it('兄の緩急は、蹴ってから届くまで1.1秒以上あり、届く時刻は合図と一致する', () => {
     let seen = 0;
     for (let seed = 1; seed <= 200 && seen < 6; seed++) {
-      const m = new LiftMatch({ level: 'hard', seed, first: 'rival' });
+      const m = new LiftMatch({ level: 'ex', seed, first: 'rival' });
       m.armed.rival = true;
       m.advance(1.2);
       m.tap(m.arrival);
@@ -171,33 +181,132 @@ describe('リフティングの判定', () => {
     expect(seen).toBeGreaterThan(2);
   });
 
-  it('1試合はおおむね30〜120秒に収まる', () => {
-    const times: number[] = [];
-    for (const [level, sigma] of [['easy', 0.12], ['easy', 0.09], ['normal', 0.09], ['normal', 0.07], ['hard', 0.07], ['hard', 0.055]] as const)
-      for (let seed = 1; seed <= 40; seed++) times.push(play({ level, sigma, seed }).time);
-    const by: Record<string, string> = {};
-    for (const [level, sigma] of [['easy', 0.12], ['easy', 0.08], ['normal', 0.09], ['normal', 0.06], ['hard', 0.07]] as const) {
-      const a = Array.from({ length: 60 }, (_, i) => play({ level, sigma, seed: i + 1 })).sort((p, q) => p.time - q.time);
-      by[`${level} σ${sigma}`] = `${a[3].time.toFixed(0)}/${a[30].time.toFixed(0)}/${a[56].time.toFixed(0)}秒 ラリー${(a.reduce((x, y) => x + y.m.stats.bestRally, 0) / 60).toFixed(0)}`;
+  it('1試合はおおむね30〜90秒に収まる', () => {
+    const times: number[] = [], by: Record<string, string> = {};
+    for (const [level, sigma, aim] of [['normal', 0.1, false], ['normal', 0.08, false], ['normal', 0.065, true], ['ex', 0.06, false], ['ex', 0.05, true], ['ex', 0.04, true]] as const) {
+      const a = Array.from({ length: 60 }, (_, i) => play({ level, sigma, aim, seed: i + 1 })), t = a.map((x) => x.time).sort((p, q) => p - q);
+      times.push(...t);
+      by[`${level} σ${sigma}${aim ? ' ねらう' : ''}`] = `${t[3].toFixed(0)}/${t[30].toFixed(0)}/${t[56].toFixed(0)}秒 最長ラリーの平均${(a.reduce((x, y) => x + y.m.stats.bestRally, 0) / 60).toFixed(0)}`;
     }
     console.info(by);
-    times.sort((a, b) => a - b);
-    const inside = times.filter((t) => t >= 30 && t <= 120).length / times.length;
-    console.info('試合時間(秒) 5%/中央/95%:', times[Math.floor(times.length * 0.05)].toFixed(0), times[times.length >> 1].toFixed(0), times[Math.floor(times.length * 0.95)].toFixed(0), '範囲内', (inside * 100).toFixed(0) + '%');
-    expect(inside).toBeGreaterThan(0.9);
+    const inside = times.filter((t) => t >= 30 && t <= 90).length / times.length;
+    console.info('試合時間の範囲内', (inside * 100).toFixed(0) + '%');
+    expect(inside).toBeGreaterThan(0.92);
   });
 
-  it('腕前どおりに勝率が変わる', () => {
-    const rate = (level: LiftLevel, sigma: number) => {
-      let w = 0;
-      for (let seed = 1; seed <= 80; seed++) if (play({ level, sigma, seed }).m.winner === 'player') w++;
-      return w / 80;
+  it('腕前どおりに勝率が変わり、「本気」は「ふつう」よりずっと手ごわい', () => {
+    const t = {
+      初めて: winRate(300, { sigma: 0.12 }), 慣れた: winRate(300, { sigma: 0.09 }), うまい: winRate(300, { sigma: 0.065 }),
+      本気に慣れた腕で: winRate(300, { level: 'ex', sigma: 0.09 }), 本気にうまい腕で: winRate(300, { level: 'ex', sigma: 0.065 }), 本気に名人: winRate(300, { level: 'ex', sigma: 0.04 }),
     };
-    const table = { 初めて: rate('easy', 0.12), 慣れ始め: rate('easy', 0.09), ふつう: rate('normal', 0.09), うまい: rate('normal', 0.06), 強敵: rate('hard', 0.09), 強敵とうまい: rate('hard', 0.06) };
-    console.info('勝率', table);
-    expect(table.初めて).toBeGreaterThan(0.3);
-    expect(table.うまい).toBeGreaterThan(table.ふつう);
-    expect(table.強敵).toBeLessThan(table.ふつう);
+    console.info('勝率', t);
+    // 「ふつう」でも、だれでも勝てる強さにはしない。慣れた人で五分、うまい人なら勝ち越せる
+    expect(t.初めて).toBeLessThan(0.25);
+    expect(t.慣れた).toBeGreaterThan(0.3);
+    expect(t.慣れた).toBeLessThan(0.6);
+    expect(t.うまい).toBeGreaterThan(0.75);
+    expect(t.本気に慣れた腕で).toBeLessThan(0.08);
+    expect(t.本気にうまい腕で).toBeLessThan(0.3);
+    // 練習すれば勝てる
+    expect(t.本気に名人).toBeGreaterThan(0.45);
+    expect(t.本気に名人).toBeLessThan(0.85);
+  });
+});
+
+describe('落ちる場所のゆれ: 打ち始めは同じ所、続くほど上下左右へ', () => {
+  const LEVELS: LiftLevel[] = ['normal', 'ex'];
+  /** 相手から始まる球を、ずれ off で返したところ。rally と stand は、ラリーの途中の形にしておく */
+  const kick = (level: LiftLevel, rally: number, off: number, seed = 5): Flight => {
+    const m = new LiftMatch({ level, seed, first: 'rival' });
+    m.advance(1.2);
+    m.rally = rally;
+    m.tap(m.arrival + off);
+    return m.flight!;
+  };
+
+  it('打ち始めは必ず定位置に落ち、ラリーが続くとゆれ幅が広がる', () => {
+    for (const level of LEVELS) {
+      const [from, full] = POWER[level].sway, far: Record<string, number[]> = {}, left: number[] = [], right: number[] = [], back: number[] = [], front: number[] = [];
+      for (let seed = 1; seed <= 60; seed++)
+        play({ level, sigma: 0.06, seed, see: (f, m) => {
+          const { x, z } = f.spot;
+          // 決めた幅から、はみ出さない（はみ出すと、画面の外や障害物へ走ることになる）
+          expect(Math.abs(z)).toBeLessThanOrEqual(REACH.z + 1e-9);
+          expect(f.to === 'rival' ? x : -x).toBeLessThanOrEqual(REACH.out + 1e-9);
+          expect(f.to === 'rival' ? -x : x).toBeLessThanOrEqual(REACH.in + 1e-9);
+          if (f.grade === 'bad' || f.grade === 'serve') return;
+          if (m.rally <= from) expect(Math.hypot(x, z)).toBe(0);
+          (far[m.rally <= from ? 'はじめ' : m.rally < full ? '途中' : 'いっぱい'] ??= []).push(Math.hypot(x, z));
+          if (m.rally >= full) (x < 0 ? left : right).push(x), (z < 0 ? back : front).push(z);
+        } });
+      const mean = (a: number[]) => a.reduce((p, c) => p + c, 0) / a.length;
+      expect(mean(far.途中)).toBeGreaterThan(0.1);
+      expect(mean(far.いっぱい)).toBeGreaterThan(mean(far.途中) * 1.3);
+      // 上下左右の、どちらへも振れる
+      const all = far.いっぱい.length;
+      for (const a of [left, right, back, front]) expect(a.length / all).toBeGreaterThan(0.25);
+    }
+  });
+
+  it('早めに蹴ると奥へ、遅めに蹴ると手前へ。ずらすほど深い', () => {
+    for (const level of LEVELS)
+      for (let seed = 1; seed <= 40; seed++) {
+        const early = kick(level, 30, -0.03, seed).spot.z, late = kick(level, 30, 0.03, seed).spot.z;
+        expect(early).toBeLessThan(-0.25);
+        expect(late).toBeGreaterThan(0.25);
+      }
+    const depth = (off: number) => Array.from({ length: 60 }, (_, i) => kick('normal', 30, off, i + 1).spot.z).reduce((a, b) => a + b, 0) / 60;
+    expect(depth(0.05)).toBeGreaterThan(depth(0.01) + 0.1);
+  });
+
+  it('相手のいない側へ蹴れば判定が広く、寄っている側へは狭い', () => {
+    const m = new LiftMatch({ level: 'normal', seed: 3, first: 'rival' });
+    m.advance(1.2);
+    m.stand.rival = { x: 0, z: 0.5 }; // 兄は手前にいる → 奥（早め）があいている
+    expect(m.open).toEqual({ way: -1, room: 1 });
+    const edge = WINDOW.bad * m.tight * 1.2, half = WINDOW.bad * m.tight * 0.9;
+    const tap = (off: number) => {
+      const n = new LiftMatch({ level: 'normal', seed: 3, first: 'rival' });
+      n.advance(1.2);
+      n.stand.rival = { x: 0, z: 0.5 };
+      return n.tap(n.arrival + off)[0];
+    };
+    expect(tap(-edge)).toMatchObject({ type: 'kick' });
+    expect(tap(half)).toMatchObject({ type: 'miss', side: 'player' }); // 遅すぎて、もう落ちている
+    expect(tap(-0.03)).toMatchObject({ type: 'kick', grade: 'perfect', open: true });
+    expect(tap(0.03)).toMatchObject({ type: 'kick', grade: 'perfect', open: false });
+  });
+
+  it('相手のいない側をねらうと、まん中だけをねらうより勝てる', () => {
+    for (const [level, sigma] of [['normal', 0.09], ['ex', 0.05]] as const) {
+      const plain = winRate(500, { level, sigma }), aim = winRate(500, { level, sigma, aim: true });
+      console.info(`${level} まん中 ${(plain * 100).toFixed(0)}% → ねらう ${(aim * 100).toFixed(0)}%`);
+      expect(aim).toBeGreaterThan(plain);
+    }
+  });
+
+  it('一度も失敗しない人が相手でも、ラリーは必ず終わる', () => {
+    for (const level of LEVELS) {
+      let longest = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        const { m, time } = play({ level, perfect: true, seed, maxT: 900 });
+        expect(m.state).toBe('over');
+        expect(time).toBeLessThan(400);
+        longest = Math.max(longest, m.stats.bestRally);
+      }
+      console.info(`${level} 失敗しない人との最長ラリー ${longest}`);
+      expect(longest).toBeLessThan(80);
+    }
+  });
+
+  it('走らされる時間は、いつも足りる: 球が着くまでに、受ける側が着ける速さで', () => {
+    for (const level of LEVELS)
+      for (let seed = 1; seed <= 40; seed++)
+        play({ level, sigma: 0.05, seed, see: (f) => {
+          expect(f.dur).toBeGreaterThanOrEqual(0.56);
+          // 0.56秒で、いちばん遠くても 1.8m。犬が 4m/秒 で走れば間に合う
+          expect((f.run * 1.3 * f.dur) / (f.dur - 0.12)).toBeLessThan(4);
+        } });
   });
 });
 

@@ -3,6 +3,7 @@
 import { Game, START_FEN } from '../rules';
 import type {
   Color,
+  Effort,
   GameRef,
   MoveJudge,
   Suggestion,
@@ -21,15 +22,15 @@ import { resetTable } from './search';
 
 export interface Engine {
   think(req: ThinkRequest): ThinkResult;
-  threats(req: GameRef & { timeMs?: number; max?: number }): Threat[];
-  suggest(req: GameRef & { timeMs?: number; count?: number }): Suggestion[];
-  judge(req: GameRef & { timeMs?: number }): MoveJudge;
-  evaluate(req: GameRef & { timeMs?: number }): { scoreCp: number; mateIn?: number };
+  threats(req: GameRef & Partial<Effort> & { max?: number }): Threat[];
+  suggest(req: GameRef & Partial<Effort> & { count?: number }): Suggestion[];
+  judge(req: GameRef & Partial<Effort>): MoveJudge;
+  evaluate(req: GameRef & Partial<Effort>): { scoreCp: number; mateIn?: number };
   review(
-    req: GameRef & { playerColor: Color; max?: number; timeMs?: number },
+    req: GameRef & Partial<Effort> & { playerColor: Color; max?: number },
     onProgress?: (done: number, total: number) => void,
   ): TurningPoint[];
-  tryMove(req: { fen: string; uci: string; best?: string; playedUci?: string; timeMs?: number }): TryResult;
+  tryMove(req: { fen: string; uci: string; best?: string; playedUci?: string } & Partial<Effort>): TryResult;
 }
 
 /** 使う読みの量に見合った置換表の大きさ(MB)。弱い相手に大きな表は要らない */
@@ -52,7 +53,7 @@ export function warmUp(): void {
 export function createEngine(): Engine {
   warmUp();
   let checkedFen = '';
-  /** 前回の思考の続きなら、読みの記憶を引き継げる */
+  /** 前回の思考の続きなら、読みの記憶を引き継げる。間に教える読みを挟むと、記憶は消える */
   let previous: { fen: string; moves: string[]; id: string } | null = null;
 
   /** 高速盤はFENの正しさを確かめないので、入口で一度だけ調べる */
@@ -80,18 +81,22 @@ export function createEngine(): Engine {
     },
     threats(req) {
       guard(req.startFen);
+      previous = null;
       return findThreats(req);
     },
     suggest(req) {
       guard(req.startFen);
+      previous = null;
       return suggestMoves(req);
     },
     judge(req) {
       guard(req.startFen);
+      previous = null;
       return judgeLastMove(req);
     },
     evaluate(req) {
       guard(req.startFen);
+      previous = null;
       return evaluatePosition(req);
     },
     review(req, onProgress) {
@@ -101,6 +106,7 @@ export function createEngine(): Engine {
     },
     tryMove(req) {
       guard(req.fen);
+      previous = null;
       return tryAgain(req);
     },
   };

@@ -775,7 +775,7 @@ export interface RootLine {
 export interface Limits {
   depth: number;
   nodes?: number;
-  /** 反復深化に使う時間(ミリ秒)。window を使う場合は、そのあとの確かめ読みを含まない */
+  /** 反復深化に使う時間(ミリ秒)。window を使う場合は、そのあとの確かめ読みを含まない。nodes があれば、ただの上限 */
   timeMs: number;
   /** 候補の確かめ読みまで含めた締め切り。省略時は timeMs と同じ */
   totalMs?: number;
@@ -937,11 +937,10 @@ export function searchPosition(limits: Limits): SearchOutcome {
     lines.unshift(head);
     stable = head.move === bestBefore ? stable + 1 : 0;
 
-    const elapsed = now() - start;
     if (lines.length === 1 && depth >= 4) break;
     if (Math.abs(previous) >= MATE_BOUND && depth > 2 * Math.abs(mateDistance(previous)!) + 1) break;
-    if (elapsed > limits.timeMs * (stable >= 6 ? 0.42 : 0.6)) break;
-    if (nodes > realNodes * 0.7) break;
+    // 局面数で量を決めた読みは、見切りも局面数だけで決める。時計を混ぜると、混んだ端末で答えが変わる
+    if (limits.nodes !== undefined ? nodes > realNodes * 0.7 : now() - start > limits.timeMs * (stable >= 6 ? 0.42 : 0.6)) break;
   }
 
   if (limits.window !== undefined && lines.length > 1) {
@@ -991,15 +990,16 @@ function refine(lines: RootLine[], depth: number, window: number): void {
 
 /**
  * 指定した手1つの本当の点。searchPosition の直後に同じ局面で呼ぶと、同じ深さで比べられる。
- * 時間が足りなければ、読み終えた一番深い結果を返す。
+ * 局面数か時間が足りなければ、読み終えた一番深い結果を返す。
  */
-export function scoreMove(move: number, depth: number, timeMs: number): RootLine {
-  const limit = now() + timeMs;
+export function scoreMove(move: number, depth: number, limits: { nodes: number; timeMs: number }): RootLine {
+  const limit = now() + limits.timeMs;
   const line: RootLine = { move, score: 0, exact: false, pv: [move], nodes: 0 };
-  nodeLimit = Infinity;
+  nodes = 0;
   stopped = false;
   for (let d = Math.max(1, Math.min(depth, 4)); d <= depth; d++) {
     deadline = line.exact ? limit : Infinity;
+    nodeLimit = line.exact ? limits.nodes : Infinity;
     rootDepth = d;
     const v = searchRootMove(line, d - 1, -INF, INF, false);
     if (stopped) break;
