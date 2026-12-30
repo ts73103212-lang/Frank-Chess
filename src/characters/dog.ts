@@ -4,7 +4,7 @@ import { clamp, Spring } from '../core/math';
 
 /** すわったままの猫。骨組みと動かし方は cat.ts */
 /** 毛皮の犬。形と見た目の設定(looks.ts)が要る */
-export type FurDogId = 'frank' | 'daniele' | 'luca' | 'fabio' | 'ale' | 'marco' | 'rino';
+export type FurDogId = 'frank' | 'daniele' | 'luca' | 'fabio' | 'ale' | 'marco' | 'rino' | 'gianluigi';
 export type CatId = string;
 /** 犬の名前か、ねこの名前（街のねこは coat.ts の台帳にある） */
 export type DogId = string;

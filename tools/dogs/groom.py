@@ -354,7 +354,7 @@ def ear_inside(sp, p, n, w, j):
         W = np.array([ear_width(float(x), 1.0, sp['ear']['wide'], sp['ear']['root'], sp['ear']['point']) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
         s = e[:, 0] * d / np.maximum(W, 1e-4)      # +1 が外側のふち
         band = ss(a0, a1, s + j * 0.12 * c['ear_rag']) * ss(b0, b1, s + j * 0.22 * c['ear_rag'] + 0.20 * ss(0.5, 0.1, u))
-        I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, facing(n, axis(R, 2))) * ss(0.02, 0.14, u + j * 0.06) * ss(0.93, 0.80, u + j * 0.05)
+        I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, facing(n, axis(R, 2))) * ss(0.02, 0.14, u + j * 0.06) * ss(c['ear_top'][0], c['ear_top'][1], u + j * c['ear_top'][2])
         if c['ear_roll']:       # 折れ耳の折り目のきわは、外の毛の色が巻きこんで見える
             f = ear_fold(sp, d)
             h = (np.sin(f[2]) * e[:, 0] + np.cos(f[2]) * (e[:, 1] - f[1] * sp['ear']['L'])) / sp['ear']['L']

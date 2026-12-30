@@ -46,6 +46,7 @@ class Actor(Pose):
 
     def ears(self, x=0, out=0, tip=0):
         """x: 前後, out: + で外へ開く・垂れる"""
+        x, out, tip = (v * self.rig.sp['ear']['sway'] for v in (x, out, tip))
         if self.rig.sp['ear']['hang']:      # 垂れ耳: ぴんと立てる所では先が外へ持ち上がり、垂れる所では動かさない（頭に入る）
             x, out, tip = -0.6 * x, min(1.5, 1.4 * out), min(1.5, 1.2 * tip)
         elif self.rig.sp['ear']['fold']:    # 折れ耳: 垂れた先は下を向いているので、外へ開くには逆へ回す。大きくは動かさない
@@ -288,9 +289,11 @@ def sit_move(g, t, T):
     p = Actor(g)
     k = smooth(0.05, 0.34, t) * (1 - smooth(0.56, T, t))
     d = smooth(0.30, 0.42, t) * (1 - smooth(0.46, 0.58, t))
-    p.rot('hips', 4 + 13 * k).rot('spine', 9 * k).rot('chest', 5 + 12 * k, 9 * k).rot('head', -14 * k, -5 * k)
+    r = g.sp['reach'] or {}
+    n = r.get('lean', 1.0)      # 前へのめる量の倍率。腕の長い犬は、のめらずに手だけ伸ばすと、手が口もとの前を通らない
+    p.rot('hips', 4 + 13 * n * k).rot('spine', 9 * n * k).rot('chest', 5 + 12 * n * k, 9 * k).rot('head', -14 * n * k, -5 * k)
     sit(p, 0, 1)
-    a, b = TABLE_HAND * (-1, 1, 1), np.array([-0.075, 0.545 - 0.055 * d, 0.400])
+    a, b = TABLE_HAND * (-1, 1, 1), np.array([-0.075, 0.545 - 0.055 * d, 0.400]) + r.get('move', (0, 0, 0))
     p.hand('R', lap(g, a + (b - a) * k), elbow=(0.9, 0.1, -0.4), wrist=(18 * k, 0, 0))
     p.hand('L', lap(g, TABLE_HAND))
     return p.ears(-4 * k, -4 * k, -5 * k).tail(6 * sin(TAU * t / T))
@@ -343,8 +346,8 @@ CLIPS = [
     ('sit_happy', sit_happy, 1.2, True), ('sit_surprise', sit_surprise, 0.95, False), ('sit_sad', sit_sad, 3.0, True),
     ('sit_bold', sit_bold, 2.4, True),
 ]
-# luca・fabio・ale・marco・rino は、得意技を作るまでフランクと同じ（案は、ヘディング・吸収・虹の軌道。src/lifting/core.ts と組で作る）
-SPECIAL = {**{n: ('special', spin_kick, 0.92, False, 0.46) for n in ('luca', 'fabio', 'ale', 'marco', 'rino')}, 'frank': ('special', spin_kick, 0.92, False, 0.46), 'daniele': ('special', tempo_kick, 1.05, False, 0.62)}
+# luca・fabio・ale・marco・rino・gianluigi は、得意技を作るまでフランクと同じ（案は、ヘディング・吸収・虹の軌道。src/lifting/core.ts と組で作る）
+SPECIAL = {**{n: ('special', spin_kick, 0.92, False, 0.46) for n in ('luca', 'fabio', 'ale', 'marco', 'rino', 'gianluigi')}, 'frank': ('special', spin_kick, 0.92, False, 0.46), 'daniele': ('special', tempo_kick, 1.05, False, 0.62)}
 CONTACT = {'kick_R': 0.20, 'kick_L': 0.20, 'sit_move': 0.42}
 
 

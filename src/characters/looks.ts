@@ -123,6 +123,8 @@ export interface Look {
   earHang?: number;
   /** 折れ耳の、垂れた先のゆれの大きさ 0..1。設計書の ear.fold と組。ぴんと立てる気分では、折り目が少し開いて先が上がる */
   earFold?: number;
+  /** 立ち耳を横へ倒すとき、根もとと、まん中から先が、それぞれ受け持つ割合。大きい耳は、根もとを小さく先を大きくすると、帽子のようにならず垂れる。書かなければ [0.6, 0.75] */
+  earDrop?: [number, number];
   /** 長いしっぽ（骨 tail2 から先）をふる大きさ 0..1。そのぶん、おしりの振りを小さくする。書かなければ、しっぽの無い犬 */
   tailWag?: number;
   /** 座っているあいだ、しっぽの根もとを持ち上げる量(rad)。根もとから真下へ垂れるしっぽが、いすを突き抜けないように。書かなければ 0 */
@@ -373,6 +375,42 @@ export const LOOKS: Record<FurDogId, Look> = {
       ear: [0.42, 0.12, 0.03],
       lineWide: 0.55,
       spike: 0.85,
+    },
+  },
+  // 設計書 tools/dogs/gianluigi.py と組。いつもの顔は手本の3面、6つの気分は表情の絵6枚に合わせる。smile proud worry sleepy は絵が無いので、その間の顔
+  gianluigi: {
+    ...FRANK,
+    iris: ['#74390e', '#1c0a04', '#c4701f'],
+    irisSize: 0.72,
+    earStiff: 230,
+    earDrop: [0.45, 0.95],
+    upright: true,
+    tailWag: 0.8,
+    tailLift: 0.9,
+    lips: { axis: 0.050, drop: 0.030, reach: 0.2, paint: 1, hill: 0 },
+    face: {
+      all: { up: 33, down: -26, slant: 8, gx: 0.3, gy: 0, pupil: 0.5, by: -3, bt: 17, bc: 13, jaw: -5, smile: 0.6 },
+      smile: { by: 1, bt: 8, jaw: 7, smile: 0.9 },
+      grin: { up: 33, down: -24, slant: 5, gx: 0.35, gy: 0.08, by: 3, bt: 6, jaw: 16, smile: 1, tongue: 0.4 },
+      joy: { by: 6, bt: -4, bc: 16, jaw: 21, smile: 1, tongue: 0.4 },
+      surprise: { up: 56, down: -48, slant: -4, gx: 0.3, pupil: 0.42, iris: 0.76, by: 30, bt: -12, bc: 20, jaw: 18, smile: 0, round: 0.9, purse: 0.6, bend: 0.012 },
+      sad: { up: -14, down: -20, slant: -14, gy: -0.3, by: 3, bt: -42, bc: 5, jaw: -5, smile: 0, bend: 0.030, ear: -0.7, foldL: 0, foldR: 0, outL: 0.68, outR: 0.68 },
+      think: { up: 21, down: -30, slant: 14, gx: 0.5, gy: -0.36, by: -6, bt: 23, bc: 6, odd: 0, smile: 0, bend: 0.022, foldR: 0, outL: 0.55 },
+      bold: { up: 20, down: -23, slant: 20, gx: 0.1, by: -7, bt: 27, bc: 7, smile: 1 },
+      proud: { up: 24, down: -25, slant: 8, by: 0, bt: 10, jaw: -4, smile: 0.9 },
+      worry: { up: 38, down: -36, slant: -8, by: 5, bt: -18, bc: 5, smile: -0.2, ear: -0.2 },
+      sleepy: { up: 4, down: -26, slant: 4, by: -4, bt: 6, smile: 0.4 },
+    },
+    fur: {
+      ...FRANK.fur,
+      root: [[0.62, 0.48, 0.40], [0.92, 0.83, 0.74]],
+      brow: { tint: [1, 1, 1], paint: [0.026, 0.019, 0.021], amount: 1, at: [0.10, 0.92, 0], size: [1.60, 0.60, 0.40, -0.92] },
+      ear: [0.040, 0.030, 0.032],
+      line: [0.012, 0.008, 0.008],
+      lineWide: 0.28,
+      lineLow: 0.15,
+      mouth: [0.045, 0.034, 0.038],
+      rim: [0, 0.5],
     },
   },
 };
