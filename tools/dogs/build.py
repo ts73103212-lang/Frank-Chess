@@ -245,7 +245,7 @@ def build(name, draft=False):
     img2 = M.dilate(img2, hm)
     bt = io.BytesIO()
     im2 = Image.fromarray((np.clip(img2, 0, 1) * 255 + 0.5).astype(np.uint8))
-    im2.save(bt, 'WEBP', quality=80, method=4)
+    im2.save(bt, 'WEBP', quality=sp['webp'][0], method=4)
     im2.save(os.path.join(CACHE, f'{name}_tuft.png'))
     log(f'毛束 {len(ctr)} 本 {len(bt.getvalue())//1024} KB')
     _, szp, lp = grain(P[:, :3], P[:, 6:9], unit(P[:, 9:12]))
@@ -260,7 +260,7 @@ def build(name, draft=False):
     im = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8))
     im.save(os.path.join(CACHE, f'{name}_tex.png'))
     bio = io.BytesIO()
-    im.save(bio, 'WEBP', quality=84, method=4)
+    im.save(bio, 'WEBP', quality=sp['webp'][1], method=4)
     log(f'paint {len(bio.getvalue())//1024} KB')
 
     # 革ひもの重みは、いちばん近い皮から借りる

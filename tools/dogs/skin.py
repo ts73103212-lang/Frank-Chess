@@ -24,6 +24,15 @@ def lip_slope(sp, x, z):
     return arc(x, z, sp['lip']['arc'])[1] if sp['lip']['arc'] else 1.0
 
 
+def lip_past(sp, x, z):
+    """弧の口（lip.arc）で、口角の先へどれだけ出ているか（頭の座標の長さ）。線を口角で丸く終わらせる"""
+    if not sp['lip']['arc']:
+        return 0.0
+    zc, end = sp['lip']['arc'][5], np.radians(sp['lip']['arc'][6])
+    a = np.arctan2(np.abs(x), z - zc)
+    return (np.maximum(0.0, a - 0.97 * end) + 0.09 * np.maximum(0.0, a - 0.72 * end)) * np.hypot(x, z - zc)     # 口角へ向かって細くしてから、終わらせる
+
+
 def jaw_weight(sp, q, th):
     """q: 口を th 度開けた姿勢での、頭の座標。上くちびるより下で、あごの前にある所ほど 1"""
     y, z = sp['jaw_axis']

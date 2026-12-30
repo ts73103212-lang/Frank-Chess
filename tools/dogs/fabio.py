@@ -33,6 +33,7 @@
 import numpy as np
 from frank import SPEC as FRANK
 from groom import ss
+from sculpt import hand_frame
 from spec import derive, muzzle
 
 TAIL = ((0, 0.300, -0.085), (0, 0.255, -0.112), (0, 0.205, -0.130), (0, 0.162, -0.156), (0, 0.137, -0.200), (0, 0.133, -0.222))
@@ -58,7 +59,7 @@ def white(P, W):
     low = ss(0.0035, -0.0035, y - np.interp(ax, *UPPER) - 0.0025 * j) * ss(2.6, -2.6, P.around - lim - 2.5 * j)
     out = P.part('head', 'muzzle', 'jaw') * np.maximum(blaze, low)
     out += P.part('body', 'neck') * ss(3.5, -3.5, P.around - lim - 5.0 * j) + P.part('leg') * ss(3.5, -3.5, P.around - lim - 5.0 * j) * (h > 0.19)
-    sock = ss(0.004, -0.004, h - 0.020 - 0.036 * ss(-0.045, 0.045, p[:, 2]) - 0.0060 * j)
+    sock = ss(0.004, -0.004, h - 0.032 - 0.026 * ss(-0.045, 0.045, p[:, 2]) - 0.0060 * j)
     out += P.part('leg', 'foot') * sock
     for m, s in (('L', 1), ('R', -1)):
         a, b = P.rig.pos[f'arm2_{m}'], P.rig.pos[f'hand_{m}']
@@ -74,7 +75,7 @@ def marks(P):
     face = P.part('head', 'muzzle', 'jaw')
     d = np.sqrt((ax / 0.050) ** 2 + ((y + 0.026) / 0.034) ** 2)
     smoke = face * ss(1.15, 0.35, d + 0.10 * j) * ss(0.13, 0.17, z)
-    out = [(0.72 * smoke, '#8E6A62', '#6A4841', '#B08E85')]
+    out = [(0.88 * smoke, '#8E6A62', '#6A4841', '#B08E85')]
     f = np.zeros(len(q))
     for x, h, r in FRECKLES:
         f = np.maximum(f, ss(1.35, 0.65, np.hypot(ax - x, y - h) / (r * 0.00085)))
@@ -84,6 +85,18 @@ def marks(P):
         u, v = np.array([x1 - x0, y1 - y0]), P.r[:, :2] - np.array([x0, y0])
         t = np.clip(v @ u / (u @ u), 0, 1)
         s = np.minimum(s, np.linalg.norm(v - t[:, None] * u, axis=1))
+    # 指の間の溝。短い毛に埋もれないよう、細い陰を引く
+    p, g = P.p, np.zeros(len(q))
+    kh, kf = P.sp['limb']['hand'], P.sp['limb']['foot']
+    for m, d in (('L', 1), ('R', -1)):
+        e = (p - P.rig.pos[f'hand_{m}']) @ hand_frame(P.rig, m) / kh
+        f = (p - np.array([d * P.sp['limb']['foot_x'], 0, 0])) / kf
+        on = p[:, 0] * d > 0
+        for x in (-0.0255, 0.0, 0.0255):
+            g = np.maximum(g, on * P.part('hand') * ss(0.0026, 0.0008, np.abs(e[:, 0] - x)) * ss(0.030, 0.050, e[:, 1]) * ss(-0.030, -0.020, e[:, 2]))
+        for x in (-0.0285, 0.0, 0.0285):
+            g = np.maximum(g, on * P.part('foot') * ss(0.0026, 0.0008, np.abs(f[:, 0] - x)) * ss(0.050, 0.075, f[:, 2]))
+    out.append((0.75 * g * P.W, '#7D5A50', '#5E4038', '#94705F'))
     # 耳の口の奥。折り目の手前は、内側の決まり（ear_in）だけだと毛の色がまじるので、桃色で塗る
     u, t = P.ear()
     cup = P.part('ear_L', 'ear_R') * ss(-0.70, -0.50, t + 0.05 * j) * ss(0.98, 0.80, t + 0.05 * j) * ss(0.03, 0.10, u) * ss(0.40, 0.34, u) * ss(0.05, 0.35, P.n[:, 2])
@@ -106,10 +119,10 @@ SPEC = derive(
     HC=(0, 0.866, 0.014), HS=1.05,
     hips=(0, 0.300, 0.020), spine=(0, 0.400, 0.035), belly=(0, 0.350, 0.100), chest=(0, 0.520, 0.034), neck=(0, 0.665, 0.020), head=(0, 0.750, 0.014),
     bend=(0.325, 0.425, 0.555, 0.700),
-    leg=((0.098, 0.252, 0.006), (0.114, 0.150, -0.010), (0.132, 0.060, -0.012)),
-    arm=((0.156, 0.598, 0.026), (0.222, 0.460, 0.026), (0.246, 0.316, 0.056)),
-    tail=TAIL, tail_r=(0.034, 0.025, 0.022, 0.020, 0.015, 0.006),
-    pendant=(0, 0.612, 0.195), charm=dict(kind='rook', size=0.86, color='#B9B7B8', metal='#C9C7C8', shine=1.0),
+    leg=((0.098, 0.252, 0.006), (0.114, 0.150, -0.014), (0.132, 0.060, -0.032)),
+    arm=((0.156, 0.598, 0.026), (0.222, 0.460, 0.026), (0.244, 0.326, 0.054)),
+    tail=TAIL, tail_r=(0.031, 0.023, 0.020, 0.018, 0.014, 0.006),
+    pendant=(0, 0.612, 0.195), charm=dict(kind='rook', size=0.92, color='#9F9C9E', metal='#B4B1B3', shine=1.0),
     claw=dict(size=0.0125, color='#D9A898', down=18, out=-0.003),
     trunk=dict(
         hips=('hips', (0, 0.298, 0.018), (0.156, 0.100, 0.112), 0, 'body'),
@@ -123,14 +136,15 @@ SPEC = derive(
         ('ell', 'arm2', (0.228, 0.432, 0.040), (0.052, 0.068, 0.055), 0.02, 'arm'),       # 前腕
         ('ell', 'leg1', (0.112, 0.262, 0.012), (0.072, 0.084, 0.084), 0.04, 'leg'),       # もも
         ('ell', 'leg1', (0.074, 0.292, -0.044), (0.080, 0.072, 0.064), 0.04, 'leg')),     # お尻
-    limb=dict(leg=((0.079, 0.047, 0.98), (0.044, 0.039, 0.86)), arm=((0.066, 0.060, 1.20), (0.056, 0.043, 1.08)),
-              thigh=((0.100, 0.200, -0.020), (0.060, 0.060, 0.055)), foot=0.92, hand=1.0, foot_x=0.147, foot_z=0.0, palm=80, fist=1.0),
-    cord=dict(y=0.705, back=0.033, front=0.074, z=0.020, r=0.0055),
+    limb=dict(leg=((0.079, 0.043, 0.98), (0.042, 0.048, 0.94)), arm=((0.066, 0.060, 1.20), (0.056, 0.043, 1.08)),
+              thigh=((0.100, 0.200, -0.020), (0.060, 0.060, 0.055)), foot=0.92, hand=0.94, foot_x=0.147, foot_z=0.0, palm=80, fist=1.0, finger=0.84, toe=0.88, sole=(0.95, 0.80)),
+    cord=dict(y=0.722, back=0.016, front=0.091, z=0.020, r=0.0055),
+    tris=(11200, 9000), webp=(74, 75), teeth_in=1.7, reach=dict(x=1.16, k=1.06, z=0.030, chin=(-0.015, -0.045, 0.050)),
     skull=dict(
         dome=('ell', 'head', (0, 0.014, -0.014), (0.122, 0.110, 0.108), 0.045, 'head'),
         face=('ell', 'head', (0, 0.034, 0.046), (0.102, 0.062, 0.076), 0.035, 'head'),
         crown=('LR', ('ell', 'head', (0.062, 0.048, -0.012), (0.064, 0.058, 0.084), 0.035, 'head')),      # 平たい頭のてっぺんの、左右の角
-        cheek=('LR', ('ell', 'head', (0.072, -0.036, 0.000), (0.075, 0.080, 0.096), 0.05, 'head'),
+        cheek=('LR', ('ell', 'head', (0.072, -0.036, 0.000), (0.079, 0.080, 0.096), 0.05, 'head'),
                      ('ell', 'head', (0.075, -0.026, 0.052), (0.054, 0.052, 0.056), 0.04, 'head')),
         under=('ell', 'head', (0, -0.084, -0.004), (0.106, 0.066, 0.098), 0.05, 'head'),
         snout=('cone', 'head', (0, -0.024, 0.085), (0, -0.020, 0.146), 0.066, 0.046, 0.045, 'muzzle'),
@@ -140,15 +154,15 @@ SPEC = derive(
         jaw=('ell', 'jaw', (0, -0.074, 0.092), (0.095, 0.046, 0.092), 0.03, 'jaw'),
         chin=('ell', 'jaw', (0, -0.076, 0.143), (0.066, 0.042, 0.050), 0.02, 'jaw')),
     nose=(0, 0.0025, 0.1965), nose_k=1.06, nose_s=(1.0, 0.86, 0.84), whisker=(),
-    lip=dict(deep=(0.012, 0.022), arc=(-0.0622, 0.0478, 2.48, 0.0159, 0.17, 0.060, 65.5), line=0.0046, y0=-0.012, y1=-0.047, z0=0.095, z1=0.165, ax=0.1145, cz=0.118, az=0.104, wave=0.0140, curl=0.0, dip=1.06, band=0.0030, chin=False, side=(0.150, 0.118)),
+    lip=dict(deep=(0.012, 0.022), arc=(-0.0622, 0.0478, 2.48, 0.0159, 0.17, 0.060, 65.5), line=0.0039, y0=-0.012, y1=-0.047, z0=0.095, z1=0.165, ax=0.1040, cz=0.118, az=0.104, wave=0.0140, curl=0.0, dip=1.06, band=0.0020, chin=False, side=(0.150, 0.118)),
     lip_corner=(0.1120, -0.0140, 0.108),
-    eye=dict(c=(0.0680, 0.0440), r=0.0378, open=53, high=22, low=23, out=-0.06, cut=0.92, lap=0.012),
-    ear=dict(base=(0.0882, 0.0784, -0.0227), out=21, back=39, turn=39, turn_l=0, L=0.165, w=0.0645, cup0=0.37, cup1=-0.05, t0=0.0128, t1=0.0083, bend=0.06,
-             wide=0.42, root=0.37, k=0.018, point=0.14, fold=dict(at=0.336, deg=127, skew=28, r=0.012, open=0.26, arch=0.09, lean=-0.10, twist=17)),
+    eye=dict(c=(0.0680, 0.0440), r=0.0378, open=53, high=22, low=23, out=-0.06, cut=0.95, lap=0.006),
+    ear=dict(base=(0.0890, 0.0830, -0.0227), out=23, back=39, turn=39, turn_l=0, L=0.165, w=0.0645, cup0=0.37, cup1=-0.05, t0=0.0128, t1=0.0083, bend=0.06,
+             wide=0.42, root=0.37, k=0.018, point=0.0, fold=dict(at=0.336, deg=127, skew=28, r=0.012, open=0.26, arch=0.09, lean=-0.10, twist=17)),
     fur=dict(body=(0.013, 0.003, 0.004, 0.002), neck=0.010, tail=0.010, leg=(0.0085, 0.0050), foot=(0.0044, 0.0040), arm=(0.012, 0.003, 0.002),
              head=(0.0055, 0.0090, 0.0030), ruff=0.010, muzzle=0.0055, jaw=(0.0055, 0.0060), ear=(0.0080, 0.0040, 0.0030, 0.0060)),
     white=white, marks=marks,
-    coat=dict(blaze=((-60, 95), (-1, -1)), cheek=((0, 180), (-9, -9)), white_tip='', toe_top=0.062, lock=(0.06, 0.15), nose=('#383030', '#6B5C5A'),       # 顔の白は、上の white で決める
-              fur='#B04A1C', fur_dark='#7A2C0C', fur_light='#E2883F', white='#FBE8EC', white_dark='#DDB2B0', ear='#CC7670', ear_dark='#8E4440',
+    coat=dict(blaze=((-60, 95), (-1, -1)), cheek=((0, 180), (-9, -9)), white_tip='', toe_top=0.062, lock=(0.06, 0.15), nose=('#3E3535', '#776866'),       # 顔の白は、上の white で決める
+              fur='#A9430F', fur_dark='#6E2505', fur_light='#DA7D2A', white='#FBE8EC', white_dark='#DDB2B0', ear='#CC7670', ear_dark='#8E4440',
               ear_in=((0.98, 0.84), (-0.96, -0.78)), ear_rag=0.4),
 )

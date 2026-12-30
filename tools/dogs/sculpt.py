@@ -73,13 +73,13 @@ def arms(S, sp, rig):
         R = hand_frame(rig, n)
         h = f'hand_{n}'
         S.ell(h, W * m + R @ np.array([0, 0.026 * k, -0.006 * k]), (0.054 * k, 0.052 * k, 0.041 * k), 0.022 * soft, R=R, part='hand')
-        g = sp['limb']['fist']
+        g, thin = sp['limb']['fist'], sp['limb']['finger']
         if g:                   # 軽くにぎった手: 指は短く、先を手のひらの側へ折る。親指は体の側
             at = lambda x, y, z: W * m + R @ (np.array([x, y, z]) * k)  # noqa: E731, B023
             for dx in HAND_X:
                 y = 0.0660 - abs(dx) * 0.40
-                S.cone(h, at(dx * 0.84, 0.026, 0.0140), at(dx * 1.04, y, 0.0040), 0.0185 * k, 0.0195 * k, 0.004, part='hand')
-                S.cone(h, at(dx * 1.04, y, 0.0040), at(dx * 0.94, y - 0.016 * g, 0.0040 - 0.034 * g), 0.0195 * k, 0.0160 * k, 0.004, part='hand')
+                S.cone(h, at(dx * 0.84, 0.026, 0.0140), at(dx * 1.04, y, 0.0040), 0.0185 * k * thin, 0.0195 * k * thin, 0.004, part='hand')
+                S.cone(h, at(dx * 1.04, y, 0.0040), at(dx * 0.94, y - 0.016 * g, 0.0040 - 0.034 * g), 0.0195 * k * thin, 0.0160 * k * thin, 0.004, part='hand')
             S.cone(h, at(d * 0.034, 0.006, -0.012), at(d * 0.043, 0.046, -0.026), 0.0190 * k, 0.0165 * k, 0.006, part='hand')
             continue
         for dx in HAND_X:       # 指は、手の甲の中ほどから先まで続く細長い丸み
