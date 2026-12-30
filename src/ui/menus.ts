@@ -410,7 +410,7 @@ function fillShelf(app: App, list: HTMLElement, solve: (p: ClassPick) => void): 
         return [h('h3', null, CITIES.find((c) => c.id === t.id)!.name, h('small', null, t.about)), ...rows];
       }),
       // 街ができるまでの間、先の問題を見てもらうための口。街がそろったら外す
-      peek ? '' : button('まだ無い街の問題も見る（試作版だけ）', { class: 'paper wide', icon: 'eye', id: 'shelf-peek', onTap: () => ((peek = true), fill()) }),
+      peek ? '' : button('先の街の問題も見る（試作版）', { class: 'paper wide', icon: 'eye', id: 'shelf-peek', onTap: () => ((peek = true), fill()) }),
     );
   };
   fill();

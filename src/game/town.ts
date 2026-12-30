@@ -42,7 +42,8 @@ export interface TownHost {
 /** しるしの番号 */
 const AT = Object.fromEntries(STOPS.map((s, i) => [s.id, i])) as Record<StopId, number>;
 /** 城の門を、正面から見上げる構図 */
-export const TO_GATE: ShotFn = (portrait) => shot(-11.4, 2.1, portrait ? -42.6 : -44.2, -12, 2.2, -51.2, portrait ? 46 : 38);
+// 右ななめ前から見る。まん前だと、盤のむこうに座る門番のねこが、くぼみに重なる
+export const TO_GATE: ShotFn = (portrait) => (portrait ? shot(-8.9, 2.7, -43.0, -11.85, 1.95, -51.2, 45) : shot(-9.3, 2.5, -44.4, -12, 2.1, -51.2, 38));
 /** 門をおりた所と、ぬけ道の両はしに立つ所 */
 const GATE_FRONT: At = { x: -10.3, z: -50.2, yaw: 0.3 };
 const PASSAGE: Record<'garden' | 'castle', At> = { garden: { x: -6.7, z: -1.3, yaw: 1.5 }, castle: { x: -21.2, z: -47.9, yaw: 1.5 } };

@@ -176,8 +176,8 @@ test('門番のねこに勝つ → 足あとが五つそろう → 門は開か�
   expect([d.flags.marks, d.flags.gate, d.step, d.flags.ticket]).toEqual([31, undefined, 'town', undefined]);
   expect(await goal(p)).toContain('兄に、足あと');
 
-  // 門の前に、兄がいる
-  await p.evaluate(() => { const b = fc.stage.daniele.root.position; fc.stage.frank.place(b.x - 0.4, b.z + 1.1, 2.8); });
+  // 門の前に、兄がいる。となりのねこに近い側に立っても、めあての兄と話す
+  await p.evaluate(() => { const b = fc.stage.daniele.root.position; fc.stage.frank.place(b.x - 0.5, b.z + 1.5, 2.8); });
   expect(await p.evaluate(() => fc.stage.daniele.root.visible)).toBe(true);
   await expect(p.locator('#action')).toContainText('話す', { timeout: 15_000 });
   await p.locator('#action').tap();

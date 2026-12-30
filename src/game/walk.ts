@@ -179,7 +179,7 @@ export class WalkMode implements Mode {
       if (find) this.found(find);
     };
     const list: Spot[] = [
-      ...(b ? [{ id: 'daniele', x: b.x, z: b.z, r: 1.45, h: 1.42, label: '話す', icon: 'talk', goal: !!this.o.onDaniele, when: () => this.brotherSeen, run: () => this.talkBrother() } satisfies Spot] : []),
+      ...(b ? [{ id: 'daniele', x: b.x, z: b.z, r: this.o.onDaniele ? 1.95 : 1.45, h: 1.42, label: '話す', icon: 'talk', goal: !!this.o.onDaniele, when: () => this.brotherSeen, run: () => this.talkBrother() } satisfies Spot] : []),
       ...(this.o.errands ?? []).map((e): Spot => ({ ...e, when: () => rome.isOpen(e.area) && (e.when?.() ?? true) })),
       { id: 'tree', ...at.tree, label: 'ゆする', icon: 'hand', quiet: true, run: () => this.shake() },
       { id: 'bowls', ...at.bowls, label: 'のぞく', icon: 'search', quiet: true, run: say('bowls') },
@@ -469,7 +469,7 @@ export class WalkMode implements Mode {
     if (!this.busy && !this.input.settling)
       for (const q of this.spots) {
         if (q.when && !q.when()) continue;
-        const d = Math.hypot(q.x - p.x, q.z - p.z), k = d - (q.goal || q.id === 'daniele' ? 0.5 : 0);
+        const d = Math.hypot(q.x - p.x, q.z - p.z), k = d - (q.goal ? 0.9 : q.id === 'daniele' ? 0.5 : 0); // めあてが先。門の前では、兄のとなりにねこもいる
         if (d < q.r && k < nd) {
           nd = k;
           near = q;

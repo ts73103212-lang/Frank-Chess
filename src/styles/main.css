@@ -316,6 +316,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .lesson.off b, .lesson.off .mk { color: var(--sub); }
 .shelf-count { margin: 10px 0 2px; color: var(--sub); font-size: 14px; }
 .shelf-count b { color: var(--ink); font-size: 24px; }
+#shelf-peek { margin-top: 18px; }
 /* 教室のタブ。下へ送っても見えたままにする */
 .class-list h3 small { margin-left: 10px; color: var(--sub); font-size: 13px; font-weight: 700; }
 .row.tabs { position: sticky; top: 0; z-index: 2; padding: 0 0 8px; border: 0; background: var(--paper); }

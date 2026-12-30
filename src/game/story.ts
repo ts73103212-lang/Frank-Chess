@@ -47,7 +47,7 @@ const { pergola: UNDER_PERGOLA, board: BY_BOARD, gate: BY_GATE } = BROTHER_AT;
 /** 庭で兄と話すときに、フランクが立つ所 */
 const BESIDE: At = { x: BY_BOARD.x - 1.05, z: BY_BOARD.z + 0.18, yaw: 1.45 };
 /** 庭から、川のむこうの城をながめる構図 */
-const TO_CASTLE = () => (portrait: boolean) => (portrait ? shot(-1.2, 2.0, 2.4, -6.4, 4.6, -24, 40) : shot(-1.2, 2.0, 2.4, -6.4, 4.0, -24, 34));
+const TO_CASTLE = () => (portrait: boolean) => (portrait ? shot(0.1, 2.0, 2.4, -3.5, 3.1, -24, 40) : shot(0.1, 2.0, 2.4, -3.5, 3.6, -24, 34));
 const NO_LOAD = '読みこめませんでした。電波のよい所で、もう一度ためしてください。';
 
 /** 遊び終えたあとに戻る所 */

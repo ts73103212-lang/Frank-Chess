@@ -75,11 +75,13 @@ export class Pads {
   }
 }
 
-
 /** くぼみに入る駒と、その色。友だちに会う順（tools/world/areas/castle.py の SOCKETS と同じ並び） */
 const PIECES: readonly [string, string][] = [['r', '#c8342b'], ['r', '#c9ced6'], ['n', '#7a4fb0'], ['b', '#8e1f3a'], ['p', '#3f8f4f'], ['k', '#2f5fae'], ['q', '#e3b23c']];
 /** 1つはめるのにかかる時間と、つぎまでの間(秒) */
 const SET = 0.42, GAP = 0.5;
+
+/** 駒のナイトの鼻先（+z）を、くぼみと同じ左へ向ける */
+const NOSE = -Math.PI / 2;
 
 /** 七つのくぼみに、駒をはめる */
 export class Hollows {
@@ -98,7 +100,10 @@ export class Hollows {
       src.geometry.computeBoundingBox();
       const b = src.geometry.boundingBox!, k = (half * 1.9) / (b.max.y - b.min.y);
       const m = new THREE.Mesh(src.geometry, new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.25, emissive: color, emissiveIntensity: 0.22 }));
-      m.scale.set(k, k, k * 0.5);
+      // ナイトは、くぼみと同じ横顔を見せる。押しつぶすのは、いつも奥ゆき
+      const side = type === 'n';
+      m.scale.set(side ? k * 0.5 : k, k, side ? k : k * 0.5);
+      m.rotation.y = side ? NOSE : 0;
       m.position.set(c.x, c.y - half * 0.95 - b.min.y * k, c.z);
       m.visible = false;
       this.group.add(m);
