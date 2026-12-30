@@ -21,8 +21,11 @@ def _ffmpeg(args, data=None):
     return p.stdout
 
 
-def encode(x: np.ndarray, path: Path, quality: float | None = None, kbps: int | None = None) -> int:
+def encode(x: np.ndarray, path: Path, quality: float | None = None, kbps: int | None = None, out_sr: int | None = None) -> int:
     """float の波形を MP3 にする。quality なら VBR、kbps なら平均ビットレート指定。バイト数を返す。
+
+    out_sr を渡すと、その標本化周波数に落としてから圧縮する。24000 なら 11.5 kHz から上は消えるが、
+    そこに音がほとんど無い曲や環境音では、ほぼ同じ粗さのまま3割ほど小さくなる。
 
     先頭の Xing/LAME ヘッダーは残す。ブラウザはこれを読んで、MP3 特有の頭の無音（約25ミリ秒）を取り除く。
     """
@@ -34,6 +37,7 @@ def encode(x: np.ndarray, path: Path, quality: float | None = None, kbps: int | 
     path.parent.mkdir(parents=True, exist_ok=True)
     _ffmpeg(
         ["-y", "-f", "f32le", "-ar", str(SR), "-ac", str(ch), "-i", "-", "-c:a", "libmp3lame", *rate]
+        + (["-ar", str(out_sr)] if out_sr else [])
         + ["-joint_stereo", "1", "-compression_level", "0", "-map_metadata", "-1", "-fflags", "+bitexact"]
         + ["-id3v2_version", "0", "-write_id3v1", "0", "-write_xing", "1", str(path)],
         x.astype("<f4").tobytes(),

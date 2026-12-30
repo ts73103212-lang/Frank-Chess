@@ -11,6 +11,7 @@ from mathutils import Vector, Matrix
 
 GROUPS: dict[str, list] = {}
 _mats: dict[str, bpy.types.Material] = {}
+PARTS: dict[str, tuple] = {}  # 実行時に動かす物の名前 → 回す・動かす軸の点
 RNG = np.random.default_rng(20)
 
 
@@ -20,7 +21,29 @@ def reset():
     for m in ('cycles', 'io_scene_gltf2'):
         addon_utils.enable(m, default_set=True)
     GROUPS.clear()
+    PARTS.clear()
     _mats.clear()
+
+
+def part(objs, name, pivot):
+    """扉や舟のように、ゲームの中で動かす物。光は閉じた（止まった）姿で焼き、形だけを別の節にする。"""
+    PARTS[name] = tuple(float(v) for v in pivot)
+    for o in objs if isinstance(objs, (list, tuple)) else [objs]:
+        o['part'] = name
+
+
+def settle(group):
+    """matrix_world で置いた物の頂点を、街の座標に直す。焼き込みは頂点の座標だけを見る。"""
+    for o in GROUPS.get(group, []):
+        m = o.matrix_world.copy()
+        if m == Matrix.Identity(4):
+            continue
+        if o.data.users > 1:
+            o.data = o.data.copy()
+        o.data.transform(m)
+        if m.determinant() < 0:
+            o.data.flip_normals()
+        o.matrix_world = Matrix.Identity(4)
 
 
 def lin(h):
@@ -341,7 +364,8 @@ def facade(W: Wall, width, height, openings, mat, group, depth=0.22, reveal=None
             edge = [(u0, v0), (u0, v1), (u1, v1), (u1, v0)]
         for a, b in zip(edge[:-1], edge[1:]):
             radd([W.p(*a), W.p(*b), W.p(*b, -dd), W.p(*a, -dd)])
-        radd([W.p(u1, v0), W.p(u0, v0), W.p(u0, v0, -dd), W.p(u1, v0, -dd)])
+        if o.get('sill', True):  # くぐって歩く口は sill=False にして、床の材質（動く影が落ちる）をそのまま見せる
+            radd([W.p(u1, v0), W.p(u0, v0), W.p(u0, v0, -dd), W.p(u1, v0, -dd)])
     ob = mesh(name, v, f, mat, group)
     if rv:
         mesh(name + '_rv', rv, rf, reveal or mat, group)

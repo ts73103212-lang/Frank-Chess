@@ -4,7 +4,9 @@ import { CITIES, mapSvg } from '../data/cities';
 import { LESSONS, type LessonDef } from '../data/lessons';
 import { PUZZLE_TOWNS, puzzleLesson, puzzlesOf } from '../data/puzzles';
 import { FINDS } from '../data/rome';
-import type { MatchOptions, Settings } from '../core/save';
+import type { MatchOptions, OpponentId, Settings } from '../core/save';
+import { FOES } from '../data/foes';
+import { STOPS } from '../data/town';
 import type { App } from '../game/app';
 import { type LiftLevel, TARGET } from '../lifting/core';
 import { button, fresh, h, icon, type IconName, leave, note, uiSound } from './dom';
@@ -153,7 +155,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
   if (o.onBench) {
     const run = o.onBench;
     sh.body.append(
-      h('div', { class: 'row col' }, h('span', null, 'この端末の速さをはかる', h('small', null, '約20秒。街歩きの描画と、AIの考える速さを調べます')), button('計測をはじめる', { class: 'paper wide', icon: 'gauge', onTap: () => { sh.close(); run(); } })),
+      h('div', { class: 'row col' }, h('span', null, 'この端末の速さをはかる', h('small', null, '約40秒。街歩きの描画と、AIの考える速さを調べます')), button('計測をはじめる', { class: 'paper wide', icon: 'gauge', onTap: () => { sh.close(); run(); } })),
     );
   }
   sh.body.append(h('h3', null, '記録'), h('div', { class: 'row col' }, h('span', null, '記録の引っこし', h('small', null, '別の端末やブラウザーへ移すときに')), button('引き継ぎコード', { class: 'paper wide', icon: 'copy', onTap: () => openTransfer(app) })));
@@ -229,21 +231,26 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip'):
       for (const c of CITIES) {
         const on = d.visited.includes(c.id), here = c.id === 'roma';
         body.append(
-          h('div', { class: `city ${on ? 'on' : 'off'}` }, h('span', { class: 'no' }, c.no), h('div', null, c.name, h('small', null, on ? `${c.friend}のいる街` : '？？？')), here ? h('img', { class: 'mini', src: faceUrl('daniele', 'smile'), alt: 'ダニエレ' }) : icon('lock')),
+          h('div', { class: `city ${on ? 'on' : 'off'}` }, h('span', { class: 'no' }, c.no), h('div', null, c.name, h('small', null, on ? `${c.friend}のいる街${here && d.flags.marks ? `・金の足あと ${app.props.count}/${STOPS.length}` : ''}` : '？？？')), here ? h('img', { class: 'mini', src: faceUrl('daniele', 'smile'), alt: 'ダニエレ' }) : icon('lock')),
         );
       }
     } else if (t === 'score') {
-      const m = d.tally.daniele ?? { win: 0, loss: 0, draw: 0 }, l = d.lift.daniele ?? { win: 0, loss: 0, rally: 0, perfect: 0 };
+      const l = d.lift.daniele ?? { win: 0, loss: 0, rally: 0, perfect: 0 };
       const n = (v: number | string, s: string) => h('div', null, h('b', null, v), s);
       const hr = Math.floor(d.playSec / 3600), mi = Math.floor((d.playSec % 3600) / 60);
+      for (const id of ROMANS.filter((x) => met(app, x))) {
+        const m = d.tally[id] ?? { win: 0, loss: 0, draw: 0 };
+        body.append(
+          h('h3', null, `${FOES[id].name}との対局`),
+          h('div', { class: 'nums' }, n(m.win, '勝ち'), n(m.loss, '負け'), n(m.draw, '引き分け')),
+          h('p', null, m.best ? `いちばん早い勝ち: ${m.best}手` : 'まだ勝ちはありません。'),
+        );
+      }
       body.append(
-        h('h3', null, 'ダニエレとの対局'),
-        h('div', { class: 'nums' }, n(m.win, '勝ち'), n(m.loss, '負け'), n(m.draw, '引き分け')),
-        h('p', null, m.best ? `いちばん早い勝ち: ${m.best}手` : 'まだ勝ちはありません。'),
         h('h3', null, 'ダニエレとのリフティング'),
         h('div', { class: 'nums' }, n(l.win, '勝ち'), n(l.loss, '負け'), n(l.rally, '最長ラリー')),
         h('p', null, `PERFECT: ${l.perfect}回${l.ex ? `　本気との勝負: ${l.ex.win}勝${l.ex.loss}敗` : ''}`),
-        h('h3', null, 'ローマの庭'),
+        h('h3', null, 'ローマの街'),
         h('div', { class: 'nums' }, n(d.goals, 'ゴール'), n(`${Object.keys(d.found).length}/${FINDS.length}`, '見つけた物'), n(hr ? `${hr}:${String(mi).padStart(2, '0')}` : `${mi}分`, '遊んだ時間')),
       );
     } else {
@@ -261,25 +268,39 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip'):
 
 // ---------------------------------------------------------------- 相手えらび
 
-function cast(): HTMLElement {
-  return h('div', { class: 'cast', role: 'radiogroup', 'aria-label': '相手' }, CITIES.map((c) => {
-    if (c.id === 'roma') return h('button', { type: 'button', role: 'radio', 'aria-checked': 'true' }, h('img', { src: faceUrl('daniele', 'smile'), alt: '' }), c.friend);
-    return h('button', { type: 'button', disabled: true, 'aria-label': `${c.name}でまだ会っていない相手` }, h('span', { class: 'shade', style: { '--m': `url("${new URL(`./assets/portraits/${c.shade}_shade.webp`, document.baseURI).href}")` } }), '？？？');
-  }));
+/** ローマで指せる相手 */
+const ROMANS: readonly OpponentId[] = ['daniele', 'tito', 'adriano'];
+/** もう会ったか。ねこは、街で話しかけると名前がわかる */
+const met = (app: App, id: OpponentId): boolean => id === 'daniele' || !!app.save.data.flags[id];
+
+/** 相手の顔ならべ。まだ会っていない相手は、影だけ。pick が無ければ、ダニエレひとり */
+function cast(app: App, pick?: (id: OpponentId) => void): HTMLElement {
+  const shade = (id: string, where: string) => h('button', { type: 'button', disabled: true, 'aria-label': `${where}でまだ会っていない相手` }, h('span', { class: 'shade', style: { '--m': `url("${new URL(`./assets/portraits/${id}_shade.webp`, document.baseURI).href}")` } }), '？？？');
+  const mine = (pick ? ROMANS : ROMANS.slice(0, 1)).map((id) => {
+    if (!met(app, id)) return shade(id, 'ローマ');
+    const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(id === 'daniele'), data: { id }, on: { click: () => {
+      if (!pick || b.getAttribute('aria-checked') === 'true') return;
+      uiSound('ui_toggle');
+      mine.forEach((x) => x.hasAttribute('aria-checked') && x.setAttribute('aria-checked', String(x === b)));
+      pick(id);
+    } } }, h('img', { src: faceUrl(id, 'smile'), alt: '' }), FOES[id].name);
+    return b;
+  });
+  return h('div', { class: 'cast', role: 'radiogroup', 'aria-label': '相手' }, mine, CITIES.filter((c) => c.id !== 'roma').map((c) => shade(c.shade, c.name)));
 }
 
-export function openFree(app: App, start: (o: MatchOptions) => void): void {
+export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => void): void {
   const p: MatchOptions = { ...app.save.data.prefs.match };
   const sh = sheet(app, 'フリーバトル', { full: true });
-  let side: Color | 'r' = p.side;
+  let side: Color | 'r' = p.side, foe: OpponentId = 'daniele';
   const clock = `${p.base}+${p.inc}`;
   sh.body.append(
-    cast(),
+    cast(app, (id) => (foe = id)),
     segRow<Level>('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], p.level, (v) => (p.level = v)),
     segRow<string>('先手・後手', [['w', '先手（白）'], ['b', '後手（黒）'], ['r', 'おまかせ']], side, (v) => (side = v as Color | 'r')),
-    segRow('兄のハンデ', [['none', 'なし'], ['rook', 'ルーク落ち'], ['queen', 'クイーン落ち']], p.handicap, (v) => (p.handicap = v)),
+    segRow('相手のハンデ', [['none', 'なし'], ['rook', 'ルーク落ち'], ['queen', 'クイーン落ち']], p.handicap, (v) => (p.handicap = v)),
     segRow('持ち時間', [['0+0', 'なし'], ['900+5', '15分'], ['300+3', '5分'], ['180+2', '3分']], clock, (v) => ([p.base, p.inc] = v.split('+').map(Number)), '1手指すごとに、少しずつ増えます'),
-    switchRow('先生モード', p.teacher, (v) => (p.teacher = v), '危ない手のとき、兄が一度だけ待ってくれます'),
+    switchRow('先生モード', p.teacher, (v) => (p.teacher = v), '危ない手のとき、一度だけ待ってくれます'),
     switchRow('ヒント', p.hints, (v) => (p.hints = v)),
     switchRow('待った', p.undo, (v) => (p.undo = v)),
   );
@@ -292,7 +313,7 @@ export function openFree(app: App, start: (o: MatchOptions) => void): void {
         app.save.data.prefs.match = { ...p };
         app.save.save();
         sh.close();
-        start(p);
+        start(p, foe);
       },
     }),
   );
@@ -309,7 +330,7 @@ export function openLift(app: App, start: (level: LiftLevel) => void): void {
   how.setAttribute('role', 'status');
   how.hidden = true;
   sh.body.append(
-    cast(),
+    cast(app),
     segRow<LiftLevel>('強さ', [['normal', 'ふつう'], ['ex', '本気', !open]], d.prefs.lift, (v) => (d.prefs.lift = v), open ? '本気では、タイミングを知らせる「縮む輪」が出ません' : undefined, () => {
       how.hidden = false;
       how.classList.remove('nudge');

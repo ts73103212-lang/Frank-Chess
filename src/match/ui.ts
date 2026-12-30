@@ -94,7 +94,7 @@ export class Coach {
   get open(): boolean {
     return !!this.el;
   }
-  show(o: { text: string; face?: FaceName; who?: Who; actions?: CoachAction[]; steps?: HTMLElement }): void {
+  show(o: { text: string; face?: FaceName; who?: Who; actions?: CoachAction[]; steps?: HTMLElement; /** 声ではなく、書き置きのときの見出し */ from?: string }): void {
     this.img.src = faceUrl(o.who ?? 'daniele', o.face ?? 'smile');
     this.text.textContent = phrase(o.text);
     const acts = (o.actions ?? []).map((a, i) =>
@@ -106,7 +106,7 @@ export class Coach {
         },
       }),
     );
-    const el = h('div', { class: 'coach', data: fresh(), role: 'dialog', 'aria-live': 'polite' }, this.img, h('div', null, o.steps ?? null, this.text), acts.length ? h('div', { class: 'acts' }, acts) : null);
+    const el = h('div', { class: o.from ? 'coach letter' : 'coach', data: fresh(), role: 'dialog', 'aria-live': 'polite' }, this.img, h('div', null, o.from ? h('small', { class: 'from' }, o.from) : null, o.steps ?? null, this.text), acts.length ? h('div', { class: 'acts' }, acts) : null);
     Object.assign(el.style, this.place());
     this.el?.remove();
     this.el = el;

@@ -4,6 +4,7 @@
 import type { Color } from '../chess/types';
 import type { Level } from '../chess/profiles';
 import type { LiftLevel } from '../lifting/core';
+import type { VenueId } from '../world/townmap';
 
 export const SAVE_VERSION = 1;
 
@@ -11,13 +12,15 @@ export type StoryStep =
   | 'opening' // はじまりの語り
   | 'meet' // 兄に話しかける
   | 'lesson' // 入門のとちゅう
-  | 'match' // はじめての一局
+  | 'town' // 街の5つのしるしを集めている
+  | 'match' // 兄とのはじめての一局
   | 'after' // 一局を終えた（切符とリフティングが開く）
   | 'done'; // 試作版の終わりまで見た
 
-export type Experience = 'new' | 'rules' | 'skilled';
-export type OpponentId = 'daniele';
-const OPPONENTS: readonly OpponentId[] = ['daniele'];
+const EXPERIENCES = ['new', 'rules', 'skilled'] as const;
+export type Experience = (typeof EXPERIENCES)[number];
+export type OpponentId = 'daniele' | 'tito' | 'adriano';
+const OPPONENTS: readonly OpponentId[] = ['daniele', 'tito', 'adriano'];
 
 export interface Tally {
   win: number;
@@ -54,6 +57,8 @@ export interface MatchOptions {
 
 export interface SavedGame {
   opponent: OpponentId;
+  /** 指している場所。無ければ庭のテーブル */
+  venue?: VenueId;
   mode: 'story' | 'free';
   options: MatchOptions;
   startFen?: string;
@@ -176,8 +181,11 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   if (!playable(d.game)) d.game = null;
   if (!playable(d.free)) d.free = null;
   if (d.last !== 'free') d.last = 'story';
+  if (d.exp && !EXPERIENCES.includes(d.exp)) d.exp = null;
   // 強さが3段階だったころの記録
   if (d.prefs.lift !== 'ex') d.prefs.lift = 'normal';
+  // 庭ですぐ兄と指していたころの記録。指しかけの局も決着も無ければ、街のしるし集めから
+  if (d.step === 'match' && !d.flags.gate && !d.game && !d.flags.outcome) d.step = 'town';
   // 置き場が1つだったころの記録
   if (d.game?.mode === 'free') [d.free, d.game, d.last] = [d.free ?? d.game, null, 'free'];
   return d;

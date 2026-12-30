@@ -1,7 +1,8 @@
 import { button, fresh, h, icon, leave, wait } from './dom';
+import type { OpponentId } from '../core/save';
 import { phrase } from './phrase';
 
-export type Who = 'frank' | 'daniele';
+export type Who = 'frank' | OpponentId;
 export type FaceName = 'smile' | 'thinking' | 'check' | 'in-check' | 'win' | 'loss';
 
 export interface Line {
@@ -17,7 +18,7 @@ export interface Choice<T> {
   value: T;
 }
 
-export const NAMES: Record<Who, string> = { frank: 'フランク', daniele: 'ダニエレ' };
+export const NAMES: Record<Who, string> = { frank: 'フランク', daniele: 'ダニエレ', tito: 'ティト', adriano: 'アドリアーノ' };
 export const faceUrl = (who: string, face: FaceName): string => `./assets/portraits/${who}_${face}.webp`;
 
 /** 先に絵を読んでおき、表情が変わる瞬間に空白を出さない */

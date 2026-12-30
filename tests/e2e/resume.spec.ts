@@ -90,7 +90,7 @@ test('庭で兄に頼んだ「もう一局」は、終わると庭へ戻る', as
   await menu(p, '投了する');
   await calm(p);
   await p.locator('.dialog .btn.red').tap();
-  await expect(p.locator('#result-next')).toContainText('庭にもどる', { timeout: 20_000 });
+  await expect(p.locator('#result-next')).toContainText('街にもどる', { timeout: 20_000 });
   await calm(p);
   await p.locator('#result-next').tap();
   await at(p, 'walk');

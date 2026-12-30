@@ -3,7 +3,7 @@ import { AssetScope } from '../core/assets';
 import type { Gfx, Quality } from '../core/gfx';
 import { damp } from '../core/math';
 import { createDog } from '../characters/create';
-import { type Dog, CASTER_LAYER } from '../characters/dog';
+import { type Dog, type DogId, CASTER_LAYER } from '../characters/dog';
 import { dogLook } from '../characters/materials';
 import { BALL_R, ballTexture } from './ball';
 import { CameraRig, FollowCamera } from './camera';
@@ -11,6 +11,7 @@ import { NavGrid } from './nav';
 import { Rome } from './rome';
 import { floorShared, shared } from './shaders';
 import { DropShadow } from './shadow';
+import type { AreaName, LightName, Venue, VenueId } from './townmap';
 import { DOG_RADIUS } from './walker';
 
 /** 毛の細かさ（重ねる層の数）。画質の設定ごとの上限で、小さく映る間はさらに減る */
@@ -18,21 +19,34 @@ export const FUR: Record<Quality, number> = { low: 0, mid: 12, auto: 24, high: 2
 /** 画質「自動」で重いとき、描く細かさが k 割に下がったら毛を何枚にするか。毛は同じ場所を何度も塗るので、画素より速く減らす（半分の細かさで4分の1） */
 export const furFor = (q: Quality, k: number): number => Math.round(FUR[q] * Math.max(0, 1.5 * k - 0.5));
 
+/** 犬や駒に当たる光。街の焼き込みと同じ時刻に見えるように合わせてある */
+const LIGHT: Record<LightName, { sky: string; ground: string; hemi: number; sun: string; power: number; rim: string; motes: string }> = {
+  day: { sky: '#dfeaff', ground: '#c79a6a', hemi: 1.75, sun: '#ffe2b8', power: 2.7, rim: '#ffd9a0', motes: '#ffebb8' },
+  sunset: { sky: '#b9a4d6', ground: '#b5674a', hemi: 1.5, sun: '#ff9a52', power: 3.3, rim: '#ffb070', motes: '#ffc48a' },
+};
+
 /** 街・犬・光をまとめ、毎こま描く舞台。場面ごとの処理(歩く・指す・蹴る)は外から操作する */
 export class Stage {
   readonly scene = new THREE.Scene();
   readonly rig = new CameraRig();
-  readonly follow = new FollowCamera();
+  follow = new FollowCamera();
   readonly shadow: DropShadow;
   rome!: Rome;
   frank!: Dog;
   daniele!: Dog;
-  nav!: NavGrid;
+  /** 場所を読みこんだ・手放した。置き物が、よける物を足し引きする所（道の地図は、このあと作り直す） */
+  onTown: (() => void) | null = null;
+  /** 街ぜんたいの道。夕焼けのテラスだけは、別の地図 */
+  private roads!: { town: NavGrid; terrace: NavGrid };
+  /** 兄弟のほかの出演者。いまいる場所の分だけを読む */
+  private cast = new Map<DogId, Dog>();
+  private casting = new Map<DogId, Promise<Dog>>();
+  private lit: LightName | null = null;
   ball!: THREE.Mesh;
   private ballVis = { value: 1 };
   private common: AssetScope;
-  private hemi = new THREE.HemisphereLight('#dfeaff', '#c79a6a', 1.75);
-  private sun = new THREE.DirectionalLight('#ffe2b8', 2.7);
+  private hemi = new THREE.HemisphereLight();
+  private sun = new THREE.DirectionalLight();
   /** 影の中心。既定は主人公 */
   shadowFocus: THREE.Vector3 | null = null;
   time = 0;
@@ -58,7 +72,9 @@ export class Stage {
       parts[i] = Math.max(parts[i], k);
       onProgress?.(parts[0] * 0.6 + parts[1] * 0.2 + parts[2] * 0.2);
     };
-    this.rome = new Rome(this.gfx.renderer.capabilities.getMaxAnisotropy(), this.lowRes, (d, t) => tick(0, d / Math.max(t, 12)));
+    this.rome = new Rome(this.gfx.renderer, this.lowRes, (d, t) => tick(0, d / Math.max(t, 12)));
+    this.rome.prepare = (o) => this.gfx.renderer.compileAsync(o, this.rig.cam, this.scene);
+    this.follow = new FollowCamera(this.rome.zones);
     const [, gf, gd] = await Promise.all([
       this.rome.load(),
       this.common.model('models/frank.glb').then((g) => (tick(1, 1), g)),
@@ -67,9 +83,16 @@ export class Stage {
     this.frank = createDog('frank', gf);
     this.daniele = createDog('daniele', gd);
     this.scene.background = this.rome.skyColor;
-    this.sun.position.copy(this.rome.sun).multiplyScalar(10);
     this.scene.add(this.rome.group, this.frank.root, this.daniele.root);
-    this.nav = new NavGrid({ x0: -8, x1: 32, z0: -8, z1: 5.4 }, this.rome.colliders, DOG_RADIUS);
+    const { colliders, zones } = this.rome;
+    this.roads = {
+      town: new NavGrid({ x0: -24, x1: 48, z0: -53, z1: 8 }, colliders, DOG_RADIUS, zones),
+      terrace: new NavGrid({ x0: -9, x1: 9, z0: -209, z1: -191 }, colliders, DOG_RADIUS, zones),
+    };
+    this.rome.onTown = () => {
+      this.onTown?.();
+      Object.values(this.roads).forEach((n) => n.rebuild());
+    };
     const bm = new THREE.MeshLambertMaterial({ map: ballTexture(this.lowRes ? 256 : 512) });
     bm.onBeforeCompile = (s) => {
       s.uniforms.uSunVis = this.ballVis;
@@ -86,6 +109,72 @@ export class Stage {
     onProgress?.(1);
   }
 
+  get nav(): NavGrid {
+    return this.rome.light === 'sunset' ? this.roads.terrace : this.roads.town;
+  }
+  venue(id: VenueId): Venue {
+    return this.rome.town.venues[id];
+  }
+
+  /** 兄弟のほかの出演者を呼ぶ。もう来ていれば、その子を返す */
+  bring(id: DogId): Promise<Dog> {
+    if (id === 'frank' || id === 'daniele') return Promise.resolve(this[id]);
+    const have = this.cast.get(id);
+    if (have) return Promise.resolve(have);
+    let p = this.casting.get(id);
+    if (!p) {
+      const scope = new AssetScope(id, this.lowRes);
+      p = scope
+        .model(`models/${id}.glb`)
+        .then(async (g) => {
+          const d = createDog(id, g);
+          d.root.visible = false;
+          await this.gfx.renderer.compileAsync(d.root, this.rig.cam, this.scene).catch(() => undefined);
+          this.cast.set(id, d);
+          this.scene.add(d.root);
+          return d;
+        })
+        .finally(() => this.casting.delete(id));
+      this.casting.set(id, p);
+    }
+    return p;
+  }
+  /** 帰ってもらう。形と絵を手放す */
+  dismiss(id: DogId): void {
+    const d = this.cast.get(id);
+    if (!d) return;
+    this.cast.delete(id);
+    d.root.removeFromParent();
+    d.dispose();
+  }
+  /** いま舞台にいる出演者。いなければ null */
+  actor(id: DogId): Dog | null {
+    return id === 'frank' || id === 'daniele' ? this[id] : (this.cast.get(id) ?? null);
+  }
+  /** いま舞台にいる全員 */
+  get actors(): Dog[] {
+    return this.frank ? [this.frank, this.daniele, ...this.cast.values()] : [];
+  }
+
+  /** 別の場所へ移る。用意ができるまで待ってから、犬たちを置く */
+  async travel(area: AreaName): Promise<void> {
+    if (this.rome.area !== area || !this.rome.isOpen(area)) await this.rome.travel(area);
+    this.relight();
+  }
+  private relight(): void {
+    if (this.lit === this.rome.light) return;
+    this.lit = this.rome.light;
+    const l = LIGHT[this.lit];
+    this.hemi.color.set(l.sky);
+    this.hemi.groundColor.set(l.ground);
+    this.hemi.intensity = l.hemi;
+    this.sun.color.set(l.sun);
+    this.sun.intensity = l.power;
+    this.sun.position.copy(this.rome.sun).multiplyScalar(10);
+    dogLook.rimColor.value.set(l.rim);
+    if (this.motes) ((this.motes.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Color).set(l.motes);
+  }
+
   /** 日なたに浮かぶ細かな光の粒。1回の描画で済む */
   private makeMotes(): THREE.Points {
     const n = 46, p = new Float32Array(n * 3), s = new Float32Array(n);
@@ -99,7 +188,7 @@ export class Stage {
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
     g.setAttribute('seed', new THREE.BufferAttribute(s, 1));
     const m = new THREE.ShaderMaterial({
-      uniforms: { uTime: shared.uTime, uCenter: { value: new THREE.Vector3() }, uPx: { value: 1 } },
+      uniforms: { uTime: shared.uTime, uCenter: { value: new THREE.Vector3() }, uPx: { value: 1 }, uColor: { value: new THREE.Color(LIGHT.day.motes) } },
       vertexShader: `attribute float seed; uniform float uTime, uPx; uniform vec3 uCenter; varying float a;
         void main() {
           vec3 b = vec3( 13.0, 3.6, 11.0 );
@@ -111,7 +200,7 @@ export class Stage {
           a = ( 0.35 + 0.65 * pow( 0.5 + 0.5 * sin( uTime * ( 0.8 + seed * 1.7 ) + seed * 60.0 ), 2.0 ) ) * smoothstep( 1.5, 4.0, - v.z );
           gl_PointSize = uPx * ( 0.6 + seed * 0.9 ) * 26.0 / max( - v.z, 1.0 );
         }`,
-      fragmentShader: `varying float a; void main() { float d = length( gl_PointCoord - 0.5 ) * 2.0; float k = exp( - d * d * 5.0 ) * a * 0.6; if ( k < 0.02 ) discard; gl_FragColor = vec4( vec3( 1.0, 0.92, 0.72 ) * k, k ); }`,
+      fragmentShader: `uniform vec3 uColor; varying float a; void main() { float d = length( gl_PointCoord - 0.5 ) * 2.0; float k = exp( - d * d * 5.0 ) * a * 0.6; if ( k < 0.02 ) discard; gl_FragColor = vec4( uColor * k, k ); }`,
       transparent: true,
       depthWrite: false,
       blending: THREE.CustomBlending,
@@ -133,13 +222,19 @@ export class Stage {
     this.time += dt;
     shared.uTime.value = this.time % 3600;
     shared.uShake.value.w *= Math.exp(-3.4 * dt);
-    const blobs = floorShared.uBlob.value;
-    [this.frank, this.daniele].forEach((d, i) => {
+    this.relight();
+    const blobs = floorShared.uBlob.value, me = this.frank.root.position, far = (d: Dog) => (d.root.visible ? d.root.position.distanceToSquared(me) : Infinity);
+    for (const d of this.actors) {
       d.update(dt);
       const p = d.root.position;
       const v = this.rome.sunAt(p.x, p.z, 0.55 + p.y);
       d.sunVis.value += ((0.12 + 0.88 * v) - d.sunVis.value) * damp(9, dt);
-      blobs[i].set(p.x, p.z, 0.34, d.root.visible ? 0.62 * Math.exp(-p.y * 3.2) : 0);
+    }
+    // 足もとの暗がりは4つまで。主人公とボールのほかは、近い順に2匹
+    const others = this.actors.slice(1).sort((a, b) => far(a) - far(b));
+    [[0, this.frank], [1, others[0]], [3, others[1]]].forEach(([i, d]) => {
+      const o = d as Dog | undefined, p = o?.root.position;
+      blobs[i as number].set(p?.x ?? 0, p?.z ?? 0, 0.34, o?.root.visible ? 0.62 * Math.exp(-p!.y * 3.2) : 0);
     });
     const b = this.ball.position;
     this.setBallSun(dt);
@@ -151,11 +246,11 @@ export class Stage {
     const { gfx, rig } = this;
     rig.update(dt, gfx.width, gfx.height);
     const c = rig.cam.position;
-    this.rome.update(this.frank.root.position.x, c.x);
+    this.rome.update(this.shadowFocus ?? this.frank.root.position, c);
     dogLook.sunView.value.copy(this.rome.sun).transformDirection(rig.cam.matrixWorldInverse);
     // 画面に入らない犬は描かない。影が画面へ伸びる分だけ、広めに見る
     this.view.setFromProjectionMatrix(this.viewM.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse));
-    for (const d of [this.frank, this.daniele]) {
+    for (const d of this.actors) {
       this.reach.center.copy(d.root.position).setY(d.root.position.y + 0.6);
       d.setOutside(!this.view.intersectsSphere(this.reach));
       d.setFur(furFor(gfx.quality, gfx.fineness));
@@ -197,8 +292,7 @@ export class Stage {
 
   dispose(): void {
     this.rome.dispose();
-    this.frank.dispose();
-    this.daniele.dispose();
+    this.actors.forEach((d) => d.dispose());
     this.shadow.dispose();
     this.common.dispose();
   }

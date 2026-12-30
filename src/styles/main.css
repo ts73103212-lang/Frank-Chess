@@ -62,8 +62,14 @@ button { font: inherit; color: inherit; }
 .talk-name { position: absolute; top: -17px; left: 142px; padding: 3px 18px; border-radius: 17px; color: #fff; font-weight: 900; font-size: 16px; background: var(--orange); box-shadow: 0 2px 0 #0000001f; }
 .talk-face { position: absolute; z-index: 1; bottom: calc(100% - 100px - 40px); left: 4px; width: 138px; height: 138px; object-fit: contain; filter: drop-shadow(0 4px 8px #20123a40); pointer-events: none; }
 .talk-face.pop { animation: pop 0.24s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.talk[data-who="daniele"] .talk-name { background: var(--navy); left: auto; right: 146px; }
-.talk[data-who="daniele"] .talk-face { left: auto; right: 4px; }
+/* 主人公は左、話し相手は右 */
+.talk:not([data-who="frank"]) .talk-name { background: var(--navy); left: auto; right: 146px; }
+.talk:not([data-who="frank"]) .talk-face { left: auto; right: 4px; }
+.talk[data-who="tito"] .talk-name { background: #c8571b; }
+.talk[data-who="adriano"] .talk-name { background: #465a78; }
+/* 選ぶ間は、顔を小さくして、選択肢の字にかからないようにする */
+.talk-face { transform-origin: 50% 100%; transition: scale 0.18s; }
+.talk:has(.talk-choices) .talk-face { scale: 0.68; }
 .talk[data-who="none"] .talk-box { text-align: center; min-height: 0; padding-block: 24px; }
 .talk-text { margin: 0; font-size: 18px; line-height: 1.75; white-space: pre-line; overflow-wrap: anywhere; line-break: strict; }
 .talk-rest { opacity: 0; }
@@ -98,6 +104,11 @@ button { font: inherit; color: inherit; }
 .pin b .ic { rotate: 45deg; }
 .pin.small b { width: 28px; height: 28px; background: #fffaf0f0; color: var(--green); }
 .pin.small b svg { width: 17px; height: 17px; }
+/* 新しい場所の名前。通りすがりに読めればいいので、操作はさえぎらない */
+.place { position: absolute; left: 0; right: 0; top: calc(20% + var(--t)); display: grid; justify-items: center; gap: 1px; padding: 34px 20px 38px; color: #fff; text-align: center; text-shadow: 0 1px 3px #1c1636, 0 2px 14px #1c1636; background: radial-gradient(closest-side, #2b2545b0, #2b254566 55%, transparent); animation: fade 0.7s; pointer-events: none; }
+.place small { font-size: 13px; letter-spacing: 0.14em; color: #ffe3a6; }
+.place b { font-size: 25px; line-height: 1.35; letter-spacing: 0.04em; }
+.place.leave { opacity: 0; transition: opacity 0.6s; }
 .toast { position: absolute; left: 50%; top: calc(74px + var(--t)); translate: -50% 0; max-width: min(420px, calc(100% - 32px)); width: max-content; padding: 10px 20px; border-radius: 20px; background: #2b2545ea; color: #fff; font-size: 15px; line-height: 1.5; text-align: center; white-space: pre-line; animation: drop 0.25s; pointer-events: none; z-index: 5; }
 .toast.leave { opacity: 0; transition: opacity 0.25s; }
 .toast.gold { background: var(--gold); color: var(--ink); font-weight: 900; }
@@ -171,7 +182,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 
 /* 相手えらび */
 .cast { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.cast button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px 8px; border: 3px solid transparent; border-radius: 18px; background: var(--cream); font-size: 12px; font-weight: 900; line-height: 1.3; cursor: pointer; }
+.cast button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 0 8px; letter-spacing: -0.04em; border: 3px solid transparent; border-radius: 18px; background: var(--cream); font-size: 12px; font-weight: 900; line-height: 1.3; cursor: pointer; }
 .cast button[aria-checked="true"] { border-color: var(--orange); background: #ffe6bd; }
 .cast button:disabled { cursor: default; color: var(--sub); }
 .cast img { width: 100%; aspect-ratio: 1; object-fit: contain; }
@@ -278,6 +289,10 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .coach p { margin: 0; font-size: 16px; line-height: 1.6; white-space: pre-line; }
 .coach .acts { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; padding: 4px 0 4px 8px; }
 .coach .acts .btn { min-height: 50px; font-size: 16px; padding-inline: 10px; }
+/* 兄の書き置き。便せんに、小さな顔のスタンプ */
+.coach.letter { grid-template-columns: 58px 1fr; padding: 11px 16px 12px 12px; border-radius: 7px; background: #fff9e6 repeating-linear-gradient(transparent 0 25px, #e9d9b2 25px 26px) 0 9px; }
+.coach.letter img { width: 58px; height: 58px; border: 2px dashed #d9b985; border-radius: 10px; background: #fff4d6; }
+.coach .from { display: block; margin-bottom: 1px; font-size: 12px; font-weight: 900; color: #6a5fa8; }
 .steps { display: flex; gap: 6px; }
 .steps i { width: 26px; height: 8px; border-radius: 4px; background: #ffffff8c; }
 /* 入門・教室・ふり返り */
@@ -338,6 +353,8 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .nar p { margin: 0; font-size: 19px; line-height: 2.1; white-space: pre-line; animation: fade 0.8s; }
 .ask-pic { position: absolute; left: 0; right: 0; top: calc(6% + var(--t)); margin: 0 auto; height: min(36%, 320px); border: 9px solid #fff; border-radius: 10px; rotate: -2.5deg; box-shadow: 0 2px 5px #20123a30, 0 16px 34px #20123a33; pointer-events: none; z-index: 9; animation: fade 0.5s; }
 .ask-pic.leave { opacity: 0; transition: opacity 0.3s; }
+.nar.slow { place-content: end center; padding-bottom: calc(18% + var(--b)); }
+.nar.slow p { font-size: 15px; color: var(--sub); }
 .nar-skip { position: absolute; top: calc(12px + var(--t)); right: calc(12px + var(--r)); z-index: 11; }
 .nar.light p { color: #fff; text-shadow: 0 2px 10px #1a1030a0; }
 .endcard { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; padding: calc(20px + var(--t)) 20px calc(20px + var(--b)); background: #1f163aa6; animation: fade 0.5s; z-index: 7; overflow-y: auto; }
@@ -405,19 +422,19 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .mt.v3d .mt-top .plate .cap { justify-content: center; }
   .mt.v3d .mt-top .plate .clk { margin: 4px 0 0; }
 }
-/* 横向きのスマートフォン。会話は低く、選択肢は2列にして、画面の外へはみ出させない */
+/* 横向きのスマートフォン。会話は低く、選択肢は窓のすぐ上に横一列。話している2人の顔を隠さない */
 @media (min-aspect-ratio: 1/1) and (max-height: 560px) {
   .talk-in { padding-top: 40px; }
   .talk-box { min-height: 100px; padding: 20px 20px 12px; }
   .talk-text { font-size: 16px; line-height: 1.55; }
   .talk-face { width: 94px; height: 94px; bottom: calc(100% - 66px); }
   .talk-name { left: 102px; }
-  .talk[data-who="daniele"] .talk-name { right: 104px; }
+  .talk:not([data-who="frank"]) .talk-name { right: 104px; }
   .talk[data-who="none"] .talk-box { padding-block: 14px; }
-  .talk-choices { right: calc(16px + var(--r)); gap: 8px; bottom: calc(184px + var(--b)); width: min(440px, 52vw); }
-  .talk-choices:has(small) { bottom: calc(126px + var(--b)); }
-  .talk-choices:not(:has(small)) { grid-template-columns: 1fr 1fr; }
+  .talk-choices { left: calc(16px + var(--l)); right: calc(16px + var(--r)); gap: 8px; bottom: calc(146px + var(--b)); width: auto; max-width: 780px; margin: 0 auto; grid-auto-flow: column; grid-auto-columns: 1fr; }
+  .talk-choices:has(small) { left: auto; bottom: calc(126px + var(--b)); width: min(440px, 52vw); grid-auto-flow: row; }
   .choice { min-height: 52px; padding-inline: 8px; }
+  .talk-choices:not(:has(small)) .choice { font-size: 15.5px; letter-spacing: 0; line-height: 1.25; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 460px) {
   .mt:not(.lesson-ui):has(.coach) .mt-bottom, .mt:has(.coach .acts) .mt-bottom { visibility: hidden; }
@@ -461,7 +478,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 }
 /* 縦が短いスマートフォン（ブラウザーの枠が上下にあるときも、ここに入る） */
 @media (max-aspect-ratio: 1/1) and (max-height: 720px) {
-  .coach { grid-template-columns: 1fr; gap: 6px; padding: 10px 14px; }
+  .coach, .coach.letter { grid-template-columns: 1fr; gap: 6px; padding: 10px 14px; }
   .coach img { display: none; }
   .coach p { font-size: 15px; line-height: 1.5; }
   .coach .acts { padding: 0; gap: 8px; }
@@ -471,7 +488,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .talk-text { font-size: 17px; line-height: 1.6; }
   .talk-face { width: 108px; height: 108px; bottom: calc(100% - 88px); }
   .talk-name { left: 114px; }
-  .talk[data-who="daniele"] .talk-name { right: 116px; }
+  .talk:not([data-who="frank"]) .talk-name { right: 116px; }
   .talk-choices { bottom: calc(166px + var(--b)); gap: 9px; }
   .choice { min-height: 54px; }
   .talk-choices:not(:has(small)) { grid-template-columns: 1fr 1fr; bottom: calc(228px + var(--b)); }

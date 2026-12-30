@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MoveJudge, Suggestion, ThinkResult, Threat, TurningPoint } from '../../../src/chess/types';
 import { Game } from '../../../src/chess/rules';
 import type { SavedGame } from '../../../src/core/save';
-import { MatchSession, newGame, type EngineLike, type SessionEvent } from '../../../src/match/session';
+import { MatchSession, newGame, strengthOf, type EngineLike, type SessionEvent } from '../../../src/match/session';
+import { STORY_GAMES } from '../../../src/data/storyGames';
 
 const opts = (o: Partial<SavedGame['options']> = {}): SavedGame['options'] => ({
   level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0, ...o,
@@ -325,6 +326,26 @@ describe('終わり方', () => {
     s.start();
     s.play(mv('h5f7'));
     expect(log.at(-1)).toMatchObject({ type: 'over', result: 'win', reason: 'checkmate', winner: 'w' });
+  });
+});
+
+describe('相手の強さ', () => {
+  const foes = ['daniele', 'tito', 'adriano'] as const;
+  it('物語では、相手ごとに決めた強さ。指し慣れている子には、ふつうの強さ', () => {
+    for (const foe of foes) {
+      expect(strengthOf(newGame(foe, 'story', opts(), 1)).id).toBe(STORY_GAMES[foe].profile);
+      expect(strengthOf(newGame(foe, 'story', opts({ level: 'normal' }), 1)).id).toBe(`${foe}-normal`);
+    }
+  });
+  it('フリーバトルでは、だれが相手でも3段階から選べて、上ほど深く読む', () => {
+    for (const foe of foes) {
+      const [a, b, c] = (['easy', 'normal', 'hard'] as const).map((level) => strengthOf(newGame(foe, 'free', opts({ level }), 1)));
+      expect([a.id, b.id, c.id]).toEqual([`${foe}-easy`, `${foe}-normal`, `${foe}-hard`]);
+      const nodes = [a, b, c].map((q) => q.strength.nodes ?? 0);
+      expect(nodes[0]).toBeGreaterThan(0);
+      expect(nodes[1]).toBeGreaterThan(nodes[0]);
+      expect(nodes[2]).toBeGreaterThan(nodes[1]);
+    }
   });
 });
 

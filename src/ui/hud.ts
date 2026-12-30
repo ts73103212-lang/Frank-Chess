@@ -91,6 +91,16 @@ export class Hud {
     setTimeout(() => void leave(el, 260), (o.sec ?? 2.6) * 1000);
   }
 
+  /** 新しい場所へ入ったときの、名前の札。操作はさえぎらない */
+  place(name: string, latin: string): void {
+    this.placeEl?.remove();
+    const el = h('div', { class: 'place through', role: 'status' }, h('small', { lang: 'it' }, latin), h('b', null, name));
+    this.placeEl = el;
+    this.root.append(el);
+    setTimeout(() => void leave(el, 700), 3200);
+  }
+  private placeEl: HTMLElement | null = null;
+
   update(dt: number, cam: THREE.Camera, w: number, ht: number): void {
     this.time += dt;
     const place = (el: HTMLElement, p: THREE.Vector3) => {

@@ -23,8 +23,8 @@ interface Manifest {
   sfx: Record<string, SfxDef>;
 }
 
-export type BgmName = 'title' | 'rome_walk' | 'match_calm' | 'match_tense' | 'lifting' | 'talk_warm';
-export type JingleName = 'win' | 'lose' | 'draw' | 'lesson_clear' | 'ticket' | 'chapter' | 'lift_win' | 'lift_lose';
+export type BgmName = 'title' | 'rome_walk' | 'match_calm' | 'match_tense' | 'lifting' | 'talk_warm' | 'castle' | 'terrace' | 'cats';
+export type JingleName = 'win' | 'lose' | 'draw' | 'lesson_clear' | 'ticket' | 'chapter' | 'lift_win' | 'lift_lose' | 'paw' | 'gate';
 
 export interface SfxOptions {
   gain?: number;
@@ -46,6 +46,16 @@ interface Track {
   stopped: boolean;
 }
 
+/** 環境音。近づいてから展開し、離れてしばらくしたら手放す（10秒で4MBほどになるため） */
+interface Ambient {
+  gain: GainNode;
+  want: number;
+  track: Track | null;
+  loading: boolean;
+  /** 聞こえなくなってから、手放すまでの時計 */
+  idle: number;
+}
+
 /**
  * 音の管理。どの音も用意できていなければ黙って何もしない（音が無くても遊べる）。
  * 曲は尾を引いたまま次のくり返しに重ねるので、継ぎ目で音が切れない。
@@ -61,7 +71,7 @@ export class GameAudio {
   private sfxBuf = new Map<string, AudioBuffer[]>();
   private bgmBuf = new Map<string, Promise<AudioBuffer>>();
   private tracks: Track[] = [];
-  private ambient = new Map<string, { gain: GainNode; want: number; track: Track | null; starting: boolean }>();
+  private ambient = new Map<string, Ambient>();
   private last = new Map<string, number>();
   private wantBgm: { names: string[]; fade: number } | null = null;
   private tension = 0;
@@ -140,6 +150,7 @@ export class GameAudio {
     if (!this.man || !this.ctx) return;
     const c = this.ctx;
     for (const [name, d] of Object.entries(this.man.sfx)) {
+      if (d.loop) continue; // 環境音は、使う所に来てから
       const out: AudioBuffer[] = [];
       for (const f of d.src) {
         try {
@@ -235,6 +246,7 @@ export class GameAudio {
     let p = this.bgmBuf.get(name);
     if (!p) {
       const d = this.man!.bgm[name];
+      if (!d) return Promise.reject(new Error(`曲 ${name} が無い`));
       p = this.fetch(d.src).then((b) => this.ctx!.decodeAudioData(b.slice(0)));
       p.catch(() => this.bgmBuf.delete(name));
       this.bgmBuf.set(name, p);
@@ -333,37 +345,53 @@ export class GameAudio {
     s.start(c.currentTime + (o.delay ?? 0));
   }
 
-  /** 環境音の大きさ 0..1。0 なら止める */
+  /** 環境音の大きさ 0..1。毎こま呼んでよい。0 なら、少したってから止める */
   ambience(name: string, level: number): void {
     const c = this.ctx, d = this.man?.sfx[name];
     if (!c || !d) return;
+    const on = level > 0.004;
     let a = this.ambient.get(name);
     if (!a) {
-      if (level <= 0.001) return;
+      if (!on) return;
       const g = c.createGain();
       g.gain.value = 0;
       g.connect(this.sfxBus);
-      a = { gain: g, want: -1, track: null, starting: false };
+      a = { gain: g, want: 0, track: null, loading: false, idle: 0 };
       this.ambient.set(name, a);
     }
-    if (!a.track && level > 0.001 && this.sfxBuf.get(name)?.[0]) {
+    const want = on ? level : 0;
+    if (Math.abs(a.want - want) > 0.004 || (!on && a.want)) {
+      a.want = want;
+      a.gain.gain.setTargetAtTime(d.gain * want, c.currentTime, 0.18);
+    }
+    if (on) {
+      clearTimeout(a.idle);
+      a.idle = 0;
+      if (!a.track && !a.loading) void this.startAmbient(c, name, d, a);
+    } else if (a.track && !a.idle) a.idle = window.setTimeout(() => this.stopAmbient(a), 3000);
+  }
+  private async startAmbient(c: AudioContext, name: string, d: SfxDef, a: Ambient): Promise<void> {
+    a.loading = true;
+    try {
+      const buffer = await c.decodeAudioData((await this.fetch(d.src[0])).slice(0));
+      a.loading = false;
+      if (!a.want) return; // 展開している間に離れた
       const g = c.createGain();
       g.connect(a.gain);
-      const t: Track = { name, gain: g, next: c.currentTime + 0.05, loop: d.loopLength ?? this.sfxBuf.get(name)![0].duration, timer: 0, buffer: this.sfxBuf.get(name)![0], stopped: false };
-      a.track = t;
-      this.runTrack2(t);
+      a.track = { name, gain: g, next: c.currentTime + 0.05, loop: d.loopLength ?? buffer.duration, timer: 0, buffer, stopped: false };
+      this.runTrack2(a.track);
+    } catch {
+      window.setTimeout(() => (a.loading = false), 10_000); // 読めなければ、しばらく黙っておく
     }
-    if (Math.abs(a.want - level) > 0.004) {
-      a.want = level;
-      a.gain.gain.setTargetAtTime(d.gain * level, c.currentTime, 0.18);
-    }
-    if (level <= 0.001 && a.track) {
-      a.track.stopped = true;
-      clearTimeout(a.track.timer);
-      const t = a.track;
-      a.track = null;
-      window.setTimeout(() => t.gain.disconnect(), 900);
-    }
+  }
+  private stopAmbient(a: Ambient): void {
+    const t = a.track;
+    a.idle = 0;
+    a.track = null;
+    if (!t) return;
+    t.stopped = true;
+    clearTimeout(t.timer);
+    t.gain.disconnect();
   }
   /** runTrack と同じくり返し。曲の一覧には入れない */
   private runTrack2(t: Track): void {

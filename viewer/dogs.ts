@@ -1,4 +1,4 @@
-import type { DogId, Mood } from '../src/characters/dog';
+import type { CatId, DogId, Mood } from '../src/characters/dog';
 
 /** 見本ページの、犬ごとに変わる所。DOG=<犬> npm run build:viewer で、その犬のページになる */
 export interface Sample {
@@ -15,7 +15,7 @@ export interface Sample {
   art?: { alt: string; act: '立つ' | '手をふる'; yaw: number };
 }
 
-export const SAMPLES: Record<DogId, Sample> = {
+export const SAMPLES: Record<Exclude<DogId, CatId>, Sample> = {
   frank: {
     name: 'フランク',
     who: '主人公、オレンジと白のコーギー',

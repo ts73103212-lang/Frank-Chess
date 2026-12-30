@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """フランクチェスの音をすべて合成して public/assets/audio へ書き出す。
 
-    python tools/audio/build.py                     全部（4コアの PC で約2分）
-    python tools/audio/build.py --only title sfx    名前か種類(bgm / jingle / sfx)で絞る
+    python tools/audio/build.py                     全部（4コアの PC で3〜4分）
+    python tools/audio/build.py --only title sfx    名前か種類(bgm / jingle / sfx)で絞る。同じ名前の曲と効果音は bgm/castle のように書き分ける
     python tools/audio/build.py --list              一覧
 
 numpy, scipy, numba と、libmp3lame 入りの ffmpeg が必要。外部の音源やネットワークは使わない。
@@ -44,14 +44,14 @@ def make_bgm(name):
     t = next(x for x in catalog.BGM if x.name == name)
     song = getattr(importlib.import_module(f"fcaudio.songs.{t.module}"), t.func)()
     src = f"bgm/{name}.mp3"
-    size = encode(song.master(), OUT / src, quality=t.quality)
+    size = encode(song.master(), OUT / src, quality=t.quality, out_sr=t.out_sr)
     return [("bgm", name, {"src": src, "loopLength": song.loop_samples / SR, "gain": t.gain, "bpm": song.bpm, "key": song.key}, size)]
 
 
 def make_jingle(name):
     y = jingles.ALL[name]().done()
     src = f"jingle/{name}.mp3"
-    size = encode(y, OUT / src, quality=catalog.JINGLE_QUALITY)
+    size = encode(y, OUT / src, **catalog.JINGLE_ENCODING.get(name, {"quality": catalog.JINGLE_QUALITY}))
     return [("jingle", name, {"src": src, "gain": catalog.JINGLE_GAIN[name], "duration": round(len(y) / SR, 3)}, size)]
 
 
@@ -61,7 +61,7 @@ def make_sfx(name):
     srcs, size = [], 0
     for i, y in enumerate(waves):
         src = f"sfx/{name}_{i + 1}.mp3" if s.count > 1 else f"sfx/{name}.mp3"
-        size += encode(y, OUT / src, None if s.stereo else catalog.SFX_QUALITY, s.kbps if s.stereo else None)
+        size += encode(y, OUT / src, None if s.stereo else s.quality or catalog.SFX_QUALITY, s.kbps if s.stereo else None, s.out_sr)
         srcs.append(src)
     entry = {"src": srcs, "gain": round(gain, 3)}
     if s.loop:

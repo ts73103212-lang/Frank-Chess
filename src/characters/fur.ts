@@ -91,6 +91,8 @@ export function furStrands(): THREE.DataTexture {
 export interface FurUniforms {
   /** 毛先のゆれ。モデルの座標で、毛の長さに対する割合 */
   uSway: { value: THREE.Vector3 };
+  /** 毛の寝かせ具合。1=作ったまま、小さくすると逆立つ（驚いた猫） */
+  uComb: { value: number };
   /** まゆ [x, y, 傾き, 曲がり] 左右。目の正面から見て、眼球の半径を 1 とした位置 */
   uBrowL: { value: THREE.Vector4 };
   uBrowR: { value: THREE.Vector4 };
@@ -118,8 +120,8 @@ export interface FurOptions {
   mouth: THREE.Vector3;
   /** 左耳の付け根と折れ目の位置。右耳は左右を返して使う */
   ear: { base: THREE.Vector3; fold: THREE.Vector3 };
-  /** 左目の中心・向き・半径と、開きの縁の角度(度)、下側だけ浅くする角度。右目は左右を返して使う */
-  eye: { p: THREE.Vector3; q: THREE.Quaternion; r: number; open: number; low: number };
+  /** 左目の中心・向き・半径と、開きの縁の角度(度)、下側だけ浅くする角度、目頭と目尻へ広げる角度（猫）。右目は左右を返して使う */
+  eye: { p: THREE.Vector3; q: THREE.Quaternion; r: number; open: number; low: number; wide?: number };
   /** まぶたの骨の番号 */
   lids: [number, number, number, number];
   /** 作図の姿勢で、これより上だけを顔として扱う高さ(m) */
@@ -141,15 +143,16 @@ export interface Fur {
 
 /** 目の開きの縁からの角度(度)。d は目の正面から見た向きの単位ベクトル。tools/dogs/sculpt.py の eye_open と同じ式 */
 const EYE_RIM = /* glsl */ `
-uniform vec4 uEyeP; uniform mat3 uEyeM; uniform vec2 uEyeOpen, uShut; uniform float uChin;
+uniform vec4 uEyeP; uniform mat3 uEyeM; uniform vec2 uEyeOpen, uShut; uniform float uChin, uEyeWide;
 float eyeRim( vec3 d ) {
-  return degrees( acos( clamp( d.z, -1.0, 1.0 ) ) ) - uEyeOpen.x + uEyeOpen.y * pow( max( - d.y / max( length( d.xy ), 1e-4 ), 0.0 ), 1.5 );
+  float th = degrees( acos( clamp( d.z, -1.0, 1.0 ) ) ) - uEyeOpen.x + uEyeOpen.y * pow( max( - d.y / max( length( d.xy ), 1e-4 ), 0.0 ), 1.5 );
+  return uEyeWide > 0.0 ? th - uEyeWide * pow( abs( d.x ) / max( length( d.xy ), 1e-4 ), 3.0 ) : th;
 }`;
 
 const VERT_PARS = /* glsl */ `
 attribute vec4 _fur; attribute vec2 _flow;
 uniform float uMax, uCount, uBase, uFlow;
-uniform vec3 uSway; uniform vec4 uLids;
+uniform vec3 uSway; uniform vec4 uLids; uniform float uComb;
 varying float vH; varying float vLen; varying float vLid; varying vec3 vStrand; varying vec3 vBind; varying vec2 vStep;`;
 
 const FRAG_PARS = /* glsl */ `
@@ -213,7 +216,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
         vLen = _fur.w * uMax;
         vBind = position;
         vLid = any( equal( vec4( floor( skinIndex.x + 0.5 ) ), uLids ) ) ? 1.0 : 0.0;
-        vec3 comb = _fur.xyz;
+        vec3 comb = _fur.xyz * uComb;
         float lean = length( comb );
         // 根もとは立ち、先へ行くほど流れに沿って寝る
         vec3 transformed = position - sink + ( furN * ( vH * ( 1.0 - 0.72 * lean * pow( vH, 0.7 ) ) ) + comb * pow( vH, 1.25 ) ) * vLen;
@@ -328,6 +331,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
               w += 12.0 * smoothstep( 0.0, 0.5, - dir.y ) * ( 1.0 - smoothstep( 1.074, 1.082, er ) );
               // 輪の内側の壁は、毛の長さが 0
               line = part * max( 1.0 - smoothstep( w - 0.7, w + 0.7, th ), gone * ( 1.0 - min( smoothstep( 1.026, 1.036, er ), smoothstep( 0.0002, 0.0008, vLen ) ) ) );
+              if ( uEyeWide > 0.0 ) line *= mix( 1.0, smoothstep( 0.70, 1.30, ld.x - ld.z ), smoothstep( 0.5, 0.9, abs( dir.x ) / max( length( dir.xy ), 1e-4 ) ) );   // 猫が目を細めたとき、目尻に縦の棒を残さない
             }
           }
           gLine = line;
@@ -399,6 +403,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
 export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
   const own: FurUniforms = {
     uSway: { value: new THREE.Vector3() },
+    uComb: { value: 1 },
     uBrowL: { value: new THREE.Vector4() },
     uBrowR: { value: new THREE.Vector4() },
     uLidL: { value: new THREE.Vector4(0.8, 0, -0.8, 0) },
@@ -414,7 +419,7 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
   const uniforms = {
     ...own,
     uEar: { value: new THREE.Vector4(o.ear.base.x, o.ear.base.y, ex / e2, ey / e2) },
-    uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) },
+    uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) }, uEyeWide: { value: o.eye.wide ?? 0 },
     uEyeM: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(o.eye.q)) },
     uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uLineWide: { value: T.lineWide }, uSocket: { value: new THREE.Vector4(...T.socket) }, uGlow: rgb(T.glow), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
     uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) }, uBrowKeep: { value: b3.keep ?? 0 },

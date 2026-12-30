@@ -52,7 +52,9 @@ export class DropShadow {
     const px = S / this.size;
     const x0 = Math.round((cx - S / 2) / px) * px, z0 = Math.round((cz - S / 2) / px) * px;
     floorShared.uShadowRegion.value.set(x0, z0, 1 / S, 1 / S);
-    const kx = sun.x / sun.y, kz = sun.z / sun.y, a = 2 / S;
+    // 夕日のように低い光では、影が絵の外まで伸びてしまう。向きはそのままに、長さだけを抑える
+    const long = Math.hypot(sun.x, sun.z) / sun.y, cut = Math.min(1, 2.2 / long) / sun.y;
+    const kx = sun.x * cut, kz = sun.z * cut, a = 2 / S;
     this.cam.projectionMatrix.set(a, -a * kx, 0, -a * x0 - 1, 0, -a * kz, a, -a * z0 - 1, 0, -0.05, 0, 0, 0, 0, 0, 1);
     this.cam.projectionMatrixInverse.copy(this.cam.projectionMatrix).invert();
     const bg = scene.background, ov = scene.overrideMaterial, alpha = r.getClearAlpha();

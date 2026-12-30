@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, smooth } from '../core/math';
-import { BALL_R, FreeBall } from './ball';
+import { BALL_R, FreeBall, OVER } from './ball';
+import { Fish } from './fish';
 import { makePigeons, setPigeon } from './pigeon';
 import { floorSquare } from './rome';
 import { shared } from './shaders';
 import type { Stage } from './stage';
+import { inZones } from './townmap';
 
 export interface ToyHooks {
   sfx: (name: string, o?: { gain?: number; rate?: number; pan?: number; index?: number; delay?: number }) => void;
@@ -34,8 +36,17 @@ interface Pigeon {
 }
 
 const _p = new THREE.Vector3();
+/** はとの居場所。路地、泉の広場、コロッセオ前、川べり、城の前 */
+const FLOCKS: [number, number][] = [
+  [21.6, -3.6], [22.4, -4.2], [22.9, -3.1], [21.9, -2.4], [29.2, -0.4], [29.9, 0.3], [16.2, 2.4], [16.9, 3.0],
+  [27.4, -23.4], [28.1, -24.2], [28.6, -22.8], [26.9, -24.6], [38.2, -24.4], [39.0, -23.6], [13.6, -21.4],
+  [3.4, -19.0], [2.6, -20.1], [4.2, -20.4], [-6.4, -18.6], [-7.2, -19.7],
+  [-4.8, -46.2], [-3.9, -47.1], [-5.6, -47.6], [-18.4, -46.0], [-19.2, -46.8],
+];
+/** これより遠い群れは、動かさず描かない(m) */
+const FLOCK_SEEN = 26;
 
-/** 庭と路地の遊び。どれも本編には関わらず、歩くと勝手に反応する */
+/** 街の遊び。どれも本編には関わらず、歩くと勝手に反応する */
 export class Toys {
   readonly group = new THREE.Group();
   readonly ball: FreeBall;
@@ -55,6 +66,7 @@ export class Toys {
   private birds: Pigeon[] = [];
   private bodyI: THREE.InstancedMesh;
   private wingI: THREE.InstancedMesh;
+  private fish: Fish;
   private t = 0;
   private goalLock = 0;
   goals = 0;
@@ -67,18 +79,19 @@ export class Toys {
     private hooks: ToyHooks,
   ) {
     this.group.name = 'toys';
-    this.ball = new FreeBall(stage.rome.colliders);
+    this.ball = new FreeBall(stage.rome.colliders, stage.rome.zones);
+    this.ball.onLost = (x, z) => this.throwBack(x, z);
     this.ball.onBounce = (s) => hooks.sfx('ball_bounce', { gain: clamp(s / 5, 0.12, 0.8), rate: 1.05 });
     this.ball.onWall = (x, z, s) => this.onWall(x, z, s);
     this.water = this.makeStream();
     this.jet = this.makeJet();
     this.bow = this.makeRainbow();
-    const bird = makePigeons(8);
+    const bird = makePigeons(FLOCKS.length);
     this.bodyI = bird.body;
     this.wingI = bird.wing;
-    this.group.add(this.water, this.jet, this.bow, this.bodyI, this.wingI);
-    const home: [number, number][] = [[21.6, -3.6], [22.4, -4.2], [22.9, -3.1], [21.9, -2.4], [29.2, -0.4], [29.9, 0.3], [16.2, 2.4], [16.9, 3.0]];
-    for (const [x, z] of home) this.birds.push({ x, y: 0, z, yaw: Math.random() * 6.28, hx: x, hz: z, mode: 'ground', t: Math.random() * 3, vx: 0, vy: 0, vz: 0, peck: 0, flap: 0, next: 1 + Math.random() * 3 });
+    this.fish = new Fish((gain, pan) => hooks.sfx('splash', { gain, pan, rate: 0.94 + Math.random() * 0.12 }));
+    this.group.add(this.water, this.jet, this.bow, this.bodyI, this.wingI, this.fish.group);
+    for (const [x, z] of FLOCKS) this.birds.push({ x, y: 0, z, yaw: Math.random() * 6.28, hx: x, hz: z, mode: 'ground', t: Math.random() * 3, vx: 0, vy: 0, vz: 0, peck: 0, flap: 0, next: 1 + Math.random() * 3 });
   }
 
   // ---------------------------------------------------------------- 床の盤
@@ -141,9 +154,16 @@ export class Toys {
     return run;
   }
 
-  /** 迷子のボールを庭へ戻す */
+  /** ボールを、庭のはじめの場所へ戻す */
   resetBall(): void {
     this.ball.reset(1.9, 1.6);
+  }
+  /** 塀や川の向こうへ行ったボールは、だれかが投げ返してくれる */
+  private throwBack(x: number, z: number): void {
+    const p = this.ball.pos, dx = x - p.x, dz = z - p.z, l = Math.hypot(dx, dz) || 1;
+    p.set(x, 1.7, z);
+    this.ball.kick((dx / l) * 1.7, 1.6, (dz / l) * 1.7);
+    this.hooks.sfx('kick_good', { gain: 0.4 });
   }
 
   // ---------------------------------------------------------------- オレンジの木
@@ -272,8 +292,9 @@ export class Toys {
   private updateBirds(dt: number, fx: number, fz: number, fs: number): void {
     const near = fs > 1.6 ? 2.1 : 1.05;
     for (const b of this.birds) if (b.mode === 'ground' && Math.hypot(b.x - fx, b.z - fz) < near) this.scare(fx, fz, near + 1.3);
-    let any = false;
-    this.birds.forEach((b, i) => {
+    let any = false, i = 0;
+    for (const b of this.birds) {
+      if (Math.hypot(b.hx - fx, b.hz - fz) > FLOCK_SEEN) continue;
       b.t += dt;
       let flap = 0, pitch = 0;
       if (b.mode === 'ground') {
@@ -330,8 +351,10 @@ export class Toys {
         b.z = b.hz - 5;
       }
       const hide = b.mode === 'away';
-      setPigeon(this.bodyI, this.wingI, i, b.x, b.y, b.z, b.yaw, pitch, flap, hide ? 0 : 1);
-    });
+      setPigeon(this.bodyI, this.wingI, i++, b.x, b.y, b.z, b.yaw, pitch, flap, hide ? 0 : 1);
+    }
+    this.bodyI.count = i;
+    this.wingI.count = i * 2;
     this.bodyI.visible = this.wingI.visible = any;
     if (any) this.bodyI.instanceMatrix.needsUpdate = this.wingI.instanceMatrix.needsUpdate = true;
   }
@@ -341,12 +364,14 @@ export class Toys {
   update(dt: number, fx: number, fz: number, fs: number): void {
     this.t += dt;
     this.goalLock -= dt;
-    if (this.enabled) {
+    // 手放した場所に置いてきたボールは、そこを読み直すまで眠らせる
+    const awake = this.enabled && inZones(this.stage.rome.zones, this.ball.pos.x, this.ball.pos.z, -OVER - 0.2);
+    if (this.enabled) this.stage.ball.visible = awake;
+    if (awake) {
       this.ball.update(dt);
       const p = this.ball.pos;
       this.stage.ball.position.copy(p);
       this.stage.ball.quaternion.copy(this.ball.rot);
-      if (p.z > 5.2 || p.x < -9 || p.x > 33) this.resetBall();
       const s = Math.hypot(this.ball.vel.x, this.ball.vel.z);
       if (p.y < 0.4 && s > 0.3) this.step2(p.x, p.z);
       if (s > 1.5) this.scare(p.x, p.z, 1.1);
@@ -392,14 +417,32 @@ export class Toys {
       u.uPx.value = this.stage.gfx.scale * (this.stage.gfx.height / 844);
       (this.bow.material as THREE.ShaderMaterial).uniforms.uK.value = smooth(0.5, 1, this.jetK);
     }
-    const east = fx > 7;
-    this.water.visible = east;
-    if (east) this.updateBirds(dt, fx, fz, fs);
-    else this.bodyI.visible = this.wingI.visible = false;
-    const dist = (x: number, z: number) => Math.hypot(fx - x, fz - z);
+    // 庭にいる間は、塀の向こうの水もはとも見えない
+    const garden = fx < 7 && fz > -13, dist = (x: number, z: number) => Math.hypot(fx - x, fz - z);
+    this.water.visible = !garden && dist(this.spout.x, this.spout.z) < 20;
+    if (garden) this.bodyI.visible = this.wingI.visible = false;
+    else this.updateBirds(dt, fx, fz, fs);
+    this.boat();
+    this.fish.update(dt, fz < -16 && fz > -46 && fx < 9 && this.stage.rome.shown('river'), fx, fz);
+    const high = this.stage.rome.light === 'sunset';
     this.hooks.ambience('nasone_loop', smooth(6.5, 0.8, dist(24.6, -2.0)));
     this.hooks.ambience('radio_murmur', smooth(8.5, 1.2, dist(12.54, -0.2)));
-    this.hooks.ambience('birds_loop', 0.55 + 0.45 * smooth(6, 1.5, dist(-5.35, -5.75)));
+    this.hooks.ambience('birds_loop', high ? 0.15 : 0.55 + 0.45 * smooth(6, 1.5, dist(-5.35, -5.75)));
+    this.hooks.ambience('amb_river', high || fz > -13 ? 0 : smooth(11, 1, Math.max(0, -26 - fz < 0 ? fz + 26 : -42 - fz)) * smooth(18, 9, fx));
+    this.hooks.ambience('amb_square', high ? 0 : smooth(20, 6, dist(28, -25)));
+    this.hooks.ambience('amb_wind', high ? 1 : 0.7 * smooth(9, 2, dist(-12, clamp(fz, -42, -26))));
+    this.hooks.ambience('fire', Math.max(0, ...this.fires.map((f) => smooth(6, 0.8, dist(f.x, f.z)))));
+  }
+
+  /** 燃えている物の場所。火の音の大きさを決める */
+  fires: THREE.Vector3[] = [];
+  /** 川の小舟。もやい綱の届く分だけ、ゆっくり流れては戻る */
+  private boat(): void {
+    for (const o of this.stage.rome.part('boat')) {
+      const b = (o.userData.base ??= o.position.clone()) as THREE.Vector3, t = this.t;
+      o.position.set(b.x + Math.sin(t * 0.11) * 1.4, b.y + Math.sin(t * 0.9) * 0.035, b.z + Math.sin(t * 0.17 + 1) * 0.35);
+      o.rotation.set(Math.sin(t * 0.83) * 0.025, Math.sin(t * 0.13) * 0.1, Math.sin(t * 0.71 + 2) * 0.04);
+    }
   }
   /** ボールが転がっても盤は鳴る */
   private ballSq = -1;

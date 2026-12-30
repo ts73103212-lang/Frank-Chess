@@ -101,6 +101,39 @@ export function vertexMaterial(colorScale: number, double: boolean): THREE.Shade
   });
 }
 
+/** 川の水。さざ波で向きをゆらし、遠景の絵を映す。日の当たる側だけ、きらきら光る */
+export function waterMaterial(o: { pano: THREE.Texture; sun: THREE.Vector3 }): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { tPano: { value: o.pano }, uDetail: shared.uDetail, uSun: { value: o.sun }, uTime: shared.uTime, uTint: shared.uTint },
+    vertexShader: /* glsl */ `
+      varying vec3 vW;
+      void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tPano, uDetail; uniform vec3 uSun, uTint; uniform float uTime; varying vec3 vW;
+      float wave( vec2 p ) {
+        return texture2D( uDetail, p * vec2( 0.055, 0.105 ) + vec2( uTime * 0.012, uTime * 0.005 ) ).r
+             + texture2D( uDetail, p.yx * vec2( 0.085, 0.045 ) + vec2( - uTime * 0.009, uTime * 0.014 ) ).r * 0.7;
+      }
+      void main() {
+        vec3 e = cameraPosition - vW; float far = length( e ); vec3 v = e / far;
+        float d = 0.18, h = wave( vW.xz );
+        // 遠くの波は細かすぎて粒になるので、だんだん平らにする
+        float k = 0.55 * smoothstep( 90.0, 8.0, far );
+        vec3 n = normalize( vec3( ( h - wave( vW.xz + vec2( d, 0.0 ) ) ) * k, 1.0, ( h - wave( vW.xz + vec2( 0.0, d ) ) ) * k * 1.6 ) );
+        vec3 r = reflect( - v, n ); r.y = abs( r.y );
+        float lat = degrees( asin( clamp( r.y, 0.0, 1.0 ) ) ), lon = degrees( atan( r.x, - r.z ) );
+        vec3 sky = texture2D( tPano, vec2( clamp( ( lon + 84.0 ) / 168.0, 0.002, 0.998 ), clamp( ( 34.0 - lat ) / 52.0, 0.004, 0.99 ) ) ).rgb;
+        float f = 0.10 + 0.90 * pow( 1.0 - max( dot( n, v ), 0.0 ), 4.0 );
+        vec3 deep = mix( vec3( 0.045, 0.105, 0.075 ), vec3( 0.105, 0.190, 0.125 ), smoothstep( 0.6, 1.15, h ) );
+        vec3 c = mix( deep, sky * vec3( 0.94, 0.98, 0.92 ), f );
+        float gl = pow( max( dot( r, uSun ), 0.0 ), 90.0 ) + 0.35 * pow( max( dot( r, normalize( vec3( 0.2, 0.42, - 1.0 ) ) ), 0.0 ), 220.0 );
+        c += vec3( 1.0, 0.86, 0.62 ) * gl * smoothstep( 60.0, 12.0, far );
+        gl_FragColor = vec4( min( c, vec3( 1.0 ) ) * uTint, 1.0 );
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 /** 動くものの影と足もとの暗がり。床の材質がまとめて受け取る */
 export const floorShared = {
   tShadow: { value: null as THREE.Texture | null },
@@ -125,6 +158,21 @@ export interface FloorOptions {
   board?: [number, number, number, number];
   tone?: number;
 }
+
+/** 床に当たる光を受けとるための uniform の組。FLOOR_LIGHT と一緒に使う */
+export type FloorLight = Record<'tSun' | 'tAmb' | 'uRegion' | 'uSunE' | 'uAmbScale', THREE.IUniform>;
+/** 床の点 at に当たる光。日ざし・空の明かり・犬の影・足もとの暗がりを合わせる。dark は、ほかの物が落とす影 0..1 */
+export const FLOOR_LIGHT = /* glsl */ `
+  uniform sampler2D tSun, tAmb, tShadow; uniform vec4 uRegion, uShadowRegion; uniform vec4 uBlob[ 4 ]; uniform vec3 uSunE; uniform float uAmbScale;
+  vec3 floorLight( vec2 at, float dark ) {
+    vec2 r = clamp( ( at - uRegion.xy ) * uRegion.zw, 0.002, 0.998 );
+    vec3 amb = texture2D( tAmb, r ).rgb; amb *= amb * uAmbScale;
+    vec2 q = ( at - uShadowRegion.xy ) * uShadowRegion.zw;
+    vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.03 ), q ) * smoothstep( vec2( 1.0 ), vec2( 0.97 ), q );
+    float dyn = max( texture2D( tShadow, q ).r * e.x * e.y, dark ), ao = 1.0;
+    for ( int i = 0; i < 4; i ++ ) { float d = length( at - uBlob[ i ].xy ) / uBlob[ i ].z; ao *= 1.0 - uBlob[ i ].w * exp( - d * d * 2.2 ); }
+    return amb * ao + uSunE * texture2D( tSun, r ).r * ( 1.0 - dyn * 0.92 ) * mix( ao, 1.0, 0.45 );
+  }`;
 
 export function floorMaterial(o: FloorOptions): THREE.ShaderMaterial {
   const defines: Record<string, string> = {};

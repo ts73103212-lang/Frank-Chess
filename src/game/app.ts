@@ -10,6 +10,7 @@ import { phrase } from '../ui/phrase';
 import { preloadFaces, Talk, type Line } from '../ui/talk';
 import { isFree } from '../world/collision';
 import { shot, type ShotFn } from '../world/camera';
+import { Props } from '../world/props';
 import { Stage } from '../world/stage';
 import { AssetScope } from '../core/assets';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -32,6 +33,8 @@ export class App {
   readonly ui = h('div', { class: 'layer', id: 'ui' });
   readonly talk: Talk;
   readonly hud: Hud;
+  /** 街の仕掛け。stage の用意ができてから入る */
+  props!: Props;
   mode: Mode | null = null;
   private veilEl = h('div', { class: 'veil' });
   private fpsEl = h('div', { class: 'fps', hidden: true });
@@ -55,11 +58,7 @@ export class App {
     this.talk = new Talk(this.ui);
     this.talk.speed = s.text;
     this.talk.onBlip = (w) => this.audio.sfx(`blip_${w}`, { rate: 0.94 + Math.random() * 0.12 });
-    this.talk.onSpeak = (w, on) => {
-      if (!this.stage.frank) return;
-      this.stage.frank.talking = on && w === 'frank';
-      this.stage.daniele.talking = on && w === 'daniele';
-    };
+    this.talk.onSpeak = (w, on) => this.stage.actors.forEach((d) => (d.talking = on && w === d.id));
     this.ui.append(this.veilEl, this.fpsEl);
     setUiSound((n) => this.audio.sfx(n));
     guardTaps();
@@ -124,11 +123,12 @@ export class App {
   async load(onProgress: (k: number) => void): Promise<void> {
     void this.audio.init();
     await this.stage.load(onProgress);
+    this.props = new Props(this);
     // 題名画面に要らないものは、題名を出してから読む。遅い回線で待たせないため
     void this.audio.preload('title');
     preloadFaces(['frank', 'daniele']);
-    // 路地は後から静かに読み込む
-    window.setTimeout(() => void this.stage.rome.loadChunk('alley').then(() => this.warm()).catch(() => undefined), 900);
+    // となりの場所は、始まりの画面が出てから、そっと読み始める
+    window.setTimeout(() => void this.stage.rome.enter(this.stage.rome.area).catch(() => undefined), 900);
     this.warm();
     requestAnimationFrame((t) => {
       this.last = t;
@@ -200,6 +200,7 @@ export class App {
     const c0 = performance.now();
     if (!this.paused) {
       this.mode?.update(dt);
+      this.props.update(dt);
       this.stage.update(dt);
       this.stage.updateGlow(dt);
       this.save.data.playSec += dt;
@@ -253,19 +254,19 @@ export class App {
     }
   }
 
-  /** 2匹が向き合う会話の構図。窓に隠れないよう、犬は画面の上半分に置く */
-  talkShot(a: THREE.Vector3, b: THREE.Vector3): ShotFn {
+  /** 2匹が向き合う会話の構図。窓に隠れないよう、犬は画面の上半分に置く。high は、背の高い相手やいすの上の相手の、頭の高さ */
+  talkShot(a: THREE.Vector3, b: THREE.Vector3, high = 0.9): ShotFn {
     const m = a.clone().add(b).multiplyScalar(0.5);
-    const cs = this.stage.rome.colliders;
-    const d0 = 5.3;
+    const cs = this.stage.rome.colliders, up = Math.max(0, high - 0.9), home = m.x < 8.2 && m.z > -13 && m.z < 13;
+    const d0 = 5.3 + up * 1.6 + Math.max(0, a.distanceTo(b) - 1.6) * 0.8;
     const base = Math.atan2(b.x - a.x, b.z - a.z) + Math.PI / 2;
     let best = 0, bs = -1e9;
     for (let i = 0; i < 24; i++) {
       const g = (i / 24) * Math.PI * 2, ex = m.x + Math.sin(g) * d0, ez = m.z + Math.cos(g) * d0;
       let s = Math.cos(g) * 1.3 + Math.abs(Math.cos(g - base)) * 2;
       for (let k = 1; k <= 8; k++) if (!isFree(m.x + (Math.sin(g) * d0 * k) / 8, m.z + (Math.cos(g) * d0 * k) / 8, 0.12, cs)) s -= 0.32;
-      if (ez > 7.5) s -= 0.5;
-      if (ex < -7.6 && ez < 4) s -= 9;
+      if (home && ez > 7.5) s -= 0.5;
+      if (home && ex < -7.6 && ez < 4) s -= 9;
       if (Math.cos(g) < 0) s -= 3; // 北から南は見せない（背景が無い）
       if (s > bs) {
         bs = s;
@@ -274,8 +275,8 @@ export class App {
     }
     const sx = Math.sin(best), sz = Math.cos(best);
     return (portrait) => {
-      const d = portrait ? d0 : 4.6;
-      return shot(m.x + sx * d, portrait ? 1.5 : 1.3, m.z + sz * d, m.x, portrait ? 0.36 : 0.42, m.z, portrait ? 39 : 33);
+      const d = portrait ? d0 : d0 - 0.7;
+      return shot(m.x + sx * d, (portrait ? 1.5 : 1.3) + up * 0.4, m.z + sz * d, m.x, (portrait ? 0.36 : 0.42) + up * 0.45, m.z, portrait ? 39 : 33);
     };
   }
 
@@ -285,25 +286,23 @@ export class App {
     if (o.close !== false) await this.talk.close();
   }
 
-  /** 台詞の表情を3Dの犬にも写す */
+  /** 台詞の表情を、舞台にいる3Dの犬やねこにも写す */
   act(l: Line): void {
     l.act?.();
-    const { frank, daniele } = this.stage;
-    const set = (d: Dog, on: boolean) => {
-      if (!on) {
+    for (const d of this.stage.actors) {
+      const f = l.face ?? 'smile', cat = d.id === 'tito' || d.id === 'adriano', up = !cat && d.root.position.y < 0.05;
+      if (l.who !== d.id) {
         if (d.getPose() === 'talk') d.setPose('idle');
-        return;
+        // 聞いている側は、おだやかな顔にもどる
+        if (l.who && d.root.visible) d.mood = d.id === 'frank' ? 'normal' : 'smile';
+        continue;
       }
-      const f = l.face ?? 'smile';
       d.mood = ({ smile: d.id === 'frank' ? 'joy' : 'smile', thinking: 'think', check: 'bold', 'in-check': 'surprise', win: 'grin', loss: 'sad' } as const)[f];
-      if (d.root.position.y < 0.05) d.setPose(f === 'thinking' ? 'think' : f === 'loss' ? 'sad' : 'talk');
+      if (cat) d.setPose(({ smile: 'sit_idle', thinking: 'sit_think', check: 'sit_bold', 'in-check': 'sit_idle', win: 'sit_happy', loss: 'sit_sad' } as const)[f]);
+      if (up) d.setPose(f === 'thinking' ? 'think' : f === 'loss' ? 'sad' : 'talk');
       if (f === 'in-check') d.perk();
-      if (f === 'win' && d.id === 'frank' && d.root.position.y < 0.05) d.play('cheer', { speed: 1.1 });
-    };
-    set(frank, l.who === 'frank');
-    set(daniele, l.who === 'daniele');
-    if (l.who === 'frank') daniele.mood = 'smile';
-    if (l.who === 'daniele') frank.mood = 'normal';
+      if (up && f === 'win' && d.id === 'frank') d.play('cheer', { speed: 1.1 });
+    }
   }
 
   jingle(n: JingleName, delay?: number): number {

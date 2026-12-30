@@ -35,29 +35,59 @@ node --import ./tools/chess/ts-hooks.mjs tools/chess/<道具>.mjs <引数>
 4. `npx vitest run tests/unit/chess` を通す。`engine.test.ts`（反則をしない）と `profiles.test.ts`（設定の約束）は、`PROFILES` にある全員を自動で調べる。
    その子らしさを数で確かめたいときは `personality.test.ts` に比較を1つ足す（ルカとジャンルイジの比較が手本）。
 
-## 第0章の先生モード（`mercyLeadCp` を持つ設定）
+## 先生モード（`mercyLeadCp` を持つ設定）
 
-`daniele-first` と `daniele-easy` だけが使う。勝ちすぎる手と詰みを見送り、ときどき隙を見せ、長引いたら普通に指して終わらせる。
+勝ちすぎる手と詰みを見送り、ときどき隙を見せ、長引いたら普通に指して終わらせる。
+使うのは `daniele-first`、`daniele-easy` と、**物語の相手**（`tito`、`adriano`、`luca-story` 〜 `rino-story`）。
+物語のどの対局で、だれが、どの局面から始めるかは `src/data/storyGames.ts` にある。
 
-- `mercyLeadCp` … 先生が保ってよいリードの上限
-- `oversight` … 先生モードでは「隙を見せる頻度」。上げるほど初心者が勝ちやすい
-- 手加減をいつまで続けるかは `engine/personality.ts` の `PATIENCE` / `EXTRA_PATIENCE` / `FADE`
+| 項目 | 効き方 |
+|---|---|
+| `mercyLeadCp` | 先生が保ってよいリードの上限 |
+| `oversight` | 先生モードでは「隙を見せる頻度」。上げるほど初心者が勝ちやすい |
+| `patience` | しっかり手加減する手数（両者合計）。**決めると対局が短くなる**（下の説明）。減らすほど、あとが手ごわい |
+| `snatchCp` | 1手で取り返してよい量。350 なら浮いた小駒まで、1000 なら何にでも飛びつく。省略すると、駒を取れる手はたいてい見送る |
 
-変えたら必ず確かめる。`child`（今日はじめて触った人の代わり）が半分前後、`novice`（数局指した人の代わり）が8割前後勝てるのが目安。
-`thrownPer100` は、動かした駒をその場でただ取られる手の割合で、増えるとわざとらしく見える。
+`patience` を決めた相手は、だらだら続く終盤をなくすために、次のようにふるまう（数字は `engine/personality.ts`）。
+
+- 五分のまま半分を過ぎたら、小駒だけでなくルークも、終わり近くではクイーンも見逃す
+- ポーン3つぶん負けたら（`YIELD`）、狙われた駒にも詰みの筋にも気づかなくなる。ただし、はじめの12手（`CALM`）は普通に指す
+- 勝負がついたら、駒が残っていても、盤の端に沿って相手の王へ近づき、詰まされにいく
+
+`patience` を省略した `daniele-first` と `daniele-easy` は、`PATIENCE` / `EXTRA_PATIENCE` / `FADE` のとおり、負けていても長く粘る。
+
+棋風は、手加減で残った手の中から選ぶときに効く。先生モードでは `NATURAL`（ふつうの指し方）の上に重ねるので、消したい癖には 0 と書く。
+自分から駒を差し出す棋風（マルコ）や守りの薄い棋風（ルカ）は、同じ数字でも弱くなる。`oversight` は、その差をならすために相手ごとに変えてある。
+
+### 確かめ方
+
+変えたら必ず確かめる。`child`（今日はじめて触った人の代わり）が半分以上、`novice`（数局指した人の代わり）が8割以上勝てるのが目安。
+見るのは次の3つ。
+
+- `win` / `draw` / `loss` … ボット（＝遊ぶ人）から見た結果
+- `movesToWin` … 勝った対局で、遊ぶ人が指した手の数（平均・中央値・90%の対局が収まる手数）。最後の数字が大きいと、だらだら続く対局がある
+- `thrownPer100` … 動かした駒をその場でただ取られる手の割合。増えるとわざとらしく見える（今は 1〜2）
 
 ```
 ... teach.mjs daniele-first child 100
 ... teach.mjs daniele-first novice 100 --show          # 棋譜を読む
-... teach.mjs daniele-first child 100 --set=oversight:0.7
+... teach.mjs luca-story child 100 --set=oversight:0.6
+... teach.mjs tito child 100 --fen="4k3/3pp3/2n2n2/8/8/2N2N2/3PP3/R3K2R w KQ - 0 1"
 ```
+
+数字を合わせるのに使った対局で、そのまま出来を測らない。`--seed` を変えると別の対局になるので、最後は新しい種で測り直す。
+100局でも5ポイントほどは揺れる。隣の章との差のような小さな違いは、300局以上で比べる。
+
+### 物語の相手の実測
+
+@@TABLE@@
 
 ## 道具
 
 | ファイル | 用途 |
 |---|---|
 | `spar.mjs <A> <B> <局数> [--time=ms] [--seed=n] [--pgn=file]` | 対局させて Elo 差を出す。相手に `sf:1500@50`（Stockfish を UCI_Elo 1500、1手50ms で）も書ける |
-| `teach.mjs <相手> <ボット> <局数> [--show] [--black] [--set=項目:値]` | 先生モードの勝率・長さ・自然さ |
+| `teach.mjs <相手> <ボット> <局数> [--fen="局面"] [--seed=種] [--show] [--black] [--set=項目:値]` | 先生モードの勝率・勝つまでの手数・自然さ。`--fen` で、好きな局面から始められる |
 | `gen-data.mjs` → `tune.mjs` → `match-params.mjs` | 自己対局から評価関数の重みを調整し、対局で新旧を比べる |
 | `soak.mjs [--minutes=5] [--jobs=3] [--seed=1] [--only=番号]` | 人のまねをした対局（待った・閉じて開き直す・時間切れ・投了も）を最後まで回し続け、まれな不具合を探す。見つかったら番号と棋譜が残り、その対局だけを再現できる |
 | `repeat.mjs [--minutes=20] [--busy=2] [--path=tests/unit/chess] [--seed=1]` | 同じ試験を、順番を入れかえ、CPUを取り合わせながらくり返し、まれに落ちる試験を落ち方ごとに数える。これだけは `ts-hooks.mjs` なしで `node tools/chess/repeat.mjs` と動かす |

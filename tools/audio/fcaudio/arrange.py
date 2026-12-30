@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from itertools import combinations
 
-from .score import Changes, Note
+from .score import Changes, Note, midi
 
 OPEN = (40, 45, 50, 55, 59, 64)
 
@@ -189,4 +189,39 @@ def low_line(changes: Changes, table=None, lo=31, hi=45):
         p = min(cand, key=lambda m: abs(m - (prev if prev is not None else (lo + hi) / 2)))
         out.append((t0, d, p, c))
         prev = p
+    return out
+
+
+def arpeggio(at, notes, order, vel, unit=0.5, accent=4, soft=0.86):
+    """ハープなどの分散和音。notes は低い順の音名、order はその番号の並び（'.' は休み）。
+
+    長さは仮のもの。並べ終えてから let_ring で、和音が変わるところまで鳴らす。
+    """
+    ps = [midi(p) for p in notes.split()]
+    out = []
+    for i, k in enumerate(order.split()):
+        if k != ".":
+            out.append(Note(at + i * unit, unit, ps[int(k)], vel * (1.0 if i % accent == 0 else soft)))
+    return out
+
+
+def roll(at, notes, vel, gap=0.09, dur=3.6):
+    """下から一度だけかき上げる和音。"""
+    return [Note(at + gap * j, dur - gap * j, midi(p), vel) for j, p in enumerate(notes.split())]
+
+
+def let_ring(notes, changes: Changes, keep=1.2, cut=0.05, least=0.5):
+    """弦を押さえずに鳴らし続ける。次の和音にもある音は keep 拍だけ残し、無い音は変わり目で止める。
+
+    最後の和音だけは、次の周の頭へはみ出さないうちに止める。
+    """
+    out = []
+    items = changes.items
+    last = items[-1][0] + items[-1][1] + 0.25
+    for n in notes:
+        k = next((i for i, (t, d, _) in enumerate(items) if t - 1e-6 <= n.at < t + d - 1e-6), len(items) - 1)
+        t, d, _ = items[k]
+        after = items[(k + 1) % len(items)][2]
+        end = t + d + (keep if n.pitch % 12 in after.tones or n.pitch % 12 == after.bass else cut)
+        out.append(replace(n, dur=max(least, min(end, last) - n.at), extra=dict(n.extra)))
     return out

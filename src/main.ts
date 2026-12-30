@@ -16,7 +16,7 @@ async function start(): Promise<void> {
   await Promise.all([app.load(progress), fonts()]);
   const story = new Story(app);
   (window as unknown as { fcStory?: Story }).fcStory = import.meta.env.DEV ? story : undefined;
-  story.title();
+  await story.title();
   boot.classList.add('done');
   setTimeout(() => boot.remove(), 600);
 }

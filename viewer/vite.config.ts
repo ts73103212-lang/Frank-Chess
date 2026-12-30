@@ -12,7 +12,7 @@ if (!me) throw new Error(`DOG=${dog} は viewer/dogs.ts に無い（あるのは
 
 /** 見本ページが実際に使う資源だけを写す。3Dモデルは、公開先が受け付ける JSON の glTF にする */
 const FILES = [
-  `models/${dog}.glb`, 'models/rome_garden.glb', 'models/rome.json',
+  `models/${dog}.glb`, 'models/rome_garden.glb', 'models/rome_map.json',
   'textures/rome_garden_a.webp', 'textures/rome_garden_b.webp', 'textures/rome_garden_sun.jpg', 'textures/rome_garden_amb.jpg', 'textures/foliage.webp',
   'textures/pano_garden_far.jpg', 'textures/pano_garden_near.webp', 'textures/rome_floor.jpg', 'textures/rome_floor_gloss.jpg', 'textures/grass.jpg',
   ...(me.art ? [`portraits/${dog}_full.webp`] : []), 'fonts/zenmaru-700.woff2', 'fonts/zenmaru-900.woff2', 'fonts/OFL.txt',

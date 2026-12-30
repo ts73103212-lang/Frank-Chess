@@ -3,6 +3,7 @@ import type { Move, Piece, Square } from '../chess/types';
 import type { App } from '../game/app';
 import { uiSound } from '../ui/dom';
 import type { ShotFn } from '../world/camera';
+import type { Venue } from '../world/townmap';
 import { Board2D } from './board2d';
 import { Board3D, SQ, type BoardView, type Marks } from './board3d';
 import { pickPiece, pickTarget, type Spot } from './pick';
@@ -24,12 +25,15 @@ export interface TableRules {
   onSelect?(sq: Square | null): void;
 }
 
-/** 盤の置き場所: 石のテーブルの上 */
-export const TABLE = new THREE.Vector3(5.4, 0.578 + 0.3 * SQ, -4.45);
+/** 盤の面の中心。石のテーブルの上か、床に組んだ大きな盤 */
+export const boardAt = (v: Venue): THREE.Vector3 => new THREE.Vector3(v.x, v.kind === 'table' ? 0.578 + 0.3 * SQ : 0.005, v.z);
+/** 頭の上につかえる物の高さ(m)。庭のテーブルには、ぶどう棚がある */
+const roofOf = (v: Venue): number => (v.id === 'garden' ? 2.5 : Infinity);
 const DEG = Math.PI / 180;
 
 /** 画面に合わせて、手前の辺が横幅いっぱい・下の道具に隠れない位置になるカメラを解く */
-export function boardShot(o: { flat: boolean; bottom: number; top: number; right: number; h: number }): ShotFn {
+export function boardShot(o: { at: THREE.Vector3; sq: number; roof: number; flat: boolean; bottom: number; top: number; right: number; h: number }): ShotFn {
+  const C = o.at;
   let key = '', eye = new THREE.Vector3(), at = new THREE.Vector3(), fov = 50;
   return (portrait, aspect) => {
     const k = `${aspect.toFixed(3)}|${o.h}|${o.bottom}|${o.right}|${o.flat}`;
@@ -40,11 +44,11 @@ export function boardShot(o: { flat: boolean; bottom: number; top: number; right
       // 手前の辺の、画面での高さ(-1..1)
       const near = -(1 - (2 * o.bottom) / o.h);
       const pitch = (o.flat ? 38 : portrait ? 64 : 58) * DEG;
-      const half = 4.24 * SQ; // 8マスと、ふちを少し
-      const inBoard = 4.3 * SQ;
+      const half = 4.24 * o.sq; // 8マスと、ふちを少し
+      const inBoard = 4.3 * o.sq;
       // 横は、右の道具の欄を除いた範囲(-1..1)に収める
       const lo = -0.985, hi = 0.985 - (2 * o.right) / (o.h * aspect);
-      let D = 2, tilt = pitch, dx = 0;
+      let D = 17.5 * o.sq, tilt = pitch, dx = 0;
       for (let i = 0; i < 40; i++) {
         const ey = D * Math.sin(pitch), ez = D * Math.cos(pitch);
         // 手前の辺を見下ろす角度から、軸の向きを決める
@@ -57,9 +61,9 @@ export function boardShot(o: { flat: boolean; bottom: number; top: number; right
         const fit = Math.max(wide / (hi - lo), (top - near) / (room - near));
         D *= 1 + (fit - 1) * 0.7;
       }
-      const ey = Math.min(D * Math.sin(pitch), 2.5 - TABLE.y), ez = D * Math.cos(pitch);
-      eye = new THREE.Vector3(TABLE.x + dx, TABLE.y + ey, TABLE.z + ez);
-      at = new THREE.Vector3(TABLE.x + dx, TABLE.y + ey - Math.sin(tilt) * 2, TABLE.z + ez - Math.cos(tilt) * 2);
+      const ey = Math.min(D * Math.sin(pitch), o.roof - C.y), ez = D * Math.cos(pitch), l = 17.5 * o.sq;
+      eye = new THREE.Vector3(C.x + dx, C.y + ey, C.z + ez);
+      at = new THREE.Vector3(C.x + dx, C.y + ey - Math.sin(tilt) * l, C.z + ez - Math.cos(tilt) * l);
     }
     return { eye, at, fov };
   };
@@ -82,18 +86,23 @@ export class Table {
   /** 画面の上下と右で、道具に使う幅(px)。横長の画面では右の欄に道具をまとめる */
   inset = { top: 60, bottom: 150, right: 0 };
 
-  static async create(app: App): Promise<Table> {
-    return new Table(app, await app.pieces());
+  static async create(app: App, venue: Venue = app.stage.venue('garden')): Promise<Table> {
+    return new Table(app, venue, await app.pieces());
   }
 
   private constructor(
     private app: App,
+    readonly venue: Venue,
     pieces: Awaited<ReturnType<App['pieces']>>,
   ) {
-    const s = app.save.data;
-    this.b3 = new Board3D(pieces, TABLE, { skin: s.cosmetics.board, low: s.settings.quality === 'low', sun: app.stage.rome.sun });
+    const s = app.save.data, floor = venue.kind === 'floor';
+    this.b3 = new Board3D(pieces, boardAt(venue), {
+      skin: floor ? 'piazza' : s.cosmetics.board, low: s.settings.quality === 'low', sun: app.stage.rome.sun, sq: floor ? venue.sq : SQ, floor: floor ? app.stage.rome.floorLight(venue.area) : null,
+    });
     this.b3.camera = app.stage.rig.cam;
     app.stage.scene.add(this.b3.group);
+    // 街の景色として置いてある盤と、重ねて描かない
+    app.props.use(venue.id);
     this.b3.group.updateMatrixWorld(true);
     app.ui.prepend(this.b2.root);
     const on = <K extends keyof HTMLElementEventMap>(el: HTMLElement, n: K, f: (e: HTMLElementEventMap[K]) => void) => {
@@ -138,8 +147,8 @@ export class Table {
     this.b2.layout(Math.round(Math.max(portrait ? 11 : 18, (wide - size) / 2)), Math.round(portrait ? h - this.inset.bottom - size - 10 : (h - size) / 2), size);
   }
   shot(): ShotFn {
-    const portrait = this.app.gfx.portrait;
-    return boardShot({ flat: false, bottom: portrait ? this.inset.bottom + 6 : 26, top: portrait ? 60 : 30, right: this.inset.right, h: this.app.gfx.height });
+    const portrait = this.app.gfx.portrait, v = this.venue;
+    return boardShot({ at: boardAt(v), sq: v.kind === 'floor' ? v.sq : SQ, roof: roofOf(v), flat: false, bottom: portrait ? this.inset.bottom + 6 : 26, top: portrait ? 60 : 30, right: this.inset.right, h: this.app.gfx.height });
   }
 
   set(board: readonly (Piece | null)[]): void {
@@ -281,6 +290,7 @@ export class Table {
     this.b3.update(dt);
   }
   dispose(): void {
+    this.app.props.use(null);
     this.off.forEach((f) => f());
     this.b3.dispose();
     this.b2.dispose();

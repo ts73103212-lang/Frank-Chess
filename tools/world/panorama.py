@@ -1,5 +1,7 @@
 """遠景。円筒状の1枚絵（空・街・丘）と、手前の木立（透過）を Cycles で描く。
-使い方: python panorama.py garden|piazza far|near [幅] [spp]
+使い方: python panorama.py <場所> far|near [幅 3072] [spp 40]     … 下見は 1024 8 で1分ほど
+        python panorama.py <場所> far compose                    … 描いた街はそのまま、空と色調だけやり直す
+庭の遠景はこのファイル、ほかの場所は areas/<場所>.py の far(pan, M, layer) が作る（目は原点、北が正面）。
 """
 import math
 import os
@@ -13,16 +15,18 @@ import bpy  # noqa: E402
 from mathutils import Vector, noise  # noqa: E402
 import bl  # noqa: E402
 from bl import Wall, mesh, lathe, sphere, tube, facade, lin  # noqa: E402
+import plan  # noqa: E402
 import rome  # noqa: E402
 
 TEX = os.path.abspath(os.path.join(HERE, '../../public/assets/textures'))
 LON, LAT = 84, (-18, 34)   # 北を中心に ±84度、上下の範囲
-HAZE, HAZE_HILL = (0.93, 0.80, 0.74), (0.74, 0.76, 0.90)
+MOOD = [plan.LIGHTS['day']]   # いま描いている場所の光
 rng = np.random.default_rng(9)
 
 
-def hazy(mat, D, col=HAZE):
+def hazy(mat, D, col=None):
     """遠いほど空気の色に溶ける。"""
+    col = col or MOOD[0]['haze'][0]
     if mat.get('hz'):
         return mat
     mat['hz'] = 1
@@ -241,7 +245,7 @@ def mats():
     M['trunk'] = hazy(bl.material('ptk', '#8A6248', '#6B4A36', 1, stain=.2, grain=.1), 1700)
     M['grass'] = hazy(bl.material('pgr', '#93A85A', '#7B9248', .05, stain=.4, stain_scale=.02, grain=.2), 1700)
     M['street'] = hazy(bl.material('pst', '#C2A888', '#8FA05E', .035, stain=.4, stain_scale=.02, grain=.15), 2100)
-    M['hill'] = hazy(bl.material('phi', '#7E9468', '#6B8258', .004, stain=.3, stain_scale=.002, grain=0), 2900, HAZE_HILL)
+    M['hill'] = hazy(bl.material('phi', '#7E9468', '#6B8258', .004, stain=.3, stain_scale=.002, grain=0), 2900, MOOD[0]['haze'][1])
     M['ruin'] = hazy(bl.material('prn', '#E4C9A2', '#C7A67C', .10, stain=.55, stain_scale=.07, grain=.10), 1500)
     M['ruin_d'] = hazy(bl.material('prd', '#C9AB84', '#A98A66', .10, stain=.55, stain_scale=.07, grain=.10), 1500)
     return M
@@ -295,8 +299,8 @@ def scene(place, layer):
         if layer == 'far':
             hills(M, -30, ((6500, 420, .4), (4200, 230, 2.0), (2600, 96, 4.1)))
             mesh('ground', [tuple(pol(a, 3000, base)) for a in range(-95, 96, 10)] + [(60, -10, base), (-60, -10, base)], [tuple(range(22))], M['street'], 'far')
-            city(M, 80, 1000, 1500, base, gap=((-9, 12, 370), (-9, 5.5, 250)), trees=260)
-            basilica(pol(-9, 470, base + 33), 27.0, M)
+            city(M, 80, 1000, 1500, base, gap=((-33, 12, 370), (-33, 5.5, 250)), trees=260)
+            basilica(pol(-33, 470, base + 33), 27.0, M)
             for az, d, s in ((24, 520, 8.5), (-38, 620, 9.0), (47, 760, 11)):
                 q = pol(az, d, base + 14)
                 bl.box((q.x - 1.3 * s, q.y - s, q.z - 30), (q.x + 1.3 * s, q.y + s, q.z + 1.1 * s), M['w3'], 'far')
@@ -311,58 +315,46 @@ def scene(place, layer):
                 mesh('sp', [(q.x - s * 1.1, q.y - s * 1.1, q.z + 38), (q.x + s * 1.1, q.y - s * 1.1, q.z + 38), (q.x + s * 1.1, q.y + s * 1.1, q.z + 38), (q.x - s * 1.1, q.y + s * 1.1, q.z + 38), (q.x, q.y, q.z + 44)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], M['roof0'], 'far')
             for i in range(64):
                 az = rng.uniform(-86, 86); d = rng.uniform(150, 900)
-                if abs(az + 9) < 8 and d < 480:
-                    d = 340 + rng.uniform(0, 90); az = -9 + (8 + rng.uniform(0, 4)) * rng.choice([-1, 1])
+                if abs(az + 33) < 8 and d < 480:
+                    d = 340 + rng.uniform(0, 90); az = -33 + (8 + rng.uniform(0, 4)) * rng.choice([-1, 1])
                 q = pol(az, d, base + d * .014)
                 (pine(q, rng.uniform(19, 27), rng.uniform(7, 11), M, 8) if i % 3 == 0 else (cypress(q, rng.uniform(18, 27), rng.uniform(2.2, 3.2), M) if i % 3 == 1 else tree(q + Vector((0, 0, 4)), rng.uniform(6, 10), M)))
+            eye = rome.module('castle').garden_far(sys.modules[__name__], M)   # 正面に城。街の座標で描くので、目の位置も城の側で決める
         else:
-            for az, d, h, r in ((-33, 62, 40, 13), (-46, 78, 42, 15), (22, 66, 36.5, 11.5), (55, 60, 41, 14), (69, 80, 43, 16), (-70, 70, 41, 15)):
+            for az, d, h, r in ((-57, 62, 40, 12), (-66, 78, 42, 14), (22, 66, 36.5, 11.5), (55, 60, 41, 14), (69, 80, 43, 16), (-70, 70, 41, 15)):
                 pine(pol(az, d, base), h, r, M, 15)
-            for az, d, h in ((-24.5, 58, 37), (-22.3, 64, 35), (-20.7, 60, 31), (9.5, 70, 35), (12.0, 66, 31.5), (34, 58, 38), (36.5, 62, 35.5), (40, 60, 33), (-56, 58, 38), (-59, 62, 35), (80, 60, 38), (-81, 60, 37)):
+            for az, d, h in ((-50.5, 58, 37), (-48.3, 64, 35), (-52.7, 60, 31), (14.0, 70, 35), (16.5, 66, 31.5), (34, 58, 38), (36.5, 62, 35.5), (40, 60, 33), (-56, 58, 38), (-59, 62, 35), (80, 60, 38), (-81, 60, 37)):
                 cypress(pol(az, d, base), h, 3.1, M)
             for i in range(34):
                 az = -84 + 168 * (i + rng.uniform(0, .8)) / 34
                 tree(pol(az, rng.uniform(42, 56), base + 10.5 + rng.uniform(-3, 3)), rng.uniform(6.5, 9.5), M, 7, ['tree', 'pine'][i % 2])
     else:
-        eye = Vector((0, 0, 0)); base = -9
-        if layer == 'far':
-            hills(M, -12, ((6500, 330, 1.4), (4200, 190, 3.0), (2400, 70, 5.1)))
-            mesh('ground', [tuple(pol(a, 3000, base)) for a in range(-95, 96, 10)] + [(60, -10, base), (-60, -10, base)], [tuple(range(22))], M['grass'], 'far')
-            amphitheatre(pol(3, 285, base), 57, M)
-            city(M, 330, 1000, 620, base, gap=((3, 16, 0),), trees=160)
-            for i in range(30):  # 折れた円柱の並び
-                q = pol(-34 + i * 1.15 if i < 14 else 28 + (i - 14) * 1.25, 96 + 10 * math.sin(i), base)
-                h = rng.uniform(3, 10)
-                lathe([(1.0, 0), (1.0, .6), (.72, .8), (.64, h), (.95, h + .3), (.95, h + .8), (0, h + .8)], q, M['ruin'], 'far', 10)
-            for i in range(46):
-                az = rng.uniform(-86, 86); d = rng.uniform(125, 420)
-                if abs(az - 3) < 15:
-                    d = 380 + rng.uniform(0, 80) if rng.uniform() < .4 else 150; az = az if d > 200 else (3 + rng.choice([-1, 1]) * rng.uniform(13, 22))
-                q = pol(az, d, base)
-                (pine(q, rng.uniform(17, 25), rng.uniform(7, 11), M, 9) if i % 2 == 0 else (cypress(q, rng.uniform(15, 24), rng.uniform(2.0, 3.0), M) if i % 4 == 1 else tree(q, rng.uniform(5, 8), M)))
-        else:
-            for az, d, h, r in ((-36, 58, 24, 12), (-50, 70, 25, 14), (38, 54, 23, 11), (62, 60, 25, 14), (-72, 60, 24, 13)):
-                pine(pol(az, d, base), h, r, M, 15)
-            for az, d, h in ((-25, 52, 19), (-23, 55, 17), (27.5, 50, 19.5), (30, 54, 17), (48, 50, 19), (76, 55, 20), (-62, 50, 19)):
-                cypress(pol(az, d, base), h, 2.0, M)
-            for i in range(30):
-                az = -84 + 168 * (i + rng.uniform(0, .8)) / 30
-                tree(pol(az, rng.uniform(34, 44), base + .2 + rng.uniform(-1, .6)), rng.uniform(2.6, 4.4), M, 6, ['tree', 'pine'][i % 2])
+        eye = Vector((0, 0, 0))
+        rome.module(place).far(sys.modules[__name__], M, layer)
     return eye
 
 
 def sky(w, h):
     """空と雲（リニア色）。実行時の空のグラデーションと同じ式。"""
     from paint import fbm
+    q = MOOD[0]
     lat = np.linspace(LAT[1], LAT[0], h)[:, None]
     t = np.clip(lat / 34, 0, 1)
-    top, mid, hor = np.array([.150, .345, .800]), np.array([.40, .60, .92]), np.array([1.02, .83, .66])
+    top, mid, hor = (np.array(v) for v in q['dome'])
+    c1, c0, thick = np.array(q['cloud'][0]), np.array(q['cloud'][1]), q['cloud'][2]
     t = t[..., None]
     a = np.clip(t / .30, 0, 1); a = a * a * (3 - 2 * a)
     c = hor + (mid - hor) * a
     b = np.clip((t - .20) / .80, 0, 1); b = b * b * (3 - 2 * b)
     c = c + (top - c) * b
     c = np.broadcast_to(c, (h, w, 3)).copy()
+    if q['glow']:  # 夕日のまわり
+        lon = np.linspace(-LON, LON, w)[None]
+        dx = (lon - (q['az'] + 180) % 360 + 180) * np.cos(np.radians(lat))
+        d2 = (dx / q['glow'][1]) ** 2 + ((lat - q['el'] * .6) / (q['glow'][1] * .42)) ** 2
+        c = c + np.array(q['glow'][0]) * np.exp(-d2 * 1.6)[..., None]
+        disc = np.clip((2.3 - np.hypot(dx, lat - q['el'])) / .5, 0, 1)
+        c = c + np.array([3.2, 2.0, .8]) * disc[..., None]
     # 積雲
     n = fbm(1024, 2048, 2.1, 77, 5)
     d = fbm(1024, 2048, 1.7, 78, 14)
@@ -373,15 +365,17 @@ def sky(w, h):
     cl = n[v[:, None], u] * .72 + d[v[:, None], u] * .28
     cov = np.clip((cl - .56) / .17, 0, 1) ** 1.2 * np.clip((yy - 3) / 5, 0, 1)[:, None] * np.clip((33 - yy) / 9, 0, 1)[:, None]
     lit = np.clip((cl - .55) / .22, 0, 1)
-    cc = np.array([.80, .74, .78]) + (np.array([1.35, 1.20, 1.04]) - np.array([.80, .74, .78])) * (1 - .55 * lit)[..., None]
-    return c * (1 - cov[..., None] * .80) + cc * cov[..., None] * .80
+    cc = c0 + (c1 - c0) * (1 - .55 * lit)[..., None]
+    return c * (1 - cov[..., None] * thick) + cc * cov[..., None] * thick
 
 
 def render(place, layer, W=3072, spp=40):
     H = int(W * (LAT[1] - LAT[0]) / (2 * LON))
     eye = scene(place, layer)
     sc = bpy.context.scene
-    rome.world_light(sc)
+    rome.world_light(sc, plan.AREAS[place]['light'])
+    if os.environ.get('THREADS'):
+        sc.render.threads_mode = 'FIXED'; sc.render.threads = int(os.environ['THREADS'])
     lk = bpy.data.objects.get('leak')
     if lk:
         bpy.data.objects.remove(lk)
@@ -440,7 +434,9 @@ def compose(place, layer):
 
 
 if __name__ == '__main__':
+    sys.modules['panorama'] = sys.modules[__name__]
     place, layer = sys.argv[1], sys.argv[2]
+    MOOD[0] = plan.LIGHTS[plan.AREAS[place]['light']]
     if len(sys.argv) > 3 and sys.argv[3] == 'compose':
         compose(place, layer)
     else:

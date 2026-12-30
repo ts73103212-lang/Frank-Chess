@@ -188,15 +188,19 @@ const PATIENCE = 80;
 const EXTRA_PATIENCE = 100;
 /** 手加減を緩め始めてからこの手数で、先生はやめて普通に指す */
 const FADE = 45;
+/** 手数(patience)を決めた対局では、相手がこれだけリードしたら、狙われた駒にも詰みの筋にも気づかなくなる */
+const YIELD = 300;
+/** ただし、はじめのこの手数（両者合計）は、どんなに差があっても普通に指す。駒の少ない局面やハンデ戦のため */
+const CALM = 12;
 
 /** 手加減をしてよい残り手数。0以下なら、もう緩め始めている */
-const patienceLeft = (balance: number): number =>
-  PATIENCE + Math.max(0, Math.min(EXTRA_PATIENCE, (-150 - balance) / 3)) - st[S_GP];
+const patienceLeft = (balance: number, patience = PATIENCE): number =>
+  patience + Math.max(0, Math.min(EXTRA_PATIENCE, (-150 - balance) / 3)) - st[S_GP];
 
 /** 手加減中の先生が目指してよい点の上限 */
-function kindLimit(limit: number, balance: number): number {
+function kindLimit(limit: number, balance: number, left: number, snatch = balance < -250 ? 100 : 200): number {
   // せっかく相手が作ったリードを、一発の反撃で取り返してしまわない
-  return Math.min(limit, balance + (balance < -250 ? 100 : 200)) + Math.max(0, 0 - patienceLeft(balance)) * 14;
+  return Math.min(limit, balance + snatch) + Math.max(0, 0 - left) * 14;
 }
 
 /** 相手の直前の手 */
@@ -219,13 +223,18 @@ function settledBalance(): number {
  * 指せる手がどれも条件に合わなければ null。
  */
 function pickKindly(lines: RootLine[], limit: number, profile: AiProfile, random: () => number): Weighed[] | null {
+  const { patience, snatchCp, oversight: slip } = profile.strength;
+  const brisk = patience !== undefined;
   const best = lines[0].score;
   const here = evaluate();
   const balance = Math.min(best, settledBalance());
-  const cap = kindLimit(limit, balance);
+  const left = patienceLeft(balance, patience);
+  const cap = kindLimit(limit, balance, left, snatchCp);
+  const yielding = brisk && st[S_GP] > CALM && balance <= -YIELD;
 
   const last = lastMove();
   const answers = (m: number): boolean => last !== 0 && capOf(last) !== 0 && toOf(m) === toOf(last);
+  const gainOf = (m: number): number => (capOf(m) !== 0 || promoOf(m) !== 0 ? Math.max(0, see(m)) : 0);
   // 詰み・引き分けになる手は、ほかに指す手があるかぎり選ばない
   const playable = lines.filter((l) => {
     if (l.score >= MATE_BOUND) return false;
@@ -237,30 +246,32 @@ function pickKindly(lines: RootLine[], limit: number, profile: AiProfile, random
   // 見送るのは「いま手に入る得」だけ。先の得は、次の手番でまた見送ればよい。
   // 取られた駒を取り返すのは当たり前の手なので、いつでも指してよい
   const modest = playable.filter((l) => {
-    const gain = capOf(l.move) !== 0 || promoOf(l.move) !== 0 ? Math.max(0, see(l.move)) : 0;
-    return answers(l.move) || here + gain <= Math.max(cap, balance + 70);
+    return answers(l.move) || here + gainOf(l.move) <= Math.max(cap, balance + 70);
   });
 
   // 駒を取れるチャンスを時々残す。勝ちすぎているほどよく、五分のまま長引いているときも少しずつ多めに。
   // 見え見えの捨て駒はしない。弟が自分で見つけるから、うれしい
   const excess = Math.max(0, balance - cap);
   // 相手がリードしたあとも、たまに隙を見せて差が開いていくようにする（初心者は少しのリードでは勝ちきれない）
-  const slip = profile.strength.oversight;
   const chance = excess > 0 ? 0.4 + excess / 1000 : balance > -200 ? slip * (1 + st[S_GP] / 35) : slip * 0.6;
-  const generous = st[S_GP] > 8 && patienceLeft(balance) > 0 && random() < chance;
-  // 普段は小駒まで。大きく勝っているときは、狙われたルークやクイーンにも「気づかない」
-  const gift = generous ? Math.max(350, Math.min(excess + 150, 950)) : 60;
-  const floor = Math.min(balance, cap) - (generous ? 360 : 90);
+  const generous = yielding || (st[S_GP] > 8 && left > 0 && random() < chance);
+  // 普段は小駒まで。大きく勝っているときは、狙われたルークやクイーンにも「気づかない」。
+  // 手数を決めた対局では、半分を過ぎても五分のままならルーク、終わり近くではクイーンも
+  const late = brisk ? st[S_GP] / patience : 0;
+  const slack = yielding || late >= 0.8 ? 950 : late >= 0.5 ? 520 : 350;
+  const gift = generous ? Math.max(slack, Math.min(excess + 150, 950)) : 60;
+  const floor = Math.min(balance, cap) - (generous ? slack + 10 : 90);
   const risks = new Map(modest.map((l) => [l.move, offered(l.move)]));
   let pool = modest.filter((l) => {
     const risk = risks.get(l.move)!;
-    return l.score >= floor && risk <= gift && (risk < 80 || see(l.move) > -80);
+    const seen = l.score >= floor || (yielding && l.score <= -MATE_BOUND);
+    return seen && risk <= gift && (risk < 80 || see(l.move) > -80);
   });
   if (pool.length === 0) pool = modest.filter((l) => l.score >= floor - 110);
   // どの手も勝ちすぎになるなら、その中で一番控えめな手
   if (pool.length === 0) pool = playable.filter((l) => l.score >= floor).slice(-1);
   // まだ早いうちは、少し損でも詰まさない手を探す
-  if (pool.length === 0 && patienceLeft(balance) > 0) pool = playable.filter((l) => l.score > -400).slice(0, 1);
+  if (pool.length === 0 && left > 0) pool = playable.filter((l) => l.score > -400).slice(0, 1);
   if (pool.length === 0) return null;
 
   const bonuses = styleBonuses(pool.map((l) => l.move), { ...NATURAL, ...profile.style });
@@ -270,47 +281,63 @@ function pickKindly(lines: RootLine[], limit: number, profile: AiProfile, random
       felt: line.score,
       bonus:
         bonuses[i] + gaussian(random) * 12 + (answers(line.move) ? 70 : 0) - (returnsHome(line.move) ? 40 : 0) +
-        (generous ? Math.min(gift, risks.get(line.move)!) * 0.15 : Math.max(-200, line.score - best) * 0.08),
+        (yielding ? invitation(line.move) : 0) +
+        (snatchCp === undefined ? 0 : Math.min(snatchCp, gainOf(line.move)) * 0.3) +
+        (generous ? Math.min(brisk ? 350 : gift, risks.get(line.move)!) * 0.15 : Math.max(-200, line.score - best) * 0.08),
     }))
     .sort((x, y) => y.bonus - x.bonus);
 }
 
 /** 先生にはもう反撃の駒がほとんどなく、相手には詰ませるだけの駒がある */
-function isHopeless(): boolean {
+function isHopeless(brisk: boolean): boolean {
+  if (brisk && st[S_GP] <= CALM) return false;
   const side = st[S_SIDE];
   const own = units(side);
-  return units(side ^ 1) >= 5 && evaluate() <= (own <= 3 ? -700 : own <= 6 ? -1000 : -1500);
+  const lost = own <= 3 ? 700 : brisk ? 1200 : own <= 6 ? 1000 : 1500;
+  return units(side ^ 1) >= 5 && evaluate() <= -lost;
 }
 
 /**
  * 勝負がついたあとの先生。王が中央で粘ると、詰ませ方を知らない弟はいつまでも終われない。
  * 少しずつ盤の端へ下がり、1手詰めのできる形へ入っていく。落ちている駒は拾わず、ステイルメイトになりやすい所も避ける。
+ * 急ぐ対局(brisk)では、駒が残っているうちにここへ来る。端に沿って相手の王へ近づき、狙われた駒は放っておく。
  */
-function pickSurrender(lines: RootLine[], random: () => number): Weighed[] {
+function pickSurrender(lines: RootLine[], random: () => number, brisk: boolean): Weighed[] {
   return lines
     .map((line) => {
       const m = line.move;
-      let bonus = gaussian(random) * 5 - (capOf(m) !== 0 ? SEE_VALUE[capOf(m)] / 4 : 0);
+      let bonus = gaussian(random) * 5 - (capOf(m) !== 0 ? SEE_VALUE[capOf(m)] / 4 : 0) + invitation(m);
       makeMove(m);
-      const at = SQ64[kingOf(st[S_SIDE] ^ 1)];
-      const file = Math.min(at & 7, 7 - (at & 7));
-      const rank = Math.min(at >> 3, 7 - (at >> 3));
-      bonus -= (file + rank) * 6 + Math.min(file, rank) * 10;
-      let mates = 0;
-      let stalemates = 0;
-      for (const reply of legalMoves()) {
-        makeMove(reply);
-        if (legalMoves().length === 0) {
-          if (checkers() !== 0) mates++;
-          else stalemates++;
-        }
-        unmakeMove();
-      }
+      const own = SQ64[kingOf(st[S_SIDE] ^ 1)];
+      const foe = SQ64[kingOf(st[S_SIDE])];
       unmakeMove();
-      bonus += (mates > 0 ? 60 : 0) - Math.min(60, stalemates * 15);
+      const file = Math.min(own & 7, 7 - (own & 7));
+      const rank = Math.min(own >> 3, 7 - (own >> 3));
+      if (brisk) {
+        bonus -= Math.max(Math.abs((own & 7) - (foe & 7)), Math.abs((own >> 3) - (foe >> 3))) * 8 + Math.min(file, rank) * 12;
+        // 取られるマスへ自分から出ていくと、わざとらしい
+        bonus += offered(m) * 0.03 - (see(m) <= -80 ? 40 : 0);
+      } else bonus -= (file + rank) * 6 + Math.min(file, rank) * 10;
       return { line, felt: line.score, bonus };
     })
     .sort((a, b) => b.bonus - a.bonus);
+}
+
+/** その手のあと、自分の王がどれだけ詰まされやすいか。1手で詰む形ほど高く、ステイルメイトになりやすい形ほど低い */
+function invitation(m: number): number {
+  makeMove(m);
+  let mates = 0;
+  let stalemates = 0;
+  for (const reply of legalMoves()) {
+    makeMove(reply);
+    if (legalMoves().length === 0) {
+      if (checkers() !== 0) mates++;
+      else stalemates++;
+    }
+    unmakeMove();
+  }
+  unmakeMove();
+  return (mates > 0 ? 60 : 0) - Math.min(60, stalemates * 15);
 }
 
 /** その手のあと、相手がすぐ取って得をする量（こちらが取った分は差し引く） */
@@ -365,8 +392,11 @@ export function decide(turn: Turn): ThinkResult {
   }
 
   const limit = strength.mercyLeadCp;
-  const hopeless = limit !== undefined && isHopeless();
-  const teaching = limit !== undefined && (hopeless || patienceLeft(settledBalance()) > -FADE);
+  const { patience = PATIENCE } = strength;
+  const brisk = strength.patience !== undefined;
+  const hopeless = limit !== undefined && isHopeless(brisk);
+  const teaching =
+    limit !== undefined && (hopeless || patienceLeft(settledBalance(), patience) > (-FADE * patience) / PATIENCE);
   const plan = planFor(strength, teaching);
   // 先生モードの隙は pickKindly がわざと作るので、読みのほうは曇らせない。
   // 目の前の1手詰めは初心者でも気づきやすいので、駒の見落としとは別に扱う（下の dozing）
@@ -391,7 +421,7 @@ export function decide(turn: Turn): ThinkResult {
   if (lines.length === 0) lines.push(outcome.lines[0]);
 
   let ranked: Weighed[] | null = null;
-  if (hopeless) ranked = pickSurrender(lines, random);
+  if (hopeless) ranked = pickSurrender(lines, random, brisk);
   else if (teaching) ranked = pickKindly(lines, limit, profile, random);
   if (!ranked) {
     const best = lines[0];
