@@ -28,5 +28,10 @@
     "commit": "ac709db",
     "bytes": 1401656,
     "sha256": "24afe8ffaf703efa3fcba270616a175f29bb9358e6e4a8ad54b3193c0c7cb23c"
+  },
+  "rino": {
+    "commit": "bf998f2",
+    "bytes": 1539824,
+    "sha256": "00eb884fd87254f3cafb8d5caffddf2ded2011ccf2390020b32745870680a60b"
   }
 }

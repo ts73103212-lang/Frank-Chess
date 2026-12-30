@@ -23,6 +23,8 @@ export interface Face {
   jaw: number;
   /** 口角。+で上がる */
   smile: number;
+  /** 片方の口角だけの、にやり笑い 0..1。本人の左の口を閉じ、右だけを開く（jaw が開いているときだけ見える） */
+  smirk: number;
   /** 口をすぼめて「お」の形にする */
   round: number;
   /** 舌を出す */
@@ -45,7 +47,7 @@ export interface Face {
   /** 細く開けた口に、並んだ歯を見せる 0..1。lips を書いた犬だけに効く */
   teeth: number;
 }
-const F = (o: Partial<Face>): Face => ({ up: 47, down: -44, slant: -7, happy: 0, pupil: 0.57, gx: 0, gy: 0.08, by: 2, bt: -9, bc: 9, odd: 0, jaw: 0, smile: 0.35, round: 0, tongue: 0, ear: 0.1, foldL: 0, foldR: 0, outL: 0, outR: 0, iris: 1, wink: 0, bend: 0, purse: 0, teeth: 0, ...o });
+const F = (o: Partial<Face>): Face => ({ up: 47, down: -44, slant: -7, happy: 0, pupil: 0.57, gx: 0, gy: 0.08, by: 2, bt: -9, bc: 9, odd: 0, jaw: 0, smile: 0.35, smirk: 0, round: 0, tongue: 0, ear: 0.1, foldL: 0, foldR: 0, outL: 0, outR: 0, iris: 1, wink: 0, bend: 0, purse: 0, teeth: 0, ...o });
 
 /** 気分ごとの顔。フランクの丸い目で決めてある。ほかの犬は、ちがう所だけを LOOKS の face に書く */
 const FACES: Record<Mood, Face> = {
@@ -87,6 +89,8 @@ export interface FurTint {
   lineOut?: number;
   /** 目頭の側だけ、線を細くする度合い 0..1。書かなければ 0 */
   lineIn?: number;
+  /** ごわごわの毛の度合い 0..1。大きいほど、毛束の間が深く割れて、先がとがる。書かなければ 0 */
+  spike?: number;
   /** 目のまわりに落とす、やわらかい濃い色と、その効き具合 0..1（0 で塗らない）。まぶたには塗らない（塗ると、黒い円盤に見える） */
   socket: [number, number, number, number];
   /** 下を向いた白い毛（あごの下・お腹）に掛ける色。白い毛は光を通すので、床からの黄色い照り返しだけだと汚れて見える */
@@ -337,6 +341,38 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       mouth: [0.062, 0.050, 0.052],
       socket: [0.030, 0.022, 0.022, 0.45],
       rim: [0.40, 0.85],
+    },
+  },
+  // 設計書 tools/dogs/rino.py と組。気分の顔は、手本の6枚に合わせた
+  rino: {
+    ...FRANK,
+    iris: ['#3f8f2a', '#0f2a0a', '#8fd04a'],
+    irisSize: 0.48,
+    earStiff: 200,
+    upright: true,
+    earFold: 0.7,
+    tailWag: 0.7,
+    face: {
+      all: { up: 30, down: -38, slant: 6, pupil: 0.5, bc: 8, tongue: 0 },
+      normal: { up: 24, down: -35, slant: 21, gx: 0.36, by: -13, bt: 25, bc: 4, jaw: 3.5, smile: 1.32, smirk: 1 },
+      smile: { up: 34, down: -35, slant: 6, by: 2, bt: 1, bc: 12, jaw: 7, smile: 1.62 },
+      grin: { up: 28, down: -30, slant: 14, gx: 0.25, gy: 0.14, by: -7, bt: 16, bc: 8, jaw: 16, smile: 1.72 },
+      joy: { by: 13, bt: -8, bc: 27, jaw: 23, smile: 1.72 },
+      surprise: { up: 54, down: -42, slant: -4, gx: 0.28, pupil: 0.46, by: 11, bt: -8, bc: 21, jaw: 14, smile: -0.6, round: 1.4 },
+      sad: { up: 15, down: -36, slant: -23, gy: -0.6, by: 0, bt: -32, bc: 7, jaw: -4, smile: -0.98, ear: -1.25, foldL: 1, foldR: 1 },
+      think: { up: 20, down: -36, slant: 14, gx: 0.62, gy: -0.36, by: -13, bt: 21, bc: 5, odd: 0, jaw: -4, smile: -0.95, foldR: 0 },
+      bold: { up: 21, down: -33, slant: 23, gx: 0.12, by: -15, bt: 28, bc: 5, jaw: 4.5, smile: 1.52, smirk: 1 },
+      proud: { up: 27, down: -34, slant: 12, by: -2, bt: 14, jaw: 2.5, smile: 1.32, smirk: 1 },
+      worry: { up: 38, down: -40, slant: -8, pupil: 0.48, by: 4, bt: -16, bc: 6, jaw: -3, smile: -0.4 },
+      sleepy: { up: 4, down: -36, slant: 4, by: -4, bt: 6, jaw: -4, smile: 0.92 },
+    },
+    fur: {
+      ...FRANK.fur,
+      root: [[0.60, 0.42, 0.32], [0.90, 0.81, 0.78]],
+      brow: { tint: [0.045, 0.032, 0.028], paint: null, amount: 1, at: [0.02, 0.95, 0], size: [1.30, 0.36, 0.25, -0.60] },
+      ear: [0.42, 0.12, 0.03],
+      lineWide: 0.55,
+      spike: 0.85,
     },
   },
 };

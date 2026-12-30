@@ -49,7 +49,7 @@ def limb(sp, names, D, a):
     """毛束の組分け: 0=胴や頭 1=左の腕 2=右の腕。肩では束が胴とつながるよう、脇より下だけを分ける"""
     from noise import fbm3
     near = [names.index(n) for n in ('arm', 'hand')]
-    on = (D[:, near].min(1) < np.delete(D, near, 1).min(1)) & (level(sp, a[:, 1]) < 0.50 + 0.05 * (fbm3(a.astype(np.float32), 40.0, 2, 3.0) - 0.5))
+    on = (D[:, near].min(1) < np.delete(D, near, 1).min(1)) & (level(sp, a[:, 1]) < 0.50 + sp['tuft']['seam'] * (fbm3(a.astype(np.float32), 40.0, 2, 3.0) - 0.5))
     return on * np.where(a[:, 0] > 0, 1, 2)
 
 

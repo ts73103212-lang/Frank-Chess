@@ -16,8 +16,14 @@ def metal(q):
 
 
 def pawn(C, o, q):
-    """o: 金具につながる点。頭のてっぺんに小さな金の輪"""
+    """o: 金具につながる点。頭のてっぺんに小さな金の輪。trim=True なら、台のふちと首の輪も金"""
     s = q['size']
+    if q.get('trim'):
+        prof = [(a * s * 1.16, b * s, c) for a, b, c in H.PAWN_TRIM]
+        v, n, f, ci = H.lathe(prof, o - np.array([0, max(b for _, b, _ in prof), 0]), seg=18)
+        C.add(v, n, np.where(ci[:, None] == 1, np.array(metal(q)), np.array((*srgb(q['color']), q['shine']))), f, 'pendant')
+        v, n, f = H.torus(o + np.array([0, 0.0055, -0.001]), (0, 0, 1), 0.0070, 0.0026, seg=12, side=6)
+        return C.add(v, n, metal(q), f, 'pendant')
     prof = [(a * s * 1.16, b * s) for a, b, *_ in H.PAWN]
     top = max(b for _, b in prof)
     v, n, f, _ = H.lathe(prof, o - np.array([0, top, 0]), seg=16)

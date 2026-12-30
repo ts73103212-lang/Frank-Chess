@@ -343,8 +343,8 @@ CLIPS = [
     ('sit_happy', sit_happy, 1.2, True), ('sit_surprise', sit_surprise, 0.95, False), ('sit_sad', sit_sad, 3.0, True),
     ('sit_bold', sit_bold, 2.4, True),
 ]
-# luca・fabio・ale・marco は、得意技を作るまでフランクと同じ（案は、ヘディング・吸収・虹の軌道。src/lifting/core.ts と組で作る）
-SPECIAL = {**{n: ('special', spin_kick, 0.92, False, 0.46) for n in ('luca', 'fabio', 'ale', 'marco')}, 'frank': ('special', spin_kick, 0.92, False, 0.46), 'daniele': ('special', tempo_kick, 1.05, False, 0.62)}
+# luca・fabio・ale・marco・rino は、得意技を作るまでフランクと同じ（案は、ヘディング・吸収・虹の軌道。src/lifting/core.ts と組で作る）
+SPECIAL = {**{n: ('special', spin_kick, 0.92, False, 0.46) for n in ('luca', 'fabio', 'ale', 'marco', 'rino')}, 'frank': ('special', spin_kick, 0.92, False, 0.46), 'daniele': ('special', tempo_kick, 1.05, False, 0.62)}
 CONTACT = {'kick_R': 0.20, 'kick_L': 0.20, 'sit_move': 0.42}
 
 

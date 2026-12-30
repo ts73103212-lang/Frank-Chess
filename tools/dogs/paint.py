@@ -191,4 +191,6 @@ def fur(sp, rig, S, p, a, na, lid):
     lean = 0.86 + 0.05 * w.get('body', 0) - sp['fur']['neck_up'] * w.get('neck', 0) - sp['fur']['tail_up'] * w.get('tail', 0) + 0.04 * ss(0.02, 0.008, L)
     lean -= 0.12 * w.get('body', 0) * ss(0.2, 0.8, na[:, 2]) * ss(0.38, 0.55, Y) + 0.12 * hd * ss(0.02, 0.045, L)
     lean -= sp['fur']['cheek'][1] * hd * ss(0.02, 0.045, L)
+    for part, v in sp['fur']['up'].items():
+        lean -= v * w.get(part, 0) * ss(0.010, 0.025, L)
     return np.where(L < 0.0008, 0, L), fl * lean[:, None]

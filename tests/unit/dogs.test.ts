@@ -148,13 +148,15 @@ describe.each(UPRIGHT)('立ったままの %s', (id) => {
       return (Math.abs(tip.x) * (Math.sign(tip.x) === (n === 'L' ? 1 : -1) ? 1 : -1)) / d.height;
     };
     const first = Math.min(out('L'), out('R'));
+    // リーノの大きい耳は、立ち姿でほおのふち(0.15)のずっと外 0.22 にある。悲しい顔で深く垂らしても、0.17 までは頭の外
+    const room = id === 'rino' ? 0.05 : 0.02;
     for (const mood of Object.keys(facesOf(LOOKS[id])) as Dog['mood'][])
       for (const pose of ['idle', 'talk', 'think', 'wave', 'sad', 'sit_idle', 'sit_happy', 'sit_sad'] as const) {
         d.mood = mood;
         d.setPose(pose);
         let least = 1;
         go(d, 0.9, 0, { turn: 3, each: () => (least = Math.min(least, out('L'), out('R'))) });
-        if (least < first - 0.02) bad.push(`${mood}・${pose}: ${least.toFixed(3)}（立ち姿 ${first.toFixed(3)}）`);
+        if (least < first - room) bad.push(`${mood}・${pose}: ${least.toFixed(3)}（立ち姿 ${first.toFixed(3)}）`);
       }
     expect(bad).toEqual([]);
   });

@@ -170,7 +170,7 @@ uniform vec3 uRimColor, uSunView; uniform float uRimStrength, uWrap, uSunVis; un
 varying float vH; varying float vLen; varying float vLid; varying vec3 vStrand; varying vec3 vBind; varying vec2 vStep;
 uniform vec4 uBrowL, uBrowR, uLidL, uLidR, uEar, uPout; uniform vec2 uFold;
 uniform vec3 uRootTint, uRootWhite, uBrowTint, uEarFur, uLine, uMouthFur; uniform vec4 uBrowSize, uBrowPaint; uniform float uLineWide, uBrowKeep; uniform vec4 uSocket; uniform vec3 uGlow;
-uniform vec4 uArch; uniform float uLineLow, uLineOut, uLineIn;
+uniform vec4 uArch; uniform float uLineLow, uLineOut, uLineIn, uSpike;
 float gH, gRel, gLong, gLine = 0.0; vec3 gT; vec2 gCv;
 // 反った上まぶたの縁が、まん中よりどれだけ下がるか(度)。x: 目の正面から見た向きの、外への成分。tools/dogs/sculpt.py の lid_drop と同じ式
 float lidDrop( float x ) {
@@ -265,7 +265,9 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
           st.x = max( st.x, strandAt( fuv + ( shift + vStep * 0.5 ) * uTile, big ).x );
         #endif
         // 束の中心ほど長く、束の境目は短い
-        float tall = st.x * mix( 1.15, 0.56 + 0.72 * cl.r, gLong );
+        float peak = 0.56 + 0.72 * cl.r;
+        if ( uSpike > 0.0 ) peak = mix( peak, 0.14 + 1.22 * cl.r, uSpike );   // ごわごわの毛: 束の境目を深くして、先をとがらせる
+        float tall = st.x * mix( 1.15, peak, gLong );
         // 1本の毛が画素より細くなったら、点々にならないよう柄を弱める
         vec2 fp = fwidth( fuv );
         float fine = smoothstep( 0.25, 1.0, max( fp.x, fp.y ) * ${STRANDS.toFixed(1)} * mix( 2.0, 1.0, big ) );
@@ -455,7 +457,7 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
     uEar: { value: new THREE.Vector4(o.ear.base.x, o.ear.base.y, ex / e2, ey / e2) },
     uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) }, uEyeWide: { value: o.eye.wide ?? 0 }, uEyeRim: { value: new THREE.Vector4(...(o.eye.rim ?? [0, 0, 90, 1])) }, uArch: { value: new THREE.Vector4(...(o.eye.arch ?? [0, 1, 0, 1])) },
     uEyeM: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(o.eye.q)) },
-    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uLineWide: { value: T.lineWide }, uLineLow: { value: T.lineLow ?? T.lineWide }, uLineOut: { value: T.lineOut ?? 0 }, uLineIn: { value: T.lineIn ?? 0 }, uSocket: { value: new THREE.Vector4(...T.socket) }, uGlow: rgb(T.glow), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
+    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uLineWide: { value: T.lineWide }, uLineLow: { value: T.lineLow ?? T.lineWide }, uLineOut: { value: T.lineOut ?? 0 }, uLineIn: { value: T.lineIn ?? 0 }, uSpike: { value: T.spike ?? 0 }, uSocket: { value: new THREE.Vector4(...T.socket) }, uGlow: rgb(T.glow), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
     uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) }, uBrowKeep: { value: b3.keep ?? 0 },
     uStrandMap: { value: furStrands() }, uTuftMap: { value: o.tufts }, uTuft: { value: o.tuft * o.per },
     uLids: { value: new THREE.Vector4(...o.lids) }, uTile: { value: 1 / (o.per * TILE) }, uFlow: { value: 2 * o.per }, uMax: max, uCount: count, uSolid: solid, uBase: base,
