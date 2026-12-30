@@ -2,6 +2,7 @@ import type { Color } from '../chess/types';
 import type { Level } from '../chess/profiles';
 import { CITIES, mapSvg } from '../data/cities';
 import { LESSONS, type LessonDef } from '../data/lessons';
+import { PUZZLE_TOWNS, puzzleLesson, puzzlesOf } from '../data/puzzles';
 import { FINDS } from '../data/rome';
 import type { MatchOptions, Settings } from '../core/save';
 import type { App } from '../game/app';
@@ -334,18 +335,37 @@ export function openLift(app: App, start: (level: LiftLevel) => void): void {
 
 // ---------------------------------------------------------------- チェス教室
 
-export function openClass(app: App, start: (l: LessonDef) => void): void {
-  const sh = sheet(app, 'チェス教室', { full: true });
+export type ClassTab = 'basic' | 'puzzle';
+/** 選んだ練習と、そのまま続けて解ける残り */
+export interface ClassPick {
+  lessons: LessonDef[];
+  from: number;
+  tab: ClassTab;
+}
+export function openClass(app: App, start: (p: ClassPick) => void, tab: ClassTab = 'basic'): void {
+  const sh = sheet(app, 'チェス教室', { full: true }), list = h('div', { class: 'class-list' });
   sh.foot.remove();
-  const group = (title: string, l: LessonDef[]) => {
-    sh.body.append(h('h3', null, title));
-    for (const x of l) {
-      const ok = !!app.save.data.lessons[x.id];
-      sh.body.append(
-        h('button', { class: 'lesson', type: 'button', on: { click: () => { uiSound('ui_tap'); sh.close(); start(x); } } }, h('span', { class: `mk ${ok ? 'ok' : ''}` }, icon(ok ? 'check' : 'play')), h('span', null, h('b', null, x.name), h('small', null, x.about))),
-      );
-    }
+  const row = (x: LessonDef, no: number | null, pick: Omit<ClassPick, 'tab'>) => {
+    const ok = !!app.save.data.lessons[x.id];
+    return h('button', { class: 'lesson', type: 'button', data: { id: x.id }, on: { click: () => { uiSound('ui_tap'); sh.close(); start({ ...pick, tab }); } } },
+      h('span', { class: `mk ${ok ? 'ok' : ''}` }, ok ? icon('check') : no ?? icon('play')), h('span', null, h('b', null, x.name), h('small', null, x.about)));
   };
-  group('はじめての一歩', LESSONS.filter((l) => l.group === 'basic'));
-  group('特別な手と、引き分け', LESSONS.filter((l) => l.group === 'special'));
+  const show = () => {
+    if (tab === 'basic') {
+      const group = (title: string, l: LessonDef[]) => [h('h3', null, title), ...l.map((x) => row(x, null, { lessons: [x], from: 0 }))];
+      list.replaceChildren(...group('はじめての一歩', LESSONS.filter((l) => l.group === 'basic')), ...group('特別な手と、引き分け', LESSONS.filter((l) => l.group === 'special')));
+    } else {
+      let no = 0;
+      list.replaceChildren(...PUZZLE_TOWNS.flatMap((t) => {
+        const l = puzzlesOf(t.id).map(puzzleLesson);
+        return [h('h3', null, CITIES.find((c) => c.id === t.id)!.name, h('small', null, t.about)), ...l.map((x, i) => row(x, ++no, { lessons: l, from: i }))];
+      }));
+    }
+    sh.body.scrollTop = 0;
+  };
+  sh.body.append(segRow<ClassTab>('練習の種類', [['basic', '入門'], ['puzzle', '詰めチェス']], tab, (v) => ((tab = v), show())), list);
+  sh.body.firstElementChild!.classList.add('tabs');
+  show();
+  // 詰めチェスから戻ったときは、次に解く問題が見えるところまで送る
+  if (tab === 'puzzle') list.querySelector('.lesson:has(.mk:not(.ok))')?.scrollIntoView({ block: 'center' });
 }

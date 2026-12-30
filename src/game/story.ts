@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { secondLap, type MatchOptions, type SavedGame, type Tally } from '../core/save';
-import { BASIC, type LessonDef } from '../data/lessons';
+import { BASIC } from '../data/lessons';
 import { BROTHER_AT } from '../data/places';
 import {
   AFTER, BEFORE_FIRST, LIFT_AFTER, LIFT_FIRST, LIFT_OPEN, MEET_NEW, MEET_RULES, MEET_SKILLED, OPENING, OPENING_TALK, RETURN_TO_MATCH, TICKET, CHATS,
@@ -11,7 +11,7 @@ import { MatchMode, seatDogs, seatedShot, type MatchEnd } from '../match/match';
 import { ReviewMode } from '../match/review';
 import { DRAW_TEXT, newGame } from '../match/session';
 import { button, fresh, h, icon, leave, note, wait } from '../ui/dom';
-import { confirmBox, keptNote, openClass, openFree, openLift, openNotebook, openSettings, sheet } from '../ui/menus';
+import { type ClassPick, confirmBox, keptNote, openClass, openFree, openLift, openNotebook, openSettings, sheet } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl } from '../ui/talk';
 import { shot } from '../world/camera';
@@ -88,7 +88,7 @@ export class Story {
         onNew: () => void this.newGame(),
         onFree: () => void this.free('title'),
         onLift: () => openLift(app, (lv) => void this.go(() => this.lift(lv, 'title'))),
-        onClass: () => openClass(app, (l) => void this.go(() => this.klass(l))),
+        onClass: () => openClass(app, (p) => void this.go(() => this.klass(p))),
         onNotebook: () => openNotebook(app),
         onSettings: () => this.settings(),
       }),
@@ -498,11 +498,11 @@ export class Story {
     });
   }
 
-  private async klass(l: LessonDef): Promise<void> {
+  private async klass(p: ClassPick): Promise<void> {
     const m = this.app.setMode(() => new LessonMode(this.app, {
-      lessons: [l],
+      ...p,
       skipLabel: 'やめる',
-      onDone: () => void this.go(() => this.title()).then(() => openClass(this.app, (n) => void this.go(() => this.klass(n)))),
+      onDone: () => void this.go(() => this.title()).then(() => openClass(this.app, (n) => void this.go(() => this.klass(n)), p.tab)),
     }));
     void m.begin();
   }

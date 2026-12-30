@@ -294,9 +294,15 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .lesson { display: grid; grid-template-columns: 42px 1fr; align-items: center; gap: 13px; width: 100%; min-height: 64px; padding: 8px 2px; border: 0; border-bottom: 1.5px solid #f0e2c6; background: none; text-align: left; line-height: 1.4; cursor: pointer; }
 .lesson b { display: block; font-size: 17px; font-weight: 900; }
 .lesson small { color: var(--sub); font-size: 13px; }
-.lesson .mk { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--cream); color: var(--orange); }
+.lesson .mk { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--cream); color: var(--orange); font-size: 17px; font-weight: 900; }
 .lesson .mk svg { width: 20px; height: 20px; }
 .lesson .mk.ok { background: #d9f0e1; color: var(--green); }
+/* 教室のタブ。下へ送っても見えたままにする */
+.class-list h3 small { margin-left: 10px; color: var(--sub); font-size: 13px; font-weight: 700; }
+.row.tabs { position: sticky; top: 0; z-index: 2; padding: 0 0 8px; border: 0; background: var(--paper); }
+.row.tabs > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ls-name small { display: inline-block; margin-left: 10px; font-size: 13px; font-weight: 700; color: #ffe2a8; }
+.ls-head + .btn { flex: none; white-space: nowrap; }
 .steps i.on { background: var(--gold); }
 .steps i.ok, .coach .steps i.ok { background: #35c07f; }
 
@@ -384,7 +390,9 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .mt-say { left: auto; right: calc(10px + var(--r)); translate: 0 0; max-width: var(--col); }
   .mt-tools { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
   .mt-tools .tool:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .ls-bottom { justify-content: stretch; grid-auto-columns: 1fr; }
+  .ls-bottom { justify-content: stretch; }
+  .ls-bottom .btn { padding-inline: 6px; white-space: nowrap; }
+  .ls-name small { display: block; margin: 0; }
   .lf-hint { bottom: calc(14px + var(--b)); }
   .result { align-items: flex-end; justify-content: center; padding-right: max(5vw, 20px); }
   .result .card { width: min(420px, 44vw); }
@@ -412,7 +420,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .choice { min-height: 52px; padding-inline: 8px; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 460px) {
-  .mt:has(.coach) .mt-bottom { visibility: hidden; }
+  .mt:not(.lesson-ui):has(.coach) .mt-bottom, .mt:has(.coach .acts) .mt-bottom { visibility: hidden; }
   .tool { min-height: 50px; }
   .mt-bottom { gap: 7px; }
   .coach { grid-template-columns: 1fr; padding: 10px 14px; }
