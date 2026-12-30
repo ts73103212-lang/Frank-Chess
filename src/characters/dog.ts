@@ -4,7 +4,7 @@ import { clamp, Spring } from '../core/math';
 
 /** すわったままの猫。骨組みと動かし方は cat.ts */
 export type CatId = 'tito' | 'adriano';
-export type DogId = 'frank' | 'daniele' | 'luca' | 'fabio' | 'ale' | CatId;
+export type DogId = 'frank' | 'daniele' | 'luca' | 'fabio' | 'ale' | 'rino' | CatId;
 
 /** くり返しの姿勢 */
 export type Pose = 'idle' | 'ready' | 'talk' | 'think' | 'wave' | 'sad' | 'sit_idle' | 'sit_think' | 'sit_happy' | 'sit_sad' | 'sit_bold';

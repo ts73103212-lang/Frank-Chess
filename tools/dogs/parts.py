@@ -11,6 +11,35 @@ from sculpt import eye_fit, eye_open, hp, lid_drop, nose_shape
 from skin import lip_surface
 
 
+def teeth_row(C, sp, solid, white):
+    """口角の手前から反対側まで並ぶ、四角い歯。設計書の teeth_row = dict(up=歯の数, low=歯の数, arch=歯の並ぶ弧(左右の半径, 中心の前後, 前への半径, 正面から何度まで), high=(上の歯の長さ, 下の歯の長さ), t=厚みの半分, root=口の線から付け根まで, back=下の歯を内へ寄せる量)。
+    長さはどれも頭の座標。歯の高さは、その外側のくちびるの線に合わせる"""
+    q, k = sp['teeth_row'], sp['HS']
+    rx_, cz, rz_, end = q['arch']
+    deep = lambda P: solid.eval(np.array(sp['HC']) + P * k)  # noqa: E731
+    for up, count, high, back in ((1, q['up'], q['high'][0], 0.0), (-1, q['low'], q['high'][1], q['back'])):
+        a = np.radians(np.linspace(-end, end, 400))
+        L = np.stack([(rx_ - back) * np.sin(a), cz + (rz_ - back) * np.cos(a)], 1)
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]
+        w = s[-1] / count / 2
+        for m in (np.arange(count) + 0.5) * 2 * w:
+            o, e = (np.array([np.interp(m + d, s, L[:, c]) for c in (0, 1)]) for d in (0.0, 0.002))
+            side = np.array([e[0] - o[0], 0, e[1] - o[1]]) / np.linalg.norm(e - o)
+            out = np.array([-side[2], 0, side[0]])
+            out = out if out @ np.array([o[0], 0, o[1] - 0.08]) > 0 else -out
+            r = np.linspace(0, 0.08, 81)
+            R = np.stack([o[0] + out[0] * r, 0 * r, o[1] + out[2] * r], 1)
+            R[:, 1] = lip_surface(sp, R[:, 0], R[:, 2])
+            D = deep(R)
+            y = R[int(np.argmax(D > 0)), 1]         # 外側のくちびるの線の高さ
+            v, n, f, _ = H.lathe([(1.0, 0.0), (0.98, 0.55), (0.82, 0.90), (0.0, 1.0)], np.zeros(3), axis=(0, -up, 0), seg=8)
+            c = np.sign(v) * np.abs(v) ** np.array([0.35, 1.0, 0.6])       # 丸い断面を、角の丸い四角に
+            p = c[:, :1] * side * w * 1.06 + c[:, 1:2] * np.array([0, high, 0]) + c[:, 2:] * out * q['t']
+            g = n[:, :1] * side / w + n[:, 1:2] * np.array([0, 1 / high, 0]) + n[:, 2:] * out / q['t']
+            at = np.array([o[0], y + up * q['root'], o[1]]) - out * max(0.0, 0.012 + float(deep(np.array([[o[0], y, o[1]]]))[0]) / k)
+            C.add(np.array(sp['HC']) + (at + p) * k, g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9), white, f, 'teethU' if up > 0 else 'teethD')
+
+
 class Collect:
     def __init__(self, rig, bind, names):
         B = rig.matrices(bind)
@@ -274,6 +303,8 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
     white = (*srgb('#F6E9D6'), 0.35)
     for up, angs in ((1, ((36, 0.0040, 0.0070),)),
                      (-1, ((32, 0.0040, 0.0095), (42, 0.0036, 0.0105), (51, 0.0038, 0.0110)))):
+        if sp['teeth_row']:
+            angs = ()
         for a, rad, hgt in angs:
             for s in (1, -1):
                 u = np.array([s * np.sin(np.radians(a)), np.cos(np.radians(a))])
@@ -286,6 +317,8 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
                 prof = [(rad * 1.0, 0.0), (rad * 0.96, hgt * 0.40), (rad * 0.66, hgt * 0.80), (0.0, hgt)]
                 v, n, f, _ = H.lathe([(r * k, y2 * k) for r, y2 in prof], h(X[i], y, Z[i]), axis=(0, -up, 0.05), seg=6)
                 C.add(v, n, white, f, 'teethU' if up > 0 else 'teethD')
+    if sp['teeth_row']:
+        teeth_row(C, sp, solid, white)
     if sp['lip'].get('ink'):
         lip_ink(C, sp, rig)
     # まつ毛の線: まぶたの縁に沿う。まぶたの輪より低くして、輪の外では隠れるようにする

@@ -496,7 +496,9 @@ export class FurDog extends Dog {
     const jaw = Math.max(m.jaw * (this.talking ? 0.45 : 1), Math.min(0, m.jaw) * (1 - pant) + 13 * pant) + talk + pant * 1.5 * Math.sin(this.t * 17);
     f.jaw += (jaw - f.jaw) * damp(this.talking ? 26 : 12, dt);
     const open = clamp(f.jaw / 7, 0, 1), out = Math.max(f.tongue * (this.talking ? 0.2 : 1), pant) * open;
-    this.add('jaw', f.jaw * D, 0, 0);
+    // にやり笑い: あごを本人の右へかたむけて、左の口を閉じる
+    const tilt = 0.24 * f.smirk * clamp(f.jaw / 3.5, 0, 1);
+    this.add('jaw', f.jaw * D, 0, tilt);
     // 舌: 口を開けると下くちびるへ乗り、先が垂れる
     B.tongue.position.copy(this.tongueRest[0]).add(_v.set(0, 0.007 * open, -0.016 + 0.002 * open + 0.036 * out).multiplyScalar(k));
     B.tongue2.scale.setScalar(1).setZ(lerp(lerp(0.22, 0.5, open), 1, out));
@@ -507,10 +509,13 @@ export class FurDog extends Dog {
     // 歯は、口を閉じている間は歯ぐきの中へしまう
     const teeth = Math.max(0.001, smooth(0.15, 0.6, f.jaw / 5));
     B.teethU.scale.setScalar(Math.max(0.001, teeth * (1 - smooth(0.2, 0.7, f.round))));   // 口をすぼめると口角が内へ寄るので、上の歯は引っこめる
-    B.teethD.scale.setScalar(teeth);
+    B.teethD.scale.setScalar(Math.max(0.001, teeth * (1 - smooth(1.15, 1.35, f.round))));   // うんとすぼめた口では、下の歯も見せない
     // 口角: 笑うと上がる。口を開けても口角の下くちびるは上について行き、端が細くとじる
     const shut = 0.15 * Math.sin(f.jaw * D);
-    for (const l of this.lipRest) l.b.position.copy(l.p).add(_v.set(l.s * ((f.smile > 0 ? 0.007 : 0.020) * f.smile - 0.050 * f.round), (f.smile > 0 ? 0.013 : 0.036) * f.smile + l.low * shut * (1 - f.round), 0.040 * f.round - (f.smile > 0 ? 0.006 : 0.012) * f.smile).multiplyScalar(k));
+    for (const l of this.lipRest) {
+      const smile = l.s > 0 ? f.smile * (1 - f.smirk) : f.smile;
+      l.b.position.copy(l.p).add(_v.set(l.s * ((smile > 0 ? 0.007 : 0.020) * smile - 0.050 * f.round), (smile > 0 ? 0.013 : 0.036) * smile + l.low * (shut * (1 - f.round) - l.p.x / k * Math.sin(tilt)), 0.040 * f.round - (smile > 0 ? 0.006 : 0.012) * smile).multiplyScalar(k));
+    }
 
     // ---- 視線
     let gx = m.gx, gy = m.gy;
