@@ -903,7 +903,7 @@ def colosseo(M, F, C):
                 torn(h, fr, row, M, r, zc - .2, 62, 'c_in', 'c_trim', .62, .13, .035, flip=st == 'r')
             if st != 'r':
                 pilaster(h, fr, -e, z0, zt, M, .19, .08)
-            if st == 'r' or (j and SKYLINE.get(k + 1) == '-'):
+            if j and SKYLINE.get(k + 1, '-') == '-':   # 右どなりの間が無い時だけ。あれば、となりの左の柱と重なる
                 pilaster(h, fr, e, z0, zt, M, .19, .08)
             h.done('ring%d' % j)
             if j == 0:
@@ -930,8 +930,6 @@ def colosseo(M, F, C):
             torn(h, fr, row, M, r, 8.45, 58 if k == 5 else 44, 'c_in', 'c_trim', .55, .13, .035, flip=st == 'r')
         if st != 'r':
             pilaster(h, fr, -e, 6.0, 8.30, M, .18, .08)
-        if st == 'r':
-            pilaster(h, fr, e, 6.0, 8.30, M, .18, .08)
         h.done('frammento')
     # ---- 石段
     prof = [(.98, 0), (.98, .12), (.95, .14), (.54, .14), (.54, .26), (.51, .28), (-.02, .28)]

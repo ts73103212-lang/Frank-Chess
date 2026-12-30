@@ -908,25 +908,6 @@ def far(pan, M, layer):
         if not wet(at(az, d)):
             pan.tree(at(az, d, 2.5), rng.uniform(5, 7.5), M, 6, ('tt', 'tp')[i % 2])
 
-    # ---- 煙。夕げの支度の細いすじが、風に寄せられながら立ちのぼる。屋根の前では明るく、空の前では暗く見える色にする
-    from paint import fbm
-    for az, d, H, lean, w in ((-34.5, 262, 58, 17, 4.6), (-7.6, 300, 66, 20, 5.4), (9.6, 330, 70, 22, 5.6), (-53, 290, 62, 18, 5.0)):
-        c = at(az, d, 15); v, f, uv = [], [], []
-        r_ = Vector((math.cos(math.radians(az)), -math.sin(math.radians(az)), 0))
-        for i in range(49):
-            t = i / 48; z = H * t; o = lean * t ** 1.5 + math.sin(t * 6.4 + az) * 3.4 * t ** .8 * (1 - .4 * t); ww = w * (.13 + 1.15 * t ** .8)
-            v += [tuple(c + r_ * (o - ww) + Vector((0, 0, z))), tuple(c + r_ * (o + ww) + Vector((0, 0, z)))]; uv += [(0, t), (1, t)]
-        f = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(48)]
-        hh, ww = 256, 32; x = np.linspace(-1, 1, ww)[None]; y = np.linspace(0, 1, hh)[:, None]
-        nz = fbm(hh, ww, 1.6, int(abs(az) * 7) + 3, 3)
-        a = np.exp(-(x / .48) ** 2) * (1 - y) ** 1.35 * np.clip(y / .03, 0, 1) * np.clip(.50 + .9 * nz, 0, 1.1) * .88
-        k = np.clip((y - .08) / .24, 0, 1)[..., None] * np.ones((hh, ww, 1)); g_ = (np.clip(.5 - x * .9, 0, 1) * .30)[..., None]
-        col = (np.array([.80, .50, .46]) * (1 - k) + np.array([.34, .19, .33]) * k) * (1 - g_) + gold * .9 * g_                       # 日の側だけ金色
-        o = sheet(f'fumo{az}', (col * a[..., None])[::-1], a[::-1], 1.0)
-        me = mesh('fumo', v, f, o.data.materials[0], 'far', uvs=uv)
-        bl.GROUPS['far'].remove(o); bpy.data.objects.remove(o)
-        for k in ('visible_diffuse', 'visible_glossy', 'visible_shadow'):
-            setattr(me, k, False)
     la = np.broadcast_to(np.linspace(34, -18, 260)[:, None], (260, 64)); t = np.clip((-13.2 - la) / 4.2, 0, 1); t = t * t * (3 - 2 * t)
     sheet('ombra', np.array([.235, .125, .130]) * t[..., None], t, 24.0)       # 城の足もとは夕やみ。絵の下のふちは引きのばされて見えることがあるので、むらのない色で終わらせる
     sheet('nuvole', *clouds())
