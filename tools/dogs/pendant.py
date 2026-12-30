@@ -123,6 +123,27 @@ def bishop(C, o, q):
     C.add(np.concatenate(V), N / np.linalg.norm(N, axis=1, keepdims=True), (*srgb('#2A0608'), 0.1), H.grid_faces(2, len(t), False), 'pendant')
 
 
+def queen(C, o, q):
+    """女王。外へ開いた冠に、とがった先が8つ。冠の中の丸い山が、金具の輪につながる。色は1色（全部が金）"""
+    s, body = q['size'], np.array((*srgb(q['color']), q['shine']))
+    v, n, f = H.torus(o + np.array([0, 0.0030, 0]), (0, 0, 1), 0.0070, 0.0026, seg=12, side=6)
+    C.add(v, n, body, f, 'pendant')
+    o = o - np.array([0, 0.0045 + 0.1270 * s, 0])
+    v, n, f, _ = H.lathe([(r * s, y * s, 0) for r, y in H.QUEEN], o, seg=18)
+    C.add(v, n, body, f, 'pendant')
+    v, n, f, _ = H.lathe([(r * s, y * s, 0) for r, y in ((0.0195, 0.1165), (0.0130, 0.1215), (0.0060, 0.1265), (0.0, 0.1275))], o, seg=12)
+    C.add(v, n, body, f, 'pendant')
+    m = 8                       # 冠のとがり: 外と内の、三角の板
+    t = 2 * np.pi * np.arange(2 * m) / (2 * m)
+    r, y = np.where(np.arange(2 * m) % 2, 0.0208, 0.0262) * s, np.where(np.arange(2 * m) % 2, 0.1190, 0.1345) * s
+    top = np.stack([r * np.sin(t), y, r * np.cos(t)], 1) + o
+    low = np.stack([0.0200 * s * np.sin(t), np.full(2 * m, 0.1150 * s), 0.0200 * s * np.cos(t)], 1) + o
+    side = np.stack([np.sin(t), np.full(2 * m, -0.35), np.cos(t)], 1) / np.hypot(1, 0.35)
+    f = H.grid_faces(2, 2 * m, True)
+    C.add(np.r_[low, top], np.r_[side, side], body, f, 'pendant')
+    C.add(np.r_[low, top] - np.r_[side, side] * 0.0008, -np.r_[side, side], body, f[:, ::-1], 'pendant')
+
+
 _horse = {}
 
 
@@ -170,7 +191,7 @@ def knight(C, o, q):
     C.add(v, n, np.where(ci[:, None] == 1, np.array(metal(q)), body), f, 'pendant')
 
 
-KINDS = {'pawn': pawn, 'king': king, 'rook': rook, 'bishop': bishop, 'knight': knight}
+KINDS = {'pawn': pawn, 'king': king, 'rook': rook, 'bishop': bishop, 'knight': knight, 'queen': queen}
 
 
 def hang(C, ring, q):

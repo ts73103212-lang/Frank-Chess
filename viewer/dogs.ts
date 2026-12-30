@@ -65,4 +65,10 @@ export const SAMPLES: Record<FurDogId, Sample> = {
     acts: '立つ・手をふる・よろこぶ',
     moods: { stand: 'normal', walk: 'normal', run: 'normal', wave: 'smile' },
   },
+  andrea: {
+    name: 'アンドレア',
+    who: 'ミラノの友だち、黒と白のボーダーコリー',
+    acts: '立つ・手をふる・よろこぶ',
+    moods: { stand: 'normal', walk: 'normal', run: 'normal', wave: 'smile' },
+  },
 };

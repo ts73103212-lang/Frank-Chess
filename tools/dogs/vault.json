@@ -38,5 +38,10 @@
     "commit": "5c5f56e",
     "bytes": 1528988,
     "sha256": "c6f6dfaab4f66fbd5bd914a4877796013db65e01038ffdbe63e8ead8a103d260"
+  },
+  "andrea": {
+    "commit": "0bc0ac8",
+    "bytes": 1563844,
+    "sha256": "f58bd37c35c5f48411755ae06f031564d329829d413808a2502d7cc5ee8b8d7c"
   }
 }
