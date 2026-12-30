@@ -170,7 +170,7 @@ export const LOOKS: Record<DogId, Look> = {
       rim: [0, 0.35],
     },
   },
-  // 設計書 tools/dogs/luca.py と組。表情は、手本の6枚が届いていないので、grin のほかは仮
+  // 設計書 tools/dogs/luca.py と組。顔と耳は、本人が見本ページで決めた形。表情は、手本の6枚が届いていないので、grin のほかは仮
   luca: {
     ...FRANK,
     iris: ['#86400f', '#240c04', '#e88a22'],

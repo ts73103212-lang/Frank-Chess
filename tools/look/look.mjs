@@ -49,7 +49,7 @@ for (let i = 0; i < argv.length; i++) {
 const [cmd, dog = 'frank', ...rest] = args;
 const DIR = join(ROOT, '.cache/look', cmd === 'game' ? 'game' : dog), REF = join(DIR, 'ref'), LAYERS = Number(opts.layers ?? 24);
 /** 本人が見た目を決めた版。same は、ここと見くらべる。次の犬が決まったら足す */
-const DECIDED = { frank: 'a57f0e4', daniele: 'cfa7cdb' };
+const DECIDED = { frank: 'a57f0e4', daniele: 'cfa7cdb', luca: 'c3c6a79' };
 /** 立つだけの犬。4本足の写真は撮らない */
 const STANDS = !!LOOKS[dog]?.upright;
 const NAMES = { side: '横', q: 'ななめ', front: '前', back: 'うしろ', side2: '横(左向き)', q2: 'ななめ(左向き)' };
