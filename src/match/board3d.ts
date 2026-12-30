@@ -259,7 +259,7 @@ export class Board3D implements BoardView {
   private paint(S: number): THREE.CanvasTexture {
     const k = S / (8 + FRAME * 2), c = document.createElement('canvas'), s = SKINS[this.o.skin] ?? SKINS.walnut;
     c.width = c.height = S;
-    const g = c.getContext('2d')!;
+    const g = c.getContext('2d', { willReadFrequently: true })!; // GPU の外に置く。描画が切れても絵が残る
     let seed = 9;
     const R = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
     const gr = g.createLinearGradient(0, 0, S, S);

@@ -80,7 +80,7 @@ function notePaper(): THREE.Mesh {
   const c = document.createElement('canvas');
   c.width = 128;
   c.height = 168;
-  const g = c.getContext('2d')!;
+  const g = c.getContext('2d', { willReadFrequently: true })!; // GPU の外に置く。描画が切れても絵が残る
   g.fillStyle = '#fff8e4';
   g.fillRect(0, 0, 128, 168);
   g.fillStyle = '#efe2c0';

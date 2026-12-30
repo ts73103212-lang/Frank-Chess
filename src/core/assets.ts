@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { jsonToGlb, type GltfJson } from './gltfjson';
+import { openPicture } from './pictures';
+import type { Shape } from './pictures.worker';
 
 /** 配信場所。相対パスなので、どの階層に置いても動く */
 export const ASSET_BASE = './assets/';
@@ -18,9 +20,30 @@ export interface TextureOptions {
   mipmaps?: boolean;
   /** 画質「軽い」で縦横を半分にしてよい絵か */
   shrink?: boolean;
-  /** 白黒の絵（日なたの地図など）を、1色分の場所だけで持つ。赤の値として読む */
-  single?: boolean;
+  /** 縮めて持ってよい絵の種類。白黒の絵（日なたの地図など）は gray で、赤の値として読む */
+  shape?: Shape;
 }
+
+interface GltfPictures {
+  textures: { source?: number; sampler?: number; extensions?: { EXT_texture_webp?: { source: number } } }[];
+  images: { bufferView: number; mimeType: string }[];
+  samplers?: { wrapS?: number }[];
+  materials?: { pbrMetallicRoughness?: { baseColorTexture?: { index: number } } }[];
+}
+/** モデルに入っている絵も、街の絵と同じ持ち方にする。squeeze なら、色の絵を縮めて持つ */
+const pictures = (squeeze: boolean) => (parser: GLTFParser) => ({
+  name: 'EXT_texture_webp', // もとからある読み方と入れ替わる名前
+  loadTexture: async (i: number): Promise<THREE.Texture> => {
+    const j = parser.json as GltfPictures, d = j.textures[i], im = j.images[d.extensions?.EXT_texture_webp?.source ?? d.source!];
+    const color = !!j.materials?.some((m) => m.pbrMetallicRoughness?.baseColorTexture?.index === i);
+    const bytes = (await parser.getDependency('bufferView', im.bufferView)) as ArrayBuffer;
+    const t = await openPicture(new Blob([bytes], { type: im.mimeType }), { shape: squeeze && color ? 'solid' : undefined, mips: true });
+    t.flipY = false;
+    t.wrapS = t.wrapT = j.samplers?.[d.sampler ?? -1]?.wrapS === 33071 ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    parser.associations.set(t, { textures: i });
+    return t;
+  },
+});
 
 /**
  * 街ごとの資源の入れ物。dispose() で GPU の資源をまとめて返すので、
@@ -30,7 +53,7 @@ export class AssetScope {
   private textures = new Map<string, Promise<THREE.Texture>>();
   private models = new Map<string, Promise<GLTF>>();
   private disposables: { dispose(): void }[] = [];
-  private static gltf = new GLTFLoader();
+  private static gltf = [false, true].map((q) => new GLTFLoader().register(pictures(q)));
   bytes = 0;
   disposed = false;
 
@@ -65,43 +88,23 @@ export class AssetScope {
   private async loadTexture(path: string, o: TextureOptions): Promise<THREE.Texture> {
     const blob = await retry(() => fetchOk(ASSET_BASE + path).then((r) => r.blob()));
     this.bytes += blob.size;
-    let src: ImageBitmap | HTMLImageElement;
-    const shrink = this.lowRes && o.shrink;
-    try {
-      if (oldWebKit()) throw new Error('img で読む');
-      // 展開をメインの処理から切り離し、読み込み中もカクつかせない
-      const probe = shrink ? await createImageBitmap(blob) : null;
-      src = await createImageBitmap(blob, {
-        premultiplyAlpha: 'none',
-        colorSpaceConversion: 'none',
-        ...(probe ? { resizeWidth: probe.width >> 1, resizeHeight: probe.height >> 1, resizeQuality: 'medium' as const } : {}),
-      });
-      probe?.close();
-    } catch {
-      src = await imageElement(blob);
-    }
-    const t = new THREE.Texture(src as unknown as HTMLImageElement);
+    const t = await openPicture(blob, { shape: o.shape, mips: o.mipmaps !== false, half: this.lowRes && o.shrink });
     t.flipY = false;
-    t.premultiplyAlpha = false;
     t.colorSpace = o.srgb === false ? THREE.NoColorSpace : THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = o.repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-    t.generateMipmaps = o.mipmaps !== false;
-    t.minFilter = o.mipmaps === false ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
-    t.magFilter = THREE.LinearFilter;
     t.anisotropy = o.anisotropy ?? 1;
-    if (o.single) t.format = THREE.RedFormat;
-    t.needsUpdate = true;
     if (this.disposed) t.dispose();
     return t;
   }
 
-  model(path: string): Promise<GLTF> {
+  /** squeeze は、模様の絵を縮めて持つ（犬のように、大きな絵を持つモデル） */
+  model(path: string, squeeze = false): Promise<GLTF> {
     const hit = this.models.get(path);
     if (hit) return hit;
     return this.keep(this.models, path, this.track(
       retry(() => modelBytes(path)).then((buf) => {
         this.bytes += buf.byteLength;
-        return AssetScope.gltf.parseAsync(buf, '');
+        return AssetScope.gltf[+squeeze].parseAsync(buf, '');
       }),
     ));
   }
@@ -118,11 +121,7 @@ export class AssetScope {
 
   dispose(): void {
     this.disposed = true;
-    for (const p of this.textures.values())
-      void p.then((t) => {
-        t.dispose();
-        (t.image as Partial<ImageBitmap> | null)?.close?.();
-      }).catch(() => undefined);
+    for (const p of this.textures.values()) void p.then((t) => t.dispose()).catch(() => undefined);
     for (const p of this.models.values()) void p.then((g) => disposeTree(g.scene)).catch(() => undefined);
     for (const d of this.disposables) d.dispose();
     this.textures.clear();
@@ -155,26 +154,4 @@ async function retry<T>(f: () => Promise<T>, times = 3): Promise<T> {
       await new Promise((r) => setTimeout(r, 400 * 2 ** i));
     }
   }
-}
-
-/**
- * Safari 16 以前は、createImageBitmap が「透明を色に掛けない」指定を守らず、葉のふちが黒ずむ。
- * three.js の GLTFLoader と同じく、17 より前では使わない。
- */
-export function oldWebKit(ua = navigator.userAgent): boolean {
-  const m = /\bOS (\d+)_\d+(?:_\d+)? like Mac OS X/.exec(ua) ?? (/^((?!chrome|android).)*safari/i.test(ua) ? /Version\/(\d+)/.exec(ua) : null);
-  return !!m && Number(m[1]) < 17;
-}
-
-function imageElement(blob: Blob): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(blob);
-    const im = new Image();
-    im.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(im);
-    };
-    im.onerror = () => reject(new Error('image'));
-    im.src = url;
-  });
 }

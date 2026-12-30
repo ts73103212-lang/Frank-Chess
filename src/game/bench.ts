@@ -1,9 +1,10 @@
 import { profileFor } from '../chess/profiles';
 import type { FrameReport } from '../core/gfx';
+import { pictureMB } from '../core/pictures';
 import { button, h, leave, note, wait } from '../ui/dom';
 import { furFor } from '../world/stage';
 import type { AreaName } from '../world/townmap';
-import { Walker } from '../world/walker';
+import { DASH, Walker } from '../world/walker';
 import type { App, Mode } from './app';
 import { LiftMode } from './lift';
 
@@ -42,6 +43,7 @@ export class BenchMode implements Mode {
   ) {
     const { stage } = app;
     this.walker = new Walker(stage.frank, stage.world.colliders, stage.nav);
+    this.walker.dash = DASH;
     this.ui.append(this.label);
     app.ui.prepend(this.ui);
     app.hud.show(false);
@@ -130,7 +132,7 @@ export class BenchMode implements Mode {
       `フランクチェス ローマ 計測 ${new Date().toISOString().slice(0, 16)}`,
       `端末: ${navigator.userAgent}`,
       `GPU: ${gpu}`,
-      `画面: ${innerWidth}x${innerHeight} 倍率${devicePixelRatio} / 画質 ${quality} / 毛 ${coat} / CPU ${navigator.hardwareConcurrency ?? '?'}コア${mem ? ` / JSメモリ ${Math.round(mem.usedJSHeapSize / 1048576)}MB` : ''}`,
+      `画面: ${innerWidth}x${innerHeight} 倍率${devicePixelRatio} / 画質 ${quality} / 毛 ${coat} / CPU ${navigator.hardwareConcurrency ?? '?'}コア${mem ? ` / JSメモリ ${Math.round(mem.usedJSHeapSize / 1048576)}MB` : ''} / 絵 ${pictureMB().toFixed(0)}MB / 描画が切れた回数 ${this.app.losses}`,
       ...walks.map(([k, r]) => line(k, r)),
       line('リフティング', lift, true),
       line('AI思考中', think),

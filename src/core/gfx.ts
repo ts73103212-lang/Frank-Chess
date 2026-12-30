@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AutoScale } from './autoscale';
+import { probe } from './pictures';
 
 export type Quality = 'auto' | 'high' | 'mid' | 'low';
 
@@ -97,6 +98,7 @@ export class Gfx {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false });
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.info.autoReset = false;
+    probe(this.renderer);
     this.renderer.setClearColor('#5e9be9', 1);
     this.canvas = this.renderer.domElement;
     this.canvas.id = 'stage';

@@ -4,7 +4,7 @@ import { EngineClient } from '../chess/engine/client';
 import { Gfx } from '../core/gfx';
 import { angDiff, clamp, damp } from '../core/math';
 import { furOf, SaveManager, type SavedGame } from '../core/save';
-import { guardTaps, h, leave, setUiSound, wait } from '../ui/dom';
+import { button, guardTaps, h, leave, setUiSound, wait } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { phrase } from '../ui/phrase';
 import { preloadFaces, Talk, type Line } from '../ui/talk';
@@ -13,6 +13,7 @@ import { shot, type ShotFn } from '../world/camera';
 import { Props } from '../world/props';
 import { Stage } from '../world/stage';
 import { AssetScope } from '../core/assets';
+import { pictureMB, reviveAll } from '../core/pictures';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { isCat } from '../characters/coat';
 import { voiceOf } from '../audio/voice';
@@ -48,6 +49,9 @@ export class App {
   private sinceFps = 0;
   private frames = 0;
   private lost = false;
+  /** 描画が切れた回数（端末の記憶が足りないとき） */
+  losses = 0;
+  private stuck = 0;
   /** 会話が閉じてから、毛をいつもの細かさへ戻すまでの残り(秒)。続けて話すときに、ちらつかせない */
   private plainFor = 0;
   paused = false;
@@ -83,10 +87,17 @@ export class App {
     this.gfx.canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.lost = true;
+      this.losses++;
       this.persist();
       this.hud.toast('画面を描き直しています…', { sec: 6 });
+      // 戻ってこない端末もある。保存はすんでいるので、開き直せば続きから遊べる
+      this.stuck = window.setTimeout(() => this.lost && this.stranded(), 8000);
     });
-    this.gfx.canvas.addEventListener('webglcontextrestored', () => (this.lost = false));
+    this.gfx.canvas.addEventListener('webglcontextrestored', () => {
+      window.clearTimeout(this.stuck);
+      // 絵を開き直してから描く。先に描くと、真っ黒な街が映る。くり返し切れるなら、絵を粗くして軽くする
+      void reviveAll(this.losses > 1).then(() => (this.lost = false));
+    });
     this.save.onStatus = (st) => {
       if (st === 'full') this.toast('端末の空きが足りず、保存できませんでした', { sec: 5 });
     };
@@ -225,12 +236,17 @@ export class App {
       this.frames++;
       this.sinceFps += raw;
       if (this.sinceFps > 500) {
-        this.fpsEl.textContent = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k x${this.gfx.scale.toFixed(2)}`;
+        this.fpsEl.textContent = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB${this.losses ? ` 切${this.losses}` : ''}`;
         this.frames = 0;
         this.sinceFps = 0;
       }
     }
   };
+
+  /** 描画が切れたまま戻らないとき。保存した所から開き直してもらう */
+  private stranded(): void {
+    this.ui.append(h('div', { class: 'sheet-back mid', role: 'alertdialog', 'aria-modal': 'true' }, h('div', { class: 'dialog' }, h('h2', null, phrase('画面を描けなくなりました')), h('p', null, phrase('ここまでの旅は保存してあります。開き直すと、つづきから遊べます。')), button('開き直す', { onTap: () => location.reload() }))));
+  }
 
   async veil(on: boolean, ms = 400, dark = false): Promise<void> {
     this.veilEl.classList.toggle('dark', dark);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AssetScope } from '../core/assets';
 import { smooth } from '../core/math';
+import { THUMB } from '../core/astc';
 import type { Collider } from './collision';
 import { LIGHTS } from './lights';
 import { type FloorLight, bakedMaterial, detailTexture, floorMaterial, leafMaterial, panoMesh, shared, vertexMaterial, waterMaterial } from './shaders';
@@ -20,22 +21,14 @@ export function floorSquareCenter(file: number, rank: number): [number, number] 
 
 /** 日なた・日かげを調べる粗い地図 */
 class SunMap {
-  private data: Uint8ClampedArray | null = null;
-  private n = 128;
+  private data: Uint8Array | null;
+  private n = THUMB;
   constructor(
     private region: Rect,
     private sun: THREE.Vector3,
     tex: THREE.Texture,
   ) {
-    try {
-      const c = document.createElement('canvas');
-      c.width = c.height = this.n;
-      const g = c.getContext('2d', { willReadFrequently: true })!;
-      g.drawImage(tex.image as CanvasImageSource, 0, 0, this.n, this.n);
-      this.data = g.getImageData(0, 0, this.n, this.n).data;
-    } catch {
-      this.data = null;
-    }
+    this.data = (tex.userData.thumb as Uint8Array | null | undefined) ?? null;
   }
   contains(x: number, z: number): boolean {
     const [x0, x1, z0, z1] = this.region;
@@ -51,7 +44,7 @@ class SunMap {
     const n = this.n;
     const fx = Math.min(Math.max(u * n - 0.5, 0), n - 1.001), fy = Math.min(Math.max(v * n - 0.5, 0), n - 1.001);
     const i = fx | 0, j = fy | 0, a = fx - i, b = fy - j, d = this.data;
-    const g = (p: number, q: number) => d[(q * n + p) * 4];
+    const g = (p: number, q: number) => d[q * n + p];
     return ((g(i, j) * (1 - a) + g(i + 1, j) * a) * (1 - b) + (g(i, j + 1) * (1 - a) + g(i + 1, j + 1) * a) * b) / 255;
   }
 }
@@ -251,6 +244,8 @@ export class World {
   private async around(name: AreaName): Promise<void> {
     let left = false;
     const era = this.era, here = () => this.era === era && this.area === name;
+    // となりを読む前に、もう遠い所を手放しておく。読んでからだと、その間だけ余分に持つことになる
+    this.trim(KEEP - this.town.areas[name].near.filter((n) => !this.places.has(n)).length);
     for (const n of this.town.areas[name].near) if (here()) await this.open(n).catch(() => (left = true));
     if (this.era !== era) return;
     this.trim();
@@ -285,10 +280,10 @@ export class World {
     }
     return 99;
   }
-  private trim(): void {
+  private trim(keep = KEEP): void {
     const near = new Set([this.area, ...this.town.areas[this.area].near]);
     const far = [...this.places.keys()].filter((n) => !near.has(n)).sort((a, b) => this.distance(this.area, b) - this.distance(this.area, a) || this.places.get(a)!.seenAt - this.places.get(b)!.seenAt);
-    while (this.places.size > KEEP && far.length) this.close(far.shift()!);
+    while (this.places.size > keep && far.length) this.close(far.shift()!);
   }
   private close(name: AreaName): void {
     const p = this.places.get(name);
@@ -321,22 +316,22 @@ export class World {
   }
 
   private tile(name: string): Promise<THREE.Texture> {
-    return this.tiles.texture(`textures/${name}.jpg`, { repeat: true, anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) });
+    return this.tiles.texture(`textures/${name}.jpg`, { shape: 'solid', repeat: true, anisotropy: Math.min(8, this.renderer.capabilities.getMaxAnisotropy()) });
   }
 
   private async build(def: AreaDef): Promise<void> {
     const era = this.era, { name } = def, file = `${filePrefix(this.city)}_${name}`, s = new AssetScope(file, this.lowRes, this.places.size ? undefined : this.onProgress);
-    const an = Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), big = { anisotropy: an, shrink: true };
-    const floorTex = (f: FloorDef) => (f.tile ? this.tile(f.tex) : s.texture(`textures/${f.tex}.jpg`, { anisotropy: an * 2 }));
+    const an = Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), big = { shape: 'solid', anisotropy: an, shrink: true } as const;
+    const floorTex = (f: FloorDef) => (f.tile ? this.tile(f.tex) : s.texture(`textures/${f.tex}.jpg`, { shape: 'solid', anisotropy: an * 2 }));
     const [gltf, ta, tb, leaf, sun, amb, pano, floors] = await all(s, [
       s.model(`models/${file}.glb`),
       s.texture(`textures/${file}_a.webp`, big),
       s.texture(`textures/${file}_b.webp`, big),
       this.common.texture('textures/foliage.webp', { anisotropy: 2 }),
-      s.texture(`textures/${file}_sun.jpg`, { srgb: false, mipmaps: false, single: true }),
+      s.texture(`textures/${file}_sun.jpg`, { shape: 'gray', srgb: false, mipmaps: false }),
       s.texture(`textures/${file}_amb.jpg`, { srgb: false, mipmaps: false }),
       this.pano(def),
-      Promise.all(def.floors.map(async (f) => ({ f, tex: await floorTex(f), gloss: f.gloss ? await s.texture(`textures/${f.gloss}.jpg`, { srgb: false, anisotropy: 2 }) : undefined }))),
+      Promise.all(def.floors.map(async (f) => ({ f, tex: await floorTex(f), gloss: f.gloss ? await s.texture(`textures/${f.gloss}.jpg`, { shape: 'gray', srgb: false, anisotropy: 2 }) : undefined }))),
     ]);
     if (era !== this.era) return s.dispose();
     const g = new THREE.Group(), parts: Place['parts'] = new Map(), { colorScale, ambScale } = this.town, L = this.town.lights[def.light];
@@ -380,7 +375,8 @@ export class World {
     const { tex: key, at, far } = def.pano, hit = this.panos.get(key);
     if (hit) return hit;
     const era = this.era, s = new AssetScope(`pano_${key}`, this.lowRes, this.places.size ? undefined : this.onProgress), o = { mipmaps: false, shrink: true };
-    const [tex, nt] = await Promise.all([s.texture(`textures/pano_${key}_far.jpg`, o), def.pano.near ? s.texture(`textures/pano_${key}_near.webp`, o) : null]);
+    // 遠景は、はしまで不透明。手前の木立だけ、透けがある
+    const [tex, nt] = await Promise.all([s.texture(`textures/pano_${key}_far.jpg`, { ...o, shape: 'solid' }), def.pano.near ? s.texture(`textures/pano_${key}_near.webp`, { ...o, shape: 'cut' }) : null]);
     const again = this.panos.get(key);
     if (again) return s.dispose(), again;
     if (era !== this.era) {

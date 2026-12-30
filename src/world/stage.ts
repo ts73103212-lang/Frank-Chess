@@ -4,6 +4,7 @@ import type { Gfx } from '../core/gfx';
 import type { Fur } from '../core/save';
 import { damp } from '../core/math';
 import { createDog, modelOf } from '../characters/create';
+import { isCat } from '../characters/coat';
 import { type Dog, type DogId, CASTER_LAYER } from '../characters/dog';
 import { dogLook } from '../characters/materials';
 import { BALL_R, ballTexture } from './ball';
@@ -94,8 +95,8 @@ export class Stage {
     };
     const [, gf, gd] = await Promise.all([
       this.world.load(),
-      this.common.model('models/frank.glb').then((g) => (tick(1, 1), g)),
-      this.common.model('models/daniele.glb').then((g) => (tick(2, 1), g)),
+      this.common.model('models/frank.glb', true).then((g) => (tick(1, 1), g)),
+      this.common.model('models/daniele.glb', true).then((g) => (tick(2, 1), g)),
     ]);
     this.frank = createDog('frank', gf);
     this.daniele = createDog('daniele', gd);
@@ -133,7 +134,7 @@ export class Stage {
     if (!p) {
       const scope = new AssetScope(id, this.lowRes), { era } = this.world;
       p = scope
-        .model(`models/${modelOf(id)}.glb`)
+        .model(`models/${modelOf(id)}.glb`, !isCat(id))
         .then(async (g) => {
           const d = createDog(id, g);
           if (this.world.era !== era) {

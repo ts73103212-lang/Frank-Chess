@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { oldWebKit } from '../../../src/core/assets';
+import { oldWebKit } from '../../../src/core/pictures';
 
 const ios = (v: string, tail = 'Version/16.6 Mobile/15E148 Safari/604.1') => `Mozilla/5.0 (iPhone; CPU iPhone OS ${v} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) ${tail}`;
 

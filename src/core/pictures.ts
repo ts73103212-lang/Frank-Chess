@@ -1,0 +1,185 @@
+import * as THREE from 'three';
+import { THUMB } from './astc';
+import type { Done, Job, Level, Shape } from './pictures.worker';
+
+/**
+ * 絵の持ち方。
+ *
+ * スマホでは、大きな絵をそのまま持つと GPU の記憶がすぐいっぱいになり、描画が丸ごと切られる。
+ * そのとき iPhone では ImageBitmap の中身も一緒に消えるので、描画が戻っても絵が黒いままになる。
+ * そこで、
+ *   1. 縮めた形（ASTC）を読める GPU では、別の処理の中で縮めて、4分の1の大きさで持つ。元の数字も手もとに残る
+ *   2. 縮めない絵は、送り終えたら ImageBitmap を手放し、切れたときは元のファイルから開き直す
+ */
+
+let astc = false;
+/** 描画の口ができたら、縮めた絵を読めるかを調べる */
+export function probe(r: THREE.WebGLRenderer): void {
+  astc = r.extensions.has('WEBGL_compressed_texture_astc') && typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined';
+}
+
+interface Kept {
+  /** GPU の中での大きさ（バイト） */
+  bytes: number;
+  /** 描画が切れたあと、絵を開き直す。手もとに数字が残っている絵には無い */
+  revive?: () => Promise<void>;
+}
+/** いま生きている絵 */
+const kept = new Map<THREE.Texture, Kept>();
+function keep(t: THREE.Texture, k: Kept): THREE.Texture {
+  kept.set(t, k);
+  t.addEventListener('dispose', () => {
+    kept.delete(t);
+    (t.image as Partial<ImageBitmap> | null)?.close?.();
+  });
+  return t;
+}
+/** いま GPU に置いている絵の、およその大きさ（MB） */
+export const pictureMB = (): number => [...kept.values()].reduce((a, k) => a + k.bytes, 0) / 1e6;
+
+/** 描画が切れて戻ったときに、消えた絵を開き直す。thin なら、縮めた絵のいちばん細かい段を捨てて、4分の1にする */
+export async function reviveAll(thin = false): Promise<void> {
+  await Promise.all([...kept].map(([t, k]) => k.revive?.().catch(() => undefined) ?? thinOut(t, k, thin)));
+}
+function thinOut(t: THREE.Texture, k: Kept, thin: boolean): void {
+  const m = t.mipmaps as Level[] | undefined;
+  if (!thin || !m || m.length < 9) return;
+  m.shift();
+  t.image = { width: m[0].width, height: m[0].height };
+  k.bytes /= 4;
+}
+
+// ---------------------------------------------------------------- 縮める係
+/** 2人で手分けする。1人が同時に開くのは1枚だけなので、広げた絵は多くて2枚 */
+const workers: Worker[] = [];
+let count = 0;
+const waiting = new Map<number, (d: Done) => void>();
+function ask(j: Omit<Job, 'id'>): Promise<Done> {
+  return new Promise((ok, no) => {
+    const id = ++count;
+    waiting.set(id, (d) => (d.error ? no(new Error(d.error)) : ok(d)));
+    const w = (workers[id & 1] ??= start());
+    w.postMessage({ id, ...j } satisfies Job);
+  });
+}
+function start(): Worker {
+  const w = new Worker(new URL('./pictures.worker.ts', import.meta.url), { type: 'module' });
+  w.onmessage = (e: MessageEvent<Done>) => {
+    waiting.get(e.data.id)?.(e.data);
+    waiting.delete(e.data.id);
+  };
+  // 係が動かない端末では、これから先の絵も、ふつうの持ち方にする
+  w.onerror = () => {
+    astc = false;
+    for (const [id, f] of waiting) f({ id, error: 'worker' });
+    waiting.clear();
+  };
+  return w;
+}
+
+export interface PictureOptions {
+  shape?: Shape;
+  mips: boolean;
+  half?: boolean;
+}
+
+/** 絵を1枚、GPU に渡せる形で開く。向き・くり返しなどは、呼んだ側で決める */
+export async function openPicture(blob: Blob, o: PictureOptions): Promise<THREE.Texture> {
+  if (astc && o.shape) {
+    try {
+      return packed(await ask({ blob, shape: o.shape, mips: o.mips, half: !!o.half }), o);
+    } catch {
+      /* 縮められなかった絵は、ふつうに開く */
+    }
+  }
+  const src = await decode(blob, !!o.half), t = new THREE.Texture(src as unknown as HTMLImageElement);
+  t.premultiplyAlpha = false;
+  if (o.shape === 'gray') {
+    t.format = THREE.RedFormat;
+    t.userData.thumb = thumb(src);
+  }
+  t.generateMipmaps = o.mips;
+  t.minFilter = o.mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  // GPU へ送り終えたら、開いた絵は要らない。持ち続けると、同じ絵を2重に持つことになる
+  t.onUpdate = () => (t.image as Partial<ImageBitmap>).close?.();
+  t.needsUpdate = true;
+  return keep(t, {
+    bytes: src.width * src.height * (o.shape === 'gray' ? 1 : 4) * (o.mips ? 4 / 3 : 1),
+    revive: async () => {
+      const im = await decode(blob, !!o.half);
+      if (!kept.has(t)) return void (im as Partial<ImageBitmap>).close?.();
+      t.image = im as HTMLImageElement;
+      t.needsUpdate = true;
+    },
+  });
+}
+
+function packed(d: Done, o: PictureOptions): THREE.Texture {
+  const m = d.levels!, { width, height } = m[0];
+  let t: THREE.Texture;
+  if (o.shape === 'gray') {
+    t = new THREE.DataTexture(m[0].data as Uint8Array<ArrayBuffer>, width, height, THREE.RedFormat);
+    t.userData.thumb = d.thumb;
+    t.generateMipmaps = o.mips;
+  } else {
+    t = new THREE.CompressedTexture(m as unknown as THREE.CompressedTextureMipmap[], width, height, THREE.RGBA_ASTC_4x4_Format);
+  }
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = o.mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  t.needsUpdate = true;
+  return keep(t, { bytes: m.reduce((a, l) => a + l.data.length, 0) });
+}
+
+// ---------------------------------------------------------------- ふつうの開き方
+/** 明るさの粗い地図 */
+function thumb(src: CanvasImageSource): Uint8Array | null {
+  try {
+    const n = THUMB, c = document.createElement('canvas');
+    c.width = c.height = n;
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    g.drawImage(src, 0, 0, n, n);
+    const p = g.getImageData(0, 0, n, n).data;
+    return Uint8Array.from({ length: n * n }, (_, i) => p[i * 4]);
+  } catch {
+    return null;
+  }
+}
+
+export async function decode(blob: Blob, half = false): Promise<ImageBitmap | HTMLImageElement> {
+  try {
+    if (oldWebKit()) throw new Error('img で読む');
+    // 展開をメインの処理から切り離し、読み込み中もカクつかせない
+    const small = half ? await createImageBitmap(blob) : null;
+    const im = await createImageBitmap(blob, {
+      premultiplyAlpha: 'none',
+      colorSpaceConversion: 'none',
+      ...(small ? { resizeWidth: small.width >> 1, resizeHeight: small.height >> 1, resizeQuality: 'medium' as const } : {}),
+    });
+    small?.close();
+    return im;
+  } catch {
+    return imageElement(blob);
+  }
+}
+
+/**
+ * Safari 16 以前は、createImageBitmap が「透明を色に掛けない」指定を守らず、葉のふちが黒ずむ。
+ * three.js の GLTFLoader と同じく、17 より前では使わない。
+ */
+export function oldWebKit(ua = navigator.userAgent): boolean {
+  const m = /\bOS (\d+)_\d+(?:_\d+)? like Mac OS X/.exec(ua) ?? (/^((?!chrome|android).)*safari/i.test(ua) ? /Version\/(\d+)/.exec(ua) : null);
+  return !!m && Number(m[1]) < 17;
+}
+
+function imageElement(blob: Blob): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(im);
+    };
+    im.onerror = () => reject(new Error('image'));
+    im.src = url;
+  });
+}
