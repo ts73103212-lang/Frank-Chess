@@ -54,14 +54,45 @@ function thinOut(t: THREE.Texture, k: Kept, thin: boolean): void {
 const workers: Worker[] = [];
 let count = 0;
 const waiting = new Map<number, (d: Done) => void>();
-function ask(j: Omit<Job, 'id'>): Promise<Done> {
-  return new Promise((ok, no) => {
-    const id = ++count;
-    waiting.set(id, (d) => (d.error ? no(new Error(d.error)) : ok(d)));
-    const w = (workers[id & 1] ??= start());
-    watch();
-    w.postMessage({ id, ...j } satisfies Job);
-  });
+/** 係ごとの、いま頼んでいる枚数。1人に1枚ずつ渡す。まとめて渡すと、途中で休ませられない */
+const busy = [0, 0];
+const line: (() => void)[] = [];
+async function ask(j: Omit<Job, 'id'>): Promise<Done> {
+  while (gate || (busy[0] && busy[1])) await (gate ? gate.wait : new Promise<void>((go) => line.push(go)));
+  // 並んでいる間に、係が動かないと分かった
+  if (!astc) throw new Error('worker');
+  const who = busy[0] <= busy[1] ? 0 : 1;
+  busy[who]++;
+  try {
+    return await new Promise<Done>((ok, no) => {
+      const id = ++count;
+      waiting.set(id, (d) => (d.error ? no(new Error(d.error)) : ok(d)));
+      const w = (workers[who] ??= start());
+      watch();
+      w.postMessage({ id, ...j } satisfies Job);
+    });
+  } finally {
+    busy[who]--;
+    line.shift()?.();
+  }
+}
+
+/** 休んでいる間の門。閉じている間は、新しい絵を開き始めない（もう頼んだ分は、そのまま終わらせる） */
+let gate: { wait: Promise<void>; open: () => void } | null = null;
+async function opened(): Promise<void> {
+  while (gate) await gate.wait;
+}
+/** 1こまも落としたくない場面（リフティング）の間、先読みの絵を開くのを休む */
+export function restPictures(on: boolean): void {
+  if (on === !!gate) return;
+  if (!on) {
+    gate!.open();
+    gate = null;
+    return;
+  }
+  let open!: () => void;
+  const wait = new Promise<void>((r) => (open = r));
+  gate = { wait, open };
 }
 function start(): Worker {
   const w = new Worker(new URL('./pictures.worker.ts', import.meta.url), { type: 'module' });
@@ -101,6 +132,7 @@ export interface PictureOptions {
 
 /** 絵を1枚、GPU に渡せる形で開く。向き・くり返しなどは、呼んだ側で決める */
 export async function openPicture(blob: Blob, o: PictureOptions): Promise<THREE.Texture> {
+  await opened();
   if (astc && o.shape) {
     try {
       return packed(await ask({ blob, shape: o.shape, mips: o.mips, half: !!o.half }), o);

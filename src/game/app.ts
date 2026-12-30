@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GameAudio, type JingleName } from '../audio/audio';
 import { EngineClient } from '../chess/engine/client';
-import { Gfx } from '../core/gfx';
+import { calm, Gfx } from '../core/gfx';
 import { angDiff, clamp, damp } from '../core/math';
 import { furOf, SaveManager, type SavedGame } from '../core/save';
 import { button, guardTaps, h, leave, setUiSound, wait } from '../ui/dom';
@@ -28,6 +28,8 @@ export interface Mode {
   exit(): void;
   /** 画面を離れる直前。いまの状態を記録に書く */
   suspend?(): void;
+  /** 幕が上がり始めるとき。時計で進む場面は、ここから始める */
+  open?(): void;
 }
 
 export class App {
@@ -246,6 +248,30 @@ export class App {
   /** 描画が切れたまま戻らないとき。保存した所から開き直してもらう */
   private stranded(): void {
     this.ui.append(h('div', { class: 'sheet-back mid', role: 'alertdialog', 'aria-modal': 'true' }, h('div', { class: 'dialog' }, h('h2', null, phrase('画面を描けなくなりました')), h('p', null, phrase('ここまでの旅は保存してあります。開き直すと、つづきから遊べます。')), button('開き直す', { onTap: () => location.reload() }))));
+  }
+
+  /**
+   * 新しい場面を幕の裏で描き始め、こまの間隔が落ちつくのを待つ。
+   * 初めて映る物は、描く用意に時間がかかる。幕が上がってからだと、出だしがカクつく
+   */
+  async settle(max = 1500): Promise<void> {
+    const ms: number[] = [], end = performance.now() + max;
+    let on = true;
+    const watch = new Promise<void>((done) => {
+      let was = performance.now();
+      const tick = () => {
+        const now = performance.now();
+        ms.push(now - was);
+        was = now;
+        if (!on || calm(ms) || now > end) done();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    // 画面を閉じている間は、こまが進まない
+    await Promise.race([watch, wait(max)]);
+    on = false;
+    this.gfx.fresh();
   }
 
   async veil(on: boolean, ms = 400, dark = false): Promise<void> {

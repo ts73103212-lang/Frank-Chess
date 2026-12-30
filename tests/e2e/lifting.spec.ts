@@ -239,3 +239,38 @@ test('ラリーが続くと落ちる場所がゆれ、2匹とも、球が着く�
   expect(Math.max(...r.gap)).toBeLessThan(0.12);
   expect(r.out).toBeLessThan(1);
 });
+
+test('試合で初めて出る物も、幕の裏で一度描いてある。幕が上がってからは、描く用意も、となりの先読みもしない', async ({ game: p }) => {
+  await p.evaluate(() => {
+    const w = window as unknown as { made: number; at: number | null; clock: number };
+    const o = WebGL2RenderingContext.prototype.linkProgram;
+    w.made = 0;
+    w.at = null;
+    WebGL2RenderingContext.prototype.linkProgram = function (this: WebGL2RenderingContext, g: WebGLProgram) {
+      w.made++;
+      return o.call(this, g);
+    };
+    // 幕が上がり始めたときの、試合の時計と、用意した数
+    new MutationObserver(() => {
+      if (w.at !== null || fc.mode?.name !== 'lift' || document.querySelector('.veil.on')) return;
+      w.at = w.made;
+      w.clock = fc.mode.clock;
+    }).observe(document.querySelector('.veil')!, { attributes: true, attributeFilter: ['class'] });
+  });
+  await start(p);
+  await p.waitForFunction(() => (window as unknown as { at: number | null }).at !== null);
+  expect(await p.evaluate(() => (window as unknown as { clock: number }).clock)).toBeLessThan(0.1);
+  expect(await p.evaluate(() => fc.stage.world.resting)).toBe(true);
+  // 輪・尾・火花・あいている側の目印・得意技まで、ひととおり出す
+  const r = await volley(p, [0], 8);
+  expect(r.got.length).toBeGreaterThan(5);
+  const [at, made] = await p.evaluate(() => [(window as unknown as { at: number }).at, (window as unknown as { made: number }).made]);
+  expect(made).toBe(at);
+  // やめたら、先読みを続ける
+  await p.locator('#lift-menu').tap();
+  await p.locator('.sheet .btn', { hasText: 'やめる' }).tap();
+  await p.locator('.dialog .btn', { hasText: 'やめる' }).last().tap();
+  await p.waitForFunction(() => fc.mode?.name !== 'lift');
+  await expect.poll(() => p.evaluate(() => fc.stage.world.resting)).toBe(false);
+  await expect.poll(() => p.evaluate(() => fc.stage.world.town.areas.garden.near.every((n: string) => fc.stage.world.isOpen(n))), { timeout: 60_000 }).toBe(true);
+});

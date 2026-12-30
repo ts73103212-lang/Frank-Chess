@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { AssetScope } from '../core/assets';
 import { smooth } from '../core/math';
 import { THUMB } from '../core/astc';
+import { restPictures } from '../core/pictures';
 import type { Collider } from './collision';
 import { LIGHTS } from './lights';
 import { type FloorLight, bakedMaterial, detailTexture, floorMaterial, leafMaterial, panoMesh, shared, vertexMaterial, waterMaterial } from './shaders';
@@ -123,6 +124,13 @@ export class World {
   private panos = new Map<string, Pano>();
   private pending = new Map<AreaName, Promise<void>>();
   private uploads: { tex: THREE.Texture; done: () => void }[] = [];
+  /** となりの先読みを休んでいるか */
+  private resting = false;
+  /** 1こまも落としたくない場面（リフティング）の間、となりの先読みを休む。どこかへ移るときは、自分で起きる */
+  rest(on: boolean): void {
+    this.resting = on;
+    restPictures(on);
+  }
   private clock = 0;
   /** 離れた場所へ移るとちゅう。元の場所の光や遠景を、用意ができるまで変えない */
   private leaving = 0;
@@ -176,6 +184,7 @@ export class World {
   /** 別の街へ行く（幕の裏で使う）。見取り図が読めなければ、前の街のまま失敗する */
   async go(city: string, pick: Pick): Promise<void> {
     if (city === this.city) return this.travel(typeof pick === 'string' ? pick : pick(this.town));
+    this.rest(false);
     this.leaving++;
     let area: AreaName;
     try {
@@ -246,7 +255,10 @@ export class World {
     const era = this.era, here = () => this.era === era && this.area === name;
     // となりを読む前に、もう遠い所を手放しておく。読んでからだと、その間だけ余分に持つことになる
     this.trim(KEEP - this.town.areas[name].near.filter((n) => !this.places.has(n)).length);
-    for (const n of this.town.areas[name].near) if (here()) await this.open(n).catch(() => (left = true));
+    for (const n of this.town.areas[name].near) {
+      while (this.resting && here()) await new Promise((r) => setTimeout(r, 200));
+      if (here()) await this.open(n).catch(() => (left = true));
+    }
     if (this.era !== era) return;
     this.trim();
     if (!left || !here()) return;
@@ -256,6 +268,7 @@ export class World {
 
   /** 歩いては行けない所へ移る（幕の裏で使う）。用意ができた瞬間に、光も遠景も切り替わる */
   async travel(name: AreaName): Promise<void> {
+    this.rest(false);
     this.leaving++;
     try {
       await this.open(name);
@@ -470,7 +483,7 @@ export class World {
 
   /** p は主人公、eye はカメラ */
   update(p: THREE.Vector3, eye: THREE.Vector3): void {
-    const up = this.uploads.shift();
+    const up = this.resting ? undefined : this.uploads.shift();
     if (up) {
       this.renderer.initTexture(up.tex);
       up.done();

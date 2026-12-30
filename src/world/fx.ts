@@ -45,6 +45,7 @@ export class Trail {
   }
   clear(): void {
     this.pts.length = 0;
+    this.strength = 0;
   }
   update(dt: number, p: THREE.Vector3, eye: THREE.Vector3): void {
     this.t += dt;
@@ -137,6 +138,10 @@ export class Sparks {
       const c = col[(Math.random() * col.length) | 0];
       this.c.set([c.r, c.g, c.b, 1], i * 4);
     }
+  }
+  /** 出ている分を消す */
+  clear(): void {
+    for (const q of this.live) q.t = q.life;
   }
   /** px: 画面の高さ(描画px) / (2*tan(画角/2)) */
   update(dt: number, px: number): void {
