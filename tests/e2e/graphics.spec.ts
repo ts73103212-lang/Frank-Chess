@@ -82,6 +82,5 @@ test('絵を縮める係が返事をしない端末でも、待ち続けずに�
   await seed(p, { started: true, exp: 'rules', step: 'town', flags: { lifted: 1 }, place: { x: 27, z: -23, yaw: 3 } });
   await p.locator('#continue').tap();
   await walking(p);
-  const l = await look(p);
-  expect(Math.max(...l) - Math.min(...l), '街の絵が写っている').toBeGreaterThan(80);
+  await expect.poll(async () => { const l = await look(p); return Math.max(...l) - Math.min(...l); }, { message: '街の絵が写っている' }).toBeGreaterThan(80);
 });
