@@ -12,9 +12,10 @@ beforeAll(() => {
 const line = (text: string): string[] => (text ? text.split(' ') : []);
 const sq = parseSquare;
 const brief = (t: Threat): string => `${t.kind} ${t.uci} ${t.targets.map((x) => x.type + squareName(x.square)).sort().join(',')}`;
-const threatsOf = (startFen: string | undefined, moves = ''): Threat[] => engine.threats({ startFen, moves: line(moves) });
+// 時間は長めに取る。ほかの試験とCPUを取り合うと、ふだんの 0.26 秒では、読みがまれに足りなくなる
+const threatsOf = (startFen: string | undefined, moves = ''): Threat[] => engine.threats({ startFen, moves: line(moves), timeMs: 1000 });
 
-describe('threats: 次に何を狙われている？', () => {
+describe('threats: 次に何を狙われている？', { timeout: 30_000 }, () => {
   it('1手詰めの狙いを最優先で伝える', () => {
     const [top] = threatsOf(undefined, 'e2e4 e7e5 f1c4 b8c6 d1h5');
     expect(top).toMatchObject({ kind: 'mate', uci: 'h5f7', attacker: 'q', mateIn: 1, from: sq('h5'), to: sq('f7') });

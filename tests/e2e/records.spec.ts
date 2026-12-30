@@ -66,6 +66,7 @@ test('引き継ぎ: 書き出したコードを別のブラウザーで読み込
   await p.locator('.btn', { hasText: '書き出す' }).tap();
   const code = await p.locator('textarea').inputValue();
   expect(code).toMatch(/^FC1\./);
+  await p.close(); // 裏で描き続けると、読み込む側が遅くなる
 
   const other = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const q = await other.newPage();

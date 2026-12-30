@@ -33,7 +33,7 @@ const HELP = `使い方: node tools/look/look.mjs <すること> <犬> [...]    
 仕上げの確かめ
   same <犬>      決定済みの犬の見た目が、本人が決めた版から1画素も変わっていないか。共通の道具や src/characters を直したら回す。--base <版> で、ほかの版とくらべる
   page <犬>      見本ページを組み立て、置き場所と同じ制限をかけて、電話の大きさで開く
-  game           ゲームの中の場面（題名・立つ・歩く・走る・会話・リフティング・対局）を、電話の大きさで撮る
+  game           ゲームの中の場面（題名・立つ・歩く・走る・会話・リフティング・対局）を、電話の大きさで撮り、描く量を数える
 
 どれにも付けられるもの: --layers 24（毛の層） --out <名前>`;
 
@@ -457,7 +457,18 @@ const DO = {
     const scene = async (names, run) => {
       const c = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, locale: 'ja-JP' }), p = await c.newPage(), bad = listen(p), out = [];
       const boot = () => p.waitForFunction(() => !document.getElementById('boot') && typeof fc !== 'undefined', null, { timeout: 120_000 });
-      const pic = async (label) => out.push({ label, url: `data:image/png;base64,${(await p.screenshot()).toString('base64')}` });
+      const pic = async (label) => {
+        // 自動で軽くするのを止めて、本来の細かさで撮り、描く量を数える
+        const [calls, body, fur] = await p.evaluate(async () => {
+          if (fc.gfx.quality !== 'high') fc.gfx.setQuality('high');
+          for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+          const { calls, triangles } = fc.gfx.renderer.info.render, st = fc.stage;
+          const dogs = [st.frank, st.daniele].filter((d) => d.root.visible && d.fur.shells.visible).map((d) => [d.fur.layers, (d.fur.layers * d.fur.shells.geometry.index.count) / 3]);
+          return [calls, triangles - dogs.reduce((n, x) => n + x[1], 0), dogs];
+        });
+        say(`${label}: ${calls}回・${(body / 1e4).toFixed(1)}万三角形、毛 ${fur.map(([n, t]) => `${n}枚・${(t / 1e4).toFixed(1)}万`).join(' + ')}`);
+        out.push({ label, url: `data:image/png;base64,${(await p.screenshot()).toString('base64')}` });
+      };
       await p.goto(base);
       await boot();
       try {

@@ -35,7 +35,7 @@ node tools/look/look.mjs page <犬>
 | 順 | すること | まだゲームに出ていない犬（街がこれから） |
 |---|---|---|
 | 1 | `node tools/look/look.mjs game` でゲームの中を見る。モデルを差し替えた時点で、プログラムはもう新しい犬を使っている。会話・対局・リフティングで、体に手が入ったり、顔が切れたりしていないか | ほかの犬の場面が変わっていないことだけ見る |
-| 2 | 資料: `docs/ASSETS.md` の表、`docs/DESIGN.md` の工程の表と決まりごと、`docs/VERIFICATION.md` の測り直した数字（`measure.spec.ts` が書き出す）。設計書と `looks.ts` の注釈の「確認待ち」 | 工程の表と、見本ページの表 |
+| 2 | 資料: `docs/ASSETS.md` の表、`docs/DESIGN.md` の工程の表と決まりごと、`docs/VERIFICATION.md` の測り直した数字（足のすべりは `measure.spec.ts`、描く量は `look.mjs game` が書き出す）。設計書と `looks.ts` の注釈の「確認待ち」 | 工程の表と、見本ページの表 |
 | 3 | 全試験（`tsc`、`npm test`、`npm run e2e`。e2e は約13分） | 同じ |
 | 4 | ゲームのページを更新する（`npm run build:artifact` → `dist-artifact/`） | しない |
 | 5 | スキルに書き戻す。コミットして、そのチャットで決められた枝へ送る | 同じ |

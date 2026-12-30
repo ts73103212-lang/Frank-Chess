@@ -92,8 +92,10 @@ test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける'
   // 毛は、同じ皮を層の数だけ重ねて描く。層の数は端末の速さで変わるので、毛とそれ以外を分けて数える
   const see = async () =>
     load.push(await p.evaluate(() => {
-      const { calls, triangles } = fc.gfx.renderer.info.render, { layers, shells } = fc.stage.frank.fur, one = shells.geometry.index.count / 3;
-      return [calls, triangles - (shells.visible ? layers * one : 0), one, layers];
+      const { calls, triangles } = fc.gfx.renderer.info.render, s = fc.stage;
+      const dogs = [s.frank, s.daniele].filter((d) => d.root.visible && d.fur.shells.visible).map((d) => [d.fur.layers, d.fur.shells.geometry.index.count / 3]);
+      const fur = dogs.reduce((n, [layers, one]) => n + layers * one, 0);
+      return [calls, triangles - fur, fur, Math.max(0, ...dogs.map((x) => x[1])), Math.max(0, ...dogs.map((x) => x[0]))];
     }));
   await goTo(p, 10.3, 1.0);
   await p.waitForTimeout(400);
@@ -119,13 +121,13 @@ test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける'
   await p.waitForTimeout(700);
   expect(await mode(p)).toMatch(/walk|title/);
   expect(await p.evaluate(() => [fc.save.data.step, Object.keys(fc.save.data.found).length])).toEqual(['done', expect.any(Number)]);
-  console.log(`  描画: ${load.map((x) => `${x[0]}回/${(x[1] / 1000).toFixed(0)}k三角形 + 毛${(x[2] / 1000).toFixed(1)}k×${x[3]}層`).join('、')}`);
+  console.log(`  描画: ${load.map((x) => `${x[0]}回/${(x[1] / 1000).toFixed(0)}k三角形 + 毛${(x[2] / 1000).toFixed(0)}k（最大${x[4]}層）`).join('、')}`);
   // 毛を除いた目安は 25 回・10万三角形。物や犬を足して大きく超えたら、ここで気づく
   expect(Math.max(...load.map((x) => x[0]))).toBeLessThan(36);
   expect(Math.max(...load.map((x) => x[1]))).toBeLessThan(120_000);
-  // 毛は、標準の24層で36万三角形まで（1層1.5万まで）。標準の層数は、それより増やさない
-  expect(Math.max(...load.map((x) => x[2]))).toBeLessThan(15_000);
-  expect(Math.max(...load.map((x) => x[3]))).toBeLessThanOrEqual(24);
+  // 毛は、1匹あたり標準の24層で36万三角形まで（1層1.5万まで）。標準の層数は、それより増やさない
+  expect(Math.max(...load.map((x) => x[3]))).toBeLessThan(15_000);
+  expect(Math.max(...load.map((x) => x[4]))).toBeLessThanOrEqual(24);
 });
 
 test('フランクの白い毛は、本人の右耳の先だけにある。画面でも左右が入れ替わらない', async ({ game: p }) => {
