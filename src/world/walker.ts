@@ -5,6 +5,8 @@ import type { NavGrid, P2 } from './nav';
 import { clampZones, inZones } from './townmap';
 
 export const DOG_RADIUS = 0.3;
+/** 主人公が走る速さの倍率。街を広げたとき、本人が選んだ */
+export const DASH = 1.5;
 /** 4本足のときの頭の円。体の円より前に出る鼻先を、壁や鉢に入れないために使う。背の高さを 1 とする */
 const HEAD = { z: 0.35, r: 0.24 };
 /** 鼻がつかえたら、ここまで近ければ着いたことにする(m) */
@@ -17,6 +19,8 @@ const SHUFFLE = 0.25;
 /** 主人公を歩かせる。足の運びは「実際に進んだ距離」から決めるので、壁に当たっても足だけが滑ることはない */
 export class Walker {
   speed = 0;
+  /** 走る速さの倍率。歩きには効かせない */
+  dash = 1;
   vx = 0;
   vz = 0;
   private path: P2[] = [];
@@ -130,13 +134,13 @@ export class Walker {
       }
     }
     m = clamp(m, 0, 1);
-    const want = m < 0.02 ? 0 : m < 0.6 ? lerp(0.35, g.walk.speed * 1.12, m / 0.6) : lerp(g.walk.speed * 1.12, g.run.speed, (m - 0.6) / 0.4);
+    const want = m < 0.02 ? 0 : m < 0.6 ? lerp(0.35, g.walk.speed * 1.12, m / 0.6) : lerp(g.walk.speed * 1.12, g.run.speed * this.dash, (m - 0.6) / 0.4);
     let turn = 0;
     d.going = m > 0.02;
     if (d.going) {
       this.face = null;
       const ty = Math.atan2(dx, dz), df = angDiff(d.yaw, ty);
-      const rate = lerp(11, 7.5, clamp(this.speed / g.run.speed, 0, 1));
+      const rate = lerp(11, 8.5, clamp(this.speed / g.run.speed, 0, 1));
       turn = clamp(df * 12, -rate, rate) * dt;
       if (Math.abs(turn) > Math.abs(df)) turn = df;
       d.yaw = angDiff(0, d.yaw + turn);

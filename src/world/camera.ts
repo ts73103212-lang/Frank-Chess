@@ -137,8 +137,10 @@ export class FollowCamera {
     this.idle = sp > 0.1 ? 0 : this.idle + dt;
     this.near += ((this.idle > 1.6 ? 1 : 0) - this.near) * damp(0.9, dt);
     const e = damp(2.4, dt);
-    this.ahead.x += (vx * 0.42 - this.ahead.x) * e;
-    this.ahead.z += (vz * 0.36 - this.ahead.z) * e;
+    // 先を見る量には限りを置く。走る主人公が、画面のはしへ寄りすぎない
+    const k = Math.min(1, 3 / Math.max(sp, 1e-3));
+    this.ahead.x += (vx * k * 0.42 - this.ahead.x) * e;
+    this.ahead.z += (vz * k * 0.36 - this.ahead.z) * e;
     const f = damp(7, dt);
     this.focus.x += (p.x + this.ahead.x - this.focus.x) * f;
     this.focus.z += (p.z + this.ahead.z - this.focus.z) * f;

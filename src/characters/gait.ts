@@ -116,8 +116,10 @@ export function gaitMix(v: number): [number, number, number] {
 /** 1周期の時間(s)。短い足なので、小さくすばやく運ぶ */
 export function cycleTime(v: number): number {
   if (v < 1.15) return 0.5 + (0.36 - 0.5) * clamp((v - 0.35) / 0.8, 0, 1);
-  return 0.36 + (0.31 - 0.36) * clamp((v - 1.15) / 1.45, 0, 1);
+  return 0.36 + (0.31 - 0.36) * clamp((v - 1.15) / 1.45, 0, 1) - 0.05 * fast(v);
 }
+/** 全速力の割合 0..1。足の届く長さは変わらないので、速い分は、足を速く回し、宙にいる間を長くしてかせぐ */
+const fast = (v: number): number => clamp((v - 2.6) / 1.3, 0, 1);
 
 const DOWN_AT = 0.3, UP_AT = 0.15, UP_WAIT = 0.11;
 
@@ -261,7 +263,7 @@ export class Stepper {
       }
       for (const i of [HL, HR]) this.tr[i].wait = 0;
     }
-    const [ma, mb, mc] = this.mix, duty = DUTY[0] * ma + DUTY[1] * mb + DUTY[2] * mc;
+    const [ma, mb, mc] = this.mix, duty = DUTY[0] * ma + DUTY[1] * mb + (DUTY[2] - 0.06 * fast(eff)) * mc;
 
     if (this.low) {
       // つかえて進めない間は、運びかけの足を置いて待つ。足音も止まる

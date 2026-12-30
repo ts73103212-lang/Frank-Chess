@@ -14,7 +14,7 @@ import { WalkInput } from '../world/input';
 import type { NavGrid, P2 } from '../world/nav';
 import type { AreaName } from '../world/townmap';
 import { Toys } from '../world/toys';
-import { Walker } from '../world/walker';
+import { DASH, Walker } from '../world/walker';
 import type { App, Mode } from './app';
 
 interface Spot extends Place {
@@ -98,6 +98,7 @@ export class WalkMode implements Mode {
     this.input = new WalkInput(app.gfx.canvas);
     this.nav = stage.nav;
     this.walker = new Walker(frank, stage.world.colliders, this.nav);
+    this.walker.dash = DASH;
     this.toys = new Toys(stage, {
       sfx: (n, p) => app.audio.sfx(n, p),
       ambience: (n, l) => app.audio.ambience(n, l),
