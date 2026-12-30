@@ -250,12 +250,13 @@ def _prim(t, q, x, y, z):
         ax, cz, az = q[15], q[16], q[17]  # 口の広がり(だ円)
         y0, y1, z0, z1 = q[18], q[19], q[20], q[21]
         wave, curl, dip = q[22], q[23], q[24]
-        f = _lip(a, c, y0, y1, z0, z1, wave, curl, ax, dip)
+        bow = q[25]
+        f = _lip(a, c, y0, y1, z0, z1, wave, curl, ax, dip, bow)
         cs, sn = np.cos(-th), np.sin(-th)
         yy, zz = b - hy, c - hz
         yr = yy * cs - zz * sn + hy
         zr = yy * sn + zz * cs + hz
-        g = _lip(a, zr, y0, y1, z0, z1, wave, curl, ax, dip)
+        g = _lip(a, zr, y0, y1, z0, z1, wave, curl, ax, dip, bow)
         up = b - f
         lo = g - yr
         e = np.sqrt((a / ax) ** 2 + ((c - cz) / az) ** 2)
@@ -267,10 +268,10 @@ def _prim(t, q, x, y, z):
 
 
 @njit(cache=True)
-def _lip(x, z, y0, y1, z0, z1, wave, curl, ax, dip):
+def _lip(x, z, y0, y1, z0, z1, wave, curl, ax, dip, bow):
     """閉じたときのくちびるの線の高さ。奥(z0)で y0、手前(z1)で y1。"""
     t = min(1.0, max(0.0, (z - z0) / (z1 - z0)))
-    t = t * t * (3 - 2 * t)
+    t = 1 - (1 - t) ** bow if bow > 0 else t * t * (3 - 2 * t)
     s = min(1.3, abs(x) / ax)
     return y0 + (y1 - y0) * t + curl * s * s - wave * np.sin(min(1.0, abs(x) / (ax * dip)) * np.pi) * t
 

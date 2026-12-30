@@ -169,7 +169,7 @@ def cord_path(sp, rig):
     a = 2 * np.pi * np.arange(CORD_N) / CORD_N
     o = np.stack([0 * a, cord_height(sp, a), np.full(CORD_N, sp['cord']['z'])], 1)
     d = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
-    return wrap(o, d, S.eval, 0.0075 + 0.009 * np.maximum(0.0, np.cos(a)) ** 2)
+    return wrap(o, d, S.eval, sp['cord']['gap'][0] + sp['cord']['gap'][1] * np.maximum(0.0, np.cos(a)) ** 2)
 
 
 def wrap(o, d, height, want):
@@ -225,7 +225,7 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
     q = sp['lip']
     jy, jz = sp['jaw_axis']
     S.mouth('head', sp['HC'], np.radians(th), [jy * k, jz * k, q['ax'] * k, q['cz'] * k, q['az'] * k, q['y0'] * k, q['y1'] * k,
-                                               q['z0'] * k, q['z1'] * k, q['wave'] * k, q['curl'] * k, q['dip']], 0.004)
+                                               q['z0'] * k, q['z1'] * k, q['wave'] * k, q['curl'] * k, q['dip'], q['bow']], 0.004)
     for bone, (c, a) in zip(('head', 'jaw'), sp['mouth']):
         S.ell(bone, H(*c), r(*a), 0.008, sign=-1, part='mouth')
 
