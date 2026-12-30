@@ -170,14 +170,14 @@ export const LOOKS: Record<DogId, Look> = {
       rim: [0, 0.35],
     },
   },
-  // 設計書 tools/dogs/luca.py と組。下書き中
+  // 設計書 tools/dogs/luca.py と組。表情は、手本の6枚が届いていないので、grin のほかは仮
   luca: {
     ...FRANK,
     iris: ['#86400f', '#240c04', '#e88a22'],
     irisSize: 0.86,
     earStiff: 90,
     upright: true,
-    earHang: 1,
+    earHang: 0.8,
     tailWag: 1,
     face: {
       normal: { slant: -13, bt: -15, by: 5, jaw: -3, smile: 0.75 },
@@ -192,7 +192,7 @@ export const LOOKS: Record<DogId, Look> = {
     fur: {
       ...FRANK.fur,
       root: [[0.80, 0.62, 0.46], [0.95, 0.88, 0.79]],
-      brow: { tint: [0.62, 0.44, 0.32], paint: null, amount: 0.8, at: [0.30, 1.50, -12], size: [0.95, 0.30, 0.25, -0.40] },
+      brow: { tint: [0.34, 0.19, 0.11], paint: null, amount: 1, at: [0.02, 1.58, -10], size: [1.55, 0.56, 0.35, -0.55] },
       ear: [0.75, 0.33, 0.09],
       line: [0.050, 0.020, 0.010],
       lineWide: 0.8,

@@ -74,8 +74,8 @@ class Shape:
         R = frame(B - A, u)
         self._push(sign, CONE, k, [*A, *R.T.ravel(), np.linalg.norm(B - A), r1, r2, flat], bone, part)
 
-    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05):
-        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root], bone, part)
+    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05, lens=0.0):
+        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root, lens], bone, part)
 
     def mouth(self, bone, o, th, par, k, part='mouth'):
         """口の切れこみ。o は作図座標の原点(頭の中心)。"""
@@ -182,6 +182,10 @@ def _prim(t, q, x, y, z):
         z0 = cu * W * s * s + bend * uc * uc * L
         T = (t0 + (t1 - t0) * min(1.0, max(0.0, uc))) * np.sqrt(max(0.0, 1 - s ** 4)) + grow
         dz = abs(c - z0) - T
+        if q[22] > 0:       # 先をレンズのように薄く丸める。大きく曲げた耳は、板の面に垂直な厚みで測る
+            e = max(0.0, uc - 1 + q[22]) / q[22]
+            T = (T - grow) * np.sqrt(max(0.20, 1 - e * e)) + grow
+            dz = abs(c - z0) / np.sqrt(1 + (2 * bend * max(0.0, uc)) ** 2) - T
         dx = abs(a) - W
         dy = b - L if b > L else (-0.12 * L - b if b < -0.12 * L else -1.0)
         o = np.sqrt(max(dz, 0) ** 2 + max(dx, 0) ** 2 + max(dy, 0) ** 2)

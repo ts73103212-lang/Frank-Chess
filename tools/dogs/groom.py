@@ -174,7 +174,7 @@ def length(sp, rig, p, n, w):
         side = (e[:, 0] * (-d)) / sp['ear']['w']
         R_ = ear_frame(sp, d)
         face = ss(0.05, 0.45, n @ R_[:, 2]) * ss(0.95, 0.60, side) * ss(-1.0, -0.80, side)
-        L += w.get(f'ear_{m}', 0) * (e0 + e1 * ss(0.25, 0.85, side) * ss(0.85, 0.25, u) + e2 * ss(0.4, 0.95, np.abs(side)) + e3 * ss(0.20, 0.0, u)) * (1 - 0.80 * face)
+        L += w.get(f'ear_{m}', 0) * (e0 + e1 * ss(0.25, 0.85, side) * ss(0.85, 0.25, u) + e2 * ss(0.4, 0.95, np.abs(side)) + e3 * ss(0.20, 0.0, u)) * (1 - sp['ear']['bare'] * face)
     return sp['hair'](Place(sp, rig, p, n, w, None), L) if 'hair' in sp else L
 
 

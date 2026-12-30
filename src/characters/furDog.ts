@@ -451,7 +451,7 @@ export class FurDog extends Dog {
     }
     this.add('tail1', sad ? 0.4 : 0, Math.sin(this.t * 15) * (this.wag !== 0 ? 0.3 : 0.05), 0);
     // 長いしっぽ: 根もとの振りが、先へ行くほど遅れて伝わる
-    if (this.taste.tailWag) this.sweep(this.taste.tailWag, sad);
+    if (this.taste.tailWag) this.sweep(this.taste.tailWag, sad, dt);
     // 駒はいつも真下へ垂れる。胸がうしろへ傾いたときだけ、胸に沿う
     const P = this.pend, c = A.chest.q;
     _v.copy(X).applyQuaternion(c);
@@ -468,9 +468,12 @@ export class FurDog extends Dog {
     u.set(S.x.step(clamp(yr * 0.05, -0.3, 0.3), dt), S.y.step(-0.10 - 0.16 * w - clamp(hv * 0.16, -0.25, 0.25), dt), S.z.step(clamp(-vf * 0.13, -0.4, 0.2), dt));
   }
 
-  private sweep(k: number, sad: boolean): void {
+  /** 座っている度合い 0..1。長いしっぽを、いすの背をよけて横へ回す */
+  private seat = 0;
+  private sweep(k: number, sad: boolean, dt: number): void {
+    this.seat += ((this.pose.startsWith('sit') ? 1 : 0) - this.seat) * damp(6, dt);
     const m = this.mood, big = m === 'joy' ? 0.34 : m === 'grin' ? 0.27 : m === 'smile' ? 0.17 : sad ? 0.02 : 0.07, f = m === 'joy' || m === 'grin' ? 11 : 6;
-    for (let i = 1; this.bones[`tail${i}`]; i++) this.add(`tail${i}`, i > 1 && sad ? -0.16 * k : 0, big * k * (i === 1 ? 1 : 0.55) * Math.sin(this.t * f - i * 0.55), 0);
+    for (let i = 1; this.bones[`tail${i}`]; i++) this.add(`tail${i}`, i > 1 && sad ? -0.16 * k : 0, big * k * (1 - 0.6 * this.seat) * (i === 1 ? 1 : 0.55) * Math.sin(this.t * f - i * 0.55) + this.seat * (i === 1 ? 1.15 : 0.22), 0);
   }
 
   private add(name: string, x: number, y: number, z: number): void {

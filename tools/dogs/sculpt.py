@@ -148,7 +148,7 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
     e = sp['ear']
     for n, d in SIDES:
         S.ear(f'ear1_{n}', H(e['base'][0] * d, *e['base'][1:]), ear_frame(sp, d), e['L'] * k, e['w'] * k,
-              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], e['k'], part=f'ear_{n}', wide=e['wide'], root=e['root'])
+              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], e['k'], part=f'ear_{n}', wide=e['wide'], root=e['root'], lens=e['lens'])
     # 目のくぼみ
     if not no_eyes:
         for n, d in SIDES:

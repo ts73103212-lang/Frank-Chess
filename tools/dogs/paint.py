@@ -114,7 +114,7 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     if len(k):
         s0 = S.eval(p[k])  # 点は平らな三角形の上にあるので、本当の面からのずれを引く
         gap = np.mean([np.clip((t - (S.eval(p[k] + n[k] * t) - s0)) / t, 0, 1) for t in (0.005, 0.010, 0.016)], 0)
-        col[k] = col[k] * mix(np.ones((len(k), 3)), np.array([[0.42, 0.28, 0.22]]), np.clip(1.7 * (gap - 0.10), 0, 0.85) * paw[k])
+        col[k] = col[k] * mix(np.ones((len(k), 3)), np.array([[0.42, 0.28, 0.22]]), np.clip(1.7 * (gap - 0.10), 0, 0.85) * paw[k] * (1 - w.get('foot', np.zeros(N))[k] * ss(c['toe_top'] - 0.012, c['toe_top'], a[k, 1])))
     # くちびると口の中
     m = S.carve(p, 'mouth')
     depth = -outer.eval(p)
