@@ -143,9 +143,9 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
 
 def lip_far(sp, S, p, a):
     """口のふちからの距離(m)。口の中の空洞は頬の皮のすぐ裏まで広がっているので、口の線からの高さでも測る。p: 皮を張る姿勢 / a: 作図の姿勢"""
-    from skin import lip_surface
+    from skin import lip_slope, lip_surface
     q = G.head_local(sp, a)
-    return np.maximum(S.carve(p, 'mouth'), 0.80 * np.abs(q[:, 1] - lip_surface(sp, q[:, 0], q[:, 2])) * (q[:, 2] > -0.02))
+    return np.maximum(S.carve(p, 'mouth'), 0.80 * np.abs(q[:, 1] - lip_surface(sp, q[:, 0], q[:, 2])) * lip_slope(sp, q[:, 0], q[:, 2]) * (q[:, 2] > -0.02))
 
 
 def lip_band(sp, a):

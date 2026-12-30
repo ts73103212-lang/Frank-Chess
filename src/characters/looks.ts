@@ -217,14 +217,14 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
     earFold: 0.6,
     tailWag: 0.8,
     face: {
-      all: { up: 38, down: -35, slant: -8, jaw: -5, smile: 0.9, pupil: 0.54, bc: 9 },
+      all: { up: 29, down: -28, slant: -4, jaw: -6, smile: 0.1, pupil: 0.54, bc: 13 },
     },
     fur: {
       ...FRANK.fur,
-      brow: { tint: [0.22, 0.17, 0.20], paint: null, amount: 1, at: [0.02, 1.03, 6], size: [0.92, 0.21, 0.45, -0.70], keep: 1 },
+      brow: { tint: [0.22, 0.17, 0.20], paint: null, amount: 1, at: [0.02, 1.08, 2], size: [0.94, 0.17, 0.35, -0.35], keep: 1 },
       ear: [0.50, 0.12, 0.03],
       line: [0.021, 0.009, 0.006],
-      lineWide: 0.8,
+      lineWide: 0.35,
     },
   },
 };

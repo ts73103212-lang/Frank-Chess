@@ -9,10 +9,19 @@ from rig import SIDES, ear_fold
 def lip_surface(sp, x, z):
     """閉じた口の線の高さ（頭の座標）。implicit._lip と同じ式"""
     q = sp['lip']
+    if q['arc']:
+        from implicit import arc
+        return arc(x, z, q['arc'])[0]
     t = np.clip((z - q['z0']) / (q['z1'] - q['z0']), 0, 1)
     t = t * t * (3 - 2 * t)
     s = np.minimum(1.3, np.abs(x) / q['ax'])
     return q['y0'] + (q['y1'] - q['y0']) * t + q['curl'] * s * s - q['wave'] * np.sin(np.minimum(1.0, np.abs(x) / (q['ax'] * q['dip'])) * np.pi) * t
+
+
+def lip_slope(sp, x, z):
+    """弧の口（lip.arc）で、線からの高さの差を、線からの距離に直す倍率。急に上がる口角の近くでも、線の太さをそろえる"""
+    from implicit import arc
+    return arc(x, z, sp['lip']['arc'])[1] if sp['lip']['arc'] else 1.0
 
 
 def jaw_weight(sp, q, th):
