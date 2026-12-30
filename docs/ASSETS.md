@@ -158,7 +158,9 @@ uv pip install -p .cache/venv -r tools/requirements.txt
 | ローマの街 | `tools/world/bakeall.sh`（光の焼き込み。場所の名前を書けば、そこだけ） | 4コアで1か所 約15分 |
 | 遠景 | `python tools/world/panorama.py garden far` など（`garden` `arena` `river` `terrace`） | 1枚 数分 |
 | 書体 | `python -I tools/fonts/build.py <ZenMaruGothic の ttf のフォルダ>` | 数秒 |
-| 音 | [../tools/audio/README.md](../tools/audio/README.md) | 約2分 |
+| 音 | [../tools/audio/README.md](../tools/audio/README.md)（街の音は `--city <街>`） | 約2分 |
+| バーリからの街 | スキル [`making-cities`](../.claude/skills/making-cities/SKILL.md)。`bash tools/world/setup.sh` で道具と書体をそろえ、`CITY=<街>` を付けて焼く | 1か所 約15分 |
+| その街から始まる見本 | `VITE_START=<街> npm run build:artifact` → `dist-artifact/` | 1分ほど |
 
 看板の文字に使う書体（Limelight、Caveat Brush、Playfair Display SC、Zen Maru Gothic。すべて SIL OFL）は、
 `tools/world/.cache/fonts` に置くか、環境変数 `FC_FONTS` で場所を渡す。できあがった街の絵には文字が焼き込まれているので、遊ぶときには要らない。

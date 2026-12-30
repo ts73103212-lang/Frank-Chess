@@ -87,6 +87,7 @@ npx playwright install chromium
 | `src/audio/` | 曲と効果音の鳴らし方 |
 | `tools/` | 街・犬・ねこ・駒・音・書体を作るプログラム（街は `tools/world/`、犬は `tools/dogs/`、ねこは `tools/cats/`、手本との見くらべは `tools/look/`。`tools/common/` は駒と街で使う共通の部品） |
 | `.claude/skills/making-dogs/` | 犬を手本の絵に合わせて作る手順書（Claude Code のスキル） |
+| `.claude/skills/making-cities/` | 街をひとつ、別のチャットで作りきる手順書。中身は `docs/cities/<街>.md` |
 | `dev/` | 開発中に、犬や街を四方から見るページ（`npm run dev` のときだけ） |
 | `tests/` | 自動の確認 |
 | `docs/` | 設計書・検証の記録・素材の差し替え方 |

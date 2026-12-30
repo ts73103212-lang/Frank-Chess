@@ -130,6 +130,8 @@ python bake.py meta                                         # 当たり判定と
 
 ひとつ場所を足すときは、`plan.py` に範囲・床・光・対局の場所を書き、`areas/<名前>.py` を作って焼く。ゲーム側は `AreaName` に名前を足せば読む。
 
+バーリからの街は、同じ道具を `CITY=<街>` を付けて使う（スキル [`making-cities`](../.claude/skills/making-cities/SKILL.md)）。ローマのファイルは、街のために直さない。
+
 ## 8. ほかの案と、選んだ理由
 
 | 案 | 中身 | 選ばなかった理由 |
