@@ -59,4 +59,10 @@ export const SAMPLES: Record<Exclude<DogId, CatId>, Sample> = {
     acts: '立つ・手をふる・よろこぶ',
     moods: { stand: 'normal', walk: 'normal', run: 'normal', wave: 'grin' },
   },
+  andrea: {
+    name: 'アンドレア',
+    who: 'ミラノの友だち、黒と白のボーダーコリー',
+    acts: '立つ・手をふる・よろこぶ',
+    moods: { stand: 'normal', walk: 'normal', run: 'normal', wave: 'smile' },
+  },
 };
