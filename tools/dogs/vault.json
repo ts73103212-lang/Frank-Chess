@@ -13,5 +13,10 @@
     "commit": "c3c6a79",
     "bytes": 1511300,
     "sha256": "11f93cd301ba9c82acf3e34928ed0a504f00fc692c4d5dd719d3c3649f0b178d"
+  },
+  "ale": {
+    "commit": "7b35fe9",
+    "bytes": 1545548,
+    "sha256": "39edfb5ed5233cd11ba594af55e318ab72de41ae3fbb137f7cea01a795c47dab"
   }
 }
