@@ -1,0 +1,776 @@
+diff --git a/src/characters/dog.ts b/src/characters/dog.ts
+index 43bc0e9..28f3f0f 100644
+--- a/src/characters/dog.ts
++++ b/src/characters/dog.ts
+@@ -2,7 +2,7 @@ import * as THREE from 'three';
+ import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+ import { clamp, Spring } from '../core/math';
+ 
+-export type DogId = 'frank' | 'daniele' | 'luca';
++export type DogId = 'frank' | 'daniele' | 'luca' | 'ale';
+ 
+ /** くり返しの姿勢 */
+ export type Pose = 'idle' | 'ready' | 'talk' | 'think' | 'wave' | 'sad' | 'sit_idle' | 'sit_think' | 'sit_happy' | 'sit_sad' | 'sit_bold';
+diff --git a/src/characters/fur.ts b/src/characters/fur.ts
+index 2faf576..008983c 100644
+--- a/src/characters/fur.ts
++++ b/src/characters/fur.ts
+@@ -118,8 +118,9 @@ export interface FurOptions {
+   mouth: THREE.Vector3;
+   /** 左耳の付け根と折れ目の位置。右耳は左右を返して使う */
+   ear: { base: THREE.Vector3; fold: THREE.Vector3 };
+-  /** 左目の中心・向き・半径と、開きの縁の角度(度)、下側だけ浅くする角度。右目は左右を返して使う */
+-  eye: { p: THREE.Vector3; q: THREE.Quaternion; r: number; open: number; low: number };
++  /** 左目の中心・向き・半径と、開きの縁の角度(度)、下側だけ浅くする角度、右目は左右を返して使う。
++   * 切れ長の目だけ: rim=上側を浅くする角度・目頭を広げる角度・その向き・幅(度) / arch=上まぶたの縁の反り(目尻側の量・効き方、目頭側の量・効き方) */
++  eye: { p: THREE.Vector3; q: THREE.Quaternion; r: number; open: number; low: number; rim?: [number, number, number, number]; arch?: [number, number, number, number] };
+   /** まぶたの骨の番号 */
+   lids: [number, number, number, number];
+   /** 作図の姿勢で、これより上だけを顔として扱う高さ(m) */
+@@ -141,9 +142,14 @@ export interface Fur {
+ 
+ /** 目の開きの縁からの角度(度)。d は目の正面から見た向きの単位ベクトル。tools/dogs/sculpt.py の eye_open と同じ式 */
+ const EYE_RIM = /* glsl */ `
+-uniform vec4 uEyeP; uniform mat3 uEyeM; uniform vec2 uEyeOpen, uShut; uniform float uChin;
++uniform vec4 uEyeP; uniform mat3 uEyeM; uniform vec2 uEyeOpen, uShut; uniform float uChin; uniform vec4 uEyeRim;
+ float eyeRim( vec3 d ) {
+-  return degrees( acos( clamp( d.z, -1.0, 1.0 ) ) ) - uEyeOpen.x + uEyeOpen.y * pow( max( - d.y / max( length( d.xy ), 1e-4 ), 0.0 ), 1.5 );
++  float th = degrees( acos( clamp( d.z, -1.0, 1.0 ) ) ) - uEyeOpen.x + uEyeOpen.y * pow( max( - d.y / max( length( d.xy ), 1e-4 ), 0.0 ), 1.5 );
++  if ( uEyeRim.x + uEyeRim.y > 0.0 ) {
++    float q = ( degrees( atan( - d.x, d.y ) ) - uEyeRim.z ) / uEyeRim.w;
++    th += uEyeRim.x * pow( max( d.y / max( length( d.xy ), 1e-4 ), 0.0 ), 1.5 ) - uEyeRim.y * exp( - q * q );
++  }
++  return th;
+ }`;
+ 
+ const VERT_PARS = /* glsl */ `
+@@ -159,7 +165,13 @@ uniform vec3 uRimColor, uSunView; uniform float uRimStrength, uWrap, uSunVis; un
+ varying float vH; varying float vLen; varying float vLid; varying vec3 vStrand; varying vec3 vBind; varying vec2 vStep;
+ uniform vec4 uBrowL, uBrowR, uLidL, uLidR, uEar, uPout; uniform vec2 uFold;
+ uniform vec3 uRootTint, uRootWhite, uBrowTint, uEarFur, uLine, uMouthFur; uniform vec4 uBrowSize, uBrowPaint; uniform float uLineWide, uBrowKeep; uniform vec4 uSocket; uniform vec3 uGlow;
++uniform vec4 uArch; uniform float uLineLow, uLineOut;
+ float gH, gRel, gLong, gLine = 0.0; vec3 gT; vec2 gCv;
++// 反った上まぶたの縁が、まん中よりどれだけ下がるか(度)。x: 目の正面から見た向きの、外への成分。tools/dogs/sculpt.py の lid_drop と同じ式
++float lidDrop( float x ) {
++  float k = max( min( abs( degrees( asin( clamp( x, -1.0, 1.0 ) ) ) ), 62.0 ) / 50.0, 1e-3 );
++  return x > 0.0 ? uArch.x * pow( k, uArch.y ) : uArch.z * pow( k, uArch.w );
++}
+ // 長い毛と短い毛の柄を、毛の長さでつなぐ。x=高さ y=毛ごとの乱数
+ vec2 strandAt( vec2 p, float k ) {
+   vec4 t = texture2D( uStrandMap, p, 0.5 );
+@@ -212,7 +224,8 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
+         #endif
+         vLen = _fur.w * uMax;
+         vBind = position;
+-        vLid = any( equal( vec4( floor( skinIndex.x + 0.5 ) ), uLids ) ) ? 1.0 : 0.0;
++        bvec4 onLid = equal( vec4( floor( skinIndex.x + 0.5 ) ), uLids );
++        vLid = onLid.x || onLid.z ? 2.0 : onLid.y || onLid.w ? 1.0 : 0.0;   // 2=上まぶた 1=下まぶた
+         vec3 comb = _fur.xyz;
+         float lean = length( comb );
+         // 根もとは立ち、先へ行くほど流れに沿って寝る
+@@ -308,22 +321,31 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
+             float th = eyeRim( dir ), eu = atan( cos( ld.y ) * dir.y - sin( ld.y ) * dir.x, dir.z ), el = atan( cos( ld.w ) * dir.y - sin( ld.w ) * dir.x, dir.z );
+             // まぶたが下りている所では、輪の線も輪の内側の壁も塗らない。塗ると、まぶたの上に丸い線が浮く
+             float top = ld.x + mix( 0.05, 0.24, smoothstep( 0.35, 0.75, ld.x ) );
++            float wing = uLineOut * smoothstep( 0.10, 0.75, dir.x );
++            if ( uArch.x + uArch.z > 0.0 ) top += radians( wing - lidDrop( cos( ld.y ) * dir.x + sin( ld.y ) * dir.y ) );
+             // 下まぶたが輪の奥へ下がっているときは、上から見ると輪の奥の溝まで見える。溝の底まで塗る
+             float deep = gone * ( 1.0 - smoothstep( 6.0, 10.0, degrees( ld.z ) + uEyeOpen.x - uEyeOpen.y ) );
+             float part = ( 1.0 - smoothstep( top, top + 0.12, eu ) ) * max( smoothstep( ld.z - 0.10, ld.z - 0.02, el ), deep );
+             if ( vLid > 0.5 ) {
+               // 開いている間は、まぶたの縁から輪の奥まで続けて塗る
+               float le = degrees( atan( ed.y, ed.z ) ), w;
+-              if ( le > 0.0 ) {
++              bool upper = le > 0.0;
++              if ( uArch.x + uArch.z > 0.0 ) {
++                upper = vLid > 1.5;
++                if ( upper ) le += lidDrop( dir.x );
++              }
++              if ( upper ) {
+                 w = mix( 7.0, 10.0, smoothstep( -0.7, 0.2, ed.x ) );
+-                w = mix( w, max( w, uEyeOpen.x - degrees( ld.x ) + 4.0 ), smoothstep( 0.64, 0.76, ld.x ) );
++                w = mix( w, max( w, uEyeOpen.x - uEyeRim.x - degrees( ld.x ) + 4.0 ), smoothstep( 0.64, 0.76, ld.x ) );
+               } else w = mix( mix( 2.6, 5.0, gone ), 30.0, deep );
+-              if ( le > 0.0 || deep < 0.01 ) w *= mix( 1.0, uLineWide, gone );   // 閉じた目の線は、細くしない
++              if ( upper || deep < 0.01 ) w *= mix( 1.0, upper ? uLineWide : uLineLow, gone );   // 閉じた目の線は、細くしない
++              if ( upper ) w += wing;
+               line = 1.0 - smoothstep( w - 0.9, w + 0.9, abs( le ) );
+             } else {
+               float an = atan( dir.x, dir.y ), tail = ( an - 1.35 ) / 0.42;   // 輪の線。上が太く、下は細い
+               float w = 2.4 + 4.2 * pow( max( 0.5 + 0.5 * cos( an ), 0.0 ), 1.2 ) + 1.0 * exp( - tail * tail );
+               w *= uLineWide;
++              if ( uLineLow != uLineWide ) w *= mix( 1.0, uLineLow / uLineWide, smoothstep( 0.1, -0.3, dir.y ) );
+               // 下のふちは、上から見ると輪と顔の毛の間がのぞく。輪（顔の皮より低い所）は、毛のきわまで塗る
+               w += 12.0 * smoothstep( 0.0, 0.5, - dir.y ) * ( 1.0 - smoothstep( 1.074, 1.082, er ) );
+               // 輪の内側の壁は、毛の長さが 0
+@@ -414,9 +436,9 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
+   const uniforms = {
+     ...own,
+     uEar: { value: new THREE.Vector4(o.ear.base.x, o.ear.base.y, ex / e2, ey / e2) },
+-    uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) },
++    uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) }, uEyeRim: { value: new THREE.Vector4(...(o.eye.rim ?? [0, 0, 90, 1])) }, uArch: { value: new THREE.Vector4(...(o.eye.arch ?? [0, 1, 0, 1])) },
+     uEyeM: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(o.eye.q)) },
+-    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uLineWide: { value: T.lineWide }, uSocket: { value: new THREE.Vector4(...T.socket) }, uGlow: rgb(T.glow), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
++    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uLineWide: { value: T.lineWide }, uLineLow: { value: T.lineLow ?? T.lineWide }, uLineOut: { value: T.lineOut ?? 0 }, uSocket: { value: new THREE.Vector4(...T.socket) }, uGlow: rgb(T.glow), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
+     uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) }, uBrowKeep: { value: b3.keep ?? 0 },
+     uStrandMap: { value: furStrands() }, uTuftMap: { value: o.tufts }, uTuft: { value: o.tuft * o.per },
+     uLids: { value: new THREE.Vector4(...o.lids) }, uTile: { value: 1 / (o.per * TILE) }, uFlow: { value: 2 * o.per }, uMax: max, uCount: count, uSolid: solid, uBase: base,
+diff --git a/src/characters/furDog.ts b/src/characters/furDog.ts
+index 5adba47..e105d92 100644
+--- a/src/characters/furDog.ts
++++ b/src/characters/furDog.ts
+@@ -14,7 +14,7 @@ interface Joint {
+ }
+ interface Extras {
+   fur: { max: number; per: number; tuft: number };
+-  eye: { r: number; open: number; low: number };
++  eye: { r: number; open: number; low: number; rim?: [number, number, number, number]; arch?: [number, number, number, number] };
+   /** root は、脚・前足の付け根の位置（腰・胸の骨から見て） */
+   quad: { body: Record<Part, Joint>; hind: Joint & { root: [number, number, number] }; fore: Joint & { root: [number, number, number] }; pendant: [number, number, number] };
+ }
+@@ -116,7 +116,7 @@ export class FurDog extends Dog {
+       map: sm.map, tufts: sm.aoMap!, tuft: x.fur.tuft, sunVis: this.sunVis, max: x.fur.max, per: x.fur.per,
+       ear: { base: home(B.ear1_L), fold: home(B.ear2_L) },
+       mouth: home(B.lip_L),
+-      eye: { p: home(left), q: left.quaternion, r: x.eye.r, open: x.eye.open, low: x.eye.low },
++      eye: { p: home(left), q: left.quaternion, r: x.eye.r, open: x.eye.open, low: x.eye.low, rim: x.eye.rim, arch: x.eye.arch },
+       lids: (['lidU_L', 'lidD_L', 'lidU_R', 'lidD_R'] as const).map((n) => skin.skeleton.bones.indexOf(B[n] as THREE.Bone)) as [number, number, number, number],
+       chin: home(B.neck).y - 0.04 * k,
+       tint: sp.fur,
+@@ -530,7 +530,7 @@ export class FurDog extends Dog {
+       g.y += (ty - g.y) * ge;
+       y.u.uView.value += ((near || this.gaze ? 0.12 : 0.30) - y.u.uView.value) * ge;
+       // ---- まぶた。視線に少しついて動く。にっこり閉じる高さは、まぶたの柄を塗った高さ（tools/dogs/paint.py の HAPPY）に合わせてある
+-      const follow = g.y * 26, odd = f.odd * y.s, slant = f.slant - odd * 6, low = clamp(slant * 0.3, -3, 3);
++      const follow = g.y * 26, odd = f.odd * y.s, slant = f.slant - odd * 6, low = clamp(slant * 0.3, -3, 3) + (this.taste.lidLow ?? 0);
+       let a = lerp(f.up + odd * 9 + follow * (1 - f.happy), 28, f.happy), b = lerp(f.down + follow * 0.6, 27, f.happy);
+       a = lerp(a, -23, bl * (1 - f.happy));
+       b = lerp(b, -24, bl * (1 - f.happy));
+diff --git a/src/characters/looks.ts b/src/characters/looks.ts
+index dc38af6..8cd1c07 100644
+--- a/src/characters/looks.ts
++++ b/src/characters/looks.ts
+@@ -71,6 +71,10 @@ export interface FurTint {
+   line: Rgb;
+   /** その線の太さの倍率 */
+   lineWide: number;
++  /** 下まぶたの側だけの、線の太さの倍率。書かなければ lineWide と同じ */
++  lineLow?: number;
++  /** 上まぶたの線を、目尻へ向かって太くする量(度)。アイラインの、はね上げ。書かなければ 0 */
++  lineOut?: number;
+   /** 目のまわりに落とす、やわらかい濃い色と、その効き具合 0..1（0 で塗らない）。まぶたには塗らない（塗ると、黒い円盤に見える） */
+   socket: [number, number, number, number];
+   /** 下を向いた白い毛（あごの下・お腹）に掛ける色。白い毛は光を通すので、床からの黄色い照り返しだけだと汚れて見える */
+@@ -89,6 +93,8 @@ export interface Look {
+   iris: [string, string, string];
+   /** 黒目の大きさ（目の開きに対する割合）。小さいほど、白目が見えて鋭い目になる */
+   irisSize: number;
++  /** 下まぶたの縁の傾き(度)。+で、目頭が下がり、目尻が上がる。設計書の eye.corner と組。書かなければ 0 */
++  lidLow?: number;
+   /** 耳のばねの硬さ。大きいほど、ゆれが小さく早くおさまる */
+   earStiff: number;
+   /** 立つだけの犬。動いても4本足にならず、足を踏みかえてついていく。書かなければ、動くと4本足になる */
+@@ -201,6 +207,30 @@ export const LOOKS: Record<DogId, Look> = {
+       mouth: [0.90, 0.68, 0.45],
+     },
+   },
++  // 設計書 tools/dogs/ale.py と組。作っている途中。表情は、手本の6枚が届いていないので、normal のほかは仮
++  ale: {
++    ...FRANK,
++    iris: ['#a8650e', '#2c1404', '#e9a52c'],
++    irisSize: 0.59,
++    lidLow: 24,
++    earStiff: 170,
++    upright: true,
++    earFold: 0.8,
++    tailWag: 0.7,
++    face: {
++      all: { up: 17, down: -32, slant: 0, gy: -0.12, jaw: -5, smile: 0.5, pupil: 0.52, by: 0, bt: 0, bc: 11 },
++    },
++    fur: {
++      ...FRANK.fur,
++      root: [[0.62, 0.58, 0.62], [0.91, 0.84, 0.80]],
++      brow: { tint: [1, 1, 1], paint: [0.92, 0.88, 0.86], amount: 1, at: [0.09, 1.27, -12], size: [1.0, 0.14, 0.5, -0.95] },
++      ear: [0.20, 0.17, 0.19],
++      line: [0.010, 0.008, 0.009],
++      lineWide: 1,
++      lineLow: 0.45,
++      lineOut: 11,
++    },
++  },
+ };
+ 
+ /** その犬の、気分ごとの顔 */
+diff --git a/tools/dogs/ale.py b/tools/dogs/ale.py
+new file mode 100644
+index 0000000..3ada8b0
+--- /dev/null
++++ b/tools/dogs/ale.py
+@@ -0,0 +1,127 @@
++"""アーレの設計書（イタリアングレーハウンド）。フランクとのちがいだけを書く。作っている途中（仕上げ前で一旦止めている）。
++
++頭の部品は、体と同じ「身長 1 の座標」で書いて、a() と r() で頭の座標に直している。手本の絵に目盛りを重ねて、そのまま読めるように。
++a() に書く z は、実際の位置 + 0.0084（頭全体を後ろへ動かしたため）。
++
++どこまでできたか:
++- 体・脚・腕・しっぽ・頭・折れ耳の形と位置を、立ち姿3面の輪郭に合わせた。GLB を作らない簡易の見くらべで、重なりは 横 87.8・ななめ 76.1・うしろ 89.8%
++- 切れ長の目の土台（反った上まぶた・目頭・アイライン・まつ毛の束）と、白い毛の範囲の仮の表。下書き(--draft)は通る。本組みはまだ
++次にやること:
++1. 顔の白の境目を作り直す。手本から読んだ目安（高さ: z=.030 の軸まわりの角度）は .912:8 .902:14 .894:21 .892:28 .890:36 .887:43 .884:47 .880:52 .875:55 .868:57 .860:62 .855:70 .850:85。
++   いまは、ほほの後ろまで白すぎ、目頭の前の灰が足りない
++2. 目: 上まぶたを約 9 度上げる、黒目を .59 → .55、まぶたはなめらかな灰 '#9D8F95'、その上に折り目の濃い線 '#5F453C'、まゆを太く
++3. 口: 閉じた線がとぎれる。下あごの横幅を細くして、上くちびるの内へ入れる
++4. 耳: 内側の桃を明るく、ふちに灰を残す。駒は約 .012 上へ、輪を小さく
++5. reach・sit、気分ごとの顔、本組み、試験。共通の道具に足した項目は、決定済みの3匹で --check と same をまだ通していない
++残っているちがい（手本の側にわけがある分）: ななめの手本は、頭のかしげ・遠い目・近い足・しっぽの位置が、横・うしろの2面と両立しない。ななめの輪郭は、そのぶん重ならない
++"""
++import numpy as np
++from frank import SPEC as FRANK
++from groom import along, ss
++from spec import derive
++
++HC, HS = (0, 0.898, -0.0004), 0.70
++AT = (0, 0.898, 0.008)      # 頭の部品を読み取ったときの、頭の中心
++TAIL = ((0, 0.444, -0.050), (0, 0.438, -0.098), (-0.001, 0.456, -0.143), (-0.003, 0.500, -0.169), (-0.006, 0.548, -0.174), (-0.010, 0.592, -0.150), (-0.014, 0.617, -0.098))
++
++
++def a(x, y, z):
++    """体と同じ座標の点を、頭の座標に"""
++    return (x / HS, (y - AT[1]) / HS, (z - AT[2]) / HS)
++
++
++def r(*q):
++    """体と同じ長さを、頭の長さに"""
++    return tuple(v / HS for v in q)
++
++
++def tab(y, *rows):
++    """高さ → 値。rows は (高さ, 値) の並び"""
++    h, v = zip(*sorted(rows))
++    return np.interp(y, h, v)
++
++
++def white(P, W):
++    """白い毛の範囲 0..1"""
++    p, j, x, y, z = P.p, P.j, np.abs(P.p[:, 0]), P.p[:, 1], P.p[:, 2]
++    # 顔: 額の細い筋 → 目の間 → 鼻づらと口もと → ほほの下
++    th = np.degrees(np.arctan2(x, z - 0.030))
++    lim = tab(y, (0.845, 95), (0.850, 90), (0.856, 74), (0.862, 64), (0.875, 58), (0.888, 52), (0.893, 42), (0.900, 31), (0.910, 20), (0.9275, 12.5), (0.950, 9), (0.965, 7), (0.985, 5), (1.0, 1.5))
++    out = P.part('head', 'muzzle', 'jaw') * ss(1.5, -1.5, th - lim - 2.0 * j)
++    # のど・胸・おなか
++    c = tab(y, (0.40, 0.0), (0.45, 0.0), (0.50, 0.018), (0.55, 0.044), (0.60, 0.050), (0.65, 0.050), (0.70, 0.045), (0.745, 0.0385), (0.79, 0.0315), (0.82, 0.0245), (0.85, 0.022))
++    fi = np.degrees(np.arctan2(x, z - c))
++    lim = tab(y, (0.36, 24), (0.40, 22), (0.45, 25), (0.50, 28), (0.55, 28), (0.60, 31), (0.65, 42), (0.70, 47), (0.745, 58), (0.79, 68), (0.82, 78), (0.85, 92))
++    bib = ss(4, -4, fi - lim - 4 * j)
++    out += P.part('body', 'neck') * bib
++    # 内もも と、すねから下
++    cx, cz = tab(y, (0.40, 0.038), (0.26, 0.053)), tab(y, (0.40, 0.0), (0.26, -0.009))
++    inn = np.degrees(np.arctan2(np.abs(z - cz) / 1.3, cx - x))
++    thigh = ss(12, -12, inn - tab(y, (0.42, 70), (0.36, 54), (0.30, 42), (0.27, 10), (0.25, -30)) - 6 * j) * (z > cz - 0.03)
++    shin = ss(0.225, 0.140, y + 0.014 * j)
++    out += P.part('leg') * np.maximum(np.maximum(shin, thigh), bib * ss(0.33, 0.36, y)) + P.part('foot')
++    for m, s in (('L', 1), ('R', -1)):
++        e, h = P.rig.pos[f'arm2_{m}'], P.rig.pos[f'hand_{m}']
++        t = (p - e) @ (h - e) / np.dot(h - e, h - e)
++        out += P.part('arm') * (p[:, 0] * s > 0) * ss(0.15, 0.75, t + 0.10 * j)
++    out += P.part('hand')
++    t = along(TAIL, p)[0]
++    out += P.part('tail') * ss(0.42, 0.68, t + 0.05 * j)
++    return np.clip(out, 0, 1)
++
++
++SPEC = derive(
++    FRANK, id='ale', scale=1.15, HC=HC, HS=HS,
++    box=((-0.30, -0.03, -0.34), (0.30, 1.20, 0.34)),
++    hips=(0, 0.440, 0.000), spine=(0, 0.530, 0.024), belly=(0, 0.490, 0.055), chest=(0, 0.620, 0.038), neck=(0, 0.735, 0.0313), head=(0, 0.845, 0.0088),
++    bend=(0.460, 0.540, 0.635, 0.765),
++    leg=((0.038, 0.400, 0.000), (0.0545, 0.250, -0.0085), (0.0765, 0.058, -0.0235)),
++    arm=((0.060, 0.688, 0.0384), (0.0845, 0.545, 0.0390), (0.0985, 0.383, 0.0525)),
++    breath=(0.0, 0.0),
++    tail=TAIL, tail_r=(0.0110, 0.0110, 0.0120, 0.0130, 0.0120, 0.0090, 0.0020),
++    trunk=dict(
++        hips=('hips', (0, 0.434, -0.001), (0.079, 0.076, 0.062), 0, 'body'),
++        belly=('spine', (0, 0.530, 0.036), (0.040, 0.085, 0.050), 0.035, 'body'),
++        chest=('chest', (0, 0.632, 0.0507), (0.052, 0.085, 0.056), 0.035, 'body'),
++        bust=('chest', (0, 0.690, 0.0303), (0.060, 0.045, 0.050), 0.035, 'body'),
++        nape=('cone', 'neck', (0, 0.715, 0.0358), (0, 0.785, 0.0282), 0.049, 0.0325, 1.0, 0.03, 'neck'),
++        neck=('cone', 'neck', (0, 0.785, 0.0282), (0, 0.860, 0.0104), 0.0325, 0.033, 1.0, 0.02, 'neck')),
++    bulk=(
++        ('cone', 'leg2', (0.0530, 0.236, -0.0165), (0.0575, 0.194, -0.0300), 0.0135, 0.0175, 1.0, 0.010, 'leg'),       # かかとの関節のふくらみ
++        ('cone', 'leg2', (0.0575, 0.194, -0.0300), (0.0650, 0.142, -0.0305), 0.0175, 0.0118, 1.0, 0.010, 'leg'),
++        ('cone', 'leg2', (0.0650, 0.142, -0.0305), (0.0755, 0.066, -0.0235), 0.0118, 0.0120, 1.0, 0.010, 'leg'),
++        ('cone', 'foot', (0.0760, 0.066, -0.0235), (0.0830, 0.026, -0.0190), 0.0122, 0.0190, 1.0, 0.010, 'foot')),
++    limb=dict(leg=((0.0440, 0.0145, 1.35), (0.0080, 0.0055, 1.0)), arm=((0.0245, 0.0160, 1.15), (0.0165, 0.0095, 1.0)),
++              thigh=((0.046, 0.385, -0.006), (0.034, 0.070, 0.044)), foot_x=0.0930, foot_z=-0.003, foot=0.50, hand=0.50, palm=35, soft=0.4),
++    charm=dict(kind='knight', size=0.64, color='#6B3F86', shine=0.5),
++    cord=dict(y=0.748, back=0.018, front=0.026, z=0.0312, r=0.0040),
++    skull=dict(
++        dome=('ell', 'head', a(0, 0.9265, 0.023), r(0.079, 0.0655, 0.069), 0.03, 'head'),
++        face=('ell', 'head', a(0, 0.939, 0.056), r(0.060, 0.046, 0.048), 0.03, 'head'),
++        cheek=('LR', ('ell', 'head', a(0.042, 0.891, 0.035), r(0.036, 0.032, 0.045), 0.03, 'head')),
++        under=('ell', 'head', a(0, 0.864, 0.042), r(0.040, 0.024, 0.045), 0.03, 'head'),
++        snout=('cone', 'head', a(0, 0.8745, 0.096), a(0, 0.8605, 0.168), *r(0.0375, 0.0190), 0.025, 'muzzle'),
++        lips=('LR', ('ell', 'head', a(0.010, 0.857, 0.159), r(0.017, 0.015, 0.022), 0.014, 'muzzle')),
++        bridge=('cone', 'head', a(0, 0.904, 0.098), a(0, 0.870, 0.169), *r(0.0175, 0.0100), 0.015, 'muzzle'),
++        jaw=('ell', 'jaw', a(0, 0.850, 0.110), r(0.034, 0.0150, 0.056), 0.02, 'jaw'),
++        chin=('ell', 'jaw', a(0, 0.8435, 0.149), r(0.0170, 0.0095, 0.0185), 0.014, 'jaw'),
++        ridge=('LR', ('ell', 'head', a(0.043, 0.948, 0.075), r(0.028, 0.014, 0.020), 0.02, 'head'))),
++    mouth=((a(0, 0.861, 0.114), r(0.0165, 0.0085, 0.036)), (a(0, 0.8510, 0.110), r(0.0165, 0.0070, 0.034))),
++    jaw_axis=(-0.030, 0.020),
++    lip=dict(line=0.0011, y0=a(0, 0.8885, 0)[1], y1=a(0, 0.8400, 0)[1], z0=a(0, 0, 0.075)[2], z1=a(0, 0, 0.172)[2], ax=0.107, cz=a(0, 0, 0.143)[2], az=0.107, wave=0.001, curl=0.0,
++             band=0.0012, deep=(0.003, 0.008), split=(0.222, 0.236), chin=False),
++    lip_corner=a(0.057, 0.879, 0.099),
++    tongue=(a(0, 0.848, 0.089), a(0, 0.847, 0.149)), tongue_tip=0.050,
++    eye=dict(c=(0.0535 / HS, (0.9255 - HC[1]) / HS), r=0.0390 / HS, yaw=42, pitch=-5, open=50, low=4, out=0.12, high=9, corner=(17, 130, 14), arch=((15.6, 1.5), (39, 7)), lap=0.012, liner=(0.075, 0.028)),
++    ear=dict(base=a(0.0502, 0.9613, -0.0180), out=40.8, back=31.9, turn=49.3, turn_l=0, L=0.1688 / HS, w=0.0553 / HS, cup0=0.36, cup1=0.12, t0=0.012, t1=0.008, bend=0.0,
++             wide=0.56, root=0.215, k=0.018, point=0.75, fold=dict(at=0.3665, deg=166, skew=22.4, r=0.0126 / HS, open=0.6)),
++    nose=a(0, 0.867, 0.195), nose_k=1.03, whorl=a(0, 0.867, 0.189),
++    lashes=dict(open=21, r=1.060, curl=0.15, hairs=((56, 0.46, 84, 4, 0.085), (52, 0.40, 78, 14, 0.050), (46, 0.26, 66, 30, 0.040))),
++    whisker=(),
++    fur=dict(body=(0.0085, 0.0, 0.0, 0.0), neck=0.0080, tail=0.0070, tail_up=0.42, leg=(0.0060, 0.0025), foot=(0.0040, 0.0020), arm=(0.0075, 0.0015, 0.0010), hand=0.0040,
++             head=(0.0045, 0.0030, 0.001), lid=0.0008, ruff=0.0040, muzzle=0.0035, jaw=(0.0035, 0.002), ear=(0.0050, 0.0010, 0.0005, 0.0010)),
++    tuft=dict(body=0.0070, head=(0.0040, 0.0020), ruff=0.0020, neck=0.0, ear=0.0055, arm=0.0060, paw=0.0050, leg=0.0060),
++    white=white,
++    coat=dict(white_tip='', fur='#867B82', fur_dark='#5F555C', fur_light='#ABA0A5', white='#FBF1EA', white_dark='#D8BFB0', ear='#D98078', ear_dark='#96443F', pad='#4A2C24', lash='#141012', ear_in=((0.98, 0.84), (-0.96, -0.78)), ear_rag=0.4,
++              nose=('#232022', '#565052'), lip='#2A1C1B', toe_top=0.050),
++)
+diff --git a/tools/dogs/build.py b/tools/dogs/build.py
+index 696eac9..43b4dca 100644
+--- a/tools/dogs/build.py
++++ b/tools/dogs/build.py
+@@ -40,6 +40,16 @@ def quat(R):
+     return Rotation.from_matrix(R).as_quat()
+ 
+ 
++def eye_more(e):
++    """切れ長の目の形。書いた犬だけ、GLB に入れる（src/characters/fur.ts が、まぶたの線を同じ形に引く）"""
++    out = {}
++    if e['high'] or e['corner']:
++        out['rim'] = [e['high'], *(e['corner'] or (0, 90, 1))]
++    if e['arch']:
++        out['arch'] = [x for q in e['arch'] for x in q]
++    return out
++
++
+ def build(name, draft=False):
+     t0 = time.time()
+     os.makedirs(CACHE, exist_ok=True)
+@@ -330,13 +340,13 @@ def build(name, draft=False):
+     et = 0
+     for m, d in SIDES:
+         c, R, r = sculpt.eye_fit(sp, d)
+-        ev, en, ef = parts.ball(r * k, sp['eye']['open'])
++        ev, en, ef = parts.ball(r * k, sp['eye']['open'] + (sp['eye']['corner'] or (0,))[0])
+         et += len(ef)
+         me = g.mesh(f'eye_{m}', [g.prim(ev, ef, eye_mat, en)])
+         e = g.node(name=f'eye_{m}', mesh=me, translation=[float(x) * k for x in c - rig.pos['head']], rotation=[float(x) for x in quat(R)])
+         g.j['nodes'][node['head']].setdefault('children', []).append(e)
+     top = g.node(name=name, children=[node['root'], n1, n2])
+-    ex = {'v': 2, 'height': k, 'fur': {'max': FURMAX * k, 'per': round(per / k, 5), 'tuft': TUFT * k}, 'eye': {'r': round(float(r) * k, 5), 'open': sp['eye']['open'], 'low': sp['eye'].get('low', 0)},
++    ex = {'v': 2, 'height': k, 'fur': {'max': FURMAX * k, 'per': round(per / k, 5), 'tuft': TUFT * k}, 'eye': {'r': round(float(r) * k, 5), 'open': sp['eye']['open'], 'low': sp['eye'].get('low', 0), **eye_more(sp['eye'])},
+           'gait': {'walk': {'speed': 1.15 * k}, 'run': {'speed': 2.6 * k}}, 'brow': [round(sp['eye']['c'][0] * HS * k, 4), round((HC[1] + (sp['eye']['c'][1] + 0.059) * HS) * k, 4)]}
+     import clips
+     clips.export(g, node, rig, sp, ex)
+diff --git a/tools/dogs/clips.py b/tools/dogs/clips.py
+index f382b0a..cb8f09a 100644
+--- a/tools/dogs/clips.py
++++ b/tools/dogs/clips.py
+@@ -75,8 +75,8 @@ def fit(g, p):
+ def base(rig, t, T, amt=1.0):
+     """息づかい"""
+     p = Actor(rig)
+-    b, s = sin(TAU * t / T), sin(TAU * t / T + 0.7)
+-    p.move('hips', 0.006 * s * amt, 0.0035 * b - 0.004, 0).rot('hips', 0, 0, 0.9 * s * amt)
++    b, s, (drop, bob) = sin(TAU * t / T), sin(TAU * t / T + 0.7), rig.sp['breath']
++    p.move('hips', 0.006 * s * amt, bob * b - drop, 0).rot('hips', 0, 0, 0.9 * s * amt)
+     p.rot('spine', 0.8 * b, 0, -0.6 * s * amt)
+     p.move('chest', 0, 0.004 * b, 0.002 * b)
+     p.rot('head', -1.2 * sin(TAU * t / T - 0.6), 0, 1.0 * sin(TAU * t / T + 0.4) * amt)
+diff --git a/tools/dogs/frank.py b/tools/dogs/frank.py
+index 39300ad..4222506 100644
+--- a/tools/dogs/frank.py
++++ b/tools/dogs/frank.py
+@@ -16,6 +16,7 @@ SPEC = dict(
+     tail=((0, 0.258, -0.085), (0, 0.262, -0.106)), tail_r=(0.024, 0.014),     # しっぽの点と太さ。長い犬は点を増やす（点ひとつごとに骨 tail1, tail2 … ができる）
+     wave_hand='R', tris=(12600, 9000),              # 手をふる手, 皮の三角形の目安（本組み, 下書き）
+     reach=None,                                     # 仕草の手の位置を、体つきに合わせる: dict(x=左右の幅の倍率, k=肩から先の長さの倍率(腕の長さ ÷ フランクの腕), z=前へ足す量, chin=あごに添える手をずらす量(外, 上, 前))。None ならフランクと同じ所
++    breath=(0.004, 0.0035),                         # 立っているときの、腰の沈みと、息づかいで上下する量。まっすぐで長い脚は、腰が少し沈むだけで、ひざが前へ大きく出る
+     sit=dict(drop=0.088, foot=(0.012, 0.128, 0.176), pitch=-46),     # いすに座るとき: 腰を下げる量, 足先を(外, 上, 前)へ出す量, 足首の角度
+     pendant=(0, 0.585, 0.215), charm=dict(kind='pawn', size=0.84, color='#F6D69B', shine=0.42),   # 駒の種類は pendant.py
+     # ---- 体の形
+@@ -31,6 +32,7 @@ SPEC = dict(
+         thigh=((0.108, 0.168, -0.040), (0.070, 0.066, 0.050)),       # ももの後ろの丸み。お尻から脚へなだらかにつなぐ
+         foot=1.0, hand=1.0, foot_x=0.134, foot_z=0.0,   # 足先・手先の大きさ（倍率）と、足の中心の左右・前後
+         toe=1.0,                                    # 足の指の太さ（倍率）
++        soft=1.0,                                   # 手足としっぽを、胴やとなりの部品となじませる幅（倍率）。細い犬は小さく（大きいと、股やわきが埋まり、細いしっぽが太る）
+         sole=(0.30, -0.05),                         # 足の肉球が見える向き: 皮がどれだけ下を向いたら塗るか（1=真下）。大きいほど、足の横からのぞかない
+         palm=0,                                     # 垂らした手の、手のひらを体の側へ回す角度(度)
+         fist=0.0),                                  # 手を軽くにぎる度合い 0..1（0 なら、指をのばした手。0 より大きいと親指も付く）
+@@ -56,10 +58,14 @@ SPEC = dict(
+     teeth_in=1.0,                                   # 歯を皮の内へ入れる深さの倍率。口を開けたとき、歯がくちびるの外へのぞいたら大きく
+     lip_corner=(0.081, -0.028, 0.140),
+     tongue=((0, -0.058, 0.095), (0, -0.050, 0.184)), tongue_tip=0.058,      # 舌の付け根, 先が曲がりはじめる所, そこから先の長さ
+-    eye=dict(c=(0.0670, 0.0425), r=0.0378, yaw=33, pitch=-5, open=55, low=9, out=0.05),     # 中心, 半径, 外向き, 上向き, 開き(度), 下を浅くする量, 出っぱり
++    eye=dict(c=(0.0670, 0.0425), r=0.0378, yaw=33, pitch=-5, open=55, low=9, out=0.05,     # 中心, 半径, 外向き, 上向き, 開き(度), 下を浅くする量, 出っぱり
++             high=0, corner=None, arch=None, lap=0.0, liner=None),
++    # ↑ の2行め（切れ長の目のとき）: high=上を浅くする量(度)。上まぶたの上の折り目が、目に近づく / corner=目頭を広げる: (足す角度(度), 向き(真上から目頭のほうへ回った角度(度)。90=真横 180=真下), 幅(度))
++    # arch=上まぶたの縁の反り: ((目尻側で下がる量, 効き方), (目頭側で下がる量, 効き方))。まん中から左右へ 50 度の所で、その量(度)だけ下がる。効き方が大きいほど、まん中は平らで、端で急に下がる
++    # lap=目のまわりの輪の外側を、顔の皮に重ねる高さ（眼球の半径に対して）。毛の短い犬は、輪と顔の毛の間に切れ目が見えるので、0.012 ほどにする / liner=目のふちの黒い線の太さの半分(上, 下)（眼球の半径に対して）
+     ear=dict(base=(0.063, 0.044, -0.080), out=20.5, back=9.5, turn=32, turn_l=20, L=0.2050, w=0.090, cup0=0.92, cup1=0.52, t0=0.019, t1=0.0065, bend=0.035,
+-             wide=0.36, root=0.05, k=0.042, bare=0.80, lens=0.0, hang=False, fold=None),    # いちばん広い所(0=付け根 1=先), 付け根で細くなる割合, 頭となじませる幅, 内側の毛を短くする割合, 先を薄く丸め始める所（先からの割合。0=丸めない。bend の大きい耳は、先が板を切ったようになり毛が乱れるので使う）, 垂れ耳か（out を 90 より大きくして下へ向け、仕草とゆれの向きを合わせる）
+-    # fold: 半分折れた耳。dict(at=折る所(0=付け根 1=先), deg=折る角度(180 で根もとの面に重なる), skew=折り目の傾き(度。+で、頭の側ほど付け根の近くで折れ、先が外へ寄る), r=折り目の丸みの半径)。L と w は、折る前の長さと幅
++             wide=0.36, root=0.05, k=0.042, bare=0.80, lens=0.0, point=0.0, hang=False, fold=None),    # いちばん広い所(0=付け根 1=先), 付け根で細くなる割合, 頭となじませる幅, 内側の毛を短くする割合, 先を薄く丸め始める所（先からの割合。0=丸めない。bend の大きい耳は、先が板を切ったようになり毛が乱れるので使う）, 先のとがり具合（0=葉のように丸い 1=三角に近い）, 垂れ耳か（out を 90 より大きくして下へ向け、仕草とゆれの向きを合わせる）
++    # fold: 半分折れた耳。dict(at=折る所(0=付け根 1=先), deg=折る角度(180 で根もとの面に重なる), skew=折り目の傾き(度。+で、頭の側ほど付け根の近くで折れ、先が外へ寄る), r=折り目の丸みの半径, open=垂れた先の、頭の側のふちを引っこめる割合（0=左右同じ形。大きいほど、耳の口が正面へ開く。書かなければ 0）)。L と w は、折る前の長さと幅
+     # ↑ の1行め: 付け根, 外へ開く・後ろへ倒す・外を向く角度, 本人の左だけ足す向き, 長さ, 幅(半分), くぼみ(根もと・先), 厚み(根もと・先), 先の反り
+     nose=(0, 0.0045, 0.2345), nose_k=1.0,           # 鼻の位置と大きさ（倍率）
+     lashes=None,                                    # 目尻のまつ毛の束。長さの単位は眼球の半径: dict(open=形を決めるときの、上まぶたの仰角(度), r=根もとの、眼球の中心からの距離, curl=先の上への反り, hairs=((まぶたの縁の上の位置(度。0=まん中 90=真横), 長さ, 外への向き(度。0=前 90=真横), 上への向き(度), 太さ(半分)), ...))
+@@ -85,6 +91,7 @@ SPEC = dict(
+              head=(0.0065, 0.0115, 0.008), ruff=0.064, muzzle=0.0060, jaw=(0.0060, 0.030),      # 顔: 鼻のまわり, 外側で足す, てっぺんで足す / 頬から首
+              ear=(0.0125, 0.020, 0.006, 0.022),     # 耳: 外側, 内側のふちの房, ふち, 付け根
+              cheek=(0.28, 0.0),                     # 頬の長い毛を、外へ広げる度合いと、立てる度合い（大きいほど、横へつんつん出る）
++             lid=0.0024,                            # まぶた
+              brow=None),                            # まゆの毛束を盛るとき: dict(x, y=目の中心からの位置(外, 上), long, thick=長さと太さ(半分), end=外の端の細さ, tilt=傾き(度), arch=反り, add=足す長さ(m))。色は src/characters/looks.ts
+     tuft=dict(body=0.0080, head=(0.0050, 0.0030), ruff=0.0085, neck=0.0060, ear=0.0062, arm=0.0074, paw=0.0056, leg=0.0074, tail=None, long=7.0),     # tail: None なら body と同じ。long: 束の長さ（幅の何倍か）。大きいほど、長い毛が流れて見える
+     whorl=(0, 0.004, 0.225),                        # 顔の毛が流れ出す所（鼻先）
+diff --git a/tools/dogs/groom.py b/tools/dogs/groom.py
+index 4bc6bed..a273659 100644
+--- a/tools/dogs/groom.py
++++ b/tools/dogs/groom.py
+@@ -83,7 +83,7 @@ def ear_local(sp, p, d):
+     from implicit import NP, rx, unfold
+     f = ear_fold(sp, d)
+     par = np.zeros(NP)
+-    par[12:27] = [e[k] for k in ('L', 'w', 'cup0', 'cup1', 't0', 't1', 'bend')] + [0, e['wide'], e['root'], e['lens'], *f]
++    par[12:29] = [e[k] for k in ('L', 'w', 'cup0', 'cup1', 't0', 't1', 'bend')] + [0, e['wide'], e['root'], e['lens'], *f, e['point']]
+     q, th = unfold(par, np.ascontiguousarray(q, float))
+     c, s = np.cos(f[2]), np.sin(f[2])
+     Q = np.array([[c, s, 0], [-s, c, 0], [0, 0, 1.0]])      # 折り目にそった向き, 折り目から先への向き, 内側
+@@ -346,7 +346,7 @@ def ear_inside(sp, p, n, w, j):
+         e, R = ear_local(sp, p, d)
+         u = e[:, 1] / sp['ear']['L']
+         from implicit import ear_width
+-        W = np.array([ear_width(float(x), 1.0, sp['ear']['wide'], sp['ear']['root']) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
++        W = np.array([ear_width(float(x), 1.0, sp['ear']['wide'], sp['ear']['root'], sp['ear']['point']) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
+         s = e[:, 0] * d / np.maximum(W, 1e-4)      # +1 が外側のふち
+         band = ss(a0, a1, s + j * 0.12 * c['ear_rag']) * ss(b0, b1, s + j * 0.22 * c['ear_rag'] + 0.20 * ss(0.5, 0.1, u))
+         I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, facing(n, axis(R, 2))) * ss(0.02, 0.14, u + j * 0.06) * ss(0.93, 0.80, u + j * 0.05)
+diff --git a/tools/dogs/implicit.py b/tools/dogs/implicit.py
+index 9bbb701..62a22ad 100644
+--- a/tools/dogs/implicit.py
++++ b/tools/dogs/implicit.py
+@@ -74,8 +74,8 @@ class Shape:
+         R = frame(B - A, u)
+         self._push(sign, CONE, k, [*A, *R.T.ravel(), np.linalg.norm(B - A), r1, r2, flat], bone, part)
+ 
+-    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05, lens=0.0, fold=()):
+-        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root, lens, *fold], bone, part)
++    def ear(self, bone, base, R, L, w, cup0, cup1, t0, t1, bend, k=0.02, part='ear', grow=0.0, wide=0.36, root=0.05, lens=0.0, fold=(), point=0.0):
++        self._push(1, EAR, k, [*self._xf(bone, base), *self._rot(bone, R).T.ravel(), L, w, cup0, cup1, t0, t1, bend, grow, wide, root, lens, *(fold or (0,) * 5), point], bone, part)
+ 
+     def mouth(self, bone, o, th, par, k, part='mouth'):
+         """口の切れこみ。o は作図座標の原点(頭の中心)。"""
+@@ -134,15 +134,15 @@ def _smin(a, b, k):
+ 
+ 
+ @njit(cache=True)
+-def ear_width(u, w, u0=0.36, root=0.05):
+-    """耳の輪郭。u=0 が根もと、1 が先。u0 はいちばん広い所、root は根もとで細くなる割合。戻り値は片側の幅。"""
++def ear_width(u, w, u0=0.36, root=0.05, point=0.0):
++    """耳の輪郭。u=0 が根もと、1 が先。u0 はいちばん広い所、root は根もとで細くなる割合、point は先のとがり具合。戻り値は片側の幅。"""
+     if u <= u0:
+         d = (u0 - u) / u0
+         low = max(0.0, 0.08 - u) / 0.22      # 付け根の下は丸く閉じて、頬へつなぐ
+         return w * (1 - root * d * d) * np.sqrt(max(0.05, 1 - low * low))
+     if u >= 1.0:
+         return 0.0
+-    return w * (1 - ((u - u0) / (1 - u0)) ** 2.15) ** 0.70
++    return w * (1 - ((u - u0) / (1 - u0)) ** (2.15 - 0.95 * point)) ** (0.70 + 0.15 * point)
+ 
+ 
+ @njit(cache=True)
+@@ -151,7 +151,11 @@ def _ear(q, a, b, c):
+     L, w, cup0, cup1, t0, t1, bend, grow = q[12], q[13], q[14], q[15], q[16], q[17], q[18], q[19]
+     u = b / L
+     uc = min(1.0, max(-0.4, u))
+-    W = max(ear_width(uc, w, q[20], q[21]), 1e-4) + grow
++    W = max(ear_width(uc, w, q[20], q[21], q[28]), 1e-4) + grow
++    if a * q[27] < 0:   # 折れ耳: 垂れた先の、頭の側のふちを引っこめて、耳の口を正面へ開く
++        h = (np.sin(q[25]) * a + np.cos(q[25]) * (b - q[24] * L)) / q[26]       # 折り目から先へ。丸みの半径を 1 とする
++        h = min(1.0, max(0.0, (h - 1.0) / max(q[23] - 1.0, 0.1)))
++        W *= 1 - abs(q[27]) * h * h * (3 - 2 * h)
+     s = min(1.0, abs(a) / W)
+     cu = cup0 + (cup1 - cup0) * min(1.0, max(0.0, uc))
+     z0 = cu * W * s * s + bend * uc * uc * L
+diff --git a/tools/dogs/paint.py b/tools/dogs/paint.py
+index 43b2ada..1fe65c3 100644
+--- a/tools/dogs/paint.py
++++ b/tools/dogs/paint.py
+@@ -20,7 +20,7 @@ def shut_lids(sp, a, lid):
+         k, Q = (lid > 0.5) & (a[:, 0] * d > 0), (R @ E @ R.T).T
+         q = (a[k] - c) @ Q
+         x, y, z = (q @ R / np.linalg.norm(q, axis=1, keepdims=True)).T
+-        rim = np.degrees(np.arccos(np.clip(z, -1, 1))) - eye_open(sp, np.arctan2(x, y))
++        rim = np.degrees(np.arccos(np.clip(z, -1, 1))) - eye_open(sp, np.arctan2(x, y), d)
+         out.append((k, lambda v, c=c, Q=Q: (v - c) @ Q + c, lambda n, Q=Q: n @ Q, rim))
+     return out
+ 
+@@ -183,7 +183,7 @@ def fur(sp, rig, S, p, a, na, lid):
+     L = L * ss(0.95, 1.25, nose)
+     L = under_cord(sp, a, L, w) * ss(0.0, 0.008, G.pads(sp, rig, a, na, w))
+     for k, _, _, th in shut_lids(sp, a, lid):  # まぶた: 閉じたとき、まわりの輪に接する所は短く
+-        L[k] = 0.0024 * (1 - 0.58 * ss(-16, 1, th))
++        L[k] = sp['fur']['lid'] * (1 - 0.58 * ss(-16, 1, th))
+     fl = G.flow(sp, rig, a, na, w)
+     lean = 0.86 + 0.05 * w.get('body', 0) - sp['fur']['neck_up'] * w.get('neck', 0) - sp['fur']['tail_up'] * w.get('tail', 0) + 0.04 * ss(0.02, 0.008, L)
+     lean -= 0.12 * w.get('body', 0) * ss(0.2, 0.8, na[:, 2]) * ss(0.38, 0.55, Y) + 0.12 * hd * ss(0.02, 0.045, L)
+diff --git a/tools/dogs/parts.py b/tools/dogs/parts.py
+index 9bf7ed6..77ef7b9 100644
+--- a/tools/dogs/parts.py
++++ b/tools/dogs/parts.py
+@@ -7,7 +7,7 @@ from groom import srgb, ss
+ from implicit import polygonize
+ from mesh import decimate
+ from rig import SIDES
+-from sculpt import eye_fit, eye_open, hp, nose_shape
++from sculpt import eye_fit, eye_open, hp, lid_drop, nose_shape
+ from skin import lip_surface
+ 
+ 
+@@ -78,11 +78,12 @@ def ribbon(P, W, T, up, seg=8):
+     return np.array(v), np.array(n), np.array(f)
+ 
+ 
+-def lid_shell(r, th0, th1, phi, nt, np_):
+-    """目の横軸まわりの、球の一部。th=縁の仰角"""
++def lid_shell(r, th0, th1, phi, nt, np_, drop=None):
++    """目の横軸まわりの、球の一部。th=縁の仰角。drop(左右の角度) を渡すと、th0 の縁を、そのぶん下げる"""
+     T = np.radians(np.linspace(th0, th1, nt))
+     P = np.radians(np.linspace(-phi, phi, np_))
+-    v = np.array([[r * np.sin(p), r * np.cos(p) * np.sin(t), r * np.cos(p) * np.cos(t)] for t in T for p in P])
++    low = np.zeros(np_) if drop is None else np.radians(drop(np.degrees(P)))
++    v = np.array([[r * np.sin(p), r * np.cos(p) * np.sin(t), r * np.cos(p) * np.cos(t)] for i, t0 in enumerate(T) for p, t in zip(P, t0 - low * (1 - i / (nt - 1)))])
+     f = []
+     for i in range(nt - 1):
+         for k in range(np_ - 1):
+@@ -114,16 +115,22 @@ def lids(sp):
+     for m, d in SIDES:
+         c, R, r = eye_fit(sp, d)
+         for bone, a, b in ((f'lidU_{m}', 0, 95), (f'lidD_{m}', -95, 0)):
+-            v, n, f = lid_shell(r * LID, a, b, 80, 8, 13)
++            if sp['eye']['arch'] and b > 0:    # 反った上まぶた。閉じたとき下まぶたに重なるので、わずかに外を通す
++                v, n, f = lid_shell(r * (LID + 0.004), a, b, 80, 8, 21, lambda p, d=d: lid_drop(sp, p, d))
++            else:
++                v, n, f = lid_shell(r * LID, a, b, 80, 8, 13)
+             out.append((v @ R.T + c, n @ R.T, f, bone))
+         # まぶたの縁: 眼球に沿う輪。濃い線は、まぶたの開きに合わせて実行時に描く（src/characters/fur.ts）
+         prof = ((-2.0, 0.998), (0.2, 1.026), (1.8, 1.050), (4.5, 1.066), (8.0, 1.074), (13.0, 1.066), (19.0, 1.030), (25.0, 0.970))
+-        P = np.linspace(0, 2 * np.pi, 49)[:-1]
+-        o = eye_open(sp, P)
++        P = np.linspace(0, 2 * np.pi, 73 if sp['eye']['corner'] else 49)[:-1]
++        o = eye_open(sp, P, d)
+         V = []
+         for a, q in prof:
+             t = np.radians(o + a)
+-            V.append(np.stack([np.sin(P) * np.sin(t), np.cos(P) * np.sin(t), np.cos(t)], 1) * r * q)
++            u = np.stack([np.sin(P) * np.sin(t), np.cos(P) * np.sin(t), np.cos(t)], 1)
++            if sp['eye']['lap'] and a > 3:
++                q = lap(sp, c, u @ R.T, r, a, q)[:, None]
++            V.append(u * r * q)
+         v = np.concatenate(V)
+         f = H.grid_faces(len(prof), len(P), True)
+         n = H.normals(v, f)
+@@ -133,6 +140,21 @@ def lids(sp):
+     return out
+ 
+ 
++def lap(sp, c, u, r, a, q):
++    """目のまわりの輪の外側を、顔の皮に重ねる。u: 眼球の中心からの向き, a: 開きの縁からの角度, q: ふだんの輪の高さ。返すのは、眼球の半径に対する高さ"""
++    from implicit import Shape
++    from sculpt import head
++    S = Shape()
++    head(S, sp, 0, no_eyes=True, no_mouth=True)
++    for _, d in SIDES:
++        S.ell('head', eye_fit(sp, d)[0], (r * 1.075,) * 3, 0.014, part='head')
++    t = np.full(len(u), 1.45 * r)
++    for _ in range(60):
++        t -= S.eval(c + u * t[:, None]) * 0.7
++    h = np.clip(t / r, 1.0, 1.30) + (sp['eye']['lap'] if a < 24 else -0.05)
++    return h if a > 6 else q + (h - q) * 0.6
++
++
+ def sculpt_solid(sp, rig):
+     from rig import Pose
+     from sculpt import build as shape
+@@ -226,10 +248,14 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
+     # まつ毛の線: まぶたの縁に沿う。まぶたの輪より低くして、輪の外では隠れるようにする
+     for m, d in SIDES:
+         cc, R, r = eye_fit(sp, d)
+-        for bone, wd, th, ph in ((f'lidU_{m}', 0.0040, 0.0012, 60), (f'lidD_{m}', 0.0017, 0.0010, 60)):
+-            P = np.radians(np.linspace(-ph, ph, 17))
++        wu, wl = (w * r for w in sp['eye']['liner']) if sp['eye']['liner'] else (0.0040, 0.0017)
++        for bone, wd, th, ph in ((f'lidU_{m}', wu, 0.0012, 60), (f'lidD_{m}', wl, 0.0010, 60)):
++            P = np.radians(np.linspace(-ph, ph, 29 if sp['eye']['arch'] and bone[3] == 'U' else 17))
+             rr = r * (LID + 0.002)
+             L = np.stack([rr * np.sin(P), np.zeros_like(P), rr * np.cos(P)], 1)
++            if bone[3] == 'U' and sp['eye']['arch']:     # 反った縁にそわせる
++                E = np.radians(lid_drop(sp, np.degrees(P), d))
++                L = rr * np.stack([np.sin(P), -np.cos(P) * np.sin(E), np.cos(P) * np.cos(E)], 1)
+             taper = np.clip(1.10 - (np.abs(P) / np.radians(ph)) ** 3, 0.25, 1)
+             v, n, f = ribbon(L, wd * taper, np.full(len(P), th), L / np.linalg.norm(L, axis=1, keepdims=True), 6)
+             C.add(v @ R.T + cc, n @ R.T, (*srgb(sp['coat']['lash']), 0.03), f, bone)
+@@ -242,8 +268,8 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
+             back = R @ rx(q['open'])        # 開いた向き → まぶたを下ろした、作図の向き
+             for a, ln, out, up, wd in q['hairs']:
+                 P, O, U = np.radians(a), np.radians(out), np.radians(up)
+-                o_ = np.array([np.sin(P), 0, np.cos(P)]) * q['r']
+-                o_ = rx(-q['open']) @ o_
++                E = q['open'] - float(lid_drop(sp, np.degrees(P)))
++                o_ = np.array([np.sin(P), np.cos(P) * np.sin(np.radians(E)), np.cos(P) * np.cos(np.radians(E))]) * q['r']
+                 w0 = np.array([np.sin(O) * np.cos(U), np.sin(U), np.cos(O) * np.cos(U)])
+                 t = np.linspace(0, 1, 7)
+                 L = o_ + w0 * (ln * t)[:, None] + np.array([0, 1.0, 0]) * (q['curl'] * ln * t ** 2)[:, None]
+diff --git a/tools/dogs/rig.py b/tools/dogs/rig.py
+index d218fde..42b3e41 100644
+--- a/tools/dogs/rig.py
++++ b/tools/dogs/rig.py
+@@ -53,14 +53,14 @@ def ear_frame(sp, d):
+ 
+ 
+ def ear_fold(sp, d, k=1.0):
+-    """折れ耳の折り方。形(implicit)と毛(groom)の両方で使う: 折る角度, 折る所, 折り目の傾き, 丸みの半径。折れ耳でなければ空"""
++    """折れ耳の折り方。形(implicit)と毛(groom)の両方で使う: 折る角度, 折る所, 折り目の傾き, 丸みの半径, 口の開き。折れ耳でなければ空"""
+     f = sp['ear']['fold']
+-    return (np.radians(f['deg']), f['at'], -d * np.radians(f['skew']), f['r'] * k) if f else ()
++    return (np.radians(f['deg']), f['at'], -d * np.radians(f['skew']), f['r'] * k, d * f.get('open', 0.0)) if f else ()
+ 
+ 
+ def ear_tip(sp, d):
+     """折れ耳の、垂れた先。折り目の骨 ear2 から見た位置（作図の姿勢）。試験で、先が頭に入らないかを見るのに使う"""
+-    ang, at, sk, r = ear_fold(sp, d)
++    ang, at, sk, r, _ = ear_fold(sp, d)
+     L = sp['ear']['L']
+     c, s = np.cos(sk), np.sin(sk)
+     y = L * (1 - at)
+diff --git a/tools/dogs/sculpt.py b/tools/dogs/sculpt.py
+index 7395c2e..ddb329f 100644
+--- a/tools/dogs/sculpt.py
++++ b/tools/dogs/sculpt.py
+@@ -18,9 +18,9 @@ def body(S, sp):
+             bone, c, r, k, part = row
+             S.ell(bone, c, r, k, part=part)
+     bulk(S, sp, ('body', 'neck'))
+-    p, r = sp['tail'], sp['tail_r']
++    p, r, soft = sp['tail'], sp['tail_r'], sp['limb']['soft']
+     for i in range(len(p) - 1):
+-        S.cone(f'tail{i + 1}', p[i], p[i + 1], r[i], r[i + 1], 0.040, part='tail')
++        S.cone(f'tail{i + 1}', p[i], p[i + 1], r[i], r[i + 1], 0.040 * soft, part='tail')
+ 
+ 
+ def bulk(S, sp, parts):
+@@ -46,16 +46,16 @@ HAND_X = (-0.0372, -0.0126, 0.0126, 0.0372)     # 手の指の並び
+ def legs(S, sp):
+     J1, J2, J3 = (np.array(p) for p in sp['leg'])
+     q = sp['limb']
+-    (a1, a2, a), (b1, b2, b), (c, r), k = *q['leg'], q['thigh'], q['foot']
++    (a1, a2, a), (b1, b2, b), (c, r), k, soft = *q['leg'], q['thigh'], q['foot'], q['soft']
+     for n, d in SIDES:
+         m = np.array([d, 1, 1])
+-        S.cone(f'leg1_{n}', J1 * m, J2 * m, a1, a2, 0.05, flat=a, bone_b=f'leg2_{n}', part='leg')
+-        S.ell(f'leg1_{n}', np.array(c) * m, r, 0.050, part='leg')
+-        S.cone(f'leg2_{n}', J2 * m, J3 * m, b1, b2, 0.035, flat=b, bone_b=f'foot_{n}', part='leg')
++        S.cone(f'leg1_{n}', J1 * m, J2 * m, a1, a2, 0.05 * soft, flat=a, bone_b=f'leg2_{n}', part='leg')
++        S.ell(f'leg1_{n}', np.array(c) * m, r, 0.050 * soft, part='leg')
++        S.cone(f'leg2_{n}', J2 * m, J3 * m, b1, b2, 0.035 * soft, flat=b, bone_b=f'foot_{n}', part='leg')
+         x, z = d * q['foot_x'], q['foot_z']
+         f = f'foot_{n}'
+-        S.ell(f, (x, 0.043 * k, 0.026 * k + z), (0.066 * k, 0.044 * k, 0.074 * k), 0.045, part='foot')
+-        S.ell(f, (x, 0.042 * k, -0.016 * k + z), (0.055 * k, 0.042 * k, 0.054 * k), 0.025, part='foot')
++        S.ell(f, (x, 0.043 * k, 0.026 * k + z), (0.066 * k, 0.044 * k, 0.074 * k), 0.045 * soft, part='foot')
++        S.ell(f, (x, 0.042 * k, -0.016 * k + z), (0.055 * k, 0.042 * k, 0.054 * k), 0.025 * soft, part='foot')
+         w = 0.0235 * k * q['toe']
+         for dx in FOOT_X:       # 指は、足の甲から先まで続く細長い丸み。間の溝が正面から見える
+             S.cone(f, (x + dx * 0.86 * k, 0.046 * k, 0.052 * k + z), (x + dx * k, 0.0240 * k + w - 0.0235 * k, (0.103 - abs(dx) * 0.55) * k + z), w, w, 0.004, part='foot')
+@@ -65,14 +65,14 @@ def legs(S, sp):
+ def arms(S, sp, rig):
+     A, E, W = (np.array(p) for p in sp['arm'])
+     (a1, a2, a), (b1, b2, b) = sp['limb']['arm']
+-    k = sp['limb']['hand']
++    k, soft = sp['limb']['hand'], sp['limb']['soft']
+     for n, d in SIDES:
+         m = np.array([d, 1, 1])
+-        S.cone(f'arm1_{n}', A * m, E * m, a1, a2, 0.050, flat=a, bone_b=f'arm2_{n}', part='arm')
+-        S.cone(f'arm2_{n}', E * m, W * m, b1, b2, 0.022, flat=b, bone_b=f'hand_{n}', part='arm')
++        S.cone(f'arm1_{n}', A * m, E * m, a1, a2, 0.050 * soft, flat=a, bone_b=f'arm2_{n}', part='arm')
++        S.cone(f'arm2_{n}', E * m, W * m, b1, b2, 0.022 * soft, flat=b, bone_b=f'hand_{n}', part='arm')
+         R = hand_frame(rig, n)
+         h = f'hand_{n}'
+-        S.ell(h, W * m + R @ np.array([0, 0.026 * k, -0.006 * k]), (0.054 * k, 0.052 * k, 0.041 * k), 0.022, R=R, part='hand')
++        S.ell(h, W * m + R @ np.array([0, 0.026 * k, -0.006 * k]), (0.054 * k, 0.052 * k, 0.041 * k), 0.022 * soft, R=R, part='hand')
+         g = sp['limb']['fist']
+         if g:                   # 軽くにぎった手: 指は短く、先を手のひらの側へ折る。親指は体の側
+             at = lambda x, y, z: W * m + R @ (np.array([x, y, z]) * k)  # noqa: E731, B023
+@@ -92,10 +92,26 @@ def hand_frame(rig, n):
+     return frame(rig.pos[f'hand_{n}'] - rig.pos[f'arm2_{n}'], hand_back(rig, n))
+ 
+ 
+-def eye_open(sp, P):
+-    """目の開きの縁の角度(度)。P: 目の正面から見た向き(rad)。0 が上、pi が下。下は浅く、ゆるい弧にする"""
++def eye_open(sp, P, d=1):
++    """目の開きの縁の角度(度)。P: 目の正面から見た向き(rad)。0 が上、pi が下。下は浅く、ゆるい弧にする。d: 1=本人の左目 -1=右目"""
+     e = sp['eye']
+-    return e['open'] - e.get('low', 0) * np.maximum(0.0, -np.cos(P)) ** 1.5
++    o = e['open'] - e.get('low', 0) * np.maximum(0.0, -np.cos(P)) ** 1.5
++    if e['high']:
++        o = o - e['high'] * np.maximum(0.0, np.cos(P)) ** 1.5
++    if e['corner']:
++        deg, at, wide = e['corner']
++        o = o + deg * np.exp(-(((np.degrees(-P * d) - at + 180) % 360 - 180) / wide) ** 2)
++    return o
++
++
++def lid_drop(sp, p, d=1):
++    """上まぶたの縁が、まん中よりどれだけ下がるか(度)。p: まん中から左右への角度(度)。src/characters/fur.ts の lidDrop と同じ式"""
++    p = np.asarray(p, float)
++    if not sp['eye']['arch']:
++        return 0.0 * p
++    k = np.minimum(np.abs(p), 62) / 50
++    (a, m), (b, n) = sp['eye']['arch']
++    return np.where(p * d > 0, a * k ** m, b * k ** n)
+ 
+ 
+ _fit = {}
+@@ -181,7 +197,7 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
+     e = sp['ear']
+     for n, d in SIDES:
+         S.ear(f'ear1_{n}', H(e['base'][0] * d, *e['base'][1:]), ear_frame(sp, d), e['L'] * k, e['w'] * k,
+-              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], e['k'], part=f'ear_{n}', wide=e['wide'], root=e['root'], lens=e['lens'], fold=ear_fold(sp, d, k))
++              e['cup0'], e['cup1'], e['t0'] * k, e['t1'] * k, e['bend'], e['k'], part=f'ear_{n}', wide=e['wide'], root=e['root'], lens=e['lens'], fold=ear_fold(sp, d, k), point=e['point'])
+     # 目のくぼみ
+     if not no_eyes:
+         for n, d in SIDES:
+@@ -191,6 +207,10 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
+             t, b = np.radians(eye_open(sp, np.array([0.0, np.pi])) + 7)  # 上と下の縁。縁そのものは parts.lids の輪でかくす
+             S.ell('head', c + R @ np.array([0, (np.sin(t) - np.sin(b)) / 2, (np.cos(t) + np.cos(b)) / 2]) * rr,
+                   np.array([np.sin(t) * 1.005, (np.sin(t) + np.sin(b)) / 2 * 1.005, 0.90]) * rr, 0.004, R=R, sign=-1, part='socket')
++            if sp['eye']['corner']:
++                P = -d * np.radians(sp['eye']['corner'][1])
++                q = np.radians(eye_open(sp, P, d) + 7 - 21)
++                S.ell('head', c + R @ np.array([np.sin(P) * np.sin(q), np.cos(P) * np.sin(q), np.cos(q)]) * rr * 1.04, (rr * np.sin(np.radians(21)),) * 3, 0.004, sign=-1, part='socket')
+     # 口
+     if no_mouth:
+         return
+diff --git a/viewer/dogs.ts b/viewer/dogs.ts
+index 773e038..74d47b6 100644
+--- a/viewer/dogs.ts
++++ b/viewer/dogs.ts
+@@ -35,4 +35,10 @@ export const SAMPLES: Record<DogId, Sample> = {
+     acts: '立つ・手をふる・よろこぶ',
+     moods: { stand: 'grin', walk: 'grin', run: 'grin', wave: 'grin' },
+   },
++  ale: {
++    name: 'アーレ',
++    who: 'フィレンツェの友だち、グレーと白のイタリアングレーハウンド',
++    acts: '立つ・手をふる・よろこぶ',
++    moods: { stand: 'normal', walk: 'normal', run: 'normal', wave: 'smile' },
++  },
+ };
