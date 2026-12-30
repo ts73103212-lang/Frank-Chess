@@ -86,6 +86,15 @@ def unwrap(v, f, scale_fn, group=None, angle=66.0, margin=0.004):
     tri = np.arange(n).reshape(-1, 3)
     assert n == len(f) * 3
     isl = _islands(lv, uv, tri)
+    if group is not None:
+        # わきの下でつながった腕と胴が、1枚の島の中で折り重なることがある。そのままだと、横腹に手の色がうつる（白い斑点）ので、組の境で切り離す
+        g = np.asarray(group)[f].sum(1) >= 2
+        bad = _overlap(uv.astype(np.float64), tri, isl, g, 1024)
+        cut = (bad[isl] > 20) & g
+        if cut.any():
+            print(f'  uv: 腕と胴の重なり {bad.max()} 画素。{cut.sum()} 面を切り離す', flush=True)
+            uv[np.repeat(cut, 3), 0] += 2.0
+            isl = _islands(lv, uv, tri)
     s = scale_fn(v[f].mean(1))
     a3 = _area3(v, f)
     k = isl.max() + 1
@@ -132,6 +141,28 @@ def _islands(lv, uv, tri):
     j = np.concatenate([t[:, 1], t[:, 2]])
     _, lab = connected_components(coo_matrix((np.ones(len(i)), (i, j)), shape=(n, n)), directed=False)
     return np.unique(lab[t[:, 0]], return_inverse=True)[1].ravel()
+
+
+@njit(cache=True)
+def _overlap(uv, tri, isl, grp, size):
+    """1枚の島の中で、ちがう組（腕と胴）の三角形が重なっている画素の数（島ごと）"""
+    own, bad = np.full((size, size), -1, np.int64), np.zeros(isl.max() + 1, np.int64)
+    for t in range(tri.shape[0]):
+        a, b, c = tri[t]
+        x0, y0, x1, y1, x2, y2 = uv[a, 0] * size, uv[a, 1] * size, uv[b, 0] * size, uv[b, 1] * size, uv[c, 0] * size, uv[c, 1] * size
+        det = (y1 - y2) * (x0 - x2) + (x2 - x1) * (y0 - y2)
+        if abs(det) < 1e-9:
+            continue
+        for y in range(max(0, int(min(y0, y1, y2))), min(size - 1, int(max(y0, y1, y2))) + 1):
+            for x in range(max(0, int(min(x0, x1, x2))), min(size - 1, int(max(x0, x1, x2))) + 1):
+                l0 = ((y1 - y2) * (x + 0.5 - x2) + (x2 - x1) * (y + 0.5 - y2)) / det
+                l1 = ((y2 - y0) * (x + 0.5 - x2) + (x0 - x2) * (y + 0.5 - y2)) / det
+                if l0 > 0 and l1 > 0 and l0 + l1 < 1:
+                    o = own[y, x]
+                    if o >= 0 and isl[o] == isl[t] and grp[o] != grp[t]:
+                        bad[isl[t]] += 1
+                    own[y, x] = t
+    return bad
 
 
 @njit(cache=True)

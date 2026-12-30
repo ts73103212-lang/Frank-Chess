@@ -174,7 +174,9 @@ def build(name, draft=False):
         pn, D = S.nearest(c, 5)
         s[np.minimum(D[:, pn.index('hand')], D[:, pn.index('foot')]) <= D.min(1) + 1e-6] = 1.45      # 指と肉球は細かく
         return s
-    src, tri, uv, per = M.unwrap(v, f, scale)
+    pn, D = S.nearest(v, 5)
+    limb = [pn.index('arm'), pn.index('hand')]
+    src, tri, uv, per = M.unwrap(v, f, scale, D[:, limb].min(1) < np.delete(D, limb, 1).min(1))
     v, n, A, NA, MX, J, W, lid, qv, qn = (x[src] for x in (v, n, A, NA, MX, J, W, lid, qv, qn))
     log(f'uv: {len(v)} verts, {per:.3f} uv/m, 使用率 {M._area2(uv, tri).sum():.2f}')
 

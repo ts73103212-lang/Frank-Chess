@@ -57,6 +57,7 @@
 |---|---|---|
 | [フランクチェス](https://claude.ai/artifact/6m3GxXbGUebFb5f6tMvF5W) | ゲーム本体 | `npm run build:artifact` → `dist-artifact/` |
 | [フランクの見本](https://claude.ai/artifact/GSjrh1biycDgCZv9kbTin3) | 毛の細かさ・長さ・動き・表情を見くらべる、1匹だけのページ | `DOG=frank npm run build:viewer` → `dist-viewer/` |
+| [ダニエレの見本](https://claude.ai/artifact/VgSk7Z5zL7t2CnyadKpVFm) | 同じ作りの、ダニエレだけのページ。本人の確認待ち | `DOG=daniele npm run build:viewer` → `dist-viewer/` |
 
 見本ページは犬ごとに1つ。どれも Claude のアーティファクトで、はじめは本人だけが開ける。この置き場所は `.glb` を受け付けないので、モデルを JSON の glTF に変えて置く（`src/core/gltfjson.ts`）。
 直したら、同じページを更新する。リンクは変わらず、遊んだ人の記録もその人のブラウザーに残る。ファイル名に印が付くもの（`assets/index-*.js` など）は毎回変わるので、前の版の古いファイルは一緒に消す。

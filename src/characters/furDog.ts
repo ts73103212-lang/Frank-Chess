@@ -435,7 +435,7 @@ export class FurDog extends Dog {
     const mood = this.face.ear, flick = this.t % 5.3 < 0.12 ? 0.5 : 0;
     for (const n of ['L', 'R'] as const) {
       const g = n === 'L' ? -1 : 1, q = this.ear[n];
-      const droop = mood < 0 ? -mood * 0.95 : -mood * 0.1, fold = n === 'L' ? this.face.foldL : this.face.foldR;
+      const droop = (mood < 0 ? -mood * 0.95 : -mood * 0.1) + (n === 'L' ? this.face.outL : this.face.outR), fold = n === 'L' ? this.face.foldL : this.face.foldR;
       const rr = q.r.step(droop + (n === 'R' ? flick * 0.25 : 0), dt, g * yr * dt * 1.3);
       const pp = q.p.step(clamp(-vf * 0.12 - hv * 0.2, -0.55, 0.55) - (mood < 0 ? mood * 0.25 : 0), dt);
       this.add(`ear1_${n}`, pp * 0.5 + fold * 0.25, 0, g * (rr * 0.6 + fold * 0.10));

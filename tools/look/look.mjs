@@ -17,6 +17,8 @@ const HELP = `使い方: node tools/look/look.mjs <すること> <犬> [...]    
                  絵の背景は白（無地）。並びは左から順に side,q,front,back（右を向いた絵）。左を向いた絵は side2,q2
                  その犬の新しいモデルができていれば、それを当てて広く探す。まだ無ければ、フランクの形を仮に当てる
   fit <犬> [w_side …]  向き・縮尺・瞬間を、いまの値の近くだけで割り出し直す。形が少し変わったときに。目で決めた面を残すときは、直す面の名前を書く
+  face <犬> [s_q …] [--wide 0.46]
+                 手本と3Dの頭だけを、同じ向きで大きく並べる（face.jpg）。目・まゆ・口・頬の毛を詰めるときに。--wide は写す広さ（身長の割合）
   turn <犬> [s_q …]  手本と、向きを少しずつ変えた3Dを並べる。割り出した向きが怪しいとき、目で選んで refs.json の yaw を直す
   compare <犬> [s_side …] [--mood normal]
                  同じ向き・同じ瞬間で、手本 | 3D | 輪郭を重ねた絵 | 色のちがい を並べる（cmp_<名前>.jpg）。ずれと色の数字も出す。
@@ -285,6 +287,26 @@ const DO = {
       say('\nまとめ（6面の輪郭と、顔の大写し）');
       save('cmp_all', await s.page.evaluate(([u, w]) => px.stack(u, w), [rows.map((r) => r.url), 1840]));
     }
+    await s.close();
+  },
+
+  async face() {
+    const list = refs();
+    if (!list) throw new Error('手本がまだ無い。先に refs');
+    known(list);
+    const s = await studio(dog), K = 2.4, only = rest.length ? rest : ['s_q', 's_side', 'w_front'];
+    aged();
+    const shoot = async (page, name) => {
+      const r = list[name], a = (r.yaw * Math.PI) / 180, sx = (r.w / 2 - r.x) / r.px, sy = (r.floor - r.h / 2) / r.px;
+      const cam = { act: r.act, t: 1, phase: r.phase, head: r.head, mood: opts.mood ?? 'normal', layers: LAYERS, view: [r.yaw, r.pitch], w: Math.round(r.w * K), h: Math.round(r.h * K), span: r.h / r.px, at: [Math.cos(a) * sx, sy, -Math.sin(a) * sx], light: [Math.sin(a - 0.6) * 2.4, 3.2, Math.cos(a - 0.6) * 2.4], bg: '#fdfdfd' };
+      return page.evaluate(async ([ref, cam, K, n]) => {
+        const { url, face } = await snap(cam), c = [face[0] - n * K / 2, face[1] - n * K / 2, n * K, n * K];
+        return [await px.crop(ref, c.map((v) => v / K)), await px.crop(url, c)];
+      }, [dataUrl(join(REF, `${name}.png`)), cam, K, Number(opts.wide ?? 0.46) * r.px]);
+    };
+    const got = {}, pages = [s.page, only.length > 1 ? s.twin() : s.page];
+    await Promise.all([0, 1].map(async (i) => { for (const n of only.filter((_, j) => j % 2 === i)) got[n] = await shoot(await pages[i], n); }));
+    save('face', (await s.sheet(only.flatMap((n) => [{ url: got[n][0], label: `${n} 手本` }, { url: got[n][1], label: '3D' }]), only.length > 1 ? 4 : 2, only.length > 1 ? 480 : 800)).url);
     await s.close();
   },
 

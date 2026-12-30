@@ -31,8 +31,11 @@ export interface Face {
   /** 耳の先が前へ折れて垂れる 0..1。本人の左と右 */
   foldL: number;
   foldR: number;
+  /** 耳が、折れずに外へ寝る(rad)。本人の左と右。片耳だけ寝かせるときに。両耳なら ear を負に */
+  outL: number;
+  outR: number;
 }
-const F = (o: Partial<Face>): Face => ({ up: 47, down: -44, slant: -7, happy: 0, pupil: 0.57, gx: 0, gy: 0.08, by: 2, bt: -9, bc: 9, odd: 0, jaw: 0, smile: 0.35, round: 0, tongue: 0, ear: 0.1, foldL: 0, foldR: 0, ...o });
+const F = (o: Partial<Face>): Face => ({ up: 47, down: -44, slant: -7, happy: 0, pupil: 0.57, gx: 0, gy: 0.08, by: 2, bt: -9, bc: 9, odd: 0, jaw: 0, smile: 0.35, round: 0, tongue: 0, ear: 0.1, foldL: 0, foldR: 0, outL: 0, outR: 0, ...o });
 
 /** 気分ごとの顔。フランクの丸い目で決めてある。ほかの犬は、ちがう所だけを LOOKS の face に書く */
 const FACES: Record<Mood, Face> = {
@@ -66,6 +69,12 @@ export interface FurTint {
   ear: Rgb;
   /** 目のまわりの線 */
   line: Rgb;
+  /** その線の太さの倍率 */
+  lineWide: number;
+  /** 目のまわりに落とす、やわらかい濃い色と、その効き具合 0..1（0 で塗らない）。まぶたには塗らない（塗ると、黒い円盤に見える） */
+  socket: [number, number, number, number];
+  /** 下を向いた白い毛（あごの下・お腹）に掛ける色。白い毛は光を通すので、床からの黄色い照り返しだけだと汚れて見える */
+  glow: Rgb;
   /** 口をへの字に結ぶとき、口角の黒い線を消す毛の色 */
   mouth: Rgb;
   /**
@@ -111,6 +120,9 @@ const FRANK: Look = {
     brow: { tint: [0.42, 0.27, 0.20], paint: null, amount: 0.88, at: [0.40, 1.46, -15], size: [0.86, 0.36, 0.22, -0.40] },
     ear: [0.66, 0.215, 0.030],
     line: [0.021, 0.009, 0.006],
+    lineWide: 1,
+    socket: [0, 0, 0, 0],
+    glow: [1, 1, 1],
     mouth: [0.80, 0.70, 0.62],
     rim: [0.35, 0.65],
   },
@@ -119,33 +131,36 @@ const FRANK: Look = {
 /** 犬ごとの見た目。形と毛の色は tools/dogs/<犬>.py、動く顔と、光の下での色みはここ */
 export const LOOKS: Record<DogId, Look> = {
   frank: FRANK,
-  // 下書き。設計書 tools/dogs/daniele.py と組で、手本に合わせている途中。ゲームに入っている仮モデル（版1）は、oldDog.ts の設定で動く
+  // 設計書 tools/dogs/daniele.py と組。見本ページで本人の確認待ち。ゲームに入っている仮モデル（版1）は、oldDog.ts の設定で動く
   daniele: {
     ...FRANK,
-    iris: ['#4f9fd2', '#143450', '#a6e2ff'],
-    irisSize: 0.64,
+    iris: ['#6cabd3', '#1c3f5c', '#b2e0f6'],
+    irisSize: 0.67,
     earStiff: 230,
     pant: 0,
     stride: { hind: [1.5, 1.56], fore: [1.45, 1.55], stretch: 1.59, cycle: 1.6, high: [1.4, 2.2], reach: 0.16 },
     face: {
-      all: { up: 27, down: -15, slant: 20, gy: 0.34, pupil: 0.44, by: -3, bt: 25, bc: 11, jaw: -4, smile: 0.7 },
-      smile: { up: 31, down: -16, slant: 14, by: 0, bt: 18, jaw: 4, smile: 0.95, tongue: 0 },
-      grin: { up: 33, down: -17, slant: 12, by: 2, bt: 14, jaw: 14, smile: 1, tongue: 0.6 },
-      joy: { by: 6, bt: -6, bc: 16, jaw: 19, smile: 1 },
-      surprise: { up: 57, down: -50, slant: -4, gy: 0.06, pupil: 0.42, by: 10, bt: -6, bc: 14, jaw: 10, smile: -0.6 },
-      sad: { up: 24, down: -22, slant: -20, gy: -0.1, by: 2, bt: -26, bc: 4, jaw: -4, smile: -1.2 },
-      think: { up: 24, down: -20, slant: 8, gy: 0.04, by: 0, bt: 14, bc: 10, smile: -0.5 },
-      bold: { up: 25, slant: 24, by: -7, bt: 30, smile: 1.05 },
-      proud: { up: 26, down: -16, slant: 12, by: 1, bt: 14, jaw: 0, smile: 0.9 },
+      all: { up: 17, down: -18, slant: 20, gy: 0.34, pupil: 0.44, by: -3, bt: 25, bc: 11, jaw: -7, smile: 0.7 },
+      smile: { up: 22, down: -17, slant: 14, by: 0, bt: 18, jaw: 4, smile: 0.95, tongue: 0 },
+      grin: { up: 26, down: -19, slant: 12, by: 2, bt: 14, jaw: 13, smile: 1, tongue: 0.2 },
+      joy: { by: 6, bt: -6, bc: 16, jaw: 18, smile: 1, tongue: 0.2 },
+      surprise: { up: 52, down: -31, slant: -4, gy: 0.06, pupil: 0.42, by: 10, bt: -6, bc: 14, jaw: 17, smile: -0.3, round: 1.25 },
+      sad: { up: 24, down: -22, slant: -20, gy: -0.1, by: 2, bt: -26, bc: 4, jaw: -5, smile: -1.3, ear: -1.5, foldL: 0.3, foldR: 0.3 },
+      think: { up: 24, down: -20, slant: 8, gy: 0.04, by: 0, bt: 14, bc: 10, smile: -1.25, foldR: 0, outR: 0.75 },
+      bold: { up: 12, down: -17, slant: 26, by: -7, bt: 30, smile: 0.9 },
+      proud: { up: 17, down: -16, slant: 12, by: 1, bt: 14, jaw: 0, smile: 0.9 },
       worry: { up: 38, down: -26, slant: -8, gy: 0.15, by: 5, bt: -14, bc: 8, jaw: 0, smile: -0.5 },
       sleepy: { up: 6, slant: 4, gy: 0, by: -2, bt: 8 },
     },
     fur: {
       ...FRANK.fur,
-      root: [[0.50, 0.48, 0.56], [0.95, 0.91, 0.89]],
-      brow: { tint: [1, 1, 1], paint: [0.90, 0.88, 0.92], amount: 1, at: [0.42, 1.44, -1], size: [1.43, 0.60, 0.62, -1.0] },
+      root: [[0.50, 0.48, 0.56], [0.88, 0.82, 0.82]],
+      brow: { tint: [1, 1, 1], paint: [0.90, 0.89, 0.97], amount: 1, at: [0.49, 1.13, -1], size: [1.56, 0.54, 0.35, -1.0] },
       ear: [0.058, 0.060, 0.105],
-      line: [0.012, 0.010, 0.012],
+      line: [0.008, 0.008, 0.012],
+      lineWide: 0.45,
+      socket: [0.024, 0.025, 0.044, 0.5],
+      glow: [1.26, 1.30, 1.60],
       rim: [0, 0.35],
     },
   },

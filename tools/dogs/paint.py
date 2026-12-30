@@ -63,7 +63,7 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     hair = hi - lo                             # -1.75 〜 1.75
     fine = h1
     # 色の境目は、毛1本ずつが入りまじる。束の中心もわずかに引きこむ
-    ac = a + (tc - a) * (0.12 + 0.30 * long)[:, None]
+    ac = a + (tc - a) * (c['lock'][0] + c['lock'][1] * long)[:, None]
     jt = np.clip(0.55 * h2 + 0.45 * h1 + 0.25 * tuft + 0.22 * (tid * 2 - 1), -1.2, 1.2)
     wh = G.white(sp, rig, ac, na, w, jt)
     # オレンジ: 背は濃く、頬と前は淡く
@@ -76,6 +76,10 @@ def paint(sp, rig, S, outer, p, n, a, na, lid, ao, tc=None, tid=None, th=None):
     fur_ = np.broadcast_to(srgb(c['fur']), (N, 3))
     org = np.where((tone < 0)[:, None], mix(fur_, srgb(c['fur_dark']), np.clip(-tone * 3.0, 0, 1)), mix(fur_, srgb(c['fur_light']), np.clip(tone * 3.0, 0, 1)))
     wt = 0.66 + 0.17 * hair + 0.05 * tuft + 0.09 * big + 0.04 * (tid - 0.5)
+    if c['locks']:      # 束の先ほど明るく、根もとと、となりの束との境目を暗く
+        s = np.sum((a - tc) * ff, 1) / (3.0 * G.tuft_size(sp, a, w))
+        lock = c['locks'] * long * (0.9 * (th - 0.42) + 0.8 * np.clip(s, -1, 1))
+        wt, org = wt + lock * ss(0.020, 0.040, G.length(sp, rig, a, na, w)), org * (1 + 0.5 * lock)[:, None]
     whi = mix(np.broadcast_to(srgb(c['white_dark']), (N, 3)), srgb(c['white']), np.clip(wt, 0, 1))
     col = mix(org, whi, wh)
     # 3つ目からの色（目のまわりの濃い毛、黒い背中、そばかすなど）。設計書の marks が [(範囲 0..1, 色, 濃い色, 明るい色)] を返す
@@ -150,7 +154,7 @@ def lip_band(sp, a):
     q, ax = G.head_local(sp, a), sp['lip']['ax']
     x = np.abs(q[:, 0])
     side = ss(0.18 * ax, 0.44 * ax, x) * ss(0.94 * ax, 0.66 * ax, x)
-    return 0.0024 + sp['lip']['band'] * side * ss(0.004, -0.004, q[:, 1] - lip_surface(sp, q[:, 0], q[:, 2]))
+    return sp['lip']['line'] + sp['lip']['band'] * side * ss(0.004, -0.004, q[:, 1] - lip_surface(sp, q[:, 0], q[:, 2]))
 
 
 def under_cord(sp, a, L, w):
@@ -181,7 +185,7 @@ def fur(sp, rig, S, p, a, na, lid):
     for k, _, _, th in shut_lids(sp, a, lid):  # まぶた: 閉じたとき、まわりの輪に接する所は短く
         L[k] = 0.0024 * (1 - 0.58 * ss(-16, 1, th))
     fl = G.flow(sp, rig, a, na, w)
-    lean = 0.86 + 0.05 * w.get('body', 0) - 0.12 * w.get('neck', 0) - 0.42 * w.get('tail', 0) + 0.04 * ss(0.02, 0.008, L)
+    lean = 0.86 + 0.05 * w.get('body', 0) - sp['fur']['neck_up'] * w.get('neck', 0) - 0.42 * w.get('tail', 0) + 0.04 * ss(0.02, 0.008, L)
     lean -= 0.12 * w.get('body', 0) * ss(0.2, 0.8, na[:, 2]) * ss(0.38, 0.55, Y) + 0.12 * hd * ss(0.02, 0.045, L)
     lean -= sp['fur']['cheek'][1] * hd * ss(0.02, 0.045, L)
     return np.where(L < 0.0008, 0, L), fl * lean[:, None]

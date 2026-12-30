@@ -218,7 +218,7 @@ def build(sp, rig, bind, names, cord, cord_w, cord_b, ring):
                 X, Z = u[0] * rho, 0.080 + u[1] * rho
                 Y = lip_surface(sp, X, Z)
                 D = solid.eval(np.array(sp['HC']) + np.stack([X, Y, Z], 1) * k)
-                i = int(np.argmax(D > -(0.0105 if up > 0 else 0.0165)))
+                i = int(np.argmax(D > -(0.0105 if up > 0 else 0.0165) * sp['teeth_in']))
                 y = Y[i] + up * 0.0055
                 prof = [(rad * 1.0, 0.0), (rad * 0.96, hgt * 0.40), (rad * 0.66, hgt * 0.80), (0.0, hgt)]
                 v, n, f, _ = H.lathe([(r * k, y2 * k) for r, y2 in prof], h(X[i], y, Z[i]), axis=(0, -up, 0.05), seg=6)

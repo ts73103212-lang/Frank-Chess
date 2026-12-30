@@ -136,8 +136,6 @@ def length(sp, rig, p, n, w):
     ruff = ss(0.075, 0.150, ax) * ss(0.050, -0.045, q[:, 1]) * ss(0.110, 0.040, q[:, 2])
     under = ss(-0.070, -0.110, q[:, 1]) * ss(0.110, 0.030, q[:, 2])
     hl = hl + g['ruff'] * np.maximum(ruff, under)
-    if g['brow']:
-        hl = hl + g['brow']['add'] * brow_at(sp, q)
     # 目のふちには毛をかぶせない。毛が目へ向かって流れる内側は、とくに短く
     from sculpt import eye_fit
     clear = np.ones(len(p))
@@ -148,6 +146,8 @@ def length(sp, rig, p, n, w):
         inner = ss(0.1, 0.7, (e @ R[:, 0]) * -d / np.maximum(l, 1e-6))
         clear = np.minimum(clear, ss(1.02 * r, (1.22 + 0.25 * inner) * r, l))
     hl = hl * (0.10 + 0.90 * clear)
+    if g['brow']:       # まゆの毛は、目の輪の上へもかぶさる
+        hl = hl + g['brow']['add'] * brow_at(sp, q)
     L += w.get('head', 0) * hl
     L += w.get('muzzle', 0) * g['muzzle'] * (0.15 + 0.85 * clear)
     L += w.get('jaw', 0) * (g['jaw'][0] + g['jaw'][1] * under)
@@ -298,13 +298,14 @@ class Place:
 def ear_inside(sp, p, n, w, j):
     """耳の内側の桃色の範囲"""
     I = np.zeros(len(p))
-    (a0, a1), (b0, b1) = sp['coat']['ear_in']
+    c = sp['coat']
+    (a0, a1), (b0, b1) = c['ear_in']
     for m, d in SIDES:
         e, R = ear_local(sp, p, d)
         u = e[:, 1] / sp['ear']['L']
         from implicit import ear_width
         W = np.array([ear_width(float(x), 1.0) for x in np.clip(u, 0, 1)]) * sp['ear']['w']
         s = e[:, 0] * d / np.maximum(W, 1e-4)      # +1 が外側のふち
-        band = ss(a0, a1, s + j * 0.12) * ss(b0, b1, s + j * 0.22 + 0.20 * ss(0.5, 0.1, u))
+        band = ss(a0, a1, s + j * 0.12 * c['ear_rag']) * ss(b0, b1, s + j * 0.22 * c['ear_rag'] + 0.20 * ss(0.5, 0.1, u))
         I += w.get(f'ear_{m}', 0) * band * ss(0.0, 0.35, n @ R[:, 2]) * ss(0.02, 0.14, u + j * 0.06) * ss(0.93, 0.80, u + j * 0.05)
     return np.clip(I, 0, 1)

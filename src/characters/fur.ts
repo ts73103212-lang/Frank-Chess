@@ -158,7 +158,7 @@ uniform float uTile, uTuft, uCount, uSolid;
 uniform vec3 uRimColor, uSunView; uniform float uRimStrength, uWrap, uSunVis; uniform vec2 uRim;
 varying float vH; varying float vLen; varying float vLid; varying vec3 vStrand; varying vec3 vBind; varying vec2 vStep;
 uniform vec4 uBrowL, uBrowR, uLidL, uLidR, uEar, uPout; uniform vec2 uFold;
-uniform vec3 uRootTint, uRootWhite, uBrowTint, uEarFur, uLine, uMouthFur; uniform vec4 uBrowSize, uBrowPaint;
+uniform vec3 uRootTint, uRootWhite, uBrowTint, uEarFur, uLine, uMouthFur; uniform vec4 uBrowSize, uBrowPaint; uniform float uLineWide; uniform vec4 uSocket; uniform vec3 uGlow;
 float gH, gRel, gLong, gLine = 0.0; vec3 gT; vec2 gCv;
 // 長い毛と短い毛の柄を、毛の長さでつなぐ。x=高さ y=毛ごとの乱数
 vec2 strandAt( vec2 p, float k ) {
@@ -269,6 +269,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
         if ( vBind.y > uChin && vBind.z > 0.0 ) {
           ed = ( ( vec3( abs( vBind.x ), vBind.yz ) - uEyeP.xyz ) * uEyeM ) / uEyeP.w;
           bw = brow( ed.xy, vBind.x > 0.0 ? uBrowL : uBrowR ) * step( 0.0, ed.z );
+          if ( uBrowPaint.a > 0.0 && ( vLid > 0.5 || length( ed ) < 1.085 ) ) bw = 0.0;   // 塗りかえるまゆは、まぶたと目の輪には乗せない。乗せると、目の上に白い弧が浮く
           if ( uBrowPaint.a > 0.0 ) {
             bw = smoothstep( 0.30, 0.70, bw + ( st.y - 0.5 ) * 0.55 + ( cl.r - 0.5 ) * 0.35 );
             tx.rgb = mix( tx.rgb, uBrowPaint.rgb, bw * uBrowPaint.a );
@@ -294,6 +295,11 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
         if ( vBind.y > uChin && vBind.z > 0.0 ) {
           tone *= mix( vec3( 1.0 ), uBrowTint, bw );
           // 目のまわりの線。まぶたの縁は上が太く、下は細い。輪には、上下のまぶたの間だけに引く
+          if ( uSocket.a > 0.0 && vLid < 0.5 ) {
+            float sk = uSocket.a * ( 1.0 - bw ) * ( 1.0 - smoothstep( 1.06, 1.42, length( ed ) ) ) * ( 1.0 - smoothstep( 0.30, 0.60, lum ) );
+            tx.rgb = mix( tx.rgb, uSocket.rgb, sk );
+            tone = mix( tone, vec3( 1.0 ), 0.7 * sk );
+          }
           float er = length( ed ), line = 0.0, gone = 1.0 - ( vBind.x > 0.0 ? uShut.x : uShut.y );   // gone: 目を開いている度合い
           if ( er < 1.12 ) {
             vec4 ld = vBind.x > 0.0 ? uLidL : uLidR;
@@ -311,10 +317,12 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
                 w = mix( 7.0, 10.0, smoothstep( -0.7, 0.2, ed.x ) );
                 w = mix( w, max( w, uEyeOpen.x - degrees( ld.x ) + 4.0 ), smoothstep( 0.64, 0.76, ld.x ) );
               } else w = mix( mix( 2.6, 5.0, gone ), 30.0, deep );
+              if ( le > 0.0 || deep < 0.01 ) w *= mix( 1.0, uLineWide, gone );   // 閉じた目の線は、細くしない
               line = 1.0 - smoothstep( w - 0.9, w + 0.9, abs( le ) );
             } else {
               float an = atan( dir.x, dir.y ), tail = ( an - 1.35 ) / 0.42;   // 輪の線。上が太く、下は細い
               float w = 2.4 + 4.2 * pow( max( 0.5 + 0.5 * cos( an ), 0.0 ), 1.2 ) + 1.0 * exp( - tail * tail );
+              w *= uLineWide;
               // 下のふちは、上から見ると輪と顔の毛の間がのぞく。輪（顔の皮より低い所）は、毛のきわまで塗る
               w += 12.0 * smoothstep( 0.0, 0.5, - dir.y ) * ( 1.0 - smoothstep( 1.074, 1.082, er ) );
               // 輪の内側の壁は、毛の長さが 0
@@ -329,6 +337,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
             tx.rgb = mix( tx.rgb, uMouthFur, uPout.w * ( 1.0 - smoothstep( 0.028, 0.040, md ) ) * ( 1.0 - smoothstep( 0.12, 0.35, lum ) ) );
           }
         }
+        if ( uGlow.b != 1.0 ) tone *= mix( vec3( 1.0 ), uGlow, smoothstep( 0.30, 0.60, lum ) * smoothstep( 0.30, 0.95, - inverseTransformDirection( normalize( vNormal ), viewMatrix ).y ) );
         diffuseColor.rgb *= tx.rgb * tone;`,
       )
       .replace(
@@ -406,7 +415,7 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
     uEar: { value: new THREE.Vector4(o.ear.base.x, o.ear.base.y, ex / e2, ey / e2) },
     uEyeP: { value: new THREE.Vector4(o.eye.p.x, o.eye.p.y, o.eye.p.z, o.eye.r) }, uEyeOpen: { value: new THREE.Vector2(o.eye.open, o.eye.low) },
     uEyeM: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(o.eye.q)) },
-    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
+    uChin: { value: o.chin }, uRootTint: rgb(T.root[0]), uRootWhite: rgb(T.root[1]), uEarFur: rgb(T.ear), uLine: rgb(T.line), uLineWide: { value: T.lineWide }, uSocket: { value: new THREE.Vector4(...T.socket) }, uGlow: rgb(T.glow), uMouthFur: rgb(T.mouth), uRim: { value: new THREE.Vector2(...T.rim) },
     uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) },
     uStrandMap: { value: furStrands() }, uTuftMap: { value: o.tufts }, uTuft: { value: o.tuft * o.per },
     uLids: { value: new THREE.Vector4(...o.lids) }, uTile: { value: 1 / (o.per * TILE) }, uFlow: { value: 2 * o.per }, uMax: max, uCount: count, uSolid: solid, uBase: base,
