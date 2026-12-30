@@ -79,13 +79,51 @@
 
 曲: ギターとマンドリンの明るい足どり（`RANKS_HERE = 3`。Mi まで登る）。環境音: 波（新しく作る。`amb_river` を写し、ゆっくり寄せて引く形に）、かもめを少し。
 
-## 確かめる
+## 変えたこと（わけ）
 
-出典あり: オレキエッテの路地と聖ニコラ教会、聖人の骨（STORY.md）。
-これから: スガリオッツェとパンツェロッティがバーリの名物であること、海岸通りの長さや街灯のいわれ、スヴェヴォ城を建てた人、港の朝の魚市のようす。
+| はじめの案 | いま | わけ |
+|---|---|---|
+| 見取り図の遠景は場所ごと | `lungomare` の1枚を、昼の2か所で使う | 場所が替わっても、空と水平線がとぎれない |
+| `arco` はまっすぐな通り | まん中でカメラを左から右へ振る | 横長の画面でも、昼の広場と夕方の港がいっしょに写らない |
+| 港の出入り口は、両がわに柱 | 手前（南）の柱をなくし、上のはりだけ | 手前の柱が、紙のようにうすく見えて道をかくした |
+| ポルポは、いすの上 | 地面にすわる（`seatY: 0`） | 背が高く、しっぽが盤の奥の段にかぶった |
+| 市場の札は、画面のまん中 | 縦では店の下、横では右。カメラも寄る | 何を売っているか見ながら答えられる |
+
+得意技のヘディングは、共通の部品の動きのまま（頭で打つ形に見える）。
+
+## 遊ぶ流れと時間
+
+着く → ボールをけり返す → リフティング → 市場 → 盤2つとねこ（順番は自由）→ 港の盤 → ルカと一局 → 赤いルークと切符 → 駅。
+自分の手順（会話を読まずに送る）で、用事1つは30秒前後。人が読みながら遊んだ時間は、未検証。
+
+## 出典（手帳と小話）
+
+| 書いたこと | 出典 |
+|---|---|
+| オレキエッテの路地 | [italia.it](https://www.italia.it/en/puglia/bari/bari-vecchia) |
+| フォカッチャ、パンツェロッティ、スガリオッツェ（聖ニコラの祭りの食べ物だったという話も） | [Air Dolomiti](https://www.airdolomiti.eu/destinations/bari/what-to-eat/bari-street-food)、[Italo](https://blog.italotreno.com/italia-da-mangiare/dove-mangiare-street-food-a-bari/) |
+| 聖ニコラの骨（1087年、船乗りたち）と教会、サンタクロースのもと | [National Geographic](https://www.nationalgeographic.com/culture/article/holidays-saints-religion-tombs-burials)、[Wikipedia](https://en.wikipedia.org/wiki/Basilica_di_San_Nicola) |
+| 海岸通りは1920〜30年代、街灯は197本といわれる（手帳では「200本近く」） | [FAI](https://fondoambiente.it/luoghi/lungomare-nazario-sauro-bari)、[The Wom](https://travel.thewom.it/italia/puglia/bari/lungomare-piu-lungo-ditalia.html) |
+| 城は1131年にはじまると伝わり、1233〜40年にフェデリコ2世が建て直した | [文化省](https://cultura.gov.it/luogo/castello-svevo-di-bari)、[プーリアの美術館](https://museipuglia.cultura.gov.it/musei-puglia/castello-svevo-di-bari/) |
+| 港の朝の魚市（方言の名前 N'derr'a la lanze） | [Do Eat Better](https://doeatbetterexperience.com/blog/nderr-la-lanze-bari-raw-fish/)、[Bari Experience](https://bariexperience.com/en/monumental-places/see-visit-porto-vecchio-molo-san-nicola-bari-puglia) |
+
+「ニコラという名前が、いっぱいいる」は、市場のねこの軽口。手帳には書いていない。
+
+## つぎの街へ
+
+- 屋根つきの通りの口は、`comune.py` の `portico`（片がわの柱なし）が使いやすい。カメラの側に、うすい柱を立てない
+- `flow.mjs` で「つづきから」のすぐあとに動かすと、街ができる前で失敗する。`until:fc.mode?.name==="walk"&&!fc.turning` をはさむ。となりのとなりの場所へは、`js:fc.stage.travel("porto").then(()=>1)` のあとで `at:` を使う
+- 大きなねこ（アドリアーノ）は、机の盤でも地面にすわらせる
+- 自分の札を画面に出すときは、`fresh()` を付け、カメラも `rig.to` で寄せる（縦と横で構図を替える）
+- 切符の札は、共通の形を直した（`.tick.trip`）。長い街の名前でも2行に収まる
 
 ## でき具合
 
 | | 状態 |
 |---|---|
-| 町割り / 物語 / 形 / 光（下書き・本番）/ 遠景 / 音 / 試験 / 見本ページ | まだ |
+| 町割り・物語・形 | できた |
+| 光（本番）・遠景（本番） | 下書き。本番は焼いているところ |
+| 音（曲1、波1） | できた。検査は通った。**耳では聞いていない** |
+| 試験 | `bari.test.ts` と `bari.spec.ts` は通った |
+| 見本ページ | まだ |
+| 本人の iPhone での速さ | 未検証 |

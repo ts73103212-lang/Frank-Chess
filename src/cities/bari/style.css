@@ -43,6 +43,6 @@
   .bari-goods .bari-pic, .bari-goods[data-n='1'] .bari-pic { width: 52px; height: 52px; }
   .bari-tray { padding: 4px 6px; }
   .bari-board { height: 130px; }
-  .bari-table { grid-template-columns: 1fr 1fr; }
-  .bari-table > :not(.bari-row) { grid-column: 1 / -1; }
+  .bari-goods[data-n='4'] .bari-pic { width: 36px; height: 36px; }
+  .bari-row .bari-pic { width: 34px; height: 34px; }
 }
