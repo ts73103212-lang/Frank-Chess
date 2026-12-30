@@ -161,6 +161,12 @@ const STORY: AiProfile[] = [
   /** いつも何かを狙っている */
   kindly('rino-story', { threats: 1, checks: 0.8, aggression: 0.6, development: 0.5, kingSafety: 0.4, center: 0.2, coordination: 0, solidity: 0 },
     { oversight: 0.45, patience: 58, snatchCp: 350 }),
+  /** ここから2匹は、ひと通りおぼえた人の相手。固く守り、終盤まであきらめない */
+  kindly('gianluigi-story', { solidity: 1, kingSafety: 0.8, trades: 0.6, pawnPush: 0.4, coordination: 0.5, aggression: -0.4, sacrifice: -0.8, queenEarly: -0.6 },
+    { oversight: 0.4, patience: 52, snatchCp: 300 }),
+  /** 盤ぜんぶを使い、動ける場所を静かにせばめてくる */
+  kindly('andrea-story', { restriction: 1, center: 0.9, coordination: 0.4, development: 0.7, solidity: 0.3, queenEarly: -0.4 },
+    { maxDepth: 3, oversight: 0.35, patience: 48, snatchCp: 250 }),
 ];
 
 /**

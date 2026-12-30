@@ -33,4 +33,6 @@ export const STORY_GAMES: Record<string, StoryGame> = {
   ale: { profile: 'ale-story' },
   marco: { profile: 'marco-story' },
   rino: { profile: 'rino-story' },
+  gianluigi: { profile: 'gianluigi-story' },
+  andrea: { profile: 'andrea-story' },
 };

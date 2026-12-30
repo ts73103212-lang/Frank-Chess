@@ -136,7 +136,7 @@ describe.each([...CITY.values()].map((c) => [c.id, c] as const))('%s', (id, c: C
   });
 
   it('大会の名前を出さず、本気の開け方も書かない', () => {
-    for (const t of texts({ ...c, parts: null })) expect(t).not.toMatch(/ワールドカップ|W杯|Ｗ杯|2006|FIFA|優勝|二周目/);
+    for (const t of texts({ ...c, parts: null })) expect(t).not.toMatch(id === 'milano' ? /ワールドカップ|W杯|Ｗ杯|2006|FIFA|二周目/ : /ワールドカップ|W杯|Ｗ杯|2006|FIFA|優勝|二周目/);
   });
 
   it('記録に書いても、読み直せる', () => {

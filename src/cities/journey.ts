@@ -283,7 +283,14 @@ export class Journey {
     const { app, city, trip } = this, me = city.friend;
     this.d.flags[me] = 1;
     if (await this.kept(me)) return;
-    const t = city.tasks.find((x) => !this.has(x.id) && this.ready(x) && this.isFriend(x));
+    const own = city.tasks.filter((x) => !this.has(x.id) && this.ready(x) && this.isFriend(x)), ball = own.find((x) => x.kind === 'lift'), game = own.find((x) => x.kind === 'match');
+    let t: Task | undefined = own[0];
+    // どちらも始められる街では、順番を自分で選んでもらう
+    if (ball && game && t !== own.find((x) => x.kind === 'talk')) {
+      const v = await app.talk.choose(city.pick ?? { who: me, face: 'smile', text: 'どっちで勝負する？' }, [{ label: 'まず、一局', value: 'match' as const }, { label: 'まず、リフティング', value: 'lift' as const }, { label: 'またあとで', value: null }]);
+      if (!v) return app.talk.close();
+      t = v === 'lift' ? ball : game;
+    }
     if (t?.kind === 'talk') {
       await app.converse(t.lines);
       return void setTimeout(() => void this.finish(t)); // 話の場面を閉じてから
@@ -296,7 +303,7 @@ export class Journey {
     }
     if (t?.kind === 'lift') return this.kickOff(t);
     if (!this.next && !trip.flags.ticket) return this.farewell();
-    const c = await app.talk.choose({ who: me, face: 'smile', text: 'フランク！ どうしたの？' }, [
+    const c = await app.talk.choose(city.idle ?? { who: me, face: 'smile', text: 'フランク！ どうしたの？' }, [
       { label: 'リフティングで勝負！', value: 'lift' as const }, { label: '一局やろう', value: 'match' as const }, { label: 'おしゃべりする', value: 'chat' as const }, { label: 'またあとで', value: 'bye' as const },
     ]);
     if (c === 'chat') return this.chat(`chat_${me}`, city.chats);

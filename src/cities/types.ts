@@ -113,6 +113,10 @@ export interface CityDef {
   hello: Line[];
   /** 友だちとの世間話 */
   chats: Line[][];
+  /** 用事の無いときに話しかけた、はじめのひとこと */
+  idle?: Line;
+  /** リフティングと対局が同時に始められるとき（needs が同じ）、どちらを先にするか聞くことば */
+  pick?: Line;
   /** 用事がぜんぶすんだとき。小さな駒と切符を受けとる前と後 */
   farewell: { before: Line[]; after: Line[] };
   /** ミラノだけ。farewell のかわりに、花火とエンドロールへ。おわりに j.host.epilogue を呼ぶ */
