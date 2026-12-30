@@ -26,12 +26,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np  # noqa: E402
 
-from fcaudio import catalog  # noqa: E402
+from fcaudio import cities  # noqa: E402
 from fcaudio.core import SR, db, eq, hz, loud_max, lufs, peak, rms, secs, todb, true_peak  # noqa: E402
-from fcaudio.export import OUT, decode, load_manifest  # noqa: E402
+from fcaudio.export import CITY, OUT, decode, load_manifest  # noqa: E402
 from fcaudio.score import NAMES, clashes, name as pitch_name  # noqa: E402
 
-BUDGET = 8_100_000  # 街の曲が増えたら見直す
+BUDGET = 1_200_000 if os.environ.get("FC_CITY") else 8_100_000  # 街1つの分は 1.2 MB まで。FC_CITY=<街> を付けて調べる
 bad: list[str] = []
 
 
@@ -97,7 +97,10 @@ def files(png=None):
     if png:
         from fcaudio import view  # 図を描くときだけ Pillow が要る
     m = load_manifest()
-    total = sum(f.stat().st_size for f in OUT.rglob("*") if f.is_file())
+    mine = [f for f in OUT.rglob("*") if f.is_file()]
+    towns = {p.stem for p in OUT.glob("*.json")} - {"manifest"}   # 街だけの音は、上限も一覧も別に見る
+    mine = [f for f in mine if (CITY in (f.parent.name, f.stem) if CITY else not {f.parent.name, f.stem} & towns)]
+    total = sum(f.stat().st_size for f in mine)
 
     print("曲          長さ(秒)  1周(秒)   kB   LUFS  ffmpeg    TP   ffmpegTP  スマホ  DC   頭   終わり  継ぎ目の段差  前後の音量差")
     for n, e in m["bgm"].items():
@@ -172,7 +175,7 @@ def files(png=None):
     print(f"\n合計 {total / 1e6:.3f} MB")
     check(total <= BUDGET, f"合計 {total / 1e6:.2f} MB は {BUDGET / 1e6:.1f} MB を超えている")
     listed = {OUT / s for k in m for e in m[k].values() for s in (e["src"] if isinstance(e["src"], list) else [e["src"]])}
-    for f in OUT.rglob("*.mp3"):
+    for f in (f for f in mine if f.suffix == ".mp3"):
         check(f in listed, f"manifest に無いファイル: {f.relative_to(OUT)}")
 
 
@@ -204,10 +207,10 @@ def f0_of(x, lo=70, hi=2400):
 
 
 def score(only):
-    for t in catalog.BGM:
+    for t in cities.pick()[0]:
         if only and t.name not in only:
             continue
-        song = getattr(importlib.import_module(f"fcaudio.songs.{t.module}"), t.func)()
+        song = getattr(importlib.import_module(f"fcaudio.{'cities' if CITY else 'songs'}.{t.module}"), t.func)()
         parts = song.parts
         beats = song.tempo.beats
         print(f"\n== {t.name}  {song.key}  {song.bpm} BPM  {beats:g} 拍  {song.loop_seconds:.3f} 秒")

@@ -1,10 +1,10 @@
 // node flow.mjs <名前> <390x844> '<記録に上書きするJSON>' '<手順>;<手順>…'
 // 手順: go（つづきから） / talk（会話を最後まで送る） / pick:<文字> / tap:<選択子> / js:<式> / wait:<ms> / shot[:<名>] / until:<式> / at:<x:z:yaw> / act（近くの用事）
-import { launch, open, seed, serve } from './srv.mjs';
+import { launch, open, seed, serve, start } from './srv.mjs';
 const [name, size, patch, steps] = process.argv.slice(2);
 const S = await serve(), b = await launch();
 const p = await open(b, S.url, size);
-await seed(p, { started: true, exp: 'new', ...JSON.parse(patch) });
+await seed(p, { ...(process.env.CITY ? start(null) : { started: true, exp: 'new' }), ...JSON.parse(patch) });
 await p.waitForTimeout(500);
 let n = 0;
 const shot = async (t) => { await p.screenshot({ path: `${name}_${String(n++).padStart(2, '0')}${t ? '_' + t : ''}.png` }); };

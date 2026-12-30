@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -12,6 +13,9 @@ from .core import SR
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "public" / "assets" / "audio"
+CITY = os.environ.get("FC_CITY", "")  # 街の分だけを作るとき。目録は <街>.json、音は <街>/ の下
+LIST = OUT / f"{CITY or 'manifest'}.json"
+SUB = f"{CITY}/" if CITY else ""
 
 
 def _ffmpeg(args, data=None):
@@ -58,7 +62,7 @@ def decode(path: Path) -> np.ndarray:
 
 
 def load_manifest() -> dict:
-    p = OUT / "manifest.json"
+    p = LIST
     if p.exists():
         return json.loads(p.read_text("utf-8"))
     return {"bgm": {}, "jingle": {}, "sfx": {}}
@@ -66,4 +70,4 @@ def load_manifest() -> dict:
 
 def save_manifest(m: dict) -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "manifest.json").write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    LIST.write_text(json.dumps(m, ensure_ascii=False, indent=2) + "\n", "utf-8")

@@ -4,6 +4,7 @@
     python tools/audio/build.py                     全部（4コアの PC で3〜4分）
     python tools/audio/build.py --only title sfx    名前か種類(bgm / jingle / sfx)で絞る。同じ名前の曲と効果音は bgm/castle のように書き分ける
     python tools/audio/build.py --list              一覧
+    python tools/audio/build.py --city bari         街の分だけ（fcaudio/cities/bari.py → audio/bari.json と audio/bari/）
 
 numpy, scipy, numba と、libmp3lame 入りの ffmpeg が必要。外部の音源やネットワークは使わない。
 """
@@ -18,38 +19,41 @@ for _k in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMBA_
 
 import argparse
 import importlib
+import json
 import multiprocessing as mp
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+if "--city" in sys.argv:  # 並べて走らせる側にも伝わるように、環境変数で渡す
+    os.environ["FC_CITY"] = sys.argv[sys.argv.index("--city") + 1]
 
-from fcaudio import catalog, jingles, sfx  # noqa: E402
+from fcaudio import catalog, cities, sfx  # noqa: E402
 from fcaudio.core import SR  # noqa: E402
-from fcaudio.export import OUT, encode, load_manifest, save_manifest  # noqa: E402
+from fcaudio.export import CITY, LIST, OUT, SUB, encode, load_manifest, save_manifest  # noqa: E402
 
-SFX = sfx.load_all()
+BGM, JINGLES, SFX = cities.pick()
 
 
 def names():
     return {
-        "bgm": [t.name for t in catalog.BGM],
-        "jingle": list(jingles.ALL),
+        "bgm": [t.name for t in BGM],
+        "jingle": list(JINGLES),
         "sfx": list(SFX),
     }
 
 
 def make_bgm(name):
-    t = next(x for x in catalog.BGM if x.name == name)
-    song = getattr(importlib.import_module(f"fcaudio.songs.{t.module}"), t.func)()
-    src = f"bgm/{name}.mp3"
+    t = next(x for x in BGM if x.name == name)
+    song = getattr(importlib.import_module(f"fcaudio.{'cities' if CITY else 'songs'}.{t.module}"), t.func)()
+    src = f"{SUB}{name}.mp3" if CITY else f"bgm/{name}.mp3"
     size = encode(song.master(), OUT / src, quality=t.quality, out_sr=t.out_sr)
     return [("bgm", name, {"src": src, "loopLength": song.loop_samples / SR, "gain": t.gain, "bpm": song.bpm, "key": song.key}, size)]
 
 
 def make_jingle(name):
-    y = jingles.ALL[name]().done()
+    y = JINGLES[name]().done()
     src = f"jingle/{name}.mp3"
     size = encode(y, OUT / src, **catalog.JINGLE_ENCODING.get(name, {"quality": catalog.JINGLE_QUALITY}))
     return [("jingle", name, {"src": src, "gain": catalog.JINGLE_GAIN[name], "duration": round(len(y) / SR, 3)}, size)]
@@ -60,7 +64,8 @@ def make_sfx(name):
     waves, gain = sfx.render(name)
     srcs, size = [], 0
     for i, y in enumerate(waves):
-        src = f"sfx/{name}_{i + 1}.mp3" if s.count > 1 else f"sfx/{name}.mp3"
+        src = (SUB or "sfx/") + (f"{name}_{i + 1}.mp3" if s.count > 1 else f"{name}.mp3")
+        (OUT / src).parent.mkdir(parents=True, exist_ok=True)
         size += encode(y, OUT / src, None if s.stereo else s.quality or catalog.SFX_QUALITY, s.kbps if s.stereo else None, s.out_sr)
         srcs.append(src)
     entry = {"src": srcs, "gain": round(gain, 3)}
@@ -84,7 +89,7 @@ def run(job):
 def jobs(want):
     out = []
     groups = {}
-    for t in catalog.BGM:
+    for t in BGM:
         if ("bgm", t.name) in want:
             groups.setdefault(t.module, []).append(t.name)
     out += [("bgm", g) for g in groups.values()]
@@ -99,6 +104,7 @@ def main():
     ap.add_argument("--only", nargs="+", metavar="名前", help="この名前か種類だけ作る")
     ap.add_argument("--jobs", type=int, default=2, help="同時に走らせる数（既定 2）")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--city", metavar="街", help="街だけの音を作る")
     a = ap.parse_args()
     every = [(k, n) for k, ns in names().items() for n in ns]
     if a.list:
@@ -125,10 +131,12 @@ def main():
     order = names()
     m = {k: {n: m[k][n] for n in order[k] if n in m.get(k, {})} for k in order}
     save_manifest(m)
-    keep = {OUT / "manifest.json"}
-    for k in m:
-        for e in m[k].values():
-            keep |= {OUT / s for s in (e["src"] if isinstance(e["src"], list) else [e["src"]])}
+    # ほかの街の音は消さない。どの目録にも無い物だけを片づける
+    keep = {LIST}
+    for p in OUT.glob("*.json"):
+        for group in json.loads(p.read_text("utf-8")).values():
+            for e in group.values():
+                keep |= {OUT / s for s in (e["src"] if isinstance(e["src"], list) else [e["src"]])}
     for f in OUT.rglob("*.mp3"):
         if f not in keep:
             f.unlink()

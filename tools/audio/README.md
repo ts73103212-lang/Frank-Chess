@@ -31,6 +31,10 @@ python tools/audio/analyze.py --score           # 楽譜の半音のぶつかり
 
 ## 次の街の曲を足す
 
+街の音は、街ごとに1ファイル `fcaudio/cities/<街>.py` に書き、`python tools/audio/build.py --city <街>` で作る（書き方は `fcaudio/cities/__init__.py`）。
+できるのは `public/assets/audio/<街>.json` と `<街>/`。街の `index.ts` に `audio: true` と書くと、着いたときに読まれる。検査は `FC_CITY=<街> python tools/audio/analyze.py`。
+下の手順の 4〜6（`catalog.py` と `audio.ts` への追加）は、街の曲では要らない。
+
 1. `fcaudio/songs/rome_walk.py` を写して `bari_walk.py` を作り、`RANKS_HERE` を 3 にする。足どり `city_hook(3)` は3小節になり、続く返事（`ANSWER_…`。クラリネットと、2回目のあとの口笛）に1小節ぶん重なる。返事を1小節に縮め、1小節うしろから始める。
 2. 和音 `CH_A` などを、新しい段の音に合うように書き直す。`perform(…, "r.wh", …)` の `r.` は演奏の揺れの種なので、街ごとに変える。
 3. 街の色は編成とリズムで出す。楽器は `strings.py`（ギター、マンドリン、ベース、ピチカート、ハープ）、`winds.py`（口笛、クラリネット、ホルン、ファゴット、チェロ、アコーディオン、弦）、`mallets.py`、`perc.py`（大太鼓とチェス時計も）、伴奏の型は `arrange.py` にある。響きは `Mix(…, room="courtyard")` が中庭、`room="hall"` が石の広間。
