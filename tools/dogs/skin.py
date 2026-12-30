@@ -92,7 +92,8 @@ def weights(sp, rig, S, v, f, a, qh, names, smooth=10):
     # 口の角と眉: 上から重ねる
     for m, s in SIDES:
         c = np.array([s * sp['lip_corner'][0], *sp['lip_corner'][1:]])
-        r = np.linalg.norm((qh - c) / np.array([0.034, 0.034, 0.042]), axis=1)
+        e = qh - c
+        r = np.linalg.norm(e / np.stack([0 * e[:, 0] + 0.034, np.where(e[:, 1] > 0, sp['lip_reach'], 0.034), 0 * e[:, 0] + 0.042], 1), axis=1)
         g = 0.85 * np.exp(-r * r)
         x, yy = sp['eye']['c']
         rb = np.linalg.norm((qh - np.array([s * x, yy + 0.059, 0.09])) / np.array([0.042, 0.022, 0.07]), axis=1)
