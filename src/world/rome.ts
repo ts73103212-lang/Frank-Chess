@@ -321,7 +321,7 @@ export class Rome {
     const { tex: key, at, far } = def.pano, hit = this.panos.get(key);
     if (hit) return hit;
     const s = new AssetScope(`pano_${key}`, this.lowRes, this.places.size ? undefined : this.onProgress), o = { mipmaps: false, shrink: true };
-    const [tex, nt] = await Promise.all([s.texture(`textures/pano_${key}_far.jpg`, o).catch(() => s.texture('textures/pano_piazza_far.jpg', o)), def.pano.near ? s.texture(`textures/pano_${key}_near.webp`, o) : null]);
+    const [tex, nt] = await Promise.all([s.texture(`textures/pano_${key}_far.jpg`, o), def.pano.near ? s.texture(`textures/pano_${key}_near.webp`, o) : null]);
     const again = this.panos.get(key);
     if (again) return s.dispose(), again;
     // 遠景は街の外側の球に貼る。手前の木立を近い球に置き、歩くとわずかにずれて奥行きが出る
