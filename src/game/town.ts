@@ -101,7 +101,7 @@ export class Town {
     list.push(
       { id: 'gate-up', ...this.gateway, r: 1.5, h: 2, label: 'のぼる', icon: 'paw', goal: d.step === 'final', when: () => !!d.flags.gate, run: () => this.climb() },
       { id: 'gate-set', ...this.gateway, r: 1.7, h: 2, label: '駒をはめる', icon: 'pawn', goal: true, when: () => d.step === 'final' && !d.flags.gate, run: () => this.openGate() },
-      { id: 'gate-look', ...this.gateway, r: 1.7, h: 2, label: '見上げる', icon: 'eye', when: () => d.step !== 'final' && !d.flags.gate, run: () => this.walking.speak(GATE_LOOK(props.count)) },
+      { id: 'gate-look', ...this.gateway, r: 1.7, h: 2.8, label: '見上げる', icon: 'eye', when: () => d.step !== 'final' && !d.flags.gate, run: () => this.walking.speak(GATE_LOOK(props.count)) },
     );
     if (rome.hasPoint('stairs')) {
       const p = rome.point('stairs');
