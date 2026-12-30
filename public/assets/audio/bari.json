@@ -1,0 +1,22 @@
+{
+  "bgm": {
+    "bari_walk": {
+      "src": "bari/bari_walk.mp3",
+      "loopLength": 58.947369614512475,
+      "gain": 0.72,
+      "bpm": 114,
+      "key": "C"
+    }
+  },
+  "jingle": {},
+  "sfx": {
+    "bari_wave": {
+      "src": [
+        "bari/bari_wave.mp3"
+      ],
+      "gain": 0.192,
+      "loop": true,
+      "loopLength": 16.0
+    }
+  }
+}

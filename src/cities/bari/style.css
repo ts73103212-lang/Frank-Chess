@@ -1,0 +1,48 @@
+.bari-card { position: absolute; left: 50%; bottom: calc(18px + var(--b)); z-index: 11; display: grid; gap: 10px; width: min(460px, calc(100% - 24px)); max-height: calc(100% - 28px - var(--t) - var(--b)); overflow-y: auto; padding: 14px 16px 18px; border-radius: 26px; background: var(--paper); color: var(--ink); box-shadow: 0 10px 40px #1a103059; transform: translateX(-50%); animation: fade 0.16s; }
+.bari-card.leave { opacity: 0; transition: opacity 0.16s; }
+.bari-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 19px; }
+.bari-head b { font-weight: 900; }
+.bari-head small { font-size: 15px; font-weight: 700; color: var(--sub); }
+.bari-pic { display: inline-block; width: 42px; height: 42px; }
+.bari-pic svg { display: block; width: 100%; height: 100%; }
+.bari-price { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.bari-price span { display: flex; align-items: center; justify-content: center; }
+.bari-price > span { gap: 4px; padding: 3px; border-radius: 12px; background: #1583a81a; font-size: 18px; }
+.bari-price .bari-pic { width: 28px; height: 28px; }
+.bari-trays { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.bari-tray { display: grid; justify-items: center; align-content: space-between; gap: 4px; padding: 10px 6px 8px; border: 3px solid #d3bf98; border-radius: 18px; background: #fff; }
+.bari-tray.on { border-color: var(--orange); background: #fff4e0; }
+.bari-goods { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; min-height: 104px; max-width: 124px; }
+.bari-goods .bari-pic { width: 50px; height: 50px; }
+.bari-goods[data-n='1'] .bari-pic { width: 88px; height: 88px; }
+.bari-sum { min-height: 22px; font-size: 15px; font-weight: 700; color: #a8480c; }
+.bari-say { margin: 0; min-height: 26px; text-align: center; font-size: 18px; font-weight: 900; }
+.bari-answers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.bari-answers .btn { padding: 8px 6px; }
+.bari-answers .btn.wide { grid-column: 1 / -1; }
+.bari-row { display: grid; grid-template-columns: 46px 62px 1fr 34px; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 14px; background: #1583a814; font-size: 16px; font-weight: 700; }
+.bari-row > i { display: flex; justify-content: center; }
+.bari-row > i > * { flex: none; width: 34px; height: 34px; }
+.bari-row > i > * + * { margin-left: -8px; }
+.bari-row > b { text-align: right; font-size: 26px; font-weight: 900; color: #a8480c; }
+.bari-board { position: relative; display: grid; place-items: center; height: 210px; border-radius: 20px; background: repeating-linear-gradient(2deg, #d9a765 0 15px, #d29d59 15px 17px, #dcac6c 17px 34px); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.bari-dough { width: 104px; height: 78px; pointer-events: none; }
+.bari-dough[hidden] { display: none; }
+.bari-dough::before { content: ''; position: absolute; left: 50%; top: 50%; width: 62px; height: 46px; margin: -23px 0 0 -31px; border-radius: 45% 50% 48% 52%; background: #f3dcab; box-shadow: 0 4px 0 #cfa96a, 0 7px 10px #5d432640; }
+.bari-dough svg { width: 100%; height: 100%; opacity: 0; }
+.bari-dough.ear::before { opacity: 0; }
+.bari-dough.ear svg { opacity: 1; animation: bari-curl 0.5s ease-out both; }
+@keyframes bari-curl { from { transform: scale(0.7, 0.2) rotate(-20deg); } 55% { transform: translate(var(--dx), var(--dy)) scale(1.12); } to { transform: translate(var(--dx), var(--dy)) scale(1); } }
+.bari-plate { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.bari-plate span { height: 52px; border: 2px dashed #d3bf98; border-radius: 16px; }
+.bari-plate span.on { border-style: solid; background: #fff; }
+.bari-plate svg { display: block; width: 100%; height: 100%; }
+@media (max-height: 480px) {
+  .bari-card { left: auto; right: calc(12px + var(--r)); bottom: calc(8px + var(--b)); gap: 6px; width: min(430px, 56%); transform: none; max-height: calc(100% - 16px - var(--b)); padding: 8px 14px 12px; }
+  .bari-goods { min-height: 58px; max-width: none; }
+  .bari-goods .bari-pic, .bari-goods[data-n='1'] .bari-pic { width: 52px; height: 52px; }
+  .bari-tray { padding: 4px 6px; }
+  .bari-board { height: 130px; }
+  .bari-table { grid-template-columns: 1fr 1fr; }
+  .bari-table > :not(.bari-row) { grid-column: 1 / -1; }
+}
