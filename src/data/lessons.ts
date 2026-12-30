@@ -22,7 +22,8 @@ export interface CollectStep {
 }
 export type Goal =
   | { type: 'escape'; ways: ('move' | 'block' | 'capture')[] }
-  | { type: 'mate' }
+  /** in: 何手でメイトにするか。2 なら、相手の返事のあとにもう一手 */
+  | { type: 'mate'; in?: 1 | 2 }
   | { type: 'move'; ok: string[] };
 /** 本物のルールで動く局面 */
 export interface PositionStep {
@@ -33,6 +34,8 @@ export interface PositionStep {
   /** 何度か失敗したら見せる道すじ */
   hint: string;
   done: string;
+  /** 2手の問題で、相手が返事をしたあとの言葉 */
+  mid?: string;
   /** うまくいかなかった手への言葉。キーは uci か * */
   wrong?: Record<string, string>;
   marks?: Square[];
@@ -41,7 +44,7 @@ export type LessonStep = CollectStep | PositionStep;
 
 export interface LessonDef {
   id: string;
-  group: 'basic' | 'special';
+  group: 'basic' | 'special' | 'puzzle';
   name: string;
   about: string;
   steps: LessonStep[];

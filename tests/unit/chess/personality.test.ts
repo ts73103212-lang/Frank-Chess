@@ -201,7 +201,7 @@ describe('人間らしい弱さ', () => {
     let blunders = 0;
     for (let seed = 0; seed < 40; seed++) {
       const r = engine.think({ moves, profile: player({}, { oversight: 1, noiseCp: 10, maxDepth: 2, nodes: 1500 }), seed });
-      const loss = engine.judge({ moves: [...moves, r.uci], timeMs: 30 }).lossCp;
+      const loss = engine.judge({ moves: [...moves, r.uci], nodes: 20_000 }).lossCp;
       if (loss > 150) blunders++;
     }
     expect(blunders).toBeLessThan(30);

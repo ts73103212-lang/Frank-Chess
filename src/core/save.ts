@@ -3,6 +3,7 @@
 
 import type { Color } from '../chess/types';
 import type { Level } from '../chess/profiles';
+import type { LiftLevel } from '../lifting/core';
 
 export const SAVE_VERSION = 1;
 
@@ -30,6 +31,8 @@ export interface LiftTally {
   loss: number;
   rally: number;
   perfect: number;
+  /** 「本気」の戦績（上の勝ち負けにも数える）。この項目があれば、本気を選べる */
+  ex?: { win: number; loss: number };
 }
 
 export interface MatchOptions {
@@ -105,7 +108,7 @@ export interface SaveData {
   goals: number;
   cosmetics: { board: string; ball: string };
   /** フリーバトルとリフティングで最後に選んだ条件 */
-  prefs: { match: MatchOptions; lift: 'easy' | 'normal' | 'hard' };
+  prefs: { match: MatchOptions; lift: LiftLevel };
   /** 指しかけの一局。物語とフリーバトルで別に持ち、片方を始めてももう片方は消えない */
   game: SavedGame | null;
   free: SavedGame | null;
@@ -119,6 +122,9 @@ export const defaultSettings = (): Settings => ({
 });
 
 export const defaultMatch = (): MatchOptions => ({ level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 });
+
+/** 二周目「もうひとつの夏」に入っているか。試作版では、終わりの駅まで来たら二周目とみなす */
+export const secondLap = (d: SaveData): boolean => d.step === 'done';
 
 export const newSave = (now = Date.now()): SaveData => ({
   v: SAVE_VERSION, createdAt: now, updatedAt: now, playSec: 0, started: false, chapter: 0, step: 'opening', exp: null, visited: ['roma'], place: null,
@@ -170,6 +176,8 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   if (!playable(d.game)) d.game = null;
   if (!playable(d.free)) d.free = null;
   if (d.last !== 'free') d.last = 'story';
+  // 強さが3段階だったころの記録
+  if (d.prefs.lift !== 'ex') d.prefs.lift = 'normal';
   // 置き場が1つだったころの記録
   if (d.game?.mode === 'free') [d.free, d.game, d.last] = [d.free ?? d.game, null, 'free'];
   return d;

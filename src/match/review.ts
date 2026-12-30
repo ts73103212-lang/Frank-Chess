@@ -60,7 +60,7 @@ export class ReviewMode implements Mode {
     const prog = h('div', { class: 'prog' }, this.bar);
     this.coach.show({ text: '一局を、はじめから見直している。\n少しだけ待っててくれ。', face: 'thinking', steps: prog });
     try {
-      this.points = await this.app.engine.review({ startFen: this.end.startFen, moves: this.end.moves, playerColor: me, max: 2, timeMs: 5000 }, (d, t) => (this.bar.style.width = `${(d / Math.max(1, t)) * 100}%`));
+      this.points = await this.app.engine.review({ startFen: this.end.startFen, moves: this.end.moves, playerColor: me, max: 2 }, (d, t) => (this.bar.style.width = `${(d / Math.max(1, t)) * 100}%`));
     } catch {
       this.points = [];
     }
@@ -117,7 +117,7 @@ export class ReviewMode implements Mode {
     this.coach.show({ text: 'どれどれ……', face: 'thinking' });
     let grade: TryGrade = 'okay', reply: string | undefined;
     try {
-      const r = await this.app.engine.tryMove({ fen: p.fen, uci: m.uci, best: p.best, playedUci: p.played, timeMs: 500 });
+      const r = await this.app.engine.tryMove({ fen: p.fen, uci: m.uci, best: p.best, playedUci: p.played });
       grade = r.grade;
       reply = r.reply;
     } catch {

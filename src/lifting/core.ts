@@ -1,12 +1,13 @@
 // リフティング対決の決まりごと。画面にもこま数にも依存せず、すべて「経過時間」で判定する。
 // 画面側は advance(今の時刻) と tap(押した時刻) を呼び、返ってきた出来事を演出にするだけ。
 
-import { clamp, rng } from '../core/math';
+import { clamp, lerp, rng } from '../core/math';
 
 export type Side = 'player' | 'rival';
 export type Grade = 'perfect' | 'great' | 'good' | 'bad';
 export type SpecialKind = 'spin' | 'tempo';
-export type LiftLevel = 'easy' | 'normal' | 'hard';
+/** ふつう / 本気（二周目に開く。開く条件は、遊ぶ人には知らせない） */
+export type LiftLevel = 'normal' | 'ex';
 
 /** 判定の幅(秒)。中心からのずれがこの値以内 */
 export const WINDOW: Record<Grade, number> = { perfect: 0.055, great: 0.105, good: 0.165, bad: 0.23 };
@@ -16,8 +17,17 @@ export const FLIGHT: Record<Grade, number> = { perfect: 0.78, great: 0.95, good:
 export const APEX: Record<Grade, number> = { perfect: 1.15, great: 1.55, good: 2.35, bad: 2.9 };
 /** 早すぎる空振りのあと、足が戻るまでの時間。この間に押すとまた最初から数え直す */
 export const LOCK = 0.3;
-export const TARGET = 5;
+/** 先にこの点を取ったら勝ち。デュースはない */
+export const TARGET = 3;
 export const STREAK = 3;
+
+/** 落ちる場所の、定位置からのずれ(m)。x は画面の右、z は手前へ向かって + */
+export interface Spot {
+  x: number;
+  z: number;
+}
+/** いっぱいのときのゆれ幅(m)。out は画面の外側へ（2匹とも画面に残るまで）、in は相手のほうへ */
+export const REACH = { out: 0.3, in: 0.5, z: 0.8 };
 
 export interface Flight {
   from: Side;
@@ -28,8 +38,10 @@ export interface Flight {
   grade: Grade | 'serve';
   /** 横へのふくらみ(m) */
   curve: number;
-  /** 着地点の横ずれ(m)。BAD の乱れ */
-  off: number;
+  /** 落ちる場所 */
+  spot: Spot;
+  /** 受ける側が、いま立っている所からそこまで走る大変さ。0 なら動かずに蹴れる。1 で、着くのがやっと */
+  run: number;
   special: SpecialKind | null;
   /** 緩急: 0 なら等速。大きいほど、はじめはゆっくり・あとから速い */
   warp: number;
@@ -37,7 +49,8 @@ export interface Flight {
 
 export type LiftEvent =
   | { type: 'serve'; t: number; side: Side }
-  | { type: 'kick'; t: number; side: Side; grade: Grade; delta: number; special: SpecialKind | null; rally: number }
+  /** open: 相手のいない側へ蹴れた（弟だけ） */
+  | { type: 'kick'; t: number; side: Side; grade: Grade; delta: number; special: SpecialKind | null; rally: number; open: boolean }
   | { type: 'armed'; t: number; side: Side }
   | { type: 'whiff'; t: number; side: Side }
   | { type: 'miss'; t: number; side: Side; why: 'late' | 'none' }
@@ -47,14 +60,43 @@ export type LiftEvent =
 
 export type LiftState = 'serve' | 'rally' | 'point' | 'over';
 
-/** 相手の腕前: 蹴る時刻のずれの標準偏差(秒)。返球の質を決める */
-const SIGMA: Record<LiftLevel, number> = { easy: 0.115, normal: 0.085, hard: 0.062 };
-/** 相手が取りこぼす割合のもと */
-const SLIP: Record<LiftLevel, number> = { easy: 0.062, normal: 0.03, hard: 0.015 };
-/** 判定のやさしさ */
-const EASE: Record<LiftLevel, number> = { easy: 1.18, normal: 1, hard: 1 };
+/** 強さごとの調整値 */
+export interface Power {
+  /** 相手の腕前: 蹴る時刻のずれの標準偏差(秒)。返球の質を決める */
+  sigma: number;
+  /** 相手が取りこぼす割合のもと */
+  slip: number;
+  /** 相手が、弟の立っている所と逆の側をねらう割合 */
+  wit: number;
+  /** 判定のやさしさと、ラリー1回ごとに細くなる量・細くなる限り */
+  ease: number;
+  shrink: number;
+  floor: number;
+  /** ラリー1回ごとに球が速くなる量・速くなる限り */
+  haste: readonly [number, number];
+  /** ラリーが何回になると落ちる場所がゆれはじめ、何回でゆれ幅がいっぱいになるか */
+  sway: readonly [number, number];
+}
+export const POWER: Record<LiftLevel, Power> = {
+  normal: { sigma: 0.052, slip: 0.0058, wit: 0, ease: 1.03, shrink: 0.034, floor: 0.446, haste: [0.02, 0.32], sway: [2, 9] },
+  ex: { sigma: 0.02, slip: 0.0024, wit: 0.65, ease: 0.79, shrink: 0.051, floor: 0.29, haste: [0.03, 0.42], sway: [1, 6] },
+};
+/** 走って1秒に進める距離(m)。楽に走る速さと、いちばん急いだときの速さ */
+const DASH = 1.3, SPRINT = 4;
+/** 蹴ったあと、次の球までに定位置へ戻る割合。戻りきらないので、逆をつく値打ちがある */
+export const BACK = 0.25;
 /** 受ける球による、相手の取りこぼしやすさ。低く速い球ほど取りにくい */
-const PRESSURE: Record<Grade | 'serve', number> = { perfect: 1.75, great: 1.1, good: 0.65, bad: 0.4, serve: 0.15 };
+export const PRESSURE: Record<Grade | 'serve', number> = { perfect: 1.15, great: 1.1, good: 0.7, bad: 0.4, serve: 0.15 };
+/** 受ける球による、弟の判定の広さ。低く速い球ほど合わせにくく、高くゆるい球ほど合わせやすい */
+export const SOFT: Record<Grade | 'serve', number> = { perfect: 0.88, great: 1, good: 1.2, bad: 1.12, serve: 1.2 };
+/** 点差による、相手の気合い。1点勝つごとに肩の力が抜けて取りこぼしが ahead 増え、1点負けるごとに behind 倍へ減る */
+export const TENSION = { ahead: 0.15, behind: 0.8 };
+/** 走らせることの値打ち: 取りこぼしは still + far×(走る大変さの2乗) 倍、蹴る時刻のずれは 1 + shaky×(走る大変さ) 倍になる */
+export const CHASE = { still: 0.2, far: 8, shaky: 1.6, loose: 0.9, narrow: 0.55 };
+/** 相手が片側へ寄っているとき、空いている側へ蹴るなら判定がこれだけ広く(wide)、寄っている側へは狭く(narrow)なる */
+export const OPEN = { wide: 0.6, narrow: 0.2 };
+/** 蹴る時刻のずれで、どれだけ奥・手前へ寄るか。すこしずらせば(least)はっきり寄り、full 秒のずれでいっぱいになる */
+export const DEPTH = { least: 0.55, full: 0.06, noise: 0.15 };
 
 export interface LiftOptions {
   level: LiftLevel;
@@ -102,6 +144,8 @@ export function suggestOffset(deltas: readonly number[], current: number): numbe
   return to === current ? null : to;
 }
 
+export const HOME: Spot = { x: 0, z: 0 };
+
 export class LiftMatch {
   state: LiftState = 'serve';
   readonly score: Record<Side, number> = { player: 0, rival: 0 };
@@ -113,13 +157,15 @@ export class LiftMatch {
   readonly stats: LiftStats = { bestRally: 0, perfect: 0, great: 0, good: 0, bad: 0, specials: 0 };
   readonly level: LiftLevel;
   winner: Side | null = null;
+  /** 次の球を待って立っている所 */
+  readonly stand: Record<Side, Spot> = { player: HOME, rival: HOME };
   t = 0;
   private lockUntil = -1;
   /** 相手が蹴る予定。球が飛び始めた時点で一度だけ決める（こま数で結果が変わらない） */
   private plan: { at: number; delta: number; grade: Grade | null } | null = null;
   private wait = 0;
   private rand: () => number;
-  private readonly ease: number;
+  private readonly power: Power;
   private readonly lag: number;
   private specialOf: Record<Side, SpecialKind>;
 
@@ -127,7 +173,7 @@ export class LiftMatch {
     this.level = o.level;
     this.server = o.first ?? 'player';
     this.rand = rng(o.seed);
-    this.ease = EASE[o.level];
+    this.power = POWER[o.level];
     this.lag = o.lag ?? 0;
     this.specialOf = { player: o.playerSpecial ?? 'spin', rival: o.rivalSpecial ?? 'tempo' };
     this.wait = 1.1;
@@ -141,11 +187,28 @@ export class LiftMatch {
 
   /** ラリーが続くほど少しずつ速くなる倍率 */
   get pace(): number {
-    return 1 - Math.min(0.32, this.rally * 0.02);
+    const [step, most] = this.power.haste;
+    return 1 - Math.min(most, this.rally * step);
   }
-  /** ラリーが続くほど判定も少しずつ細くなる。長引いた打ち合いに山場をつくる */
+  /** ラリーが続くほど、また遠くへ走らされた球ほど、判定が細くなる。長引いた打ち合いに山場をつくる */
   get tight(): number {
-    return this.ease * (1 - Math.min(0.5, Math.max(0, this.rally - 2) * 0.036));
+    const { ease, shrink, floor } = this.power, f = this.flight;
+    return ease * Math.max(floor, 1 - Math.max(0, this.rally - 2) * shrink) * SOFT[f?.grade ?? 'serve'] * (1 - CHASE.narrow * Math.min(1, f?.run ?? 0));
+  }
+  /** 相手のいない側。way: -1=奥（はやめ） +1=手前（おそめ） 0=どちらも同じ、room: 空き具合 0..1 */
+  get open(): { way: -1 | 0 | 1; room: number } {
+    const z = this.stand.rival.z;
+    return { way: z < 0 ? 1 : z > 0 ? -1 : 0, room: Math.min(1, Math.abs(z) / (REACH.z * 0.6)) };
+  }
+  /** delta 秒ずれて蹴ったときの判定の広さ */
+  private give(delta: number): number {
+    const { way, room } = this.open;
+    return this.tight * (way === 0 ? 1 : Math.sign(delta) === way ? 1 + OPEN.wide * room : 1 - OPEN.narrow * room);
+  }
+  /** 落ちる場所のゆれ幅。はじめは定位置(0)、ラリーが続くと広がっていく(1) */
+  get sway(): number {
+    const [from, full] = this.power.sway;
+    return clamp((this.rally - from) / (full - from), 0, 1);
   }
 
   get arrival(): number {
@@ -165,15 +228,33 @@ export class LiftMatch {
     return t < this.lockUntil;
   }
 
-  private launch(from: Side, t: number, grade: Grade | 'serve', special: SpecialKind | null): void {
-    const g = grade === 'serve' ? 'good' : grade;
+  /**
+   * 落ちる場所を決める。奥か手前かは蹴った時刻で決まり（はやめは奥、おそめは手前）、左右は運まかせ。
+   * どちらも sway の分だけなので、打ち始めは必ず定位置に落ちる。BAD だけは、いつでも乱れる
+   */
+  private aim(from: Side, grade: Grade, delta: number): Spot {
+    const to = other(from), r = (): number => this.rand() * 2 - 1;
+    let side = r(), way = Math.sign(-delta || r()), k = this.sway;
+    // 走らされていると、ねらう余裕がない
+    const pressed = from === 'rival' ? Math.min(1, this.flight?.run ?? 0) : 0;
+    if (from === 'rival' && this.stand[to].z !== 0 && this.rand() < this.power.wit * (1 - pressed)) way = Math.sign(this.stand[to].z);
+    let deep = clamp(way * (DEPTH.least + (1 - DEPTH.least) * Math.min(1, Math.abs(delta) / DEPTH.full)) + DEPTH.noise * r(), -1, 1);
+    if (grade === 'bad') {
+      side = Math.sign(side) * (0.6 + 0.4 * Math.abs(side));
+      deep = r();
+      k = Math.max(k, 0.75);
+    }
+    const x = side * k * (side > 0 ? REACH.out : REACH.in), at = this.stand[to], soft = pressed * CHASE.loose;
+    // 体勢をくずした返球は、弟の立っている近くへ甘く入る
+    return { x: lerp(to === 'rival' ? x : -x, at.x, soft), z: lerp(-deep * k * REACH.z, at.z, soft) };
+  }
+
+  private launch(from: Side, t: number, grade: Grade | 'serve', special: SpecialKind | null, delta = 0): void {
+    const g = grade === 'serve' ? 'good' : grade, to = other(from), spot = grade === 'serve' ? HOME : this.aim(from, grade, delta);
     let dur = grade === 'serve' ? 1.2 : Math.max(0.56, FLIGHT[g] * this.pace);
     let apex = APEX[g] * (0.55 + 0.45 * this.pace);
-    let curve = (this.rand() - 0.5) * 0.24, off = 0, warp = 0;
-    if (grade === 'bad') {
-      off = (this.rand() < 0.5 ? -1 : 1) * (0.25 + this.rand() * 0.3);
-      curve = off * 1.4;
-    }
+    let curve = (this.rand() - 0.5) * 0.24, warp = 0;
+    if (grade === 'bad') curve = (this.rand() < 0.5 ? -1 : 1) * (0.35 + this.rand() * 0.42);
     if (special === 'spin') {
       dur = Math.max(0.72, FLIGHT.great * 0.9 * this.pace);
       apex = 1.35;
@@ -184,25 +265,30 @@ export class LiftMatch {
       apex = 2.0;
       warp = 1.35;
     }
-    this.flight = { from, to: other(from), t0: t, dur, apex, grade, curve, off, special, warp };
+    const at = this.stand[to], run = Math.hypot(spot.x - at.x, spot.z - at.z) / (dur * DASH);
+    this.flight = { from, to, t0: t, dur, apex, grade, curve, spot, run, special, warp };
+    this.stand[to] = { x: spot.x * (1 - BACK), z: spot.z * (1 - BACK) };
     this.plan = null;
-    if (this.flight.to === 'rival') this.planRival();
+    if (to === 'rival') this.planRival();
   }
 
   private planRival(): void {
     const f = this.flight!;
-    let slip = SLIP[this.level] * PRESSURE[f.grade] * (1 + this.rally * 0.13 + Math.max(0, this.rally - 8) * 0.3); // 長く続くと疲れてくる
+    let slip = this.power.slip * PRESSURE[f.grade] * (1 + this.rally * 0.13 + Math.max(0, this.rally - 8) * 0.3 + Math.max(0, this.rally - 18) ** 2 * 0.05); // 長く続くと疲れてくる
+    slip *= CHASE.still + CHASE.far * Math.min(1.2, f.run) ** 2; // 走らされるほど届きにくい
     if (f.special) slip = Math.max(slip * 2.6, 0.3);
     const lead = this.score.rival - this.score.player;
-    if (lead >= 3) slip *= 1.5; // 大差のときは少し肩の力が抜ける
-    if (lead <= -3) slip *= 0.75;
+    slip *= lead > 0 ? 1 + TENSION.ahead * lead : TENSION.behind ** -lead;
     const miss = this.rand() < Math.min(slip, 0.72);
-    const g = this.gauss() * SIGMA[this.level] * (f.grade === 'perfect' ? 1.15 : 1);
-    const delta = miss ? WINDOW.bad + 0.02 : clamp(g, -WINDOW.bad, WINDOW.bad);
+    const g = this.gauss() * this.power.sigma * (f.grade === 'perfect' ? 1.15 : 1) * (1 + CHASE.shaky * Math.min(1, f.run));
+    let delta = miss ? WINDOW.bad + 0.02 : clamp(g, -WINDOW.bad, WINDOW.bad);
+    // 走りつく前には蹴れない。そのときは、早すぎる分だけ遅れて蹴る
+    if (delta < (f.run * f.dur * DASH) / SPRINT + 0.2 - f.dur) delta = -delta;
     this.plan = { at: f.t0 + f.dur + delta, delta, grade: miss ? null : gradeOf(delta) };
   }
 
   private kick(side: Side, t: number, grade: Grade, delta: number, out: LiftEvent[]): void {
+    const { way, room } = this.open, open = side === 'player' && grade !== 'bad' && room > 0.35 && Math.sign(delta) === way;
     this.rally++;
     this.stats.bestRally = Math.max(this.stats.bestRally, this.rally);
     if (side === 'player') this.stats[grade]++;
@@ -219,12 +305,12 @@ export class LiftMatch {
       this.streak[side] = 0;
       this.armed[side] = false;
     }
-    out.push({ type: 'kick', t, side, grade, delta, special, rally: this.rally });
+    out.push({ type: 'kick', t, side, grade, delta, special, rally: this.rally, open });
     if (!special && this.streak[side] >= STREAK && !this.armed[side]) {
       this.armed[side] = true;
       out.push({ type: 'armed', t, side });
     }
-    this.launch(side, t, grade, special);
+    this.launch(side, t, grade, special, delta);
   }
 
   private lose(side: Side, t: number, why: 'late' | 'none', out: LiftEvent[]): void {
@@ -236,6 +322,7 @@ export class LiftMatch {
     this.armed.player = this.armed.rival = false;
     this.flight = null;
     this.plan = null;
+    this.stand.player = this.stand.rival = HOME;
     if (this.score[w] >= TARGET) {
       this.state = 'over';
       this.winner = w;
@@ -281,7 +368,7 @@ export class LiftMatch {
         else this.lose('rival', p.at, 'late', out);
         continue;
       }
-      const dead = f.t0 + f.dur + WINDOW.bad * this.tight + this.lag;
+      const dead = f.t0 + f.dur + WINDOW.bad * this.give(1) + this.lag;
       if (t <= dead) break;
       this.lose('player', dead, 'none', out);
     }
@@ -305,7 +392,7 @@ export class LiftMatch {
     }
     const locked = t < this.lockUntil;
     const delta = t - (f.t0 + f.dur);
-    const g = gradeOf(delta, this.tight);
+    const g = gradeOf(delta, this.give(delta));
     if (locked || !g) {
       this.lockUntil = t + LOCK;
       if (!locked) out.push({ type: 'whiff', t, side: 'player' });

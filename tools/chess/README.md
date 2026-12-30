@@ -59,6 +59,8 @@ node --import ./tools/chess/ts-hooks.mjs tools/chess/<道具>.mjs <引数>
 | `spar.mjs <A> <B> <局数> [--time=ms] [--seed=n] [--pgn=file]` | 対局させて Elo 差を出す。相手に `sf:1500@50`（Stockfish を UCI_Elo 1500、1手50ms で）も書ける |
 | `teach.mjs <相手> <ボット> <局数> [--show] [--black] [--set=項目:値]` | 先生モードの勝率・長さ・自然さ |
 | `gen-data.mjs` → `tune.mjs` → `match-params.mjs` | 自己対局から評価関数の重みを調整し、対局で新旧を比べる |
+| `soak.mjs [--minutes=5] [--jobs=3] [--seed=1] [--only=番号]` | 人のまねをした対局（待った・閉じて開き直す・時間切れ・投了も）を最後まで回し続け、まれな不具合を探す。見つかったら番号と棋譜が残り、その対局だけを再現できる |
+| `repeat.mjs [--minutes=20] [--busy=2] [--path=tests/unit/chess] [--seed=1]` | 同じ試験を、順番を入れかえ、CPUを取り合わせながらくり返し、まれに落ちる試験を落ち方ごとに数える。これだけは `ts-hooks.mjs` なしで `node tools/chess/repeat.mjs` と動かす |
 
 `tune.mjs` の出力は `src/chess/engine/evalParams.ts` に置く。学習誤差が下がっても強くなるとは限らないので、`match-params.mjs` で勝ってから採用する。
 

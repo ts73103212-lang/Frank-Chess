@@ -129,6 +129,12 @@ export interface GameRef {
   moves: string[];
 }
 
+/** 教えるための読みの量。局面の数で決め、timeMs は遅い端末で待たせすぎないための上限 */
+export interface Effort {
+  nodes: number;
+  timeMs: number;
+}
+
 export interface ThinkRequest extends GameRef {
   profile: AiProfile;
   /** 乱数の種。同じ局面・同じ種なら同じ手を返す */

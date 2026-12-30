@@ -124,6 +124,9 @@ export abstract class Dog {
     return this.actions.get(name)?.getClip().duration ?? 0;
   }
 
+  /** 跳んで宙に浮いている間は true。足は床に残さず、体といっしょに動かす */
+  air = false;
+
   place(x: number, z: number, yaw = this.yaw, y = 0): void {
     this.root.position.set(x, y, z);
     this.yaw = yaw;

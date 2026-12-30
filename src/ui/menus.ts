@@ -2,9 +2,11 @@ import type { Color } from '../chess/types';
 import type { Level } from '../chess/profiles';
 import { CITIES, mapSvg } from '../data/cities';
 import { LESSONS, type LessonDef } from '../data/lessons';
+import { PUZZLE_TOWNS, puzzleLesson, puzzlesOf } from '../data/puzzles';
 import { FINDS } from '../data/rome';
 import type { MatchOptions, Settings } from '../core/save';
 import type { App } from '../game/app';
+import { type LiftLevel, TARGET } from '../lifting/core';
 import { button, fresh, h, icon, type IconName, leave, note, uiSound } from './dom';
 import { faceUrl } from './talk';
 
@@ -61,20 +63,23 @@ export function confirmBox(app: App, o: { title: string; text?: string; yes: str
 
 // ---------------------------------------------------------------- 部品
 
-export function segRow<T extends string | number | boolean>(label: string, opts: [T, string][], value: T, on: (v: T) => void, note?: string): HTMLElement {
-  const bs = opts.map(([v, t]) =>
+/** opts の3つめを true にすると、鍵つきで選べない。押すと onLocked を呼ぶ */
+export function segRow<T extends string | number | boolean>(label: string, opts: [T, string, boolean?][], value: T, on: (v: T) => void, note?: string, onLocked?: () => void): HTMLElement {
+  const bs = opts.map(([v, t, locked]) =>
     h('button', {
       type: 'button',
       role: 'radio',
       'aria-checked': String(v === value),
+      'aria-disabled': locked ? 'true' : undefined,
       on: {
         click: () => {
+          if (locked) return void (uiSound('illegal'), onLocked?.());
           uiSound('ui_toggle');
           bs.forEach((b, i) => b.setAttribute('aria-checked', String(opts[i][0] === v)));
           on(v);
         },
       },
-    }, t),
+    }, locked ? icon('lock') : null, t),
   );
   return h('div', { class: 'row col' }, h('span', null, label, note ? h('small', null, note) : null), h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, bs));
 }
@@ -237,7 +242,7 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip'):
         h('p', null, m.best ? `いちばん早い勝ち: ${m.best}手` : 'まだ勝ちはありません。'),
         h('h3', null, 'ダニエレとのリフティング'),
         h('div', { class: 'nums' }, n(l.win, '勝ち'), n(l.loss, '負け'), n(l.rally, '最長ラリー')),
-        h('p', null, `PERFECT: ${l.perfect}回`),
+        h('p', null, `PERFECT: ${l.perfect}回${l.ex ? `　本気との勝負: ${l.ex.win}勝${l.ex.loss}敗` : ''}`),
         h('h3', null, 'ローマの庭'),
         h('div', { class: 'nums' }, n(d.goals, 'ゴール'), n(`${Object.keys(d.found).length}/${FINDS.length}`, '見つけた物'), n(hr ? `${hr}:${String(mi).padStart(2, '0')}` : `${mi}分`, '遊んだ時間')),
       );
@@ -293,13 +298,27 @@ export function openFree(app: App, start: (o: MatchOptions) => void): void {
   );
 }
 
-export function openLift(app: App, start: (level: 'easy' | 'normal' | 'hard') => void): void {
-  const d = app.save.data;
+export function openLift(app: App, start: (level: LiftLevel) => void): void {
+  const d = app.save.data, open = !!d.lift.daniele?.ex;
   const sh = sheet(app, 'リフティング対決');
+  // はじめから遊び直すと、選んだ強さは残っても、本気は閉じている
+  if (!open) d.prefs.lift = 'normal';
+  // 「本気」がどうすれば開くかは、わざと書かない。押してみた人にだけ、兄がひとこと
+  const how = note('兄「……まだ、その時じゃないな」', { marginTop: '10px' });
+  how.id = 'lift-how';
+  how.setAttribute('role', 'status');
+  how.hidden = true;
   sh.body.append(
     cast(),
-    segRow('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], d.prefs.lift, (v) => (d.prefs.lift = v)),
-    note('落とした側の相手に1点。先に5点で勝ち。画面のどこを押しても蹴れます。', { marginTop: '12px' }),
+    segRow<LiftLevel>('強さ', [['normal', 'ふつう'], ['ex', '本気', !open]], d.prefs.lift, (v) => (d.prefs.lift = v), open ? '本気では、タイミングを知らせる「縮む輪」が出ません' : undefined, () => {
+      how.hidden = false;
+      how.classList.remove('nudge');
+      void how.offsetWidth;
+      how.classList.add('nudge');
+    }),
+    open ? '' : how,
+    note(`落とした側の相手に1点。先に${TARGET}点で勝ち。画面のどこを押しても蹴れます。`, { marginTop: '12px' }),
+    note('ラリーが続くほど、落ちる場所がゆれます。早めに蹴ると奥へ、遅めに蹴ると手前へ。相手のいない側をねらって、走らせるのがコツです。', { marginTop: '8px' }),
   );
   sh.foot.append(
     button('はじめる', {
@@ -316,18 +335,37 @@ export function openLift(app: App, start: (level: 'easy' | 'normal' | 'hard') =>
 
 // ---------------------------------------------------------------- チェス教室
 
-export function openClass(app: App, start: (l: LessonDef) => void): void {
-  const sh = sheet(app, 'チェス教室', { full: true });
+export type ClassTab = 'basic' | 'puzzle';
+/** 選んだ練習と、そのまま続けて解ける残り */
+export interface ClassPick {
+  lessons: LessonDef[];
+  from: number;
+  tab: ClassTab;
+}
+export function openClass(app: App, start: (p: ClassPick) => void, tab: ClassTab = 'basic'): void {
+  const sh = sheet(app, 'チェス教室', { full: true }), list = h('div', { class: 'class-list' });
   sh.foot.remove();
-  const group = (title: string, l: LessonDef[]) => {
-    sh.body.append(h('h3', null, title));
-    for (const x of l) {
-      const ok = !!app.save.data.lessons[x.id];
-      sh.body.append(
-        h('button', { class: 'lesson', type: 'button', on: { click: () => { uiSound('ui_tap'); sh.close(); start(x); } } }, h('span', { class: `mk ${ok ? 'ok' : ''}` }, icon(ok ? 'check' : 'play')), h('span', null, h('b', null, x.name), h('small', null, x.about))),
-      );
-    }
+  const row = (x: LessonDef, no: number | null, pick: Omit<ClassPick, 'tab'>) => {
+    const ok = !!app.save.data.lessons[x.id];
+    return h('button', { class: 'lesson', type: 'button', data: { id: x.id }, on: { click: () => { uiSound('ui_tap'); sh.close(); start({ ...pick, tab }); } } },
+      h('span', { class: `mk ${ok ? 'ok' : ''}` }, ok ? icon('check') : no ?? icon('play')), h('span', null, h('b', null, x.name), h('small', null, x.about)));
   };
-  group('はじめての一歩', LESSONS.filter((l) => l.group === 'basic'));
-  group('特別な手と、引き分け', LESSONS.filter((l) => l.group === 'special'));
+  const show = () => {
+    if (tab === 'basic') {
+      const group = (title: string, l: LessonDef[]) => [h('h3', null, title), ...l.map((x) => row(x, null, { lessons: [x], from: 0 }))];
+      list.replaceChildren(...group('はじめての一歩', LESSONS.filter((l) => l.group === 'basic')), ...group('特別な手と、引き分け', LESSONS.filter((l) => l.group === 'special')));
+    } else {
+      let no = 0;
+      list.replaceChildren(...PUZZLE_TOWNS.flatMap((t) => {
+        const l = puzzlesOf(t.id).map(puzzleLesson);
+        return [h('h3', null, CITIES.find((c) => c.id === t.id)!.name, h('small', null, t.about)), ...l.map((x, i) => row(x, ++no, { lessons: l, from: i }))];
+      }));
+    }
+    sh.body.scrollTop = 0;
+  };
+  sh.body.append(segRow<ClassTab>('練習の種類', [['basic', '入門'], ['puzzle', '詰めチェス']], tab, (v) => ((tab = v), show())), list);
+  sh.body.firstElementChild!.classList.add('tabs');
+  show();
+  // 詰めチェスから戻ったときは、次に解く問題が見えるところまで送る
+  if (tab === 'puzzle') list.querySelector('.lesson:has(.mk:not(.ok))')?.scrollIntoView({ block: 'center' });
 }

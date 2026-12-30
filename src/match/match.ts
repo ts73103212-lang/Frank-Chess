@@ -82,7 +82,7 @@ export class MatchMode implements Mode {
   private state = h('div', { class: 'mt-state', role: 'status' });
   private say: Say;
   private coach: Coach;
-  private tools: Record<'threat' | 'hint' | 'undo' | 'view', HTMLButtonElement>;
+  private tools: Record<'threat' | 'hint' | 'undo' | 'view' | 'resign', HTMLButtonElement>;
   private last: [Square, Square] | null = null;
   private extra: Marks = {};
   private hintFor: { ply: number; uci: string; stage: number; text: string } | null = null;
@@ -130,9 +130,11 @@ export class MatchMode implements Mode {
       hint: tool('ヒント', 'bulb', () => void this.askHint()),
       undo: tool('待った', 'undo', () => this.takeBack()),
       view: tool('真上から', 'grid', () => this.toggleView(), 'ui_toggle'),
+      resign: tool('投了', 'flag', () => void this.askResign()),
     };
+    this.tools.resign.id = 'resign';
     const g = o.saved.options;
-    const list = [g.hints ? this.tools.threat : null, g.hints ? this.tools.hint : null, g.undo ? this.tools.undo : null, this.tools.view];
+    const list = [g.hints ? this.tools.threat : null, g.hints ? this.tools.hint : null, g.undo ? this.tools.undo : null, this.tools.view, this.tools.resign];
     this.ui.append(
       h('div', { class: 'mt-top' }, this.foeP.root, button(null, { class: 'paper round', icon: 'menu', aria: 'メニュー', onTap: () => this.openMenu(), id: 'match-menu' })),
       h('div', { class: 'mt-bottom' }, h('div', { class: 'mt-me' }, this.meP.root, this.state), h('div', { class: 'mt-tools' }, list)),
@@ -430,6 +432,7 @@ export class MatchMode implements Mode {
     this.state.classList.toggle('check', mine && chk !== null);
     this.tools.threat.disabled = this.tools.hint.disabled = !mine;
     this.tools.undo.disabled = !s.canUndo;
+    this.tools.resign.disabled = over;
     const v = this.table.view;
     this.ui.classList.toggle('v3d', v === '3d');
     this.tools.view.replaceChildren(icon(v === '3d' ? 'grid' : 'cube'), h('span', null, v === '3d' ? '真上から' : '3Dで'));
@@ -555,6 +558,19 @@ export class MatchMode implements Mode {
 
   // ---------------------------------------------------------------- メニュー
 
+  /** 負けを認めて終える。押しまちがいで終わらないよう、必ず聞き返す。聞いている間は、時計も止める */
+  private async askResign(before?: () => void): Promise<void> {
+    const s = this.s, { menuOpen } = this, { paused } = s;
+    if (s.phase === 'over') return;
+    this.menuOpen = s.paused = true;
+    const y = await confirmBox(this.app, { title: '投了しますか？', text: '負けを認めて、この一局を終えます。', yes: '投了する', no: 'つづける', danger: true });
+    this.menuOpen = menuOpen;
+    s.paused = paused;
+    if (!y || this.closed) return;
+    before?.();
+    s.resign();
+  }
+
   private openMenu(): void {
     if (this.menuOpen || this.s.phase === 'over') return;
     this.menuOpen = true;
@@ -590,12 +606,7 @@ export class MatchMode implements Mode {
       }),
       button('投了する', {
         class: 'text',
-        onTap: () =>
-          void confirmBox(this.app, { title: '投了しますか？', text: 'この一局は、フランクの負けになります。', yes: '投了する', no: 'もどる', danger: true }).then((y) => {
-            if (!y) return;
-            sh.close();
-            this.s.resign();
-          }),
+        onTap: () => void this.askResign(() => sh.close()),
       }),
     );
     sh.body.append(keptNote(this.app, '対局は1手ごとに自動で保存されています。中断しても、同じ手番から続けられます。'));

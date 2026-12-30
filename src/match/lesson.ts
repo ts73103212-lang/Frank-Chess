@@ -3,6 +3,7 @@ import { Game, parseUci } from '../chess/rules';
 import { reach, shortest, type CollectStep, type LessonDef, type PositionStep } from '../data/lessons';
 import type { App, Mode } from '../game/app';
 import { button, h, leave, wait } from '../ui/dom';
+import { phrase } from '../ui/phrase';
 import type { FaceName } from '../ui/talk';
 import type { Marks } from './board3d';
 import { meetEyes, seatDogs, seatedShot, watchBoard } from './match';
@@ -21,17 +22,18 @@ export class LessonMode implements Mode {
   private at = 0;
   private step = 0;
   /** 進行中の問題。画面の試験からも読む */
-  state: { cheese: Square[]; at: Square; foes: Square[]; moves: number; game: Game | null; tries: number; found: Set<string> } = { cheese: [], at: 0, foes: [], moves: 0, game: null, tries: 0, found: new Set() };
+  state: { cheese: Square[]; at: Square; foes: Square[]; moves: number; game: Game | null; tries: number; found: Set<string>; mid: string | null } = { cheese: [], at: 0, foes: [], moves: 0, game: null, tries: 0, found: new Set(), mid: null };
   private busy = true;
 
   constructor(
     private app: App,
-    private o: { lessons: LessonDef[]; onDone: (finished: boolean) => void; skipLabel: string },
+    private o: { lessons: LessonDef[]; onDone: (finished: boolean) => void; skipLabel: string; from?: number },
   ) {
+    this.at = o.from ?? 0;
     this.coach = new Coach(this.ui, () => this.place());
     this.ui.append(
       h('div', { class: 'mt-top' }, h('div', { class: 'ls-head' }, this.title, this.bar), button(o.skipLabel, { class: 'chip', icon: 'skip', onTap: () => this.end(false), id: 'lesson-skip' })),
-      h('div', { class: 'mt-bottom ls-bottom' }, button('もう一度', { class: 'chip', icon: 'undo', onTap: () => !this.busy && this.load(), id: 'lesson-retry' }), button('道すじを見る', { class: 'chip', icon: 'bulb', onTap: () => !this.busy && this.showHint(), id: 'lesson-hint' })),
+      h('div', { class: 'mt-bottom ls-bottom' }, button('もう一度', { class: 'chip', icon: 'undo', onTap: () => !this.busy && this.restart(), id: 'lesson-retry' }), button('道すじを見る', { class: 'chip', icon: 'bulb', onTap: () => !this.busy && this.showHint(), id: 'lesson-hint' })),
     );
     this.ui.hidden = true;
     app.ui.prepend(this.ui);
@@ -86,12 +88,18 @@ export class LessonMode implements Mode {
     return { top: `${t.bottom + 10}px` };
   }
 
+  /** 問題のはじめから。2手の問題では、相手の返事の前まで戻る */
+  private restart(): void {
+    this.state.mid = null;
+    this.load();
+  }
+
   private load(quiet = false): void {
     const s = this.now, l = this.o.lessons[this.at], T = this.table;
-    this.title.textContent = l.name;
+    this.title.replaceChildren(phrase(l.name), ...(l.group === 'puzzle' ? [h('small', null, l.about)] : []));
     [...this.bar.children].forEach((e, i) => (e.className = i < this.at ? 'ok' : i === this.at ? 'on' : ''));
     const keep = this.state.found;
-    this.state = { cheese: [], at: 0, foes: [], moves: 0, game: null, tries: this.state.tries, found: s.kind === 'position' && s.goal.type === 'escape' ? keep : new Set() };
+    this.state = { cheese: [], at: 0, foes: [], moves: 0, game: null, tries: this.state.tries, found: s.kind === 'position' && s.goal.type === 'escape' ? keep : new Set(), mid: this.state.mid };
     if (s.kind === 'collect') {
       const b: (Piece | null)[] = Array(64).fill(null);
       b[s.at] = { type: s.piece, color: 'w' };
@@ -101,7 +109,7 @@ export class LessonMode implements Mode {
       T.set(b);
       T.treats(s.cheese.filter((c) => !s.foes?.includes(c)));
     } else {
-      this.state.game = new Game(s.fen);
+      this.state.game = new Game(this.state.mid ?? s.fen);
       T.set(this.state.game.board());
       T.treats([]);
     }
@@ -203,6 +211,7 @@ export class LessonMode implements Mode {
       T.enabled = true;
       return;
     }
+    if (goal.type === 'mate' && goal.in === 2 && !this.state.mid && m.uci === s.hint) return this.reply(s);
     const ok = goal.type === 'mate' ? m.mate : goal.ok.includes(m.uci);
     if (ok) {
       if (m.mate) this.app.audio.sfx('mate');
@@ -210,14 +219,34 @@ export class LessonMode implements Mode {
     }
     this.state.tries++;
     this.app.audio.sfx('illegal', { gain: 0.6 });
-    this.say(s.wrong?.[m.uci] ?? s.wrong?.['*'] ?? 'うーん、もう一度だ。', 'thinking');
-    await wait(s.wrong?.[m.uci] ? 3200 : 1900);
+    const own = this.state.mid ? undefined : s.wrong?.[m.uci];
+    this.say(own ?? (this.state.mid ? 'まだ、にげ道がある。\nキングが動けなくなる手を、さがそう。' : s.wrong?.['*']) ?? 'うーん、もう一度だ。', 'thinking');
+    await wait(own ? 3200 : 1900);
     if (this.closed) return;
     const tries = this.state.tries;
     this.load(true);
     this.busy = false;
     T.enabled = true;
     if (tries >= 2) this.showHint();
+  }
+
+  /** 2手の問題の一手めが合っていた。相手が返事をして、続きへ */
+  private async reply(s: PositionStep): Promise<void> {
+    const g = this.state.game!, T = this.table;
+    this.app.audio.sfx('idea');
+    await wait(620);
+    if (this.closed) return;
+    const list = g.legalMoves(), m = g.move(list[Math.floor(Math.random() * list.length)].uci)!;
+    const sec = T.move(m);
+    T.mark({ last: [m.from, m.to], check: g.inCheck() ? g.kingSquare('w') : null });
+    await wait(sec * 1000 + 60);
+    if (this.closed) return;
+    this.app.audio.sfx(m.captured ? 'piece_capture' : 'piece_place');
+    this.state.mid = g.fen();
+    this.state.tries = 0;
+    this.say(s.mid ?? 'さあ、もう一手だ。', 'smile');
+    this.busy = false;
+    T.enabled = true;
   }
 
   private showHint(): void {
@@ -230,6 +259,7 @@ export class LessonMode implements Mode {
       [a, b] = [st.at, p[0]];
     } else {
       let u = s.hint;
+      if (st.mid) u = st.game!.legalMoves().find((x) => x.mate)?.uci ?? u;
       if (s.goal.type === 'escape') {
         // まだ見つけていない方法を見せる
         const m = st.game!.legalMoves().find((x) => !st.found.has(x.captured ? 'capture' : x.piece === 'k' ? 'move' : 'block'));
@@ -261,7 +291,7 @@ export class LessonMode implements Mode {
           } else this.step++;
           this.state.tries = 0;
           this.state.found = new Set();
-          this.load();
+          this.restart();
         },
       },
     ]);

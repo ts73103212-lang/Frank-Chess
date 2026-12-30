@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { LESSONS, shortest, type CollectStep } from '../../src/data/lessons';
+import { PUZZLES, puzzleLesson } from '../../src/data/puzzles';
 import { booted, expect, mode, moves, myTurn, play, savedGame, seed, tapUntil, test } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -95,13 +96,15 @@ async function solve(p: Page, want: string[]): Promise<void> {
     if ((await mode(p)) !== 'lesson') break;
     const s = await p.evaluate(() => {
       const m = fc.mode, st = m.state;
-      return { id: m.o.lessons[m.at].id, step: m.step, at: st.at, cheese: st.cheese, foes: st.foes, found: [...st.found], legal: st.game?.legalMoves().map((x: { uci: string; captured?: string; piece: string }) => [x.uci, x.captured ? 'capture' : x.piece === 'k' ? 'move' : 'block']) ?? [] };
+      return { id: m.o.lessons[m.at].id, step: m.step, at: st.at, cheese: st.cheese, foes: st.foes, found: [...st.found], legal: st.game?.legalMoves().map((x: { uci: string; captured?: string; piece: string }) => [x.uci, x.captured ? 'capture' : x.piece === 'k' ? 'move' : 'block']) ?? [],
+        // 2手の問題で、相手の返事のあとにさがす手
+        last: st.mid ? st.game.legalMoves().find((x: { mate: boolean }) => x.mate).uci : null };
     });
-    const step = LESSONS.find((l) => l.id === s.id)!.steps[s.step];
+    const step = [...LESSONS, ...PUZZLES.map(puzzleLesson)].find((l) => l.id === s.id)!.steps[s.step];
     let uci: string;
     if (step.kind === 'collect') uci = name(s.at) + name(shortest(step as CollectStep, s.at, s.cheese, s.foes)![0]);
     else if (step.goal.type === 'escape') uci = s.legal.find((x: string[]) => !s.found.includes(x[1]))![0];
-    else uci = step.hint;
+    else uci = s.last ?? step.hint;
     await play(p, uci.slice(0, 2), uci.slice(2, 4));
     if (uci.length === 5) {
       await p.waitForTimeout(400);
@@ -137,6 +140,22 @@ for (const l of LESSONS.filter((x) => x.group === 'special'))
     await solve(p, [l.id]);
     await p.waitForFunction(() => fc.mode?.name === 'title', null, { timeout: 15_000 });
   });
+
+test('詰めチェス: 街の3問を続けて解け、2手の問題は相手の返事のあとに続く', async ({ game: p }) => {
+  await p.waitForTimeout(350);
+  await p.locator('.tile', { hasText: '教室' }).tap();
+  await p.waitForTimeout(350);
+  await p.locator('.tabs button', { hasText: '詰めチェス' }).tap();
+  await expect(p.locator('.lesson')).toHaveCount(PUZZLES.length);
+  await p.locator('.lesson', { hasText: 'とびこむクイーン' }).tap();
+  // まちがえると、同じ問題にもどり、言葉が変わる
+  await p.waitForFunction(() => fc.mode?.name === 'lesson' && fc.mode.table?.enabled && !fc.stage.rig.moving, null, { timeout: 25_000 });
+  await play(p, 'd3', 'd8');
+  await expect(p.locator('.coach')).toContainText('両方ともとどくマス');
+  await solve(p, ['bari-1', 'bari-2', 'bari-3']);
+  // 教室へもどると、詰めチェスの一覧が開き、解いた印がつく
+  await expect(p.locator('.lesson .mk.ok')).toHaveCount(3, { timeout: 15_000 });
+});
 
 test('中断: メニューから抜けても、対局は指した手まで残る', async ({ game: p }) => {
   await seed(p, { started: true, exp: 'rules', step: 'match', game: savedGame('e2e4 e7e5') });

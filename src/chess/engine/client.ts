@@ -3,6 +3,7 @@
 
 import type {
   Color,
+  Effort,
   GameRef,
   MoveJudge,
   Suggestion,
@@ -55,33 +56,33 @@ export class EngineClient {
   }
 
   /** 手番側が何もしなければ相手が何をしてくるか。重い順 */
-  threats(req: GameRef & { timeMs?: number; max?: number }): Promise<Threat[]> {
+  threats(req: GameRef & Partial<Effort> & { max?: number }): Promise<Threat[]> {
     return this.ask('threats', req, req.timeMs);
   }
 
-  suggest(req: GameRef & { timeMs?: number; count?: number }): Promise<Suggestion[]> {
+  suggest(req: GameRef & Partial<Effort> & { count?: number }): Promise<Suggestion[]> {
     return this.ask('suggest', req, req.timeMs);
   }
 
   /** moves の最後の手を採点する */
-  judge(req: GameRef & { timeMs?: number }): Promise<MoveJudge> {
+  judge(req: GameRef & Partial<Effort>): Promise<MoveJudge> {
     return this.ask('judge', req, req.timeMs);
   }
 
   /** 白から見た形勢 */
-  evaluate(req: GameRef & { timeMs?: number }): Promise<{ scoreCp: number; mateIn?: number }> {
+  evaluate(req: GameRef & Partial<Effort>): Promise<{ scoreCp: number; mateIn?: number }> {
     return this.ask('evaluate', req, req.timeMs);
   }
 
   /** 対局の分岐点。手順の早い順 */
   review(
-    req: GameRef & { playerColor: Color; max?: number; timeMs?: number },
+    req: GameRef & Partial<Effort> & { playerColor: Color; max?: number },
     onProgress?: (done: number, total: number) => void,
   ): Promise<TurningPoint[]> {
-    return this.ask('review', req, req.timeMs ?? 5000, onProgress);
+    return this.ask('review', req, req.timeMs ?? 10_000, onProgress);
   }
 
-  tryMove(req: { fen: string; uci: string; best?: string; playedUci?: string; timeMs?: number }): Promise<TryResult> {
+  tryMove(req: { fen: string; uci: string; best?: string; playedUci?: string } & Partial<Effort>): Promise<TryResult> {
     return this.ask('tryMove', req, req.timeMs);
   }
 
@@ -97,7 +98,7 @@ export class EngineClient {
   }
 
   private ask<M extends Method>(
-    method: M, payload: RequestOf<M>, timeMs = 1000, onProgress?: Job['onProgress'],
+    method: M, payload: RequestOf<M>, timeMs = 1800, onProgress?: Job['onProgress'],
   ): Promise<ResultOf<M>> {
     return new Promise<ResultOf<M>>((resolve, reject) => {
       if (this.disposed) {

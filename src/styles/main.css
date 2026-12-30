@@ -150,6 +150,9 @@ button { font: inherit; color: inherit; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: 16px; background: #f3e4c6; }
 .seg button { min-height: 44px; padding: 4px 10px; border: 0; border-radius: 12px; background: none; font-size: 14px; font-weight: 900; line-height: 1.25; cursor: pointer; color: var(--sub); white-space: nowrap; }
 .seg button[aria-checked="true"] { background: #fff; color: var(--green); box-shadow: 0 2px 6px #1a103026; }
+.seg button[aria-disabled="true"] { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.seg button[aria-disabled="true"] svg { width: 17px; height: 17px; }
+.note.nudge { animation: refuse .42s; }
 .sw { position: relative; width: 62px; height: 36px; border: 0; border-radius: 18px; background: #dccbab; cursor: pointer; transition: background 0.15s; }
 .sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px #1a103040; transition: translate 0.15s; }
 .sw[aria-checked="true"] { background: var(--green); }
@@ -216,6 +219,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .mt-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .tool { display: grid; justify-items: center; align-content: center; gap: 1px; min-height: 58px; padding: 5px 2px; border: 0; border-radius: 18px; background: #fffaf0f2; box-shadow: 0 3px 0 #d3bf98, 0 6px 14px #1a10301f; font-size: 12px; font-weight: 900; line-height: 1.25; cursor: pointer; white-space: nowrap; }
 .tool .ic { color: var(--green); }
+#resign .ic { color: var(--red); }
 .tool:active { transform: translateY(2px); box-shadow: 0 1px 0 #d3bf98; }
 .tool:disabled { opacity: 0.45; }
 .tool.on { background: var(--gold); }
@@ -262,6 +266,9 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .result p { margin: 2px 0 0; font-size: 15px; line-height: 1.6; }
 .result .btns { display: grid; gap: 11px; }
 .result .tune { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 10px 8px 16px; border-radius: 16px; background: #20123a0f; }
+.result .opened { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--green); color: #fff; animation: rise .4s .25s both; }
+.result .opened svg { flex: none; width: 26px; height: 26px; }
+.result .opened p { margin: 0; font-size: 15px; font-weight: 900; line-height: 1.45; word-break: keep-all; }
 .result .tune p { margin: 0; font-size: 14px; line-height: 1.5; word-break: keep-all; }
 .result .tune .btn { flex: none; min-height: 44px; padding-inline: 14px; font-size: 15px; }
 .result .two { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
@@ -287,9 +294,15 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .lesson { display: grid; grid-template-columns: 42px 1fr; align-items: center; gap: 13px; width: 100%; min-height: 64px; padding: 8px 2px; border: 0; border-bottom: 1.5px solid #f0e2c6; background: none; text-align: left; line-height: 1.4; cursor: pointer; }
 .lesson b { display: block; font-size: 17px; font-weight: 900; }
 .lesson small { color: var(--sub); font-size: 13px; }
-.lesson .mk { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--cream); color: var(--orange); }
+.lesson .mk { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: var(--cream); color: var(--orange); font-size: 17px; font-weight: 900; }
 .lesson .mk svg { width: 20px; height: 20px; }
 .lesson .mk.ok { background: #d9f0e1; color: var(--green); }
+/* 教室のタブ。下へ送っても見えたままにする */
+.class-list h3 small { margin-left: 10px; color: var(--sub); font-size: 13px; font-weight: 700; }
+.row.tabs { position: sticky; top: 0; z-index: 2; padding: 0 0 8px; border: 0; background: var(--paper); }
+.row.tabs > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ls-name small { display: inline-block; margin-left: 10px; font-size: 13px; font-weight: 700; color: #ffe2a8; }
+.ls-head + .btn { flex: none; white-space: nowrap; }
 .steps i.on { background: var(--gold); }
 .steps i.ok, .coach .steps i.ok { background: #35c07f; }
 
@@ -346,6 +359,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 @keyframes drop { from { opacity: 0; transform: translateY(-14px); } }
 @keyframes pop { from { opacity: 0.2; scale: 0.82; } }
 @keyframes nudge { 50% { translate: 0 5px; } }
+@keyframes refuse { 25% { translate: -5px 0; } 60% { translate: 4px 0; } }
 @keyframes nudge2 { 50% { scale: 1.06; } }
 @keyframes bob { 50% { margin-top: -8px; } }
 @keyframes glow { to { background: #fff3b0; box-shadow: 0 0 12px var(--gold); } }
@@ -375,7 +389,10 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .coach .acts { grid-auto-flow: row; }
   .mt-say { left: auto; right: calc(10px + var(--r)); translate: 0 0; max-width: var(--col); }
   .mt-tools { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
-  .ls-bottom { justify-content: stretch; grid-auto-columns: 1fr; }
+  .mt-tools .tool:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .ls-bottom { justify-content: stretch; }
+  .ls-bottom .btn { padding-inline: 6px; white-space: nowrap; }
+  .ls-name small { display: block; margin: 0; }
   .lf-hint { bottom: calc(14px + var(--b)); }
   .result { align-items: flex-end; justify-content: center; padding-right: max(5vw, 20px); }
   .result .card { width: min(420px, 44vw); }
@@ -403,7 +420,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .choice { min-height: 52px; padding-inline: 8px; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 460px) {
-  .mt:has(.coach) .mt-bottom { visibility: hidden; }
+  .mt:not(.lesson-ui):has(.coach) .mt-bottom, .mt:has(.coach .acts) .mt-bottom { visibility: hidden; }
   .tool { min-height: 50px; }
   .mt-bottom { gap: 7px; }
   .coach { grid-template-columns: 1fr; padding: 10px 14px; }

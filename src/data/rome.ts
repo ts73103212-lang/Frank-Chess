@@ -70,7 +70,7 @@ export const TICKET: Line[] = [
 ];
 
 export const LIFT_FIRST: Line[] = [
-  { who: 'daniele', face: 'check', text: '落としたら相手に1点。先に5点で勝ちだ。' },
+  { who: 'daniele', face: 'check', text: '落としたら相手に1点。先に3点で勝ちだ。' },
   { who: 'daniele', face: 'smile', text: '足もとの輪が重なった時に、けり返せ。\nあわてて何度もけると、足がもつれるぞ。' },
   { who: 'frank', face: 'win', text: 'まけないよ！' },
 ];
@@ -85,6 +85,12 @@ export const LIFT_AFTER: Record<'win' | 'loss', Line[]> = {
     { who: 'frank', face: 'thinking', text: '長さ、おんなじだよ！ ……もう一回！' },
   ],
 };
+
+/** 二周目に遊んで、「本気」が選べるようになったとき */
+export const LIFT_OPEN: Line[] = [
+  { who: 'daniele', face: 'check', text: 'いい足になったな、フランク。\n……次は、手を抜かないぞ。' },
+  { who: 'frank', face: 'thinking', text: 'えっ。いままで、抜いてたの！？' },
+];
 
 /** 自由に歩いているときの、兄のひとこと。何度か話すと順に変わる */
 export const CHATS: Line[][] = [

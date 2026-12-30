@@ -174,8 +174,10 @@ export class TimingMark {
   readonly group = new THREE.Group();
   private ring: THREE.Mesh;
   private shade: THREE.Mesh;
+  private room: THREE.Mesh;
   private rm: THREE.ShaderMaterial;
   private sm: THREE.ShaderMaterial;
+  private om: THREE.ShaderMaterial;
 
   constructor() {
     const v = 'varying vec2 u; void main(){ u = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }';
@@ -200,13 +202,29 @@ export class TimingMark {
       vertexShader: v,
       fragmentShader: 'uniform float k; varying vec2 u; void main(){ float d = length( u ); float a = ( 1.0 - smoothstep( 0.62, 1.0, d ) ) * k; if ( a < 0.01 ) discard; gl_FragColor = vec4( 0.07, 0.04, 0.13, a ); }',
     });
+    // あいている側の目印。蹴る合図の輪とまちがえないように、切れ目のある太い線と、淡い光にする
+    this.om = new THREE.ShaderMaterial({
+      ...o,
+      uniforms: { k: { value: 0 }, turn: { value: 0 } },
+      vertexShader: v,
+      fragmentShader: `uniform float k, turn; varying vec2 u;
+        void main(){ float d = length( u ), f = fwidth( d ) * 1.2;
+          float gap = smoothstep( -0.1, 0.1, sin( atan( u.y, u.x ) * 6.0 + turn ) );
+          float line = ( 1.0 - smoothstep( 0.065, 0.065 + f, abs( d - 0.82 ) ) ) * gap, glow = ( 1.0 - smoothstep( 0.0, 0.8, d ) ) * 0.5;
+          float edge = ( 1.0 - smoothstep( 0.12, 0.12 + f, abs( d - 0.82 ) ) ) * gap * 0.5;
+          float a = max( max( line, glow ), edge ) * k; if ( a < 0.01 ) discard;
+          gl_FragColor = vec4( mix( vec3( 0.03, 0.22, 0.27 ), vec3( 0.45, 0.98, 0.93 ), max( line, glow * 2.0 ) ), a ); }`,
+    });
     this.ring = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3).rotateX(-Math.PI / 2), this.rm);
+    this.room = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2), this.om);
+    this.room.position.y = 0.011;
+    this.room.visible = false;
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.sm);
     this.ring.position.y = 0.014;
     this.shade.position.y = 0.012;
     this.ring.renderOrder = 2;
     this.shade.renderOrder = 1;
-    this.group.add(this.ring, this.shade);
+    this.group.add(this.ring, this.shade, this.room);
   }
   /** near: 1=遠い 0=いま。on: 濃さ。show: 近づく輪を出すか */
   target(x: number, z: number, near: number, on: number, show: number, color: THREE.ColorRepresentation): void {
@@ -219,6 +237,14 @@ export class TimingMark {
     (u.c.value as THREE.Color).set(color);
     this.ring.visible = on > 0.01;
   }
+  /** 相手のいない側の目印。on: 濃さ、turn: 回り具合 */
+  open(x: number, z: number, on: number, turn = 0): void {
+    this.room.position.x = x;
+    this.room.position.z = z;
+    this.om.uniforms.k.value = on;
+    this.om.uniforms.turn.value = turn;
+    this.room.visible = on > 0.01;
+  }
   /** 球の真下の影。高いほど大きく薄い */
   ball(x: number, z: number, h: number, r: number): void {
     this.shade.position.x = x;
@@ -228,7 +254,7 @@ export class TimingMark {
     this.sm.uniforms.k.value = 0.62 * Math.exp(-Math.max(0, h) * 0.42);
   }
   dispose(): void {
-    for (const m of [this.ring, this.shade]) {
+    for (const m of [this.ring, this.shade, this.room]) {
       m.geometry.dispose();
       (m.material as THREE.Material).dispose();
     }
