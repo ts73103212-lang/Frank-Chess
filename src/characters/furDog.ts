@@ -1,3 +1,4 @@
+import { lipUniforms, type LipUniforms } from './mouth';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { angDiff, clamp, damp, lerp, smooth, Spring } from '../core/math';
@@ -70,7 +71,8 @@ export class FurDog extends Dog {
   readonly fur: Fur;
   private x: Extras;
   private hard: THREE.Mesh;
-  private eyes: { s: 1 | -1; u: EyeballUniforms; p: THREE.Vector3; q: THREE.Quaternion; qi: THREE.Quaternion; aim: THREE.Quaternion; up: THREE.Object3D; down: THREE.Object3D }[] = [];
+  private lips?: LipUniforms;
+  private eyes: { s: 1 | -1; u: EyeballUniforms; size: number; p: THREE.Vector3; q: THREE.Quaternion; qi: THREE.Quaternion; aim: THREE.Quaternion; up: THREE.Object3D; down: THREE.Object3D }[] = [];
   private taste: Look;
   private faces: Record<Mood, Face>;
   private face: Face;
@@ -112,6 +114,7 @@ export class FurDog extends Dog {
       return p;
     };
     const left = mesh('eye_L');
+    if (sp.lips) this.lips = lipUniforms(home(B.lip_L), sp.lips, k);
     this.fur = growFur(skin, {
       map: sm.map, tufts: sm.aoMap!, tuft: x.fur.tuft, sunVis: this.sunVis, max: x.fur.max, per: x.fur.per,
       ear: { base: home(B.ear1_L), fold: home(B.ear2_L) },
@@ -119,19 +122,19 @@ export class FurDog extends Dog {
       eye: { p: home(left), q: left.quaternion, r: x.eye.r, open: x.eye.open, low: x.eye.low, rim: x.eye.rim, arch: x.eye.arch },
       lids: (['lidU_L', 'lidD_L', 'lidU_R', 'lidD_R'] as const).map((n) => skin.skeleton.bones.indexOf(B[n] as THREE.Bone)) as [number, number, number, number],
       chin: home(B.neck).y - 0.04 * k,
-      tint: sp.fur,
+      tint: sp.fur, lips: this.lips,
     });
     sm.dispose();
     this.hard = mesh('accessory');
     (this.hard.material as THREE.Material).dispose();
-    this.hard.material = makeHardMaterial(this.sunVis, this.hard.geometry);
+    this.hard.material = makeHardMaterial(this.sunVis, this.hard.geometry, this.lips);
     for (const [n, s] of [['L', 1], ['R', -1]] as const) {
       const m = mesh(`eye_${n}`), e = makeEyeball(...sp.iris, x.eye.open, sp.irisSize);
       (m.material as THREE.Material).dispose();
       m.material = e;
       m.layers.disable(CASTER_LAYER);
       // 目玉は少し外を向いている。視線は、7割ほど内へ戻した向きを正面とする
-      this.eyes.push({ s, u: e.uniforms, p: m.position.clone(), q: m.quaternion.clone(), qi: m.quaternion.clone().invert(), aim: Q().slerp(m.quaternion, 0.66).invert(), up: B[`lidU_${n}`], down: B[`lidD_${n}`] });
+      this.eyes.push({ s, u: e.uniforms, size: e.uniforms.uSize.value, p: m.position.clone(), q: m.quaternion.clone(), qi: m.quaternion.clone().invert(), aim: Q().slerp(m.quaternion, 0.66).invert(), up: B[`lidU_${n}`], down: B[`lidD_${n}`] });
       for (const b of ['lip', 'lipj']) this.lipRest.push({ b: B[`${b}_${n}`], p: B[`${b}_${n}`].position.clone(), s, low: b === 'lipj' ? 1 : 0 });
     }
     this.tongueRest[0].copy(B.tongue.position);
@@ -507,7 +510,7 @@ export class FurDog extends Dog {
     // 歯は、口を閉じている間は歯ぐきの中へしまう
     const teeth = Math.max(0.001, smooth(0.15, 0.6, f.jaw / 5));
     B.teethU.scale.setScalar(Math.max(0.001, teeth * (1 - smooth(0.2, 0.7, f.round))));   // 口をすぼめると口角が内へ寄るので、上の歯は引っこめる
-    B.teethD.scale.setScalar(teeth);
+    B.teethD.scale.setScalar(f.purse > 0 ? Math.max(0.001, teeth * (1 - smooth(0.1, 0.4, f.purse))) : teeth);
     // 口角: 笑うと上がる。口を開けても口角の下くちびるは上について行き、端が細くとじる
     const shut = 0.15 * Math.sin(f.jaw * D);
     for (const l of this.lipRest) l.b.position.copy(l.p).add(_v.set(l.s * ((f.smile > 0 ? 0.007 : 0.020) * f.smile - 0.050 * f.round), (f.smile > 0 ? 0.013 : 0.036) * f.smile + l.low * shut * (1 - f.round), 0.040 * f.round - (f.smile > 0 ? 0.006 : 0.012) * f.smile).multiplyScalar(k));
@@ -534,6 +537,7 @@ export class FurDog extends Dog {
       let a = lerp(f.up + odd * 9 + follow * (1 - f.happy), 28, f.happy), b = lerp(f.down + follow * 0.6, 27, f.happy);
       a = lerp(a, -23, bl * (1 - f.happy));
       b = lerp(b, -24, bl * (1 - f.happy));
+      if (i && f.wink > 0) { a = lerp(a, -14, f.wink); b = lerp(b, -15, f.wink); }
       this.lid(y, y.up, a, slant * (1 - f.happy));
       this.lid(y, y.down, b, low * (1 - f.happy));
       y.u.uLid.value.set(a * D, slant * D * y.s);
@@ -541,6 +545,7 @@ export class FurDog extends Dog {
       (i ? U.uLidR : U.uLidL).value.set(a, slant * (1 - f.happy), b, low * (1 - f.happy)).multiplyScalar(D);
       U.uShut.value.setComponent(i, 1 - smooth(5, 45, a - b));
       y.u.uPupil.value = f.pupil;
+      y.u.uSize.value = y.size * f.iris;
       const l = 0.8 + 0.2 * this.sunVis.value;
       y.u.uLight.value.setRGB(l, l, lerp(1, l, 0.6));
       // ---- まゆ
@@ -548,7 +553,8 @@ export class FurDog extends Dog {
       (i ? U.uBrowR : U.uBrowL).value.set(brow[0], brow[1] + (f.by + odd * 8) / er, (f.bt + brow[2] - odd * 11) * D, f.bc / er);
     });
     this.fur.uniforms.uFold.value.set(f.foldL, f.foldR);
-    this.fur.uniforms.uPout.value.w = smooth(0.7, 1.2, -f.smile);
+    this.fur.uniforms.uPout.value.w = smooth(0.7, 1.2, -f.smile) * (this.taste.pout ?? 1);
+    this.lips?.uLipMove.value.set(f.bend * k, f.purse, f.teeth);
   }
 
   private lid(y: { q: THREE.Quaternion; qi: THREE.Quaternion; s: 1 | -1 }, b: THREE.Object3D, a: number, slant: number): void {

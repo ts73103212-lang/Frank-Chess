@@ -1,3 +1,4 @@
+import { LIP_GLSL, type LipUniforms } from './mouth';
 import * as THREE from 'three';
 
 /** 犬に当たる光の見え方。街ごとに焼き込み済みの背景と色を合わせるための共有値 */
@@ -14,12 +15,17 @@ export const dogLook = {
  * アルファ 1 は、みがいた金属（銀の駒）。まわりの空と地面が映りこんだように、面の向きで明るさを変える。
  * その計算は、アルファ 1 の点がある形だけに入れる（無い犬の絵は、ふちの1画素も変わらない）
  */
-export function makeHardMaterial(sunVis = { value: 1 }, of?: THREE.BufferGeometry): THREE.MeshPhongMaterial {
+export function makeHardMaterial(sunVis = { value: 1 }, of?: THREE.BufferGeometry, lips?: LipUniforms): THREE.MeshPhongMaterial {
   const m = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 70, specular: 0xffffff });
   const c = of?.getAttribute('color'), polished = !!c && c.itemSize === 4 && Array.from({ length: c.count }, (_, i) => c.getW(i)).some((w) => w > 0.995);
-  m.customProgramCacheKey = () => (polished ? 'hard-polished' : 'hard');
+  m.customProgramCacheKey = () => (polished ? 'hard-polished' : 'hard') + (lips ? '-lips' : '');
   m.onBeforeCompile = (s) => {
     s.uniforms.uSunVis = sunVis;
+    if (lips) {
+      Object.assign(s.uniforms, lips);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${LIP_GLSL}\nvarying vec3 vMouth;`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += lipMove( position ); vMouth = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LIP_GLSL}\nvarying vec3 vMouth;`).replace('#include <color_fragment>', '#include <color_fragment>\nif ( uLipMove.z > 0.0 ) diffuseColor.rgb = lipTeeth( diffuseColor.rgb, vMouth );');
+    }
     s.fragmentShader = s.fragmentShader
       .replace('#include <lights_phong_fragment>', '#include <lights_phong_fragment>\nmaterial.specularShininess = mix( 9.0, 90.0, vColor.a * vColor.a );')
       .replace('#include <common>', '#include <common>\nuniform float uSunVis;')

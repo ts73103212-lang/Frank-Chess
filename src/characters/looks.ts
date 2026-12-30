@@ -1,3 +1,4 @@
+import type { LipShape } from './mouth';
 import type { CatId, DogId, Mood } from './dog';
 
 /** 顔。角度は度、まゆの高さは mm */
@@ -34,8 +35,17 @@ export interface Face {
   /** 耳が、折れずに外へ寝る(rad)。本人の左と右。片耳だけ寝かせるときに。両耳なら ear を負に */
   outL: number;
   outR: number;
+  /** 黒目の大きさの倍率。小さくすると、驚いて白目が見える。ふだんは 1 */
+  iris: number;
+  /** 本人の右目だけを、つむる 0..1（ウインク） */
+  wink: number;
+  /** 口のまわりごと曲げる。bend=口角を下げて、への字に(身長を 1 とする長さ) purse=口角を鼻先へ寄せて「お」に 0..1。lips を書いた犬だけに効く */
+  bend: number;
+  purse: number;
+  /** 細く開けた口に、並んだ歯を見せる 0..1。lips を書いた犬だけに効く */
+  teeth: number;
 }
-const F = (o: Partial<Face>): Face => ({ up: 47, down: -44, slant: -7, happy: 0, pupil: 0.57, gx: 0, gy: 0.08, by: 2, bt: -9, bc: 9, odd: 0, jaw: 0, smile: 0.35, round: 0, tongue: 0, ear: 0.1, foldL: 0, foldR: 0, outL: 0, outR: 0, ...o });
+const F = (o: Partial<Face>): Face => ({ up: 47, down: -44, slant: -7, happy: 0, pupil: 0.57, gx: 0, gy: 0.08, by: 2, bt: -9, bc: 9, odd: 0, jaw: 0, smile: 0.35, round: 0, tongue: 0, ear: 0.1, foldL: 0, foldR: 0, outL: 0, outR: 0, iris: 1, wink: 0, bend: 0, purse: 0, teeth: 0, ...o });
 
 /** 気分ごとの顔。フランクの丸い目で決めてある。ほかの犬は、ちがう所だけを LOOKS の face に書く */
 const FACES: Record<Mood, Face> = {
@@ -97,6 +107,10 @@ export interface Look {
   irisSize: number;
   /** 下まぶたの縁の傾き(度)。+で、目頭が下がり、目尻が上がる。設計書の eye.corner と組。書かなければ 0 */
   lidLow?: number;
+  /** 口をへの字に結ぶとき、口角を fur.mouth の色で塗る強さ。口角が色のある毛の中にある犬は 0（白い丸が出る）。書かなければ 1 */
+  pout?: number;
+  /** 口のまわりごと曲げる犬の、口の形（mouth.ts）。書かなければ、口角の骨だけで動かす */
+  lips?: LipShape;
   /** 耳のばねの硬さ。大きいほど、ゆれが小さく早くおさまる */
   earStiff: number;
   /** 立つだけの犬。動いても4本足にならず、足を踏みかえてついていく。書かなければ、動くと4本足になる */
@@ -182,7 +196,7 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       rim: [0, 0.35],
     },
   },
-  // 設計書 tools/dogs/luca.py と組。顔と耳は、本人が見本ページで決めた形。表情は、手本の6枚が届いていないので、grin のほかは仮
+  // 設計書 tools/dogs/luca.py と組。顔と耳は、本人が見本ページで決めた形。6つの気分は、表情の絵6枚に合わせた。smile proud worry sleepy は絵が無いので、その間の顔
   luca: {
     ...FRANK,
     iris: ['#86400f', '#240c04', '#e88a22'],
@@ -191,15 +205,18 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
     upright: true,
     earHang: 0.8,
     tailWag: 1,
+    lips: { axis: 0.039, drop: 0.020, reach: 0.15, paint: 0, hill: 0 },
     face: {
       normal: { slant: -13, bt: -15, by: 5, jaw: -3, smile: 0.75 },
       smile: { slant: -13, bt: -15, by: 7, jaw: 10, smile: 1 },
       grin: { slant: -12, bt: -14, by: 8, jaw: 20 },
-      joy: { jaw: 21 },
-      sad: { jaw: -4, smile: -0.75 },
-      think: { jaw: -4, smile: 0.1 },
-      worry: { slant: -14, jaw: 0, smile: -0.3 },
+      joy: { jaw: 24 },
+      sad: { up: 23, down: -42, slant: -24, gx: 0.1, gy: -0.36, by: 4, bt: -34, jaw: -5, smile: 0, bend: 0.042 },
+      think: { up: 32, down: -31, slant: 6, gx: 0.4, gy: -0.24, by: -1, bt: 9, bc: 6, odd: 1.2, jaw: -5, smile: 0, bend: 0.03, purse: 0.2, foldR: 0 },
+      worry: { up: 40, slant: -16, bt: -24, jaw: -4, smile: 0, bend: 0.022 },
       sleepy: { jaw: -4, smile: 0.5 },
+      bold: { up: 27, odd: 0.6, jaw: 8, smile: 1, teeth: 1 },
+      surprise: { up: 58, down: -53, gx: 0.15, pupil: 0.44, iris: 0.8, by: 17, jaw: 21, smile: 0, round: 0.6, purse: 0.6 },
     },
     fur: {
       ...FRANK.fur,
@@ -211,7 +228,7 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       mouth: [0.90, 0.68, 0.45],
     },
   },
-  // 設計書 tools/dogs/fabio.py と組。表情は、手本の6枚が届いていないので、normal のほかは仮
+  // 設計書 tools/dogs/fabio.py と組。6つの気分は、表情の絵6枚に合わせた。smile proud worry sleepy は絵が無いので、その間の顔
   fabio: {
     ...FRANK,
     iris: ['#8f430f', '#1f0a04', '#cf6f1c'],
@@ -221,17 +238,19 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
     earFold: 0.6,
     tailWag: 0.8,
     tailLift: 0.95,
+    pout: 0,
+    lips: { axis: 0.0504, drop: 0.050, reach: -0.12, paint: 1, hill: 0.0167 },
     face: {
       all: { up: 29, down: -28, slant: -4, jaw: -6, smile: 0.1, pupil: 0.54, bc: 13 },
       smile: { down: -25, jaw: 6, smile: 0.4, tongue: 0.2 },
-      grin: { up: 30, down: -24, jaw: 13, smile: 0.5, tongue: 0.6 },
-      joy: { jaw: 17, smile: 0.6, tongue: 0.6 },
-      surprise: { up: 34, down: -31, pupil: 0.46, bc: 14, jaw: 15, smile: -0.4, round: 0.8 },
-      sad: { up: 21, down: -27, slant: -18, bt: -28, bc: 5, jaw: -4, smile: -0.6, foldL: 0.3, foldR: 0.3 },
-      think: { up: 23, down: -27, slant: 3, bc: 8, jaw: -5, smile: 0, foldR: 0.3 },
-      bold: { up: 19, down: -20, slant: 11, by: -5, bt: 17, bc: 7, jaw: -5, smile: 0.4 },
+      grin: { up: 27, down: -24, slant: 0, jaw: 11, smile: 0.7, tongue: 0, teeth: 1 },
+      joy: { jaw: 22, smile: 0.7, tongue: 0.15 },
+      surprise: { up: 40, down: -38, gx: 0.15, pupil: 0.44, iris: 0.74, by: 12, bc: 14, jaw: 20, smile: 0, round: 0.5, purse: 0.55, bend: 0.02 },
+      sad: { up: 14, down: -28, slant: -19, gx: 0.15, gy: -0.4, by: 1, bt: -30, bc: 5, jaw: -5, smile: 0, bend: 0.08, ear: -1, foldL: 0, foldR: 0 },
+      think: { up: 20, down: -24, slant: 13, gx: 0.36, gy: -0.24, by: -4, bt: 16, bc: 7, odd: 0.4, jaw: -5, smile: 0, bend: 0.07, foldR: 0 },
+      bold: { up: 18, down: -20, slant: 14, by: -6, bt: 20, bc: 7, jaw: -5, smile: 0.4 },
       proud: { up: 19, down: -25, slant: 3, jaw: -5, smile: 0.4 },
-      worry: { up: 31, down: -30, slant: -9, pupil: 0.5, bc: 6, jaw: -4, smile: -0.15 },
+      worry: { up: 31, down: -30, slant: -12, pupil: 0.5, bt: -22, bc: 6, jaw: -5, smile: 0, bend: 0.055 },
       sleepy: { up: 3, down: -24, smile: 0 },
     },
     fur: {
@@ -243,7 +262,7 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       rim: [0.45, 0.95],
     },
   },
-  // 設計書 tools/dogs/ale.py と組。いつもの顔は手本の3面に合わせた。表情の手本が無いので、ほかの気分は仮
+  // 設計書 tools/dogs/ale.py と組。いつもの顔は手本の3面に合わせた。6つの気分は、表情の絵6枚に合わせた。smile proud worry sleepy は絵が無いので、その間の顔
   ale: {
     ...FRANK,
     iris: ['#985808', '#2c1404', '#dc8e18'],
@@ -253,17 +272,18 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
     upright: true,
     earFold: 0.8,
     tailWag: 0.7,
+    lips: { axis: 0.039, drop: 0.036, reach: 0.15, paint: 0, hill: 0 },
     face: {
       all: { up: 24, down: -29, slant: -6, gy: -0.12, jaw: -9, smile: 1, pupil: 0.6, by: 4, bt: 0, bc: 16 },
       smile: { up: 28, by: 5, jaw: 4, smile: 1, tongue: 0 },
-      grin: { up: 29, by: 6, jaw: 11, smile: 1 },
-      joy: { by: 7, jaw: 16, smile: 1 },
-      surprise: { up: 38, down: -35, slant: -2, gy: 0, pupil: 0.46, by: 8, bt: -6, jaw: 12, smile: 0.1, round: 0.3 },
-      sad: { up: 19, down: -31, slant: -15, gy: -0.26, by: 2, bt: -20, bc: 4, jaw: -8, smile: -0.55, foldL: 0, foldR: 0 },
-      think: { up: 20, down: -29, slant: 1, bt: 3, bc: 8, smile: 0.1, foldR: 0 },
-      bold: { up: 15, down: -25, slant: 8, pupil: 0.5, by: -4, bt: 12, bc: 6, jaw: 3, smile: 1 },
+      grin: { up: 29, by: 6, jaw: 16, smile: 1, tongue: 0.3 },
+      joy: { by: 7, jaw: 18, smile: 1, tongue: 0.35 },
+      surprise: { up: 40, down: -36, slant: -2, gx: 0.15, gy: 0, pupil: 0.46, iris: 0.78, by: 11, bt: -6, jaw: 12, smile: 0, round: 0.6, purse: 0.5, bend: 0.014 },
+      sad: { up: 2, down: -31, slant: -17, gx: 0.15, gy: -0.4, iris: 0.88, by: -3, bt: -32, bc: 4, jaw: -9, smile: 0, bend: 0.016, ear: -1, foldL: 0, foldR: 0 },
+      think: { up: 12, down: -30, slant: 9, gx: 0.4, gy: -0.3, by: -3, bt: 16, bc: 6, odd: 1, jaw: -9, smile: 0, bend: 0.02, foldR: 0 },
+      bold: { up: 20, down: -27, slant: 9, pupil: 0.5, by: -6, bt: 17, bc: 6, odd: 0.3, jaw: -9, smile: 1, wink: 1 },
       proud: { up: 14, down: -29, by: 5, jaw: -8, smile: 0.9 },
-      worry: { up: 31, down: -31, slant: -10, pupil: 0.5, by: 6, bt: -17, bc: 5, jaw: -7, smile: -0.4 },
+      worry: { up: 26, down: -31, slant: -12, pupil: 0.5, by: 2, bt: -22, bc: 5, jaw: -8, smile: 0, bend: 0.012 },
       sleepy: { up: 2, down: -29, by: -2, bt: -3, smile: 0.4 },
     },
     fur: {

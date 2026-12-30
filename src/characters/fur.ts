@@ -1,3 +1,4 @@
+import { LIP_GLSL, type LipUniforms } from './mouth';
 import * as THREE from 'three';
 import type { FurTint } from './looks';
 import { dogLook } from './materials';
@@ -128,6 +129,8 @@ export interface FurOptions {
   /** 作図の姿勢で、これより上だけを顔として扱う高さ(m) */
   chin: number;
   tint: FurTint;
+  /** 口のまわりを曲げる犬だけ（mouth.ts） */
+  lips?: LipUniforms;
 }
 
 export interface Fur {
@@ -189,13 +192,13 @@ float brow( vec2 p, vec4 b ) {
   return ( 1.0 - smoothstep( 0.30, 1.30, abs( y ) / max( th, 0.03 ) ) ) * ( 1.0 - smoothstep( 0.80, 1.15, abs( u ) ) );
 }`;
 
-function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: unknown }>, shell: boolean): void {
+function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: unknown }>, shell: boolean, lips: boolean): void {
   m.defines = { ...(m.defines ?? {}), ...(shell ? { FUR_SHELL: '' } : {}) };
-  m.customProgramCacheKey = () => (shell ? 'fur-shell' : 'fur-skin');
+  m.customProgramCacheKey = () => (shell ? 'fur-shell' : 'fur-skin') + (lips ? '-lips' : '');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\n${EYE_RIM}${VERT_PARS}`)
+      .replace('#include <common>', `#include <common>\n${EYE_RIM}${VERT_PARS}${lips ? LIP_GLSL : ''}`)
       .replace(
         '#include <beginnormal_vertex>',
         /* glsl */ `#include <beginnormal_vertex>
@@ -231,7 +234,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
         vec3 comb = _fur.xyz * uComb;
         float lean = length( comb );
         // 根もとは立ち、先へ行くほど流れに沿って寝る
-        vec3 transformed = position - sink + ( furN * ( vH * ( 1.0 - 0.72 * lean * pow( vH, 0.7 ) ) ) + comb * pow( vH, 1.25 ) ) * vLen;
+        vec3 transformed = position - sink + ( furN * ( vH * ( 1.0 - 0.72 * lean * pow( vH, 0.7 ) ) ) + comb * pow( vH, 1.25 ) ) * vLen;${lips ? '\n        transformed += lipMove( position );' : ''}
         vec3 strand = normalize( furN * ( 1.0 - 0.95 * lean * vH ) + comb * ( 0.25 + 1.2 * vH ) );
         vStep = _flow * ( uFlow * 1.25 * pow( vH, 0.25 ) * vLen / uCount );   // 層ひとつぶん先へ進む毛が、柄の上で動く量`,
       )
@@ -245,7 +248,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
         vStrand = normalMatrix * strand;`,
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${EYE_RIM}${FRAG_PARS}`)
+      .replace('#include <common>', `#include <common>\n${EYE_RIM}${FRAG_PARS}${lips ? LIP_GLSL : ''}`)
       .replace(
         '#include <map_fragment>',
         /* glsl */ `
@@ -361,6 +364,13 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
           gLine = line;
           tx.rgb = mix( tx.rgb, uLine, line );
           tone = mix( tone, vec3( 1.0 ), line );
+          ${lips ? /* glsl */ `if ( uLipMove.y * uLipK.z > 0.0 ) {
+            // すぼめると、口角の横の色のある毛が鼻先へ寄る。口のまわりの毛の色のままに見せる
+            vec3 la = lipAt( vBind );
+            float up = la.y / uLipK.x, on = smoothstep( 0.45, 0.60, la.x ) * ( 1.0 - smoothstep( 1.08, 1.26, la.x + 0.10 * st.y ) ) * smoothstep( -0.060, -0.040, up ) * ( 1.0 - smoothstep( 0.020, 0.036, up + 0.012 * st.y ) );
+            tx.rgb = mix( tx.rgb, uMouthFur, min( 1.0, uLipMove.y * 3.0 ) * uLipK.z * on * smoothstep( 0.0002, 0.0010, vLen ) * ( 1.0 - smoothstep( 0.30, 0.60, lum ) ) );
+          }` : ''}
+          ${lips ? 'if ( uLipMove.z > 0.0 && vLen < 0.0004 ) tx.rgb = lipTeeth( tx.rgb, vBind );' : ''}
           if ( uPout.w > 0.0 ) {
             float md = distance( vec3( abs( vBind.x ), vBind.yz ), uPout.xyz );
             tx.rgb = mix( tx.rgb, uMouthFur, uPout.w * ( 1.0 - smoothstep( 0.028, 0.040, md ) ) * ( 1.0 - smoothstep( 0.12, 0.35, lum ) ) );
@@ -449,11 +459,12 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
     uBrowTint: rgb(dye), uBrowPaint: { value: new THREE.Vector4(...(b3.paint ?? [0, 0, 0]), b3.paint ? b3.amount : 0) }, uBrowSize: { value: new THREE.Vector4(...b3.size) }, uBrowKeep: { value: b3.keep ?? 0 },
     uStrandMap: { value: furStrands() }, uTuftMap: { value: o.tufts }, uTuft: { value: o.tuft * o.per },
     uLids: { value: new THREE.Vector4(...o.lids) }, uTile: { value: 1 / (o.per * TILE) }, uFlow: { value: 2 * o.per }, uMax: max, uCount: count, uSolid: solid, uBase: base,
+    ...(o.lips ?? {}),
     uRimColor: dogLook.rimColor, uRimStrength: dogLook.rimStrength, uWrap: dogLook.wrap, uSunView: dogLook.sunView, uSunVis: o.sunVis,
   };
   const a = new THREE.MeshLambertMaterial({ map: o.map });
   a.name = 'fur-skin';
-  patch(a, uniforms, false);
+  patch(a, uniforms, false, !!o.lips);
   const b = new THREE.MeshLambertMaterial({ map: o.map, alphaToCoverage: true });
   // 透け具合は「どの標本点を塗るか」にだけ使い、画面の不透明度には書き込まない（書くとページの背景が透ける）
   b.blending = THREE.CustomBlending;
@@ -462,7 +473,7 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
   b.blendSrcAlpha = THREE.ZeroFactor;
   b.blendDstAlpha = THREE.OneFactor;
   b.name = 'fur-shell';
-  patch(b, uniforms, true);
+  patch(b, uniforms, true, !!o.lips);
   skin.material = a;
   // 毛のない所（口の中・まぶた・鼻の下）は層を描かない
   const g = skin.geometry, fur = g.getAttribute('_fur') as THREE.BufferAttribute, ix = g.index!;
