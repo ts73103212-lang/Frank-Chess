@@ -58,7 +58,7 @@ const waiting = new Map<number, (d: Done) => void>();
 const busy = [0, 0];
 const line: (() => void)[] = [];
 async function ask(j: Omit<Job, 'id'>): Promise<Done> {
-  while (gate || (busy[0] && busy[1])) await (gate ? gate.wait : new Promise<void>((go) => line.push(go)));
+  while (astc && (gate || (busy[0] && busy[1]))) await (gate ? gate.wait : new Promise<void>((go) => line.push(go)));
   // 並んでいる間に、係が動かないと分かった
   if (!astc) throw new Error('worker');
   const who = busy[0] <= busy[1] ? 0 : 1;
@@ -109,6 +109,8 @@ function giveUp(): void {
   astc = false;
   for (const [id, f] of waiting) f({ id, error: 'worker' });
   waiting.clear();
+  // 並んで待っている絵も、みんな起こす。1枚ずつ起こすと、残りが待ち続ける
+  for (const go of line.splice(0)) go();
 }
 /** 頼んだのに、画面を見ている間に続けて12秒も返事が無ければ、あきらめる。画面を閉じている間は数えない */
 let quiet = 0;

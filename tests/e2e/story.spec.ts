@@ -7,7 +7,7 @@ import { booted, BY_TITO, catGame, expect, mode, moves, myTurn, pick, play, seed
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const onWalk = (p: Page): Promise<unknown> => p.waitForFunction(() => fc.mode?.name === 'walk' && !fc.turning, null, { timeout: 20_000 });
+const onWalk = (p: Page): Promise<unknown> => p.waitForFunction(() => fc.mode?.name === 'walk' && !document.querySelector('.veil.on'), null, { timeout: 20_000 });
 const reopen = async (p: Page): Promise<void> => {
   await p.reload();
   await booted(p);

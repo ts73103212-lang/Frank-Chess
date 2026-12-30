@@ -86,11 +86,11 @@ export async function pick(p: Page, label: string, limit = 60): Promise<void> {
 }
 
 /** 会話も場面の移り変わりもすんで、歩ける状態 */
-export const walking = (p: Page): Promise<unknown> => p.waitForFunction(() => fc.mode?.name === 'walk' && !fc.turning && !fc.talk.open && !fc.mode.busy, null, { timeout: 40_000 });
+export const walking = (p: Page): Promise<unknown> => p.waitForFunction(() => fc.mode?.name === 'walk' && !document.querySelector('.veil.on') && !fc.talk.open && !fc.mode.busy, null, { timeout: 40_000 });
 /** 会話を送りながら、歩けるようになるまで */
 export async function talkOut(p: Page): Promise<void> {
   for (let i = 0; i < 90; i++) {
-    if (await p.evaluate(() => fc.mode?.name === 'walk' && !fc.turning && !fc.talk.open && !fc.mode.busy)) return;
+    if (await p.evaluate(() => fc.mode?.name === 'walk' && !document.querySelector('.veil.on') && !fc.talk.open && !fc.mode.busy)) return;
     if (await p.evaluate(() => fc.talk.open)) await p.touchscreen.tap(195, 700);
     await p.waitForTimeout(230);
   }
