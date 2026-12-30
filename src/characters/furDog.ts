@@ -480,7 +480,7 @@ export class FurDog extends Dog {
   private sweep(k: number, sad: boolean, dt: number): void {
     this.seat += ((this.pose.startsWith('sit') ? 1 : 0) - this.seat) * damp(6, dt);
     const m = this.mood, big = m === 'joy' ? 0.34 : m === 'grin' ? 0.27 : m === 'smile' ? 0.17 : sad ? 0.02 : 0.07, f = m === 'joy' || m === 'grin' ? 11 : 6;
-    for (let i = 1; this.bones[`tail${i}`]; i++) this.add(`tail${i}`, i > 1 && sad ? -0.16 * k : 0, big * k * (1 - 0.6 * this.seat) * (i === 1 ? 1 : 0.55) * Math.sin(this.t * f - i * 0.55) + this.seat * (i === 1 ? 1.15 : 0.22), 0);
+    for (let i = 1; this.bones[`tail${i}`]; i++) this.add(`tail${i}`, (i > 1 && sad ? -0.16 * k : 0) + this.seat * (this.taste.tailLift ?? 0) * (i === 1 ? 1 : -0.16), big * k * (1 - 0.6 * this.seat) * (i === 1 ? 1 : 0.55) * Math.sin(this.t * f - i * 0.55) + this.seat * (i === 1 ? 1.15 : 0.22), 0);
   }
 
   private add(name: string, x: number, y: number, z: number): void {

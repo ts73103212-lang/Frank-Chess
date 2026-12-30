@@ -81,13 +81,13 @@ def arms(S, sp, rig):
         h = f'hand_{n}'
         hw, hl, ht = sp['limb']['hand_shape']
         S.ell(h, W * m + R @ np.array([0, 0.026 * k * hl, -0.006 * k]), (0.054 * k * hw, 0.052 * k * hl, 0.041 * k * ht), 0.022 * soft, R=R, part='hand')
-        g = sp['limb']['fist']
+        g, thin = sp['limb']['fist'], sp['limb']['finger']
         if g:                   # 軽くにぎった手: 指は短く、先を手のひらの側へ折る。親指は体の側
             at = lambda x, y, z: W * m + R @ (np.array([x, y, z]) * k)  # noqa: E731, B023
             for dx in HAND_X:
                 y = 0.0660 - abs(dx) * 0.40
-                S.cone(h, at(dx * 0.84, 0.026, 0.0140), at(dx * 1.04, y, 0.0040), 0.0185 * k, 0.0195 * k, 0.004, part='hand')
-                S.cone(h, at(dx * 1.04, y, 0.0040), at(dx * 0.94, y - 0.016 * g, 0.0040 - 0.034 * g), 0.0195 * k, 0.0160 * k, 0.004, part='hand')
+                S.cone(h, at(dx * 0.84, 0.026, 0.0140), at(dx * 1.04, y, 0.0040), 0.0185 * k * thin, 0.0195 * k * thin, 0.004, part='hand')
+                S.cone(h, at(dx * 1.04, y, 0.0040), at(dx * 0.94, y - 0.016 * g, 0.0040 - 0.034 * g), 0.0195 * k * thin, 0.0160 * k * thin, 0.004, part='hand')
             S.cone(h, at(d * 0.034, 0.006, -0.012), at(d * 0.043, 0.046, -0.026), 0.0190 * k, 0.0165 * k, 0.006, part='hand')
             continue
         for dx in HAND_X:       # 指は、手の甲の中ほどから先まで続く細長い丸み
@@ -214,7 +214,7 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
             S.ell('head', c, (rr * 1.015,) * 3, 0.002, sign=-1, part='socket')
             t, b = np.radians(eye_open(sp, np.array([0.0, np.pi])) + 7)  # 上と下の縁。縁そのものは parts.lids の輪でかくす
             S.ell('head', c + R @ np.array([0, (np.sin(t) - np.sin(b)) / 2, (np.cos(t) + np.cos(b)) / 2]) * rr,
-                  np.array([np.sin(t) * 1.005, (np.sin(t) + np.sin(b)) / 2 * 1.005, 0.90]) * rr, 0.004, R=R, sign=-1, part='socket')
+                  np.array([sp['eye']['cut'] or np.sin(t) * 1.005, (np.sin(t) + np.sin(b)) / 2 * 1.005, 0.90]) * rr, 0.004, R=R, sign=-1, part='socket')
             if sp['eye']['corner']:
                 P = -d * np.radians(sp['eye']['corner'][1])
                 q = np.radians(eye_open(sp, P, d) + 7 - 21)
@@ -225,7 +225,8 @@ def head(S, sp, th, no_eyes=False, no_mouth=False):
     q = sp['lip']
     jy, jz = sp['jaw_axis']
     S.mouth('head', sp['HC'], np.radians(th), [jy * k, jz * k, q['ax'] * k, q['cz'] * k, q['az'] * k, q['y0'] * k, q['y1'] * k,
-                                               q['z0'] * k, q['z1'] * k, q['wave'] * k, q['curl'] * k, q['dip'], q['bow']], 0.004)
+                                               q['z0'] * k, q['z1'] * k, q['wave'] * k, q['curl'] * k, q['dip'], q['bow'],
+                                               *((q['arc'][0] * k, q['arc'][1] * k, q['arc'][2], q['arc'][3] * k, q['arc'][4], q['arc'][5] * k, np.radians(q['arc'][6])) if q['arc'] else ())], 0.004)
     for bone, (c, a) in zip(('head', 'jaw'), sp['mouth']):
         S.ell(bone, H(*c), r(*a), 0.008, sign=-1, part='mouth')
 
@@ -271,8 +272,9 @@ def nose_shape(sp, M=None):
     k = sp['HS'] * sp['nose_k']
     c = hp(sp, *sp['nose'])
     S = Shape(M)
-    o = lambda x, y, z: c + np.array([x, y, z]) * k  # noqa: E731
-    r = lambda *a: tuple(np.array(a) * k)  # noqa: E731
+    t = np.array(sp['nose_s'])
+    o = lambda x, y, z: c + np.array([x, y, z]) * t * k  # noqa: E731
+    r = lambda *a: tuple(np.array(a) * t * k)  # noqa: E731
     S.ell('head', o(0, 0.003, -0.002), r(0.0300, 0.0210, 0.0215), 0, part='nose')
     S.ell('head', o(0, -0.0125, 0.000), r(0.0165, 0.0145, 0.0185), 0.012, part='nose')
     for d in (1, -1):

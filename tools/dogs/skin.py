@@ -9,10 +9,28 @@ from rig import SIDES, ear_fold
 def lip_surface(sp, x, z):
     """閉じた口の線の高さ（頭の座標）。implicit._lip と同じ式"""
     q = sp['lip']
+    if q['arc']:
+        from implicit import arc
+        return arc(x, z, q['arc'])[0]
     t = np.clip((z - q['z0']) / (q['z1'] - q['z0']), 0, 1)
     t = 1 - (1 - t) ** q['bow'] if q['bow'] else t * t * (3 - 2 * t)
     s = np.minimum(1.3, np.abs(x) / q['ax'])
     return q['y0'] + (q['y1'] - q['y0']) * t + q['curl'] * s * s - q['wave'] * np.sin(np.minimum(1.0, np.abs(x) / (q['ax'] * q['dip'])) * np.pi) * t
+
+
+def lip_slope(sp, x, z):
+    """弧の口（lip.arc）で、線からの高さの差を、線からの距離に直す倍率。急に上がる口角の近くでも、線の太さをそろえる"""
+    from implicit import arc
+    return arc(x, z, sp['lip']['arc'])[1] if sp['lip']['arc'] else 1.0
+
+
+def lip_past(sp, x, z):
+    """弧の口（lip.arc）で、口角の先へどれだけ出ているか（頭の座標の長さ）。線を口角で丸く終わらせる"""
+    if not sp['lip']['arc']:
+        return 0.0
+    zc, end = sp['lip']['arc'][5], np.radians(sp['lip']['arc'][6])
+    a = np.arctan2(np.abs(x), z - zc)
+    return (np.maximum(0.0, a - 0.97 * end) + 0.09 * np.maximum(0.0, a - 0.72 * end)) * np.hypot(x, z - zc)     # 口角へ向かって細くしてから、終わらせる
 
 
 def jaw_weight(sp, q, th):

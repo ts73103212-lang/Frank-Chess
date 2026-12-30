@@ -8,7 +8,7 @@ from numba import njit, prange
 
 F = np.float32
 ELL, CONE, EAR, MOUTH, CAPS = 0, 1, 2, 3, 4
-NP = 32
+NP = 33
 
 
 def norm(v):
@@ -259,6 +259,10 @@ def _prim(t, q, x, y, z):
         g = _lip(a, zr, y0, y1, z0, z1, wave, curl, ax, dip, bow)
         up = b - f
         lo = g - yr
+        if q[27] > 0:       # 弧の口（lip.arc）。q[25] は bow
+            f, sl = _arc(a, c, q[26], q[27], q[28], q[29], q[30], q[31], q[32])
+            g, s2 = _arc(a, zr, q[26], q[27], q[28], q[29], q[30], q[31], q[32])
+            up, lo = (b - f) * sl, (g - yr) * s2
         e = np.sqrt((a / ax) ** 2 + ((c - cz) / az) ** 2)
         side = (e - 1.0) * min(ax, az) * 0.8
         k = 0.012
@@ -274,6 +278,26 @@ def _lip(x, z, y0, y1, z0, z1, wave, curl, ax, dip, bow):
     t = 1 - (1 - t) ** bow if bow > 0 else t * t * (3 - 2 * t)
     s = min(1.3, abs(x) / ax)
     return y0 + (y1 - y0) * t + curl * s * s - wave * np.sin(min(1.0, abs(x) / (ax * dip)) * np.pi) * t
+
+
+@njit(cache=True)
+def _arc(x, z, low, rise, p, cup, w, zc, end):
+    """横から見ても正面から見ても下へふくらむ、弧の口の線。口の奥の点 zc のまわりの角度で高さが決まる(正面が 0、口角が end)。
+    返すのは高さと、高さの差を線からの距離に直す倍率"""
+    r = max(np.sqrt(x * x + (z - zc) ** 2), 0.02)
+    s = np.arctan2(abs(x), z - zc) / end
+    k = 1.0 if s < 1.02 else 0.0
+    s = min(1.02, s)
+    c = cup * np.exp(-(s / w) ** 2)
+    g = (rise * p * s ** (p - 1) - 2 * s / (w * w) * c) / (end * r) * k
+    return low + rise * s ** p + c, 1.0 / np.sqrt(1.0 + g * g)
+
+
+def arc(x, z, q):
+    """_arc を、点の並びに。q: 設計書の lip.arc"""
+    x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float))
+    a = np.array([_arc(float(i), float(j), *map(float, q[:6]), float(np.radians(q[6]))) for i, j in zip(x.ravel(), z.ravel())]).reshape(*x.shape, 2)
+    return a[..., 0], a[..., 1]
 
 
 @njit(cache=True, parallel=True)

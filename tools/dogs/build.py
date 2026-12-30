@@ -85,6 +85,8 @@ def build(name, draft=False):
     for b, k in sp.get('dense', {}).items():        # 細い犬は、手足と胴の角が目立つので、細かく残す
         w = np.maximum(w, k * (near[b] < 0.006))
     w = np.maximum(w, 0.24)
+    if sp['tail_fine']:
+        w = np.maximum(w, sp['tail_fine'] * (near['tail'] < 0.006))
     v, f = M.decimate(v, f, sp['tris'][1 if draft else 0], w)
     # 目玉の裏にかくれる面は捨てる
     drop = np.zeros(len(f), bool)
@@ -247,7 +249,7 @@ def build(name, draft=False):
     img2 = M.dilate(img2, hm)
     bt = io.BytesIO()
     im2 = Image.fromarray((np.clip(img2, 0, 1) * 255 + 0.5).astype(np.uint8))
-    im2.save(bt, 'WEBP', quality=80, method=4)
+    im2.save(bt, 'WEBP', quality=sp['webp'][0], method=4)
     im2.save(os.path.join(CACHE, f'{name}_tuft.png'))
     log(f'毛束 {len(ctr)} 本 {len(bt.getvalue())//1024} KB')
     _, szp, lp = grain(P[:, :3], P[:, 6:9], unit(P[:, 9:12]))
@@ -262,7 +264,7 @@ def build(name, draft=False):
     im = Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8))
     im.save(os.path.join(CACHE, f'{name}_tex.png'))
     bio = io.BytesIO()
-    im.save(bio, 'WEBP', quality=84, method=4)
+    im.save(bio, 'WEBP', quality=sp['webp'][1], method=4)
     log(f'paint {len(bio.getvalue())//1024} KB')
 
     # 革ひもの重みは、いちばん近い皮から借りる

@@ -107,6 +107,8 @@ export interface Look {
   earFold?: number;
   /** 長いしっぽ（骨 tail2 から先）をふる大きさ 0..1。そのぶん、おしりの振りを小さくする。書かなければ、しっぽの無い犬 */
   tailWag?: number;
+  /** 座っているあいだ、しっぽの根もとを持ち上げる量(rad)。根もとから真下へ垂れるしっぽが、いすを突き抜けないように。書かなければ 0 */
+  tailLift?: number;
   /** 走っている間、口を開けて舌を出す度合い 0..1。0 なら、気分どおりの口のまま */
   pant: number;
   /**
@@ -209,7 +211,38 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       mouth: [0.90, 0.68, 0.45],
     },
   },
-  // 設計書 tools/dogs/ale.py と組。作っている途中。表情は、手本の6枚が届いていないので、normal のほかは仮
+  // 設計書 tools/dogs/fabio.py と組。表情は、手本の6枚が届いていないので、normal のほかは仮
+  fabio: {
+    ...FRANK,
+    iris: ['#8f430f', '#1f0a04', '#cf6f1c'],
+    irisSize: 0.65,
+    earStiff: 220,
+    upright: true,
+    earFold: 0.6,
+    tailWag: 0.8,
+    tailLift: 0.95,
+    face: {
+      all: { up: 29, down: -28, slant: -4, jaw: -6, smile: 0.1, pupil: 0.54, bc: 13 },
+      smile: { down: -25, jaw: 6, smile: 0.4, tongue: 0.2 },
+      grin: { up: 30, down: -24, jaw: 13, smile: 0.5, tongue: 0.6 },
+      joy: { jaw: 17, smile: 0.6, tongue: 0.6 },
+      surprise: { up: 34, down: -31, pupil: 0.46, bc: 14, jaw: 15, smile: -0.4, round: 0.8 },
+      sad: { up: 21, down: -27, slant: -18, bt: -28, bc: 5, jaw: -4, smile: -0.6, foldL: 0.3, foldR: 0.3 },
+      think: { up: 23, down: -27, slant: 3, bc: 8, jaw: -5, smile: 0, foldR: 0.3 },
+      bold: { up: 19, down: -20, slant: 11, by: -5, bt: 17, bc: 7, jaw: -5, smile: 0.4 },
+      proud: { up: 19, down: -25, slant: 3, jaw: -5, smile: 0.4 },
+      worry: { up: 31, down: -30, slant: -9, pupil: 0.5, bc: 6, jaw: -4, smile: -0.15 },
+      sleepy: { up: 3, down: -24, smile: 0 },
+    },
+    fur: {
+      ...FRANK.fur,
+      brow: { tint: [0.22, 0.17, 0.20], paint: null, amount: 1, at: [0.02, 1.08, 2], size: [0.94, 0.17, 0.35, -0.35], keep: 1 },
+      ear: [0.50, 0.12, 0.03],
+      line: [0.021, 0.009, 0.006],
+      lineWide: 0.35,
+      rim: [0.45, 0.95],
+    },
+  },
   // 設計書 tools/dogs/ale.py と組。いつもの顔は手本の3面に合わせた。表情の手本が無いので、ほかの気分は仮
   ale: {
     ...FRANK,
