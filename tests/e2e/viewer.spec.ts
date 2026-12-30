@@ -53,7 +53,8 @@ test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをは
   // はじめは、ゲームの標準と同じ「きれい」
   await expect(p.getByRole('radio', { name: 'きれい' })).toBeChecked();
   await expect.poll(limit).toBe(24);
-  await expect.poll(drawn, { message: '全身が映る大きさでの枚数' }).toBe(16);
+  // 毛の短いマルコは、層のあいだが細かいので、少ない枚数で同じに見える（looks.ts の furDeep）
+  await expect.poll(drawn, { message: '全身が映る大きさでの枚数' }).toBe(id === 'marco' ? 12 : 16);
   const pick = (name: string) => p.getByRole('radiogroup', { name: '細かさ' }).getByText(name, { exact: true }).tap();
   for (const [name, layers] of [['ふつう', 12], ['軽い', 0]] as const) {
     await pick(name);
@@ -101,7 +102,7 @@ test('見本: 細かさ・毛の長さ・動き・拡大が効き、速さをは
 
   // 近づいているときの「きれい」は、24枚すべてを描く
   await pick('きれい');
-  await expect.poll(drawn, { timeout: 20_000 }).toBe(24);
+  await expect.poll(drawn, { timeout: 20_000 }).toBe(id === 'marco' ? 16 : 24);
 
   // 歩き回ったあとでも、原画とならべるときは、はじめの見通しのよい場所に戻る（植木の葉が手前に来ない）
   const away = () => p.evaluate(() => Math.hypot(viewer.dog.root.position.x - viewer.home.x, viewer.dog.root.position.z - viewer.home.z));

@@ -339,8 +339,8 @@ const DO = {
   async moods() {
     const s = await studio(dog), all = ['normal', 'smile', 'grin', 'joy', 'surprise', 'sad', 'think', 'bold', 'proud', 'worry', 'sleepy'];
     const face = (mood, view) => ({ act: 'stand', t: 1, mood, layers: LAYERS, view, w: 460, h: 430, span: 0.62, at: [0, 0.86, 0.02], bg: '#cfdfe8' });
-    // 表情の絵と、会話でその絵が出るときの気分（src/game/app.ts の act）
-    const pair = Object.entries({ smile: 'joy', thinking: 'think', check: 'bold', 'in-check': 'surprise', win: 'grin', loss: 'sad' }).map(([f, m]) => [f, m, join(ROOT, `public/assets/portraits/${dog}_${f}.webp`)]).filter(([, , p]) => existsSync(p));
+    // 表情の絵と、会話でその絵が出るときの気分（src/game/app.ts の act）。ゲームにまだ無い犬は、手本の kao/ の絵で
+    const pair = Object.entries({ smile: 'joy', thinking: 'think', check: 'bold', 'in-check': 'surprise', win: 'grin', loss: 'sad' }).flatMap(([f, m]) => [join(ROOT, `public/assets/portraits/${dog}_${f}.webp`), join(DIR, `kao/${f}.png`)].filter((p) => existsSync(p)).slice(0, 1).map((p) => [f, m, p]));
     if (pair.length) save('moods_pair', (await s.sheet(pair.flatMap(([f, m, p]) => [{ label: `絵 ${f}`, url: dataUrl(p) }, { label: `3D ${m}`, snap: face(m, [-28, 4]) }]), 4, 430)).url);
     for (const [n, view] of [['q', [-30, 4]], ['front', [0, 4]]]) save(`moods_${n}`, (await s.sheet(all.map((m) => ({ label: m, snap: face(m, view) })), 4, 430)).url);
     if (!STANDS) save('moods_walk', (await s.sheet(['normal', 'smile', 'grin'].flatMap((m) => ['walk', 'run'].map((act) => ({ label: `${act === 'walk' ? '歩く' : '走る'}・${m}`, snap: { act, t: 1, phase: 0.4, mood: m, layers: LAYERS, view: [-40, 4], w: 520, h: 430, span: 1.1, at: [0, 0.47, 0.05], bg: '#cfdfe8' } }))), 3, 430)).url);

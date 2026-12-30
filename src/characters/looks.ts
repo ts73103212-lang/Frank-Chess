@@ -109,6 +109,10 @@ export interface Look {
   tailWag?: number;
   /** 座っているあいだ、しっぽの根もとを持ち上げる量(rad)。根もとから真下へ垂れるしっぽが、いすを突き抜けないように。書かなければ 0 */
   tailLift?: number;
+  /** 体のいちばん長い毛の、皮からの高さ（身長の割合）。毛の層の数を、画面の大きさに合わせて減らすときに使う。書かなければ 0.03。毛の短い犬は小さくすると、見た目を変えずに軽くなる */
+  furDeep?: number;
+  /** 「お」の口（round）のとき、下あごを左右から細める割合。幅の広い口でも、丸くすぼまる。書かなければ 0 */
+  purse?: number;
   /** 走っている間、口を開けて舌を出す度合い 0..1。0 なら、気分どおりの口のまま */
   pant: number;
   /**
@@ -277,6 +281,42 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       lineOut: 11,
       lineIn: 1,
       glow: [1.10, 1.22, 1.50],
+    },
+  },
+  // 設計書 tools/dogs/marco.py と組。いつもの顔は手本の3面、ほかの気分は表情の絵6枚に合わせる
+  marco: {
+    ...FRANK,
+    iris: ['#8f4a0c', '#200c04', '#d8902c'],
+    irisSize: 0.76,
+    earStiff: 200,
+    upright: true,
+    earFold: 0.6,
+    furDeep: 0.017,
+    purse: 0.5,
+    face: {
+      all: { up: 23, down: -24, slant: 14, gy: 0, pupil: 0.5, by: -4, bt: 22, bc: 8, jaw: -4, smile: 0 },
+      normal: { jaw: 15, smile: 0.3, tongue: 0.2 },
+      smile: { slant: 4, bt: 12, by: 4, jaw: 16, smile: 0.5, tongue: 0.2 },
+      grin: { up: 38, down: -30, slant: 4, by: 7, bt: 10, bc: 12, jaw: 21, smile: 0.6, tongue: 0.3 },
+      joy: { by: 12, bt: -4, bc: 16, jaw: 23, smile: 0.65, tongue: 0.3 },
+      surprise: { up: 66, down: -60, slant: -4, gx: 0.12, pupil: 0.40, by: 17, bt: -10, bc: 20, jaw: 22, smile: -1.3, round: 0.75 },
+      sad: { up: 12, down: -40, slant: -20, gx: 0.05, gy: -0.7, by: -7, bt: -34, bc: 0, jaw: -4, smile: -1, ear: -0.35, foldL: 0.02, foldR: 0.02 },
+      think: { up: 18, down: -34, slant: 4, gx: 0.30, gy: -0.25, by: -1, bt: 10, bc: 4, odd: 1.3, smile: -0.9, foldR: 0 },
+      bold: { up: 19, down: -24, slant: 20, by: -5, bt: 30, bc: 6, jaw: 4.5, smile: 0.8 },
+      proud: { up: 20, down: -28, slant: 8, bt: 14, jaw: 8, smile: 0.5 },
+      worry: { up: 38, down: -36, slant: -8, by: 9, bt: -18, bc: 4, jaw: 0, smile: -0.5, ear: -0.25 },
+      sleepy: { up: 2, down: -28, slant: 4, bt: 6 },
+    },
+    fur: {
+      ...FRANK.fur,
+      root: [[0.72, 0.52, 0.40], [0.91, 0.82, 0.75]],
+      brow: { tint: [1, 1, 1], paint: [0.022, 0.018, 0.020], amount: 1, at: [-0.05, 0.84, 6], size: [1.35, 0.58, 0.6, -0.9] },
+      ear: [0.30, 0.09, 0.025],
+      line: [0.012, 0.009, 0.010],
+      lineWide: 0.7,
+      mouth: [0.062, 0.050, 0.052],
+      socket: [0.030, 0.022, 0.022, 0.45],
+      rim: [0.40, 0.85],
     },
   },
 };
