@@ -105,6 +105,8 @@ export interface Look {
   earFold?: number;
   /** 長いしっぽ（骨 tail2 から先）をふる大きさ 0..1。そのぶん、おしりの振りを小さくする。書かなければ、しっぽの無い犬 */
   tailWag?: number;
+  /** 座っているあいだ、しっぽの根もとを持ち上げる量(rad)。根もとから真下へ垂れるしっぽが、いすを突き抜けないように。書かなければ 0 */
+  tailLift?: number;
   /** 走っている間、口を開けて舌を出す度合い 0..1。0 なら、気分どおりの口のまま */
   pant: number;
   /**
@@ -207,7 +209,7 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
       mouth: [0.90, 0.68, 0.45],
     },
   },
-  // 設計書 tools/dogs/fabio.py と組。作っている途中。表情は、手本の6枚が届いていないので、normal のほかは仮
+  // 設計書 tools/dogs/fabio.py と組。確認待ち。表情は、手本の6枚が届いていないので、normal のほかは仮
   fabio: {
     ...FRANK,
     iris: ['#8f430f', '#1f0a04', '#cf6f1c'],
@@ -216,6 +218,7 @@ export const LOOKS: Record<Exclude<DogId, CatId>, Look> = {
     upright: true,
     earFold: 0.6,
     tailWag: 0.8,
+    tailLift: 0.95,
     face: {
       all: { up: 29, down: -28, slant: -4, jaw: -6, smile: 0.1, pupil: 0.54, bc: 13 },
       smile: { down: -25, jaw: 6, smile: 0.4, tongue: 0.2 },

@@ -83,6 +83,8 @@ def build(name, draft=False):
     for b, k in (('ear_L', 0.58), ('ear_R', 0.58), ('hand', 0.72), ('foot', 0.55), ('leg', 0.30), ('arm', 0.32)):
         w = np.maximum(w, k * (near[b] < 0.006))
     w = np.maximum(w, 0.24)
+    if sp['tail_fine']:
+        w = np.maximum(w, sp['tail_fine'] * (near['tail'] < 0.006))
     v, f = M.decimate(v, f, sp['tris'][1 if draft else 0], w)
     # 目玉の裏にかくれる面は捨てる
     drop = np.zeros(len(f), bool)
