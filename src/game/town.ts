@@ -2,18 +2,19 @@
 // どこまで進んだかは記録（step と flags）だけで決まるので、いつ閉じても続きから始められる。
 import * as THREE from 'three';
 import type { OpponentId, SavedGame, StoryStep } from '../core/save';
-import { ROME_PLACES } from '../data/places';
+import { BROTHER_AT, ROME_PLACES } from '../data/places';
 import { PUZZLES, puzzleLesson } from '../data/puzzles';
 import { INSPECT } from '../data/rome';
+import type { Odds } from '../data/storyGames';
 import {
-  ADRIANO_CHATS, ADRIANO_DARE, ADRIANO_LATER, ADRIANO_NEED, ADRIANO_STATUE, ADRIANO_WAKE, CAT_AFTER, CAT_BOARD, CAT_HELLO, CAT_KEPT, CLIMB, GATE_AFTER, GATE_GOAL, GATE_LOOK, GATE_OPEN,
-  PAW_TOAST, STOPS, TERRACE_FIRST, TITO_CHATS, TITO_WAIT, type StopId,
+  ADRIANO_AGAIN, ADRIANO_CHATS, ADRIANO_DARE, ADRIANO_LATER, ADRIANO_NEED, ADRIANO_STATUE, ADRIANO_WAKE, CAT_AFTER, CAT_BOARD, CAT_HELLO, CAT_KEPT, CAT_ODDS, CLIMB, GATE_AFTER, GATE_GOAL, GATE_LIT, GATE_LOOK, GATE_OPEN, GATE_SET,
+  ODDS, PAW_TOAST, STOPS, TERRACE_FIRST, TITO_CHATS, TITO_WAIT, type StopId,
 } from '../data/town';
 import { LessonMode } from '../match/lesson';
 import type { MatchEnd } from '../match/match';
 import { wait } from '../ui/dom';
 import type { Line } from '../ui/talk';
-import { shot } from '../world/camera';
+import { shot, type ShotFn } from '../world/camera';
 import type { P2 } from '../world/nav';
 import { CATS, type CatName } from '../world/props';
 import type { AreaName } from '../world/townmap';
@@ -28,19 +29,25 @@ export type Plan = Pick<WalkOptions, 'goal' | 'lead' | 'errands' | 'brother' | '
 export interface TownHost {
   /** 白い幕をはさんで場面を替える。ほかの幕が上がるまで待つ。替えられたら true */
   go(f: () => Promise<void> | void): Promise<boolean>;
+  /** 同じ。読みこめなければ、押してもらってから、もう一度 */
+  must(f: () => Promise<void> | void): Promise<void>;
   walk(): Promise<void>;
   plan(): Plan;
   match(g: SavedGame, resumed: boolean): Promise<void>;
-  storyGame(foe: OpponentId): SavedGame;
+  storyGame(foe: OpponentId, odds?: Odds): SavedGame;
+  /** ほかの相手との指しかけがあれば、消してよいかをたずねる。始めてよければ true */
+  clear(foe: OpponentId): Promise<boolean>;
 }
 
 /** しるしの番号 */
 const AT = Object.fromEntries(STOPS.map((s, i) => [s.id, i])) as Record<StopId, number>;
+/** 城の門を、正面から見上げる構図 */
+export const TO_GATE: ShotFn = (portrait) => shot(-11.4, 2.1, portrait ? -42.6 : -44.2, -12, 2.2, -51.2, portrait ? 46 : 38);
 /** 門をおりた所と、ぬけ道の両はしに立つ所 */
 const GATE_FRONT: At = { x: -10.3, z: -50.2, yaw: 0.3 };
 const PASSAGE: Record<'garden' | 'castle', At> = { garden: { x: -6.7, z: -1.3, yaw: 1.5 }, castle: { x: -21.2, z: -47.9, yaw: 1.5 } };
 /** 街の中の話が始まっているか。兄が城へ向かうまでは、盤もねこも、ただの景色 */
-const begun = (s: StoryStep): boolean => s !== 'opening' && s !== 'meet' && s !== 'lesson';
+const begun = (s: StoryStep): boolean => s !== 'opening' && s !== 'meet' && s !== 'lesson' && s !== 'ball';
 
 export class Town {
   constructor(
@@ -54,20 +61,19 @@ export class Town {
     return this.app.mode as WalkMode;
   }
 
-  /** しるしを集めているところか。街が広がる前に最後まで遊んだ記録でも、門が開くまでは集められる */
+  /** しるしを集めているところか。街が広がる前に最後まで遊んだ記録でも、五つそろうまでは集められる */
   get seeking(): boolean {
-    return this.d.step === 'town' || (this.d.step === 'done' && !this.d.flags.gate);
+    return this.d.step === 'town' || (this.d.step === 'done' && this.app.props.count < STOPS.length);
   }
-  /** 次にねらうしるし。五つそろったら、門番のところ */
+  /** 次にねらうしるし。五つそろったら -1 */
   private get next(): number {
-    const i = STOPS.findIndex((_, k) => !this.app.props.has(k));
-    return i < 0 ? AT.gate : i;
+    return STOPS.findIndex((_, k) => !this.app.props.has(k));
   }
   get goal(): string {
-    return this.app.props.count === STOPS.length ? GATE_GOAL : STOPS[this.next].goal;
+    return this.next < 0 ? GATE_GOAL : STOPS[this.next].goal;
   }
   get lead(): P2 & { area: AreaName } {
-    return this.stand(this.next);
+    return this.next < 0 ? { x: BROTHER_AT.gate.x, z: BROTHER_AT.gate.z, area: 'castle' } : this.stand(this.next);
   }
   /** 城の上へ行く入り口 */
   readonly gateway = { x: -12, z: -51.4, area: 'castle' as AreaName };
@@ -92,8 +98,9 @@ export class Town {
       return { ...at, r: floor ? 3.4 * v.sq + 0.5 : 1.85, h: 1.3, label: done ? 'もう一度解く' : '考える', icon: 'pawn', quiet: done, top: new THREE.Vector3(v.x, floor ? 1.9 : 1.25, v.z), run: () => this.note(i) };
     });
     list.push(
-      { id: 'gate-up', ...this.gateway, r: 1.5, h: 2, label: 'のぼる', icon: 'paw', goal: d.step === 'match', when: () => !!d.flags.gate, run: () => this.climb() },
-      { id: 'gate-look', ...this.gateway, r: 1.7, h: 2, label: '見上げる', icon: 'eye', quiet: true, when: () => !d.flags.gate, run: () => this.walking.speak(GATE_LOOK(props.count)) },
+      { id: 'gate-up', ...this.gateway, r: 1.5, h: 2, label: 'のぼる', icon: 'paw', goal: d.step === 'final', when: () => !!d.flags.gate, run: () => this.climb() },
+      { id: 'gate-set', ...this.gateway, r: 1.7, h: 2, label: '駒をはめる', icon: 'pawn', goal: true, when: () => d.step === 'final' && !d.flags.gate, run: () => this.openGate() },
+      { id: 'gate-look', ...this.gateway, r: 1.7, h: 2, label: '見上げる', icon: 'eye', when: () => d.step !== 'final' && !d.flags.gate, run: () => this.walking.speak(GATE_LOOK(props.count)) },
     );
     if (rome.hasPoint('stairs')) {
       const p = rome.point('stairs');
@@ -105,7 +112,7 @@ export class Town {
         app.audio.sfx('stone', { gain: 0.45 });
         return this.pass(to, PASSAGE[to]).then(() => undefined);
       };
-      // 兄との一局がすむと、かんぬきが外れる
+      // 兄と通ったあとは、かんぬきが外れている
       if (d.flags.ticket) {
         list.push({ ...at, label: '庭へもどる', icon: 'paw', run: slip('garden') });
         list.push({ id: 'house', area: 'garden', ...ROME_PLACES.house, label: 'お城へ', icon: 'paw', quiet: true, run: slip('castle') });
@@ -195,8 +202,17 @@ export class Town {
 
   private cat(id: CatName): Promise<void> {
     const { app, d } = this, { props, stage } = app, i = AT[id === 'tito' ? 'tito' : 'gate'], s = STOPS[i];
-    const play = () => this.host.go(() => this.host.match(this.host.storyGame(id), false)).then(() => undefined);
-    const board = d.exp === 'skilled' || d.tally[id] ? [] : CAT_BOARD[id];
+    const play = async () => {
+      if (!(await this.host.clear(id))) return app.talk.close();
+      // 慣れている子には、ふつうの盤から順に
+      const l: Odds[] = d.exp === 'skilled' ? ['none', 'rook', 'queen', 'few'] : ['few', 'queen', 'rook', 'none'];
+      const odds = await app.talk.choose(CAT_ODDS[id], l.map((k) => ({ ...ODDS[k], value: k })));
+      if (odds === 'few' && !d.flags[`few_${id}`]) {
+        await app.converse(CAT_BOARD[id]);
+        d.flags[`few_${id}`] = 1;
+      } else await app.talk.close();
+      await this.host.go(() => this.host.match(this.host.storyGame(id, odds), false));
+    };
     return this.walking.engage(stage.actor(id), async () => {
       if (d.game?.opponent === id) {
         const y = await app.talk.choose(CAT_KEPT[id], [{ label: '続きをする', value: true }, { label: 'またあとで', value: false }]);
@@ -207,7 +223,7 @@ export class Town {
       if (id === 'tito') {
         if (!props.has(AT.arena) && !d.flags.tito) return app.converse(TITO_WAIT);
         if (!d.flags.tito) {
-          await app.converse([...s.before, ...board]);
+          await app.converse(s.before, { close: false });
           d.flags.tito = 1;
           app.save.save();
           return play();
@@ -220,42 +236,36 @@ export class Town {
         app.audio.sfx('meow', { index: 2 }); // 年寄りの、低い声
         await app.converse(ADRIANO_WAKE, { close: false });
       }
-      if (id === 'adriano' && !d.flags.gate) {
-        const rest = props.count - (props.has(i) ? 1 : 0);
-        if (props.count === STOPS.length) return this.openGate();
-        if (!props.has(i)) {
-          if (rest === STOPS.length - 1) {
-            if (!d.flags.seen_gate) {
-              await app.converse([...s.before, ...board]);
-              d.flags.seen_gate = 1;
-              return play();
-            }
-          } else {
-            await app.converse(ADRIANO_NEED(rest), { close: false });
-            if (d.exp === 'new') return app.converse(ADRIANO_LATER);
-            const y = await app.talk.choose(ADRIANO_DARE, [{ label: '勝負をいどむ', value: true }, { label: '足あとを集めてくる', value: false }]);
-            if (!y) return app.talk.close();
-            await app.converse(board);
+      if (id === 'adriano' && !props.has(i)) {
+        if (props.count === STOPS.length - 1) {
+          if (!d.flags.seen_gate) {
+            await app.converse(s.before, { close: false });
+            d.flags.seen_gate = 1;
             return play();
           }
+        } else {
+          await app.converse(ADRIANO_NEED(props.count), { close: false });
+          if (d.exp === 'new') return app.converse(ADRIANO_LATER);
+          const y = await app.talk.choose(ADRIANO_DARE, [{ label: '勝負をいどむ', value: true }, { label: '足あとを集めてくる', value: false }]);
+          return y ? play() : app.talk.close();
         }
       }
       const c = await app.talk.choose(CAT_HELLO[id], [{ label: '一局やろう', value: 'match' as const }, { label: 'おしゃべりする', value: 'chat' as const }, { label: 'またあとで', value: 'bye' as const }]);
       if (c === 'chat') {
-        const l = id === 'tito' ? TITO_CHATS : ADRIANO_CHATS, n = d.flags[`chat_${id}`] ?? 0;
+        const l = id === 'tito' ? TITO_CHATS : d.flags.gate ? [ADRIANO_CHATS[0], ADRIANO_AGAIN] : ADRIANO_CHATS, n = d.flags[`chat_${id}`] ?? 0;
         d.flags[`chat_${id}`] = n + 1;
         return app.converse(l[n % l.length]);
       }
+      if (c === 'match') return play();
       await app.talk.close();
-      if (c === 'match') await play();
     }, this.beside(id) ?? undefined);
   }
 
-  /** ねことの物語の一局が決着したあと。勝てばしるし。三局がんばっても、しるし */
+  /** ねことの物語の一局が決着したあと。勝てばしるし。三局がんばっても、しるし。門番に勝てば、足りない分もまとめてもらえる */
   async afterCat(id: CatName, result: MatchEnd['result']): Promise<void> {
-    const { app, d } = this, i = AT[id === 'tito' ? 'tito' : 'gate'], had = app.props.has(i), t = d.tally[id] ?? { win: 0, loss: 0, draw: 0 };
-    const got = !had && (result === 'win' || t.win > 0 || t.win + t.loss + t.draw >= 3);
-    await this.host.go(async () => {
+    const { app, d } = this, { props } = app, i = AT[id === 'tito' ? 'tito' : 'gate'], had = props.has(i), { flags } = d;
+    const all = id === 'adriano' && result === 'win', got = (all && props.count < STOPS.length) || (!had && (result === 'win' || !!flags[`beat_${id}`] || (flags[`tries_${id}`] ?? 0) >= 3));
+    await this.host.must(async () => {
       await app.stage.travel(app.stage.venue(CATS[id].venue).area);
       d.place = this.beside(id) ?? d.place;
       await this.host.walk();
@@ -263,37 +273,47 @@ export class Town {
     });
     await this.walking.engage(app.stage.actor(id), async () => {
       const say = CAT_AFTER[id];
-      if (result === 'win') await app.converse(had && id === 'tito' ? say.win.slice(0, 2) : say.win, { close: !got });
+      if (result === 'win') await app.converse(!got && id === 'tito' ? say.win.slice(0, 2) : say.win, { close: !got });
       else await app.converse(got ? say.give : say[result], { close: !got });
       // 決着の印と、もらったしるしは、同時に書く。途中で閉じても、二重にも、なくなりもしない
       delete d.flags.outcome;
       if (!got) return void app.save.save();
-      const dare = id === 'adriano' && result === 'win';
-      this.mark(...(dare ? STOPS.map((_, k) => k) : [i]));
+      this.mark(...(all ? STOPS.map((_, k) => k) : [i]));
       app.jingle('paw');
       await wait(350);
       await app.converse(STOPS[i].after);
-      if (id === 'adriano' && !d.flags.gate && app.props.count === STOPS.length) await this.openGate();
+      if (id === 'adriano' && props.count === STOPS.length) await this.gateLit();
     });
-    this.onward(got && !d.flags.gate);
+    this.onward(got);
   }
 
   // ---------------------------------------------------------------- 門と、その上
 
-  private async openGate(): Promise<void> {
-    const { app, d } = this, { stage, props } = app, back = app.talkShot(stage.frank.root.position, stage.actor('adriano')?.root.position ?? stage.frank.root.position, 1.25);
-    await app.converse(GATE_OPEN);
-    stage.rig.to((portrait) => shot(-11.4, 2.1, portrait ? -42.6 : -44.2, -12, 2.2, -51.2, portrait ? 46 : 38), 1.3);
+  /** 肉球が五つとも光る。それでも、門は開かない */
+  private async gateLit(): Promise<void> {
+    const { app } = this, { rig, frank } = app.stage, back = app.talkShot(frank.root.position, app.stage.actor('adriano')?.root.position ?? frank.root.position, 1.25);
+    rig.to(TO_GATE, 1.3);
     await wait(1500);
-    app.jingle('gate');
-    await props.openGate();
-    d.flags.gate = 1;
-    if (d.step === 'town') d.step = 'match';
-    app.save.save();
-    props.read();
-    await wait(700);
-    stage.rig.to(back, 1);
-    await app.converse(GATE_AFTER);
+    await app.converse(GATE_LIT);
+    rig.to(back, 1);
+  }
+
+  /** 旅の終わり。七つの駒をはめると、門が地面へ沈む */
+  private openGate(): Promise<void> {
+    const { app, d } = this, { props } = app;
+    return this.walking.engage(null, async () => {
+      app.stage.rig.to(TO_GATE, 1.3);
+      await app.converse(GATE_SET);
+      await props.setPieces();
+      await app.converse(GATE_OPEN);
+      app.jingle('gate');
+      await props.openGate();
+      d.flags.gate = 1;
+      app.save.save();
+      props.read();
+      await app.converse(GATE_AFTER);
+      this.walking.renew(this.host.plan());
+    });
   }
 
   private async climb(): Promise<void> {

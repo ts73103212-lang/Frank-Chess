@@ -1,4 +1,5 @@
 import type { Piece, Square } from '../chess/types';
+import { mating, stubborn } from '../chess/mate';
 import { Game, parseUci } from '../chess/rules';
 import { reach, shortest, type CollectStep, type LessonDef, type PositionStep } from '../data/lessons';
 import type { App, Mode } from '../game/app';
@@ -25,7 +26,7 @@ export class LessonMode implements Mode {
   private at = 0;
   private step = 0;
   /** 進行中の問題。画面の試験からも読む */
-  state: { cheese: Square[]; at: Square; foes: Square[]; moves: number; game: Game | null; tries: number; found: Set<string>; mid: string | null } = { cheese: [], at: 0, foes: [], moves: 0, game: null, tries: 0, found: new Set(), mid: null };
+  state: { cheese: Square[]; at: Square; foes: Square[]; moves: number; game: Game | null; tries: number; found: Set<string>; mid: string | null; /** あと何手で詰ませるか */ left: number } = { cheese: [], at: 0, foes: [], moves: 0, game: null, tries: 0, found: new Set(), mid: null, left: 1 };
   private busy = true;
   /** 向かいで教える兄。書き置きの問題では、いない */
   private d: Dog | null;
@@ -79,6 +80,7 @@ export class LessonMode implements Mode {
     this.layout();
     this.app.stage.rig.to(this.table.shot(), 1.1);
     await wait(560);
+    if (this.closed) return;
     this.app.stage.frank.setVisible(false);
     await this.app.stage.rig.settle();
     if (!this.closed) this.load();
@@ -101,7 +103,7 @@ export class LessonMode implements Mode {
     return { top: `${t.bottom + 10}px` };
   }
 
-  /** 問題のはじめから。2手の問題では、相手の返事の前まで戻る */
+  /** 問題のはじめから。2手以上の問題でも、相手の返事の前まで戻る */
   private restart(): void {
     this.state.mid = null;
     this.load();
@@ -112,7 +114,7 @@ export class LessonMode implements Mode {
     this.title.replaceChildren(phrase(l.name), ...(l.group === 'puzzle' ? [h('small', null, l.about)] : []));
     [...this.bar.children].forEach((e, i) => (e.className = i < this.at ? 'ok' : i === this.at ? 'on' : ''));
     const keep = this.state.found;
-    this.state = { cheese: [], at: 0, foes: [], moves: 0, game: null, tries: this.state.tries, found: s.kind === 'position' && s.goal.type === 'escape' ? keep : new Set(), mid: this.state.mid };
+    this.state = { cheese: [], at: 0, foes: [], moves: 0, game: null, tries: this.state.tries, found: s.kind === 'position' && s.goal.type === 'escape' ? keep : new Set(), mid: this.state.mid, left: this.state.mid ? this.state.left : s.kind === 'position' && s.goal.type === 'mate' ? (s.goal.in ?? 1) : 1 };
     if (s.kind === 'collect') {
       const b: (Piece | null)[] = Array(64).fill(null);
       b[s.at] = { type: s.piece, color: 'w' };
@@ -199,6 +201,8 @@ export class LessonMode implements Mode {
       }
       promotion = p;
     }
+    // 2手目からは、詰みへ続く手ならどれでもいい
+    const { left, mid } = this.state, next = left > 1 && mid ? mating(g, left) : [s.hint];
     const m = g.move({ from, to, promotion });
     if (!m) return;
     this.busy = true;
@@ -225,7 +229,7 @@ export class LessonMode implements Mode {
       T.enabled = true;
       return;
     }
-    if (goal.type === 'mate' && goal.in === 2 && !this.state.mid && m.uci === s.hint) return this.reply(s);
+    if (goal.type === 'mate' && left > 1 && !m.mate && next.includes(m.uci)) return this.reply(s);
     const ok = goal.type === 'mate' ? m.mate : goal.ok.includes(m.uci);
     if (ok) {
       if (m.mate) this.app.audio.sfx('mate');
@@ -244,21 +248,22 @@ export class LessonMode implements Mode {
     if (tries >= 2) this.showHint();
   }
 
-  /** 2手の問題の一手めが合っていた。相手が返事をして、続きへ */
+  /** 詰みへ続く手だった。相手が返事をして、続きへ */
   private async reply(s: PositionStep): Promise<void> {
     const g = this.state.game!, T = this.table;
     this.app.audio.sfx('idea');
     await wait(620);
     if (this.closed) return;
-    const list = g.legalMoves(), m = g.move(list[Math.floor(Math.random() * list.length)].uci)!;
+    const list = stubborn(g, this.state.left - 1), m = g.move(list[Math.floor(Math.random() * list.length)])!;
     const sec = T.move(m);
     T.mark({ last: [m.from, m.to], check: g.inCheck() ? g.kingSquare('w') : null });
     await wait(sec * 1000 + 60);
     if (this.closed) return;
     this.app.audio.sfx(m.captured ? 'piece_capture' : 'piece_place');
     this.state.mid = g.fen();
+    this.state.left--;
     this.state.tries = 0;
-    this.say(s.mid ?? 'さあ、もう一手だ。', 'smile');
+    this.say(s.mid?.[(s.goal as { in: number }).in - this.state.left - 1] ?? 'さあ、もう一手だ。', 'smile');
     this.busy = false;
     T.enabled = true;
   }
@@ -273,7 +278,7 @@ export class LessonMode implements Mode {
       [a, b] = [st.at, p[0]];
     } else {
       let u = s.hint;
-      if (st.mid) u = st.game!.legalMoves().find((x) => x.mate)?.uci ?? u;
+      if (st.mid) u = mating(st.game!, st.left)[0] ?? u;
       if (s.goal.type === 'escape') {
         // まだ見つけていない方法を見せる
         const m = st.game!.legalMoves().find((x) => !st.found.has(x.captured ? 'capture' : x.piece === 'k' ? 'move' : 'block'));

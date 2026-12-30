@@ -24,6 +24,9 @@ const STROLLS: readonly Stroll[] = [
 /** この端末の速さをはかる。結果はその場で見え、文字としてコピーできる */
 export class BenchMode implements Mode {
   readonly name = 'scene';
+  get plain(): boolean {
+    return !!this.lift;
+  }
   private walker: Walker;
   private route = STROLLS[0].route;
   private i = 1;
@@ -121,15 +124,15 @@ export class BenchMode implements Mode {
     const gpu = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '不明';
     const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
     const quality = this.app.save.data.settings.quality, fine = Math.min(lift.fineness, ...walks.map(([, r]) => r.fineness));
-    const line = (n: string, r: FrameReport) =>
-      `${n}: 平均 ${r.fpsAvg.toFixed(1)}fps / 遅い1% ${r.fps1Low.toFixed(1)}fps / 30fps未満のこま ${(r.over33 * 100).toFixed(1)}% / 60fps未満 ${(r.over17 * 100).toFixed(1)}% / CPU ${r.cpuAvg.toFixed(1)}ms(最大${r.cpuMax.toFixed(0)}) / 描画${r.calls}回 ${(r.tris / 1000).toFixed(0)}千面 / ${r.width}x${r.height}(x${r.scale.toFixed(2)}) 毛${furFor(quality, r.fineness)}枚まで`;
+    const line = (n: string, r: FrameReport, plain = false) =>
+      `${n}: 平均 ${r.fpsAvg.toFixed(1)}fps / 遅い1% ${r.fps1Low.toFixed(1)}fps / 30fps未満のこま ${(r.over33 * 100).toFixed(1)}% / 60fps未満 ${(r.over17 * 100).toFixed(1)}% / CPU ${r.cpuAvg.toFixed(1)}ms(最大${r.cpuMax.toFixed(0)}) / 描画${r.calls}回 ${(r.tris / 1000).toFixed(0)}千面 / ${r.width}x${r.height}(x${r.scale.toFixed(2)}) 毛${furFor(quality, r.fineness, plain)}枚まで`;
     this.report = [
       `フランクチェス ローマ 計測 ${new Date().toISOString().slice(0, 16)}`,
       `端末: ${navigator.userAgent}`,
       `GPU: ${gpu}`,
       `画面: ${innerWidth}x${innerHeight} 倍率${devicePixelRatio} / 画質 ${quality} / CPU ${navigator.hardwareConcurrency ?? '?'}コア${mem ? ` / JSメモリ ${Math.round(mem.usedJSHeapSize / 1048576)}MB` : ''}`,
       ...walks.map(([k, r]) => line(k, r)),
-      line('リフティング', lift),
+      line('リフティング', lift, true),
       line('AI思考中', think),
       `AI: ${ai.join(' / ')}`,
     ].join('\n');

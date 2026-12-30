@@ -331,8 +331,9 @@ describe('終わり方', () => {
 
 describe('相手の強さ', () => {
   const foes = ['daniele', 'tito', 'adriano'] as const;
-  it('物語では、相手ごとに決めた強さ。指し慣れている子には、ふつうの強さ', () => {
-    for (const foe of foes) {
+  it('物語では、相手ごとに決めた強さ。指し慣れている子には、ふつうの強さ。旅の終わりの兄は、いつも本気', () => {
+    for (const level of ['easy', 'normal'] as const) expect(strengthOf(newGame('daniele', 'story', opts({ level }), 1)).id).toBe('daniele-ex');
+    for (const foe of foes.slice(1)) {
       expect(strengthOf(newGame(foe, 'story', opts(), 1)).id).toBe(STORY_GAMES[foe].profile);
       expect(strengthOf(newGame(foe, 'story', opts({ level: 'normal' }), 1)).id).toBe(`${foe}-normal`);
     }

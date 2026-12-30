@@ -794,6 +794,9 @@ def shot(cam):
         x, y = float(x), float(y)
         e, a = plan.follow(zid, x, y)
         return plan.zone(zid)['area'], e, a, plan.FOV, 1, (x, y)
+    if cam.startswith('at:'):                # at:<場所>:目の x:y:z:注視点の x:y:z:画角。気になる所へ、じかに寄る
+        _, n, *q = cam.split(':'); q = [float(v) for v in q]
+        return n, tuple(q[:3]), tuple(q[3:6]), q[6], 1, None
     for n in plan.AREAS:
         if has(n):
             q = getattr(module(n), 'CAMS', {}).get(cam)

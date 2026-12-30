@@ -55,9 +55,9 @@ export class Walker {
   /** 物の手前まで歩き、届いたら用事を始める */
   approach(s: { x: number; z: number; r: number }, use: () => void): boolean {
     const p = this.dog.root.position, far = () => Math.hypot(s.x - p.x, s.z - p.z), a0 = Math.atan2(p.x - s.x, p.z - s.z), k = s.r * 0.72;
-    // まっすぐ近寄る所がふさがっていたら、左右へ30度ずつ回り込んで、空いている側から寄る
+    // まっすぐ近寄る所がふさがっていたら、左右へ30度ずつ回り込んで、空いている側から寄る。どこも空いていなければ、いちばん近い所まで
     const side = (i: number) => ({ x: s.x + Math.sin(a0 + i * (Math.PI / 6)) * k, z: s.z + Math.cos(a0 + i * (Math.PI / 6)) * k });
-    const to = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map(side).find((q) => this.nav.open(q.x, q.z)) ?? side(0);
+    const to = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6].map(side).find((q) => this.nav.open(q.x, q.z)) ?? this.nav.nearest(s.x, s.z, 30) ?? side(0);
     return this.goTo(to.x, to.z, { stop: 0.1, onArrive: () => void (far() < s.r + REACH && use()) });
   }
 

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { booted, expect, myTurn, play, savedGame, seed, tapUntil, test, URL } from './helpers';
+import { booted, BY_TITO, expect, myTurn, pick, play, savedGame, seed, talkOut, tapUntil, test, URL, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -11,17 +11,6 @@ const goal = (p: Page): Promise<string> => p.evaluate(() => (document.querySelec
 const resume = async (p: Page): Promise<void> => {
   await p.locator('#continue').tap();
 };
-/** 会話も場面の移り変わりもすんで、歩ける状態 */
-const walking = (p: Page): Promise<unknown> => p.waitForFunction(() => fc.mode?.name === 'walk' && !fc.turning && !fc.talk.open && !fc.mode.busy, null, { timeout: 40_000 });
-/** 会話を送りながら、歩けるようになるまで */
-async function talkOut(p: Page): Promise<void> {
-  for (let i = 0; i < 90; i++) {
-    if (await p.evaluate(() => fc.mode?.name === 'walk' && !fc.turning && !fc.talk.open && !fc.mode.busy)) return;
-    if (await p.evaluate(() => fc.talk.open)) await p.touchscreen.tap(195, 700);
-    await p.waitForTimeout(230);
-  }
-  await walking(p);
-}
 async function win(p: Page): Promise<void> {
   await myTurn(p);
   await play(p, 'h5', 'f7');
@@ -66,14 +55,15 @@ test('兄の書き置き: 解くと金の足あとが1つ。つぎの盤まで�
   await expect(p.locator('#action')).toBeVisible();
 });
 
-test('はじめてのねこ: 話しかけると、駒の少ない盤で一局がはじまる', async ({ game: p }) => {
+test('はじめてのねこ: 盤を選んで一局がはじまる。駒の少ない盤には、相手のクイーンもルークもいない', async ({ game: p }) => {
   test.setTimeout(120_000);
-  await seed(p, { started: true, exp: 'new', step: 'town', flags: { marks: 3 }, place: { x: 31.6, z: -25.2, yaw: 2.4 } });
+  await seed(p, { started: true, exp: 'new', step: 'town', flags: { marks: 3 }, place: BY_TITO });
   await resume(p);
   await walking(p);
   expect(await goal(p)).toContain('ねこ');
   await expect(p.locator('#action')).toContainText('話す');
   await p.locator('#action').tap();
+  await pick(p, '駒の少ない盤');
   await tapUntil(p, 'match');
   await myTurn(p);
   // 白は、ルークがふたつとナイトがふたつ。クイーンはどちらにもいない
@@ -84,12 +74,36 @@ test('はじめてのねこ: 話しかけると、駒の少ない盤で一局が
   expect([d.game.opponent, d.game.mode, d.game.moves.length, d.flags.tito]).toEqual(['tito', 'story', 2, 1]);
 });
 
+test('クイーン落ちでも、ねこに挑める。もう一局も、同じ盤で', async ({ game: p }) => {
+  test.setTimeout(120_000);
+  await seed(p, { started: true, exp: 'new', step: 'town', flags: { marks: 3, tito: 1 }, place: BY_TITO });
+  await resume(p);
+  await walking(p);
+  await p.locator('#action').tap();
+  await pick(p, '一局やろう');
+  await pick(p, 'クイーン落ち');
+  await tapUntil(p, 'match');
+  await myTurn(p);
+  const men = () => p.evaluate(() => { const c = fc.mode.s.game.material(); return [c.w.q, c.w.r, c.b.q, c.b.r, fc.mode.s.game.ply]; });
+  expect(await men()).toEqual([1, 2, 0, 2, 0]);
+  await p.locator('#resign').tap();
+  await p.waitForTimeout(400);
+  await p.locator('.dialog .btn.red').tap();
+  await p.locator('#result-next').waitFor({ timeout: 25_000 });
+  await p.waitForTimeout(350);
+  await p.locator('.result .btn', { hasText: 'もう一局' }).tap();
+  await p.waitForFunction(() => fc.mode?.name === 'match' && fc.mode.s.phase === 'mine', null, { timeout: 30_000 });
+  expect(await men()).toEqual([1, 2, 0, 2, 0]);
+});
+
 test('ねことの一局: 勝った画面で閉じても、続きから。足あとは1度だけもらえる', async ({ game: p }) => {
   test.setTimeout(150_000);
-  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { marks: 3, tito: 1 }, place: { x: 31.6, z: -25.2, yaw: 2.4 }, game: nearMate('tito', 'tito') });
+  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { marks: 3, tito: 1 }, place: BY_TITO, game: nearMate('tito', 'tito') });
   await resume(p);
   await win(p);
   await expect(p.locator('.result .card')).toContainText('フランクの勝ち');
+  // 勝ったら、まず話の続きへ。「もう一局」は出さない
+  await expect(p.locator('.result .btn', { hasText: 'もう一局' })).toHaveCount(0);
   expect((await data(p)).tally.tito.win).toBe(1);
 
   await p.reload();
@@ -102,9 +116,39 @@ test('ねことの一局: 勝った画面で閉じても、続きから。足あ
   expect(await goal(p)).toContain('橋');
 });
 
+test('別のねことの指しかけがあれば、消してよいかを先にたずねる', async ({ game: p }) => {
+  test.setTimeout(120_000);
+  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { marks: 7, tito: 1, adriano: 1 }, place: BY_TITO, game: savedGame('e2e4 e7e5 g1f3 b8c6', { teacher: true }, { opponent: 'adriano', venue: 'gate' }) });
+  // 「つづきから」は指しかけの盤へ入るので、いちど街へもどる
+  await resume(p);
+  await myTurn(p, 4);
+  await p.locator('#match-menu').tap();
+  await p.waitForTimeout(400);
+  await p.locator('.sheet .btn', { hasText: '中断してもどる' }).tap();
+  await walking(p);
+  const ask = async (): Promise<void> => {
+    await expect(p.locator('#action')).toContainText('話す', { timeout: 15_000 });
+    await p.locator('#action').tap();
+    await pick(p, '一局やろう');
+    await expect(p.locator('.dialog')).toContainText('アドリアーノとの対局・3手目', { timeout: 15_000 });
+    await p.waitForTimeout(350);
+  };
+  await ask();
+  await p.locator('.dialog .btn', { hasText: 'やめておく' }).tap();
+  await walking(p);
+  expect((await data(p)).game.moves.join(' ')).toBe('e2e4 e7e5 g1f3 b8c6');
+  await ask();
+  await p.locator('.dialog .btn', { hasText: '新しく始める' }).tap();
+  await pick(p, 'ルーク落ち');
+  await tapUntil(p, 'match');
+  await myTurn(p);
+  const g = (await data(p)).game;
+  expect([g.opponent, g.options.handicap]).toEqual(['tito', 'rook']);
+});
+
 test('三局がんばれば、負けても足あとがもらえる', async ({ game: p }) => {
   test.setTimeout(120_000);
-  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { marks: 3, tito: 1 }, tally: { tito: { win: 0, loss: 2, draw: 0 } }, place: { x: 31.6, z: -25.2, yaw: 2.4 }, game: nearMate('tito', 'tito') });
+  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { marks: 3, tito: 1, tries_tito: 2 }, tally: { tito: { win: 0, loss: 2, draw: 0 } }, place: BY_TITO, game: nearMate('tito', 'tito') });
   await resume(p);
   await myTurn(p);
   await p.locator('#resign').tap();
@@ -119,7 +163,7 @@ test('三局がんばれば、負けても足あとがもらえる', async ({ ga
   expect([d.flags.marks, d.tally.tito]).toEqual([7, expect.objectContaining({ win: 0, loss: 3 })]);
 });
 
-test('門番のねこに勝つ → 足あとが五つそろって門が開く → 城の上で、兄との一局', async ({ game: p }) => {
+test('門番のねこに勝つ → 足あとが五つそろう → 門は開かず、兄が切符をくれる → 庭', async ({ game: p }) => {
   test.setTimeout(240_000);
   // 足あとが足りなくても、門番に勝てば認めてもらえる
   await seed(p, { started: true, exp: 'skilled', step: 'town', flags: { marks: 3, tito: 1, adriano: 1 }, place: { x: -13.4, z: -47.6, yaw: 2.6 }, game: nearMate('adriano', 'gate') });
@@ -129,9 +173,37 @@ test('門番のねこに勝つ → 足あとが五つそろって門が開く �
   await p.locator('.talk-text').waitFor({ timeout: 30_000 });
   await talkOut(p);
   let d = await data(p);
-  expect([d.flags.marks, d.flags.gate, d.step]).toEqual([31, 1, 'match']);
+  expect([d.flags.marks, d.flags.gate, d.step, d.flags.ticket]).toEqual([31, undefined, 'town', undefined]);
+  expect(await goal(p)).toContain('兄に、足あと');
 
-  // 開いた門から、上へ
+  // 門の前に、兄がいる
+  await p.evaluate(() => { const b = fc.stage.daniele.root.position; fc.stage.frank.place(b.x - 0.4, b.z + 1.1, 2.8); });
+  expect(await p.evaluate(() => fc.stage.daniele.root.visible)).toBe(true);
+  await expect(p.locator('#action')).toContainText('話す', { timeout: 15_000 });
+  await p.locator('#action').tap();
+  for (let i = 0; i < 60 && !(await p.locator('.tick.big').count()); i++) {
+    if (await p.evaluate(() => fc.talk.open)) await p.touchscreen.tap(195, 700);
+    await p.waitForTimeout(230);
+  }
+  await p.waitForTimeout(350);
+  await p.locator('.endcard .btn').tap();
+  // 切符の話のあと、2匹で庭へもどる
+  await talkOut(p);
+  d = await data(p);
+  expect([d.flags.ticket, d.flags.gate, d.step, await p.evaluate(() => fc.stage.rome.area)]).toEqual([1, undefined, 'after', 'garden']);
+  expect(await goal(p)).toContain('駅');
+});
+
+test('旅の終わり: 七つの駒で門が開く → 城の上で、本気の兄との一局', async ({ game: p }) => {
+  test.setTimeout(240_000);
+  await seed(p, { started: true, exp: 'skilled', step: 'final', flags: { marks: 31, tito: 1, adriano: 1, ticket: 1, lifted: 1 }, place: { x: -11.4, z: -50.6, yaw: 3.1 } });
+  await resume(p);
+  await walking(p);
+  await expect(p.locator('#action')).toContainText('駒をはめる', { timeout: 15_000 });
+  await p.locator('#action').tap();
+  await talkOut(p);
+  expect((await data(p)).flags.gate).toBe(1);
+
   await p.evaluate(() => fc.stage.frank.place(-12, -50.6, Math.PI));
   await expect(p.locator('#action')).toContainText('のぼる', { timeout: 15_000 });
   await p.locator('#action').tap();
@@ -142,27 +214,21 @@ test('門番のねこに勝つ → 足あとが五つそろって門が開く �
   await p.locator('#action').tap();
   await tapUntil(p, 'match');
   await myTurn(p);
-  d = await data(p);
-  expect([d.game.opponent, d.game.venue, d.flags.top, d.flags.ticket]).toEqual(['daniele', 'terrace', 1, undefined]);
+  const d = await data(p);
+  expect([d.game.opponent, d.game.venue, d.flags.top]).toEqual(['daniele', 'terrace', 1]);
 });
 
-test('城の上で兄に勝つ → 切符 → つぎの朝の庭', async ({ game: p }) => {
+test('城の上の一局が終わると、勝っても負けても、つぎの朝の庭へ', async ({ game: p }) => {
   test.setTimeout(180_000);
-  await seed(p, { started: true, exp: 'rules', step: 'match', flags: { marks: 31, tito: 1, adriano: 1, gate: 1, top: 1, met: 1 }, place: { x: -1.6, z: -203.4, yaw: 3.1 }, game: nearMate('daniele', 'terrace') });
+  await seed(p, { started: true, exp: 'rules', step: 'final', flags: { marks: 31, tito: 1, adriano: 1, ticket: 1, gate: 1, top: 1, met: 1 }, place: { x: -1.6, z: -203.4, yaw: 3.1 }, game: nearMate('daniele', 'terrace') });
   await resume(p);
   await win(p);
   await p.locator('#result-next').tap();
-  for (let i = 0; i < 60 && !(await p.locator('.tick.big').count()); i++) {
-    if (await p.evaluate(() => fc.talk.open)) await p.touchscreen.tap(195, 700);
-    await p.waitForTimeout(230);
-  }
+  await p.waitForFunction(() => fc.talk.open, null, { timeout: 30_000 });
   expect(await p.evaluate(() => fc.stage.rome.area)).toBe('terrace');
-  await p.waitForTimeout(350);
-  await p.locator('.endcard .btn').tap();
-  await p.waitForFunction(() => fc.stage.rome.area === 'garden' || fc.talk.open, null, { timeout: 40_000 });
   await talkOut(p);
   const d = await data(p);
-  expect([d.flags.ticket, d.step, d.tally.daniele.win, await p.evaluate(() => fc.stage.rome.area)]).toEqual([1, 'after', 1, 'garden']);
+  expect([d.step, d.flags.outcome, d.tally.daniele.win, await p.evaluate(() => fc.stage.rome.area)]).toEqual(['done', undefined, 1, 'garden']);
 });
 
 test('つぎの場所を読みこめなくても、いまいる所で遊びつづけられる', async ({ browser }) => {
@@ -172,7 +238,7 @@ test('つぎの場所を読みこめなくても、いまいる所で遊びつ�
   p.on('pageerror', (e) => thrown.push(e.message));
   await p.goto(URL);
   await booted(p);
-  await seed(p, { started: true, exp: 'rules', step: 'match', flags: { marks: 31, tito: 1, adriano: 1, gate: 1, top: 1 }, place: { x: -12, z: -50.6, yaw: 3.14 } });
+  await seed(p, { started: true, exp: 'rules', step: 'final', flags: { marks: 31, tito: 1, adriano: 1, ticket: 1, gate: 1, top: 1 }, place: { x: -12, z: -50.6, yaw: 3.14 } });
   await resume(p);
   await walking(p);
   await p.route('**/rome_terrace*', (r) => r.abort());

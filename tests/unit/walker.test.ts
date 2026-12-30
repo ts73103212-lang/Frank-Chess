@@ -185,7 +185,7 @@ describe('壁ぎわの歩き', () => {
   });
 
   it.each(Object.entries(BROTHER_AT))('兄の向こう側をたたいたら、よけて回り込む。鼻先が兄に入らない（%s）', (_, { x: bx, z: bz }) => {
-    const { cs, nav } = city(), bad: string[] = [];
+    const { cs, nav, zones } = city(), bad: string[] = [];
     // 兄の立つ所は、道を調べた後に決まる
     const r = BROTHER_R, box: Collider = { t: 'cyl', c: [bx, bz], r };
     cs.push(box);
@@ -194,7 +194,7 @@ describe('壁ぎわの歩き', () => {
     for (let deg = 0; deg < 360; deg += 10)
       for (const far of [1.1, 1.8, 2.6]) {
         const a = (deg * Math.PI) / 180, at = (k: number) => ({ x: bx + Math.sin(a) * far * k, z: bz + Math.cos(a) * far * k }), from = at(1), to = at(-1);
-        if (![from, to].every((q) => isFree(q.x, q.z, DOG_RADIUS + 0.05, cs))) continue;
+        if (![from, to].every((q) => inZones(zones, q.x, q.z) && isFree(q.x, q.z, DOG_RADIUS + 0.05, cs))) continue;
         tried++;
         const d = puppet(0), w = new Walker(d, cs, nav), body = legs(d), done = vi.fn();
         d.root.position.x = from.x;

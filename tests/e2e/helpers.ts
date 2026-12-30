@@ -40,6 +40,11 @@ export const savedGame = (moves: string, options: Record<string, unknown> = {}, 
   opponent: 'daniele', mode: 'story', options: { ...OPTIONS, ...options }, seed: 1, moves: moves.split(' ').filter(Boolean), undos: 0, hintsUsed: 0, startedAt: 1, ...extra,
 });
 
+/** ティトとの物語の一局。盤は、駒がぜんぶそろったふつうの盤 */
+export const catGame = (moves: string, options: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) => savedGame(moves, options, { opponent: 'tito', venue: 'tito', ...extra });
+/** 物語のとちゅうで、コロッセオの前にいる */
+export const BY_TITO = { x: 31.6, z: -25.2, yaw: 2.4 };
+
 /** 自分の番になり、カメラも止まって、指せるようになるまで */
 export const myTurn = (p: Page, ply = 0, timeout = 30_000): Promise<unknown> =>
   p.waitForFunction((n) => { const m = fc.mode; return m?.table?.enabled && m.s?.phase === 'mine' && !fc.stage.rig.moving && m.s.game.ply >= n; }, ply, { timeout });
@@ -65,4 +70,27 @@ export async function tapUntil(p: Page, name: string, limit = 60): Promise<void>
     await p.waitForTimeout(230);
   }
   expect(await mode(p)).toBe(name);
+}
+/** 会話を送りながら、その選択肢が出たら選ぶ */
+export async function pick(p: Page, label: string, limit = 60): Promise<void> {
+  const c = p.locator('.choice', { hasText: label });
+  for (let i = 0; i < limit && !(await p.locator('.choice').count()); i++) {
+    await p.touchscreen.tap(195, 600);
+    await p.waitForTimeout(230);
+  }
+  await c.waitFor();
+  await p.waitForTimeout(350);
+  await c.tap();
+}
+
+/** 会話も場面の移り変わりもすんで、歩ける状態 */
+export const walking = (p: Page): Promise<unknown> => p.waitForFunction(() => fc.mode?.name === 'walk' && !fc.turning && !fc.talk.open && !fc.mode.busy, null, { timeout: 40_000 });
+/** 会話を送りながら、歩けるようになるまで */
+export async function talkOut(p: Page): Promise<void> {
+  for (let i = 0; i < 90; i++) {
+    if (await p.evaluate(() => fc.mode?.name === 'walk' && !fc.turning && !fc.talk.open && !fc.mode.busy)) return;
+    if (await p.evaluate(() => fc.talk.open)) await p.touchscreen.tap(195, 700);
+    await p.waitForTimeout(230);
+  }
+  await walking(p);
 }

@@ -74,7 +74,7 @@ test('歩行の滑り: 接地した足は、1歩のあいだ床の上でほと�
 
 /** 実際の画面配置の上で、指のぶれを乱数で与えて、選び間違い・指し間違いの割合を数える */
 async function taps(p: Page): Promise<void> {
-  await seed(p, { started: true, exp: 'rules', step: 'match', game: savedGame('e2e4 e7e5 g1f3 b8c6') });
+  await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, last: 'free', free: savedGame('e2e4 e7e5 g1f3 b8c6', {}, { mode: 'free' }) });
   await p.locator('#continue').tap();
   await myTurn(p);
   await p.waitForTimeout(600);

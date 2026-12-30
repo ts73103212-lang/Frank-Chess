@@ -2,10 +2,10 @@ import type { Page } from '@playwright/test';
 import { expect, moves, myTurn, play, savedGame, seed, tapSquare, test } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
-const story = (g: unknown) => ({ started: true, exp: 'rules', step: 'match', game: g });
+const playing = (g: object) => ({ started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, last: 'free', free: { ...g, mode: 'free' } });
 
 test('再開: 白番の途中から、同じ手順・同じ手番で続く', async ({ game: p }) => {
-  await seed(p, story(savedGame('e2e4 e7e5 g1f3 b8c6')));
+  await seed(p, playing(savedGame('e2e4 e7e5 g1f3 b8c6')));
   await expect(p.locator('#continue')).toContainText('3手目');
   await p.locator('#continue').tap();
   await myTurn(p);
@@ -23,7 +23,7 @@ test('再開: 白番の途中から、同じ手順・同じ手番で続く', asy
 });
 
 test('再開: 黒番・持ち時間つきでも、手番と残り時間が変わらない', async ({ game: p }) => {
-  await seed(p, story(savedGame('e2e4 e7e5 g1f3', { side: 'b', base: 300, inc: 3 }, { mode: 'free', clock: { w: 281_000, b: 274_000 } })));
+  await seed(p, playing(savedGame('e2e4 e7e5 g1f3', { side: 'b', base: 300, inc: 3 }, { clock: { w: 281_000, b: 274_000 } })));
   await p.locator('#continue').tap();
   await myTurn(p);
   const s = await p.evaluate(() => ({ me: fc.mode.s.me, turn: fc.mode.s.game.turn, clock: fc.mode.s.clock, flip: fc.mode.table.flip }));
@@ -34,14 +34,14 @@ test('再開: 黒番・持ち時間つきでも、手番と残り時間が変わ
 });
 
 test('再開: 相手が考えている間に閉じても、開き直せば相手が指して続く', async ({ game: p }) => {
-  await seed(p, story(savedGame('e2e4 e7e5 g1f3')));
+  await seed(p, playing(savedGame('e2e4 e7e5 g1f3')));
   await p.locator('#continue').tap();
   await myTurn(p, 4);
   expect((await moves(p)).startsWith('e2e4 e7e5 g1f3 ')).toBe(true);
 });
 
 test('誤タップ: 昇格の窓は、マスを押した指では選ばれない。やめれば手は進まない', async ({ game: p }) => {
-  await seed(p, story(savedGame('a2a4 h7h5 a4a5 h5h4 a5a6 h4h3 a6b7 h3g2')));
+  await seed(p, playing(savedGame('a2a4 h7h5 a4a5 h5h4 a5a6 h4h3 a6b7 h3g2')));
   await p.locator('#continue').tap();
   await myTurn(p);
   await play(p, 'b7', 'a8');
@@ -59,7 +59,7 @@ test('誤タップ: 昇格の窓は、マスを押した指では選ばれない
 });
 
 test('先生モード: 大事な駒を失う手では一度止まり、指し直せる', async ({ game: p }) => {
-  await seed(p, story(savedGame('e2e4 e7e5 d1h5 b8c6', { teacher: true })));
+  await seed(p, playing(savedGame('e2e4 e7e5 d1h5 b8c6', { teacher: true })));
   await p.locator('#continue').tap();
   await myTurn(p);
   await play(p, 'h5', 'f7');
@@ -71,7 +71,7 @@ test('先生モード: 大事な駒を失う手では一度止まり、指し直
 });
 
 test('AIが考えている間も画面は止まらず、「つよい」でも待ち時間は長すぎない', async ({ game: p }) => {
-  await seed(p, story(savedGame('e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 c2c3 d7d6', { level: 'hard' }, { mode: 'free' })));
+  await seed(p, playing(savedGame('e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 c2c3 d7d6', { level: 'hard' })));
   await p.locator('#continue').tap();
   await myTurn(p);
   await p.evaluate(() => {
@@ -90,7 +90,7 @@ test('AIが考えている間も画面は止まらず、「つよい」でも待
 });
 
 test('投了: 下の道具からいつでも選べ、たしかめてから負けになる', async ({ game: p }) => {
-  await seed(p, story(savedGame('e2e4 e7e5 g1f3 b8c6', { hints: false, undo: false })));
+  await seed(p, playing(savedGame('e2e4 e7e5 g1f3 b8c6', { hints: false, undo: false })));
   await p.locator('#continue').tap();
   await myTurn(p);
   const ask = async () => {
@@ -108,13 +108,13 @@ test('投了: 下の道具からいつでも選べ、たしかめてから負け
   await ask();
   await p.locator('.dialog .btn', { hasText: '投了する' }).tap();
   await expect(p.locator('.result .card')).toContainText('投了', { timeout: 15_000 });
-  expect(await p.evaluate(() => [fc.mode.s.phase, fc.save.data.game])).toEqual(['over', null]);
+  expect(await p.evaluate(() => [fc.mode.s.phase, fc.save.data.free])).toEqual(['over', null]);
   expect(await p.evaluate(() => fc.save.data.tally.daniele)).toMatchObject({ win: 0, loss: 1 });
 });
 
 /** 盤のどのマスも、ボタンや窓の下に隠れていないこと。道具は指で押せる大きさであること */
 async function layout(p: Page): Promise<void> {
-  await seed(p, story(savedGame('e2e4 e7e5 g1f3 b8c6')));
+  await seed(p, playing(savedGame('e2e4 e7e5 g1f3 b8c6')));
   await p.locator('#continue').tap();
   await myTurn(p);
   await p.waitForTimeout(500);

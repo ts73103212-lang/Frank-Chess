@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { booted, expect, moves, myTurn, play, savedGame, seed, test } from './helpers';
+import { booted, BY_TITO, catGame, expect, moves, myTurn, play, seed, test } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -46,7 +46,7 @@ test('物語の前に遊んだフリーバトルも「つづきから」で同�
 });
 
 test('フリーバトルを中断すれば、「つづきから」は物語へ戻る。指しかけの一局は2つとも残る', async ({ game: p }) => {
-  await seed(p, { started: true, exp: 'rules', step: 'match', game: savedGame('e2e4 e7e5') });
+  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { marks: 3, tito: 1 }, place: BY_TITO, game: catGame('e2e4 e7e5') });
   await calm(p);
   await p.locator('.tile', { hasText: '対局' }).tap();
   await startFree(p); // 物語の一局があっても、フリーバトルはそのまま始められる
@@ -73,7 +73,7 @@ test('フリーバトルを中断すれば、「つづきから」は物語へ�
   expect(await p.evaluate(() => fc.save.data.game.moves.join(' '))).toBe('e2e4 e7e5');
 });
 
-test('庭で兄に頼んだ「もう一局」は、終わると庭へ戻る', async ({ game: p }) => {
+test('庭で兄に頼んだ「一局」は、終わると庭へ戻る', async ({ game: p }) => {
   await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place: { x: 2.6, z: 1.1, yaw: 1.2 } });
   await p.locator('#continue').tap();
   await at(p, 'walk');
@@ -81,9 +81,9 @@ test('庭で兄に頼んだ「もう一局」は、終わると庭へ戻る', as
   await p.evaluate(() => { const d = fc.stage.daniele.root.position; fc.stage.frank.place(d.x - 1.0, d.z + 0.2, 1.4); });
   await expect(p.locator('#action')).toContainText('話す');
   await p.locator('#action').tap();
-  await p.locator('.choice', { hasText: 'もう一局やろう' }).waitFor();
+  await p.locator('.choice', { hasText: '一局やろう' }).waitFor();
   await calm(p);
-  await p.locator('.choice', { hasText: 'もう一局やろう' }).tap();
+  await p.locator('.choice', { hasText: '一局やろう' }).tap();
   await startFree(p);
   await play(p, 'e2', 'e4');
   await myTurn(p, 2);

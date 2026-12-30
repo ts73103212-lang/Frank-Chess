@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import * as foes from '../../src/data/foes';
-import { TOWN_PLACES } from '../../src/data/places';
+import { BROTHER_AT, TOWN_PLACES } from '../../src/data/places';
 import { PUZZLES } from '../../src/data/puzzles';
 import { FINDS, INSPECT } from '../../src/data/rome';
+import { STORY_GAMES } from '../../src/data/storyGames';
 import * as town from '../../src/data/town';
 import { inZones, type RawTown, readTown } from '../../src/world/townmap';
 
@@ -13,7 +14,7 @@ const { STOPS } = town;
 const texts = (x: unknown): string[] => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(texts) : []);
 
 describe('ローマの金の足あと', () => {
-  it('五つ。詰めチェス3問と、ねことの2局。兄との一局までに、どれも一度は経験する', () => {
+  it('五つ。詰めチェス3問と、ねことの2局。切符をもらうまでに、どれも一度は経験する', () => {
     expect(STOPS).toHaveLength(5);
     expect(STOPS.filter((s) => s.foe).map((s) => s.foe)).toEqual(['tito', 'adriano']);
     const ids = STOPS.filter((s) => s.puzzle).map((s) => s.puzzle);
@@ -32,7 +33,24 @@ describe('ローマの金の足あと', () => {
   });
 
   it('行き先の文は、縦画面の1行に収まる', () => {
-    for (const g of [...STOPS.map((s) => s.goal), town.GATE_GOAL]) expect([...g].length, g).toBeLessThanOrEqual(13);
+    for (const g of [...STOPS.map((s) => s.goal), town.GATE_GOAL, town.FINAL_GOAL]) expect([...g].length, g).toBeLessThanOrEqual(13);
+  });
+
+  it('ねことは、駒の少ない盤・クイーン落ち・ルーク落ち・ふつうの盤から選べる', () => {
+    expect(Object.keys(town.ODDS).sort()).toEqual(['few', 'none', 'queen', 'rook']);
+    for (const id of ['tito', 'adriano'] as const) {
+      expect(STORY_GAMES[id].startFen, id).toBeDefined();
+      expect(town.CAT_ODDS[id].who).toBe(id);
+    }
+  });
+
+  it('城の門の前で兄が待つ所は、歩いてよい範囲の中。門番のねこの席や、門の入り口をふさがない', () => {
+    const b = BROTHER_AT.gate, v = MAP.venues.gate;
+    expect(inZones(MAP.zones.filter((z) => z.area === 'castle'), b.x, b.z)).toBe(true);
+    expect(Math.hypot(b.x - v.x - 1.45, b.z - v.z + 0.74)).toBeGreaterThan(1);
+    expect(Math.hypot(b.x + 12, b.z + 51.4)).toBeGreaterThan(1.8);
+    // 門の七つのくぼみは、旅で会う友だちの数と同じ
+    expect(Object.keys(MAP.areas.castle.points).filter((n) => n.startsWith('sock'))).toHaveLength(7);
   });
 
   it('調べる物には、どれも言葉がある', () => {

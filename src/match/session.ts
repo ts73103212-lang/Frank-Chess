@@ -45,10 +45,10 @@ export interface SessionOptions {
   now?: () => number;
 }
 
-/** 相手の強さと棋風。物語では、慣れている子のほかは、相手ごとに決めた「さくさく進める」強さ */
+/** 相手の強さと棋風。物語では、慣れている子のほかは、相手ごとに決めた「さくさく進める」強さ。兄だけは、いつも本気 */
 export function strengthOf(g: SavedGame): AiProfile {
   const { level } = g.options;
-  return profileFor(g.mode === 'story' && level === 'easy' ? STORY_GAMES[g.opponent].profile : `${g.opponent}-${level}`);
+  return profileFor(g.mode === 'story' && (level === 'easy' || g.opponent === 'daniele') ? STORY_GAMES[g.opponent].profile : `${g.opponent}-${level}`);
 }
 
 /** 声をかける損の大きさ（センチポーン） */

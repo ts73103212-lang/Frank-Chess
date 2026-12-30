@@ -75,6 +75,7 @@ const feet = (): Feet => ({ x: 0, z: 0, go: null, hopT: 9, hopA: 0, swung: false
 /** リフティング対決。決まりは lifting/core.ts、ここは見た目と音と指だけ */
 export class LiftMode implements Mode {
   readonly name = 'lift';
+  readonly plain = true;
   readonly match: LiftMatch;
   private ui = h('div', { class: 'layer lf' });
   private num: Record<Side, HTMLElement>;

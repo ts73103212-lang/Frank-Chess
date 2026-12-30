@@ -24,7 +24,7 @@ const game = (moves: string[]): SavedGame => ({
 describe('自動保存', () => {
   it('章・位置・戦績・収集・設定・対局の手順が、そのまま戻る', () => {
     const st = new Mem(), a = new SaveManager(st);
-    a.data.step = 'match';
+    a.data.step = 'town';
     a.data.started = true;
     a.data.exp = 'new';
     a.data.place = { x: 1.25, z: -3.5, yaw: 0.7 };
@@ -71,15 +71,27 @@ describe('自動保存', () => {
     expect([normalize({ v: 1, exp: 'expert' })!.exp, normalize({ v: 1, exp: 'skilled' })!.exp]).toEqual([null, 'skilled']);
   });
 
-  it('庭ですぐ兄と指していたころの記録は、街の足あと集めから。指しかけの局や、まだ見ていない結果があれば、そのまま続ける', () => {
-    const old = (x: object): string => normalize({ v: 1, started: true, step: 'match', ...x })!.step;
-    expect(old({})).toBe('town');
-    expect(old({ tally: { daniele: { win: 0, loss: 1, draw: 0 } } })).toBe('town');
-    expect(old({ game: game(['e2e4']) })).toBe('match');
-    expect(old({ flags: { outcome: 2 } })).toBe('match');
-    expect(old({ flags: { gate: 1, marks: 31 } })).toBe('match');
-    // もう先へ進んでいる人は、そのまま
-    for (const step of ['meet', 'lesson', 'after', 'done']) expect(normalize({ v: 1, step })!.step).toBe(step);
+  it('城の上の一局が旅の終わりに移る前の記録は、門の前の兄に会いに行く所から。兄との指しかけは、フリーバトルに残る', () => {
+    const old = (x: object) => normalize({ v: 1, started: true, step: 'match', ...x })!;
+    // まだ切符のない人は、街の足あと集めから。集めた数は、そのまま
+    for (const x of [{}, { tally: { daniele: { win: 0, loss: 1, draw: 0 } } }, { flags: { outcome: 2 } }, { step: 'after' }]) {
+      const d = old(x);
+      expect([d.step, d.flags.outcome]).toEqual(['town', undefined]);
+    }
+    // 門は閉じなおし、城の上で終えた人は庭から始める
+    const up = old({ flags: { gate: 1, marks: 31, top: 1, met: 1, tito: 1 }, place: { x: 1, z: -203, yaw: 0 } });
+    expect([up.step, up.flags, up.place]).toEqual(['town', { marks: 31, tito: 1 }, null]);
+    // 指しかけの一局は、なくならない
+    const kept = old({ game: { ...game(['e2e4']), opponent: 'daniele', venue: 'terrace' } });
+    expect([kept.step, kept.game, kept.free!.moves, kept.free!.mode, kept.free!.venue, kept.last]).toEqual(['town', null, ['e2e4'], 'free', 'garden', 'free']);
+    const cat = old({ step: 'town', flags: { outcome: 11 }, game: { ...game(['e2e4']), opponent: 'tito', venue: 'tito' } });
+    expect([cat.step, cat.game!.opponent, cat.flags.outcome]).toEqual(['town', 'tito', 11]);
+    // もう先へ進んでいる人と、まだ始めたばかりの人は、そのまま
+    for (const step of ['meet', 'lesson', 'done']) expect(old({ step }).step).toBe(step);
+    expect(old({ step: 'after', flags: { ticket: 1 } }).step).toBe('after');
+    // いまの記録には、何もしない
+    const now = normalize({ v: 2, step: 'final', flags: { gate: 1, outcome: 1 } })!;
+    expect([now.step, now.flags]).toEqual(['final', { gate: 1, outcome: 1 }]);
   });
 
   it('いちばん新しい記録を読む。何度書いても同じ', () => {
@@ -168,7 +180,7 @@ describe('自動保存', () => {
     expect(d.game).toBeNull();
     // 知らない相手の対局は開かない（開くと、相手の手番で止まってしまう）
     expect(normalize({ v: 1, game: { ...game(['e2e4']), opponent: 'luca' } })!.game).toBeNull();
-    expect(normalize({ v: 1, game: game(['e2e4']) })!.game!.moves).toEqual(['e2e4']);
+    expect(normalize({ v: 2, game: game(['e2e4']) })!.game!.moves).toEqual(['e2e4']);
     expect('extra' in d).toBe(false);
     expect(normalize({ v: 99 })).toBeNull();
     expect(normalize(null)).toBeNull();

@@ -179,7 +179,7 @@ export class WalkMode implements Mode {
       if (find) this.found(find);
     };
     const list: Spot[] = [
-      ...(b ? [{ id: 'daniele', x: b.x, z: b.z, r: 1.45, h: 1.42, label: '話す', icon: 'talk', goal: !!this.o.onDaniele, run: () => this.talkBrother() } satisfies Spot] : []),
+      ...(b ? [{ id: 'daniele', x: b.x, z: b.z, r: 1.45, h: 1.42, label: '話す', icon: 'talk', goal: !!this.o.onDaniele, when: () => this.brotherSeen, run: () => this.talkBrother() } satisfies Spot] : []),
       ...(this.o.errands ?? []).map((e): Spot => ({ ...e, when: () => rome.isOpen(e.area) && (e.when?.() ?? true) })),
       { id: 'tree', ...at.tree, label: 'ゆする', icon: 'hand', quiet: true, run: () => this.shake() },
       { id: 'bowls', ...at.bowls, label: 'のぞく', icon: 'search', quiet: true, run: say('bowls') },
@@ -202,6 +202,12 @@ export class WalkMode implements Mode {
     }
     // 同じ名前なら、物語の用事を先に。ぬけ道が開いたあとは、庭の戸がその入り口になる
     return list.filter((s, i) => list.findIndex((q) => q.id === s.id) === i);
+  }
+
+  /** 兄の立っている場所が、もう描かれているか。城の門の前にいる間は、城がまだ読みこまれていないことがある */
+  private get brotherSeen(): boolean {
+    const { rome } = this.app.stage, b = this.o.brother, a = b && rome.areaAt(b.x, b.z);
+    return !!a && rome.shown(a);
   }
 
   /** 物語が進んだ。歩いたまま、行き先と用事を差し替える */
@@ -495,7 +501,7 @@ export class WalkMode implements Mode {
       if (this.idleT > 0) frank.mood = sp > 0.7 ? 'grin' : sp > 0.2 ? 'smile' : 'normal';
       const see = dd < 6.5;
       // 遠い街角からは見えない兄に、手間をかけない
-      if (this.o.brother) daniele.setVisible(dd < 45);
+      if (this.o.brother) daniele.setVisible(dd < 45 && this.brotherSeen);
       daniele.lookAt = see ? frank : null;
       if (dd < 4.2 && !this.greeted && this.moved > 0.5) {
         this.greeted = true;

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { booted, expect, mode, myTurn, play, savedGame, seed, tapUntil, test, URL } from './helpers';
+import { booted, BY_TITO, catGame, expect, mode, myTurn, play, seed, tapUntil, test, URL } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -9,7 +9,7 @@ const coach = (p: Page, text: string) => p.locator('.coach .btn', { hasText: tex
 test('負けた後: 分かれ道が2つ見つかり、指し直しと答えを試して、物語へ戻る', async ({ game: p }) => {
   test.setTimeout(150_000);
   // 白が、クイーン(5手目)とナイト(9手目)をただで渡した一局
-  await seed(p, { started: true, exp: 'rules', step: 'match', place: { x: 3, z: -2.6, yaw: 1.2 }, game: savedGame('e2e4 e7e5 d1h5 b8c6 h5f7 e8f7 g1f3 g8f6 f3e5 c6e5 d2d4 e5c6') });
+  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { marks: 3, tito: 1 }, place: BY_TITO, game: catGame('e2e4 e7e5 d1h5 b8c6 h5f7 e8f7 g1f3 g8f6 f3e5 c6e5 d2d4 e5c6') });
   await p.locator('#continue').tap();
   await myTurn(p);
   await p.locator('#match-menu').tap();
@@ -53,11 +53,11 @@ test('負けた後: 分かれ道が2つ見つかり、指し直しと答えを�
   await p.waitForFunction(() => fc.mode?.name !== 'match', null, { timeout: 15_000 });
   await tapUntil(p, 'walk');
   // ふり返りは、戦績にも手順にも残らない
-  expect(await p.evaluate(() => [fc.save.data.tally.daniele, fc.save.data.game])).toEqual([expect.objectContaining({ win: 0, loss: 1, draw: 0 }), null]);
+  expect(await p.evaluate(() => [fc.save.data.tally.tito, fc.save.data.game])).toEqual([expect.objectContaining({ win: 0, loss: 1, draw: 0 }), null]);
 });
 
 test('引き継ぎ: 書き出したコードを別のブラウザーで読み込むと、対局の途中まで同じになる', async ({ game: p, browser }) => {
-  await seed(p, { started: true, exp: 'rules', step: 'match', place: { x: 3, z: -2.6, yaw: 1.2 }, game: savedGame('e2e4 e7e5 g1f3 b8c6', { side: 'w', base: 600, inc: 5 }, { clock: { w: 512_000, b: 498_000 } }), tally: { daniele: { win: 2, loss: 1, draw: 0 } } });
+  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { marks: 3, tito: 1 }, place: BY_TITO, game: catGame('e2e4 e7e5 g1f3 b8c6', { side: 'w', base: 600, inc: 5 }, { clock: { w: 512_000, b: 498_000 } }), tally: { daniele: { win: 2, loss: 1, draw: 0 } } });
   await p.waitForTimeout(350);
   await p.locator('.tile', { hasText: '設定' }).tap();
   await p.waitForTimeout(350);
@@ -98,7 +98,7 @@ test('引き継ぎ: 書き出したコードを別のブラウザーで読み込
   await booted(q);
   expect(await q.evaluate(() => [fc.save.data.tally.daniele.win, fc.save.data.game.moves.join(' '), fc.save.data.game.clock.w])).toEqual([2, 'e2e4 e7e5 g1f3 b8c6', 512_000]);
   // いた場所も、読み込む前の庭の位置で上書きされない
-  expect(await q.evaluate(() => fc.save.data.place)).toEqual({ x: 3, z: -2.6, yaw: 1.2 });
+  expect(await q.evaluate(() => fc.save.data.place)).toEqual(BY_TITO);
   await q.locator('#continue').tap();
   await myTurn(q);
   expect(await q.evaluate(() => [fc.mode.s.me, fc.mode.s.game.ply])).toEqual(['w', 4]);

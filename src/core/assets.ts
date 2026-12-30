@@ -51,12 +51,15 @@ export class AssetScope {
     });
   }
 
-  texture(path: string, o: TextureOptions = {}): Promise<THREE.Texture> {
-    const hit = this.textures.get(path);
-    if (hit) return hit;
-    const p = this.track(this.loadTexture(path, o));
-    this.textures.set(path, p);
+  /** 読めなかった物は忘れる。覚えたままだと、電波が戻っても二度と読めない */
+  private keep<T>(map: Map<string, Promise<T>>, path: string, p: Promise<T>): Promise<T> {
+    map.set(path, p);
+    p.catch(() => map.get(path) === p && map.delete(path));
     return p;
+  }
+
+  texture(path: string, o: TextureOptions = {}): Promise<THREE.Texture> {
+    return this.textures.get(path) ?? this.keep(this.textures, path, this.track(this.loadTexture(path, o)));
   }
 
   private async loadTexture(path: string, o: TextureOptions): Promise<THREE.Texture> {
@@ -95,14 +98,12 @@ export class AssetScope {
   model(path: string): Promise<GLTF> {
     const hit = this.models.get(path);
     if (hit) return hit;
-    const p = this.track(
+    return this.keep(this.models, path, this.track(
       retry(() => modelBytes(path)).then((buf) => {
         this.bytes += buf.byteLength;
         return AssetScope.gltf.parseAsync(buf, '');
       }),
-    );
-    this.models.set(path, p);
-    return p;
+    ));
   }
 
   json<T>(path: string): Promise<T> {

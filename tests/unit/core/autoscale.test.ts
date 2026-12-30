@@ -74,6 +74,10 @@ describe('画質「自動」の細かさ', () => {
     expect([furFor('high', 1), furFor('mid', 1), furFor('low', 1)]).toEqual([24, 12, 0]);
   });
 
+  it('会話とリフティングの間は、画質の設定が何でも、毛の層を重ねない', () => {
+    for (const q of ['auto', 'high', 'mid', 'low'] as const) expect(furFor(q, 1, true), q).toBe(0);
+  });
+
   // ここから下は、こまの間隔を1つずつ渡す
   it('毎秒2こましか描けない端末でも、10秒ほどで軽くする', () => {
     const a = new AutoScale();

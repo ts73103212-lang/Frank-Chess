@@ -17,7 +17,8 @@ import { DOG_RADIUS } from './walker';
 /** 毛の細かさ（重ねる層の数）。画質の設定ごとの上限で、小さく映る間はさらに減る */
 export const FUR: Record<Quality, number> = { low: 0, mid: 12, auto: 24, high: 24 };
 /** 画質「自動」で重いとき、描く細かさが k 割に下がったら毛を何枚にするか。毛は同じ場所を何度も塗るので、画素より速く減らす（半分の細かさで4分の1） */
-export const furFor = (q: Quality, k: number): number => Math.round(FUR[q] * Math.max(0, 1.5 * k - 0.5));
+/** plain は、会話とリフティングの間。顔が大きく映って重くなるので、「軽い」の描き方にする */
+export const furFor = (q: Quality, k: number, plain = false): number => (plain ? FUR.low : Math.round(FUR[q] * Math.max(0, 1.5 * k - 0.5)));
 
 /** 犬や駒に当たる光。街の焼き込みと同じ時刻に見えるように合わせてある */
 const LIGHT: Record<LightName, { sky: string; ground: string; hemi: number; sun: string; power: number; rim: string; motes: string }> = {
@@ -30,6 +31,8 @@ export class Stage {
   readonly scene = new THREE.Scene();
   readonly rig = new CameraRig();
   follow = new FollowCamera();
+  /** 毛を「軽い」で描く間（会話とリフティング） */
+  plain = false;
   readonly shadow: DropShadow;
   rome!: Rome;
   frank!: Dog;
@@ -253,7 +256,7 @@ export class Stage {
     for (const d of this.actors) {
       this.reach.center.copy(d.root.position).setY(d.root.position.y + 0.6);
       d.setOutside(!this.view.intersectsSphere(this.reach));
-      d.setFur(furFor(gfx.quality, gfx.fineness));
+      d.setFur(furFor(gfx.quality, gfx.fineness, this.plain));
       d.fit((gfx.height * gfx.scale) / (2 * Math.tan(THREE.MathUtils.degToRad(rig.cam.fov / 2)) * Math.max(0.5, c.distanceTo(this.reach.center))));
     }
     const f = this.shadowFocus ?? this.frank.root.position;

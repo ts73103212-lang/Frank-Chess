@@ -6,15 +6,17 @@ import type { Level } from '../chess/profiles';
 import type { LiftLevel } from '../lifting/core';
 import type { VenueId } from '../world/townmap';
 
-export const SAVE_VERSION = 1;
+/** 2: 兄との城の上の一局が、旅の終わりに移った */
+export const SAVE_VERSION = 2;
 
 export type StoryStep =
   | 'opening' // はじまりの語り
   | 'meet' // 兄に話しかける
   | 'lesson' // 入門のとちゅう
+  | 'ball' // 入門を終えて、兄とボールで遊ぶところ
   | 'town' // 街の5つのしるしを集めている
-  | 'match' // 兄とのはじめての一局
-  | 'after' // 一局を終えた（切符とリフティングが開く）
+  | 'after' // 切符をもらった
+  | 'final' // 旅の終わり。城の門が開き、上で本気の兄が待つ（いまの版では、まだここまで来られない）
   | 'done'; // 試作版の終わりまで見た
 
 const EXPERIENCES = ['new', 'rules', 'skilled'] as const;
@@ -158,6 +160,21 @@ export function checksum(s: string): string {
 
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 
+/**
+ * 第1版では、しるしを五つ集めると城の門が開き、上で兄と指していた。いまは門を閉じたまま、兄が門の前で切符をくれる。
+ * 兄との指しかけの一局は、フリーバトルとして残す
+ */
+function closeGate(d: SaveData): void {
+  const f = d.flags, g = d.game;
+  for (const k of ['gate', 'top', 'met']) delete f[k];
+  if (f.outcome && f.outcome < 10) delete f.outcome;
+  if (g?.opponent === 'daniele' && g.mode === 'story') [d.free, d.game, d.last] = [d.free ?? { ...g, mode: 'free' }, null, 'free'];
+  if (d.free?.venue === 'terrace') d.free.venue = 'garden';
+  if (d.place && d.place.z < -120) d.place = null;
+  const step = d.step as string;
+  if (step === 'match' || step === 'after') d.step = f.ticket ? 'after' : 'town';
+}
+
 /** 足りない項目を既定値で埋め、型の合わない値は捨てる。古い版の記録もここで今の形になる */
 export function normalize(x: unknown, now = Date.now()): SaveData | null {
   if (!isObj(x) || typeof x.v !== 'number' || x.v < 1 || x.v > SAVE_VERSION) return null;
@@ -184,10 +201,9 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   if (d.exp && !EXPERIENCES.includes(d.exp)) d.exp = null;
   // 強さが3段階だったころの記録
   if (d.prefs.lift !== 'ex') d.prefs.lift = 'normal';
-  // 庭ですぐ兄と指していたころの記録。指しかけの局も決着も無ければ、街のしるし集めから
-  if (d.step === 'match' && !d.flags.gate && !d.game && !d.flags.outcome) d.step = 'town';
   // 置き場が1つだったころの記録
   if (d.game?.mode === 'free') [d.free, d.game, d.last] = [d.free ?? d.game, null, 'free'];
+  if (x.v < 2) closeGate(d);
   return d;
 }
 

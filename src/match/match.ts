@@ -323,8 +323,11 @@ export class MatchMode implements Mode {
     setTimeout(go, 650);
   }
 
+  private heard: Move | null = null;
   private landed(m: Move): void {
-    if (this.closed) return;
+    // 真上から見ている間も立体の盤は裏で動くので、同じ手の知らせが2回来る
+    if (this.closed || this.heard === m) return;
+    this.heard = m;
     const a = this.app.audio;
     a.sfx(m.captured ? 'piece_capture' : 'piece_place');
     if (m.castle) a.sfx('castle', { delay: 0.1 });
@@ -503,8 +506,10 @@ export class MatchMode implements Mode {
 
   /** はじめて出会う特別な手や状況を、その場で一度だけ教える */
   private maybeTip(): void {
-    const d = this.app.save.data, g = this.s.game, o = this.s.options;
+    const d = this.app.save.data, g = this.s.game, o = this.s.options, foe = g.material()[this.s.foe];
     if (!o.teacher && d.exp !== 'new') return;
+    // 駒の少ない盤は、すぐに決まる。キャスリングの話は、駒がそろった盤で
+    const few = !!this.o.saved.startFen && o.handicap === 'none';
     const once = (id: string): boolean => {
       if (d.flags[id]) return false;
       d.flags[id] = 1;
@@ -522,10 +527,10 @@ export class MatchMode implements Mode {
     const ep = legal.find((m) => m.enPassant);
     if (ep && once('tip.ep')) return say('めずらしい形だ。2マス進んだばかりのポーンは、\n1マス進んだところを、ななめに取れる。\n「アンパッサン」だ。', { hint: [ep.from, ep.to], arrow: { from: ep.from, to: ep.to, tone: 'hint' } });
     const cs = legal.find((m) => m.castle);
-    if (cs && once('tip.castle')) return say('キングを2マス横へ。ルークもいっしょに動く、\n「キャスリング」だ。キングを守れるぞ。', { hint: [cs.from, cs.to], arrow: { from: cs.from, to: cs.to, tone: 'hint' } });
+    if (cs && !few && once('tip.castle')) return say('キングを2マス横へ。ルークもいっしょに動く、\n「キャスリング」だ。キングを守れるぞ。', { hint: [cs.from, cs.to], arrow: { from: cs.from, to: cs.to, tone: 'hint' } });
     const pr = legal.find((m) => m.promotion);
     if (pr && once('tip.near')) return say('もう一歩で、いちばん奥だ。\nポーンは、好きな駒に生まれ変われるぞ。', { hint: [pr.from] });
-    if (this.lead >= 9 && g.material()[this.s.foe].q === 0 && once('tip.stale')) say('リードは大きいぞ。ただし、相手がどこにも動けなくなると\n引き分けになる。チェックをかけながら追いつめよう。');
+    if (this.lead >= 9 && foe.q + foe.r + foe.b + foe.n === 0 && once('tip.stale')) say('リードは大きいぞ。ただし、相手がどこにも動けなくなると\n引き分けになる。チェックをかけながら追いつめよう。');
   }
 
   private takeBack(): void {

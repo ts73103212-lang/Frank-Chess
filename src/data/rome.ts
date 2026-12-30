@@ -23,12 +23,12 @@ export const RETURN_TO_MATCH: Line[] = [
   { who: 'daniele', face: 'smile', text: '盤は、そのままにしてある。\n続きをやろう。' },
 ];
 
+/** 城の上の、本気の一局のあと。負けても、物語はそこで終わらない */
 export const AFTER: Record<'win' | 'loss' | 'draw', Line[]> = {
   win: [
-    { who: 'daniele', face: 'in-check', text: '……おれの負けだ。' },
-    { who: 'daniele', face: 'win', text: 'まいったな。\nきのうまで、ナイトをくわえて遊んでたくせに。' },
-    { who: 'frank', face: 'smile', text: 'へへ。兄ちゃん、手かげんした？' },
-    { who: 'daniele', face: 'thinking', text: 'さあな。' },
+    { who: 'daniele', face: 'in-check', text: '……おれの、負けだ。' },
+    { who: 'daniele', face: 'win', text: 'はじめて本気でやって、はじめて負けた。\n……うれしいもんだな、フランク。' },
+    { who: 'frank', face: 'smile', text: 'へへ。……もう一回、やる？' },
   ],
   loss: [
     { who: 'daniele', face: 'smile', text: 'いい一局だった。' },
@@ -41,20 +41,18 @@ export const AFTER: Record<'win' | 'loss' | 'draw', Line[]> = {
   ],
 };
 
+/** 切符を受けとったあと */
 export const TICKET: Line[] = [
-  { who: 'daniele', face: 'smile', text: 'フランク。これを持っていけ。' },
   { who: 'frank', face: 'in-check', text: '切符？ ……「ローマ発、バーリ行き」！' },
   { who: 'daniele', face: 'check', text: '南の港町に、ルカってやつがいる。\nよく笑って、よく攻めてくるぞ。' },
   { who: 'frank', face: 'thinking', text: 'ぼく、ひとりで行くの？' },
   { who: 'daniele', face: 'smile', text: 'ひとりじゃない。\n首に、相棒がいるだろ。' },
 ];
-/** 庭で切符をもらったあと */
-export const BALL: Line = { who: 'daniele', face: 'win', text: '……でも、列車が出るまで時間がある。\nほら。ボール、持ってきたぞ。' };
-/** 城の上で切符をもらった、つぎの朝の庭 */
+/** 城の上の一局の、つぎの朝 */
 export const MORNING: Line[] = [
   { who: 'daniele', face: 'smile', text: 'おはよう。\nポーンをにぎったまま、ぐっすりだったな。' },
   { who: 'frank', face: 'smile', text: 'お城の上の夢、見てた！' },
-  { who: 'daniele', face: 'win', text: '列車が出るまで、まだ時間がある。\nほら。ボール、持ってきたぞ。' },
+  { who: 'daniele', face: 'win', text: '夢じゃないさ。\nほら。夏は、まだ残ってるぞ。' },
 ];
 
 export const LIFT_FIRST: Line[] = [

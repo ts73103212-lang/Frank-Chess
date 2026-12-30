@@ -63,6 +63,18 @@ export function confirmBox(app: App, o: { title: string; text?: string; yes: str
   });
 }
 
+/** 知らせて、押してもらうだけの箱 */
+export function tellBox(app: App, o: { title: string; text?: string; yes: string }): Promise<void> {
+  return new Promise((resolve) => {
+    const back = h(
+      'div',
+      { class: 'sheet-back mid', data: fresh(), role: 'alertdialog', 'aria-modal': 'true', 'aria-label': o.title },
+      h('div', { class: 'dialog' }, h('h2', null, o.title), o.text ? h('p', null, o.text) : null, button(o.yes, { onTap: () => void leave(back, 160).then(resolve) })),
+    );
+    app.ui.append(back);
+  });
+}
+
 // ---------------------------------------------------------------- 部品
 
 /** opts の3つめを true にすると、鍵つきで選べない。押すと onLocked を呼ぶ */
@@ -149,7 +161,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     }, '対応している端末だけで動きます'),
     rangeRow('リフティングの判定', s.offset, -100, 100, 5, (v) => (v === 0 ? 'ふつう' : v > 0 ? `${v} 遅め` : `${-v} 早め`), (v) => set('offset', v), '音や画面が遅れて感じる端末では「遅め」に'),
     h('h3', null, '画質'),
-    segRow('描画のきめ細かさ', [['auto', '自動'], ['high', 'きれい'], ['mid', 'ふつう'], ['low', '軽い']], s.quality, (v) => set('quality', v), '自動は、重いときだけ細かさを下げます。「軽い」は次に開いたときから絵も小さくなります'),
+    segRow('描画のきめ細かさ', [['auto', '自動'], ['high', 'きれい'], ['mid', 'ふつう'], ['low', '軽い']], s.quality, (v) => set('quality', v), '会話とリフティングの間は、どれを選んでも毛並みを「軽い」で描きます。自動は、重いときだけ細かさを下げます。「軽い」は次に開いたときから絵も小さくなります'),
     switchRow('表示の速さ(fps)を出す', s.fps, (v) => set('fps', v)),
   );
   if (o.onBench) {
@@ -289,12 +301,26 @@ function cast(app: App, pick?: (id: OpponentId) => void): HTMLElement {
   return h('div', { class: 'cast', role: 'radiogroup', 'aria-label': '相手' }, mine, CITIES.filter((c) => c.id !== 'roma').map((c) => shade(c.shade, c.name)));
 }
 
-export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => void): void {
+export type PlayTab = 'foe' | 'puzzle';
+/** 対局。相手をえらぶか、街で解いた詰めチェスをもう一度。solve が無ければ、相手えらびだけ */
+export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => void, solve?: (p: ClassPick) => void, tab: PlayTab = 'foe'): void {
   const p: MatchOptions = { ...app.save.data.prefs.match };
-  const sh = sheet(app, 'フリーバトル', { full: true });
+  const sh = sheet(app, '対局', { full: true }), foes = h('div'), shelf = h('div', { class: 'class-list' });
   let side: Color | 'r' = p.side, foe: OpponentId = 'daniele';
   const clock = `${p.base}+${p.inc}`;
-  sh.body.append(
+  const show = () => {
+    foes.hidden = sh.foot.hidden = tab !== 'foe';
+    shelf.hidden = tab !== 'puzzle';
+    sh.body.scrollTop = 0;
+  };
+  if (solve) {
+    sh.body.append(segRow<PlayTab>('対局の種類', [['foe', '相手と指す'], ['puzzle', '詰めチェス']], tab, (v) => ((tab = v), show())));
+    sh.body.firstElementChild!.classList.add('tabs');
+    fillShelf(app, shelf, (pick) => (sh.close(), solve(pick)));
+  }
+  sh.body.append(foes, shelf);
+  show();
+  foes.append(
     cast(app, (id) => (foe = id)),
     segRow<Level>('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], p.level, (v) => (p.level = v)),
     segRow<string>('先手・後手', [['w', '先手（白）'], ['b', '後手（黒）'], ['r', 'おまかせ']], side, (v) => (side = v as Color | 'r')),
@@ -356,37 +382,43 @@ export function openLift(app: App, start: (level: LiftLevel) => void): void {
 
 // ---------------------------------------------------------------- チェス教室
 
-export type ClassTab = 'basic' | 'puzzle';
 /** 選んだ練習と、そのまま続けて解ける残り */
 export interface ClassPick {
   lessons: LessonDef[];
   from: number;
-  tab: ClassTab;
 }
-export function openClass(app: App, start: (p: ClassPick) => void, tab: ClassTab = 'basic'): void {
-  const sh = sheet(app, 'チェス教室', { full: true }), list = h('div', { class: 'class-list' });
+const lessonRow = (x: LessonDef, mark: Node | string | number, onTap: () => void, done = false): HTMLElement =>
+  h('button', { class: 'lesson', type: 'button', data: { id: x.id }, on: { click: () => { uiSound('ui_tap'); onTap(); } } },
+    h('span', { class: `mk ${done ? 'ok' : ''}` }, mark), h('span', null, h('b', null, x.name), h('small', null, x.about)));
+
+/** 詰めチェスの棚。街で解いた問題だけが、街ごとに並んでいく */
+function fillShelf(app: App, list: HTMLElement, solve: (p: ClassPick) => void): void {
+  const { lessons, visited } = app.save.data, all = PUZZLE_TOWNS.flatMap((t) => puzzlesOf(t.id)), got = all.filter((p) => lessons[p.id]).length;
+  let peek = false;
+  const fill = () => {
+    let no = 0;
+    list.replaceChildren(
+      note(got ? '街で解いた問題が、ここにたまっていきます。何度でも解けます。' : 'まだ、ありません。街かどの盤で解いた問題が、ここにたまっていきます。'),
+      h('p', { class: 'shelf-count' }, h('b', null, got), ` / ${all.length}問`),
+      ...PUZZLE_TOWNS.flatMap((t) => {
+        const l = puzzlesOf(t.id), open = l.filter((p) => peek || lessons[p.id]).map(puzzleLesson);
+        if (!open.length && !visited.includes(t.id)) return [];
+        const rows = l.map((p) => {
+          const i = open.findIndex((x) => x.id === p.id), n = ++no;
+          return i < 0 ? h('div', { class: 'lesson off' }, h('span', { class: 'mk' }, icon('lock')), h('span', null, h('b', null, '？？？'), h('small', null, '街のどこかに、盤がある'))) : lessonRow(open[i], lessons[p.id] ? icon('check') : n, () => solve({ lessons: open, from: i }), !!lessons[p.id]);
+        });
+        return [h('h3', null, CITIES.find((c) => c.id === t.id)!.name, h('small', null, t.about)), ...rows];
+      }),
+      // 街ができるまでの間、先の問題を見てもらうための口。街がそろったら外す
+      peek ? '' : button('まだ無い街の問題も見る（試作版だけ）', { class: 'paper wide', icon: 'eye', id: 'shelf-peek', onTap: () => ((peek = true), fill()) }),
+    );
+  };
+  fill();
+}
+
+export function openClass(app: App, start: (p: ClassPick) => void): void {
+  const sh = sheet(app, 'チェス教室', { full: true }), done = app.save.data.lessons;
   sh.foot.remove();
-  const row = (x: LessonDef, no: number | null, pick: Omit<ClassPick, 'tab'>) => {
-    const ok = !!app.save.data.lessons[x.id];
-    return h('button', { class: 'lesson', type: 'button', data: { id: x.id }, on: { click: () => { uiSound('ui_tap'); sh.close(); start({ ...pick, tab }); } } },
-      h('span', { class: `mk ${ok ? 'ok' : ''}` }, ok ? icon('check') : no ?? icon('play')), h('span', null, h('b', null, x.name), h('small', null, x.about)));
-  };
-  const show = () => {
-    if (tab === 'basic') {
-      const group = (title: string, l: LessonDef[]) => [h('h3', null, title), ...l.map((x) => row(x, null, { lessons: [x], from: 0 }))];
-      list.replaceChildren(...group('はじめての一歩', LESSONS.filter((l) => l.group === 'basic')), ...group('特別な手と、引き分け', LESSONS.filter((l) => l.group === 'special')));
-    } else {
-      let no = 0;
-      list.replaceChildren(...PUZZLE_TOWNS.flatMap((t) => {
-        const l = puzzlesOf(t.id).map(puzzleLesson);
-        return [h('h3', null, CITIES.find((c) => c.id === t.id)!.name, h('small', null, t.about)), ...l.map((x, i) => row(x, ++no, { lessons: l, from: i }))];
-      }));
-    }
-    sh.body.scrollTop = 0;
-  };
-  sh.body.append(segRow<ClassTab>('練習の種類', [['basic', '入門'], ['puzzle', '詰めチェス']], tab, (v) => ((tab = v), show())), list);
-  sh.body.firstElementChild!.classList.add('tabs');
-  show();
-  // 詰めチェスから戻ったときは、次に解く問題が見えるところまで送る
-  if (tab === 'puzzle') list.querySelector('.lesson:has(.mk:not(.ok))')?.scrollIntoView({ block: 'center' });
+  const group = (title: string, l: LessonDef[]) => [h('h3', null, title), ...l.map((x) => lessonRow(x, icon(done[x.id] ? 'check' : 'play'), () => (sh.close(), start({ lessons: [x], from: 0 })), !!done[x.id]))];
+  sh.body.append(h('div', { class: 'class-list' }, group('はじめての一歩', LESSONS.filter((l) => l.group === 'basic')), group('特別な手と、引き分け', LESSONS.filter((l) => l.group === 'special'))), note('詰めチェスは、街かどの盤で解くと「対局」にたまっていきます。', { marginTop: '14px' }));
 }

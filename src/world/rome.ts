@@ -59,6 +59,14 @@ class SunMap {
 const SKY: Record<LightName, string> = { day: '#5e9be9', sunset: '#3b3366' };
 /** 同時に持っておく場所の数。いまいる所と、両どなり */
 const KEEP = 3;
+/** 読めなかったとなりを、もう一度ためすまでの間(ミリ秒) */
+const RETRY = 5000;
+/** どれか1つでも読めなければ、読めた分も手放してから知らせる */
+const all = <T extends readonly unknown[] | []>(s: AssetScope, l: T): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }> =>
+  Promise.all(l).catch((e) => {
+    s.dispose();
+    throw e;
+  });
 /** 遠景を貼る球の、いちばん大きな半径(m)。カメラに映る限り(260m)より内側 */
 const PANO_R = 200;
 
@@ -180,13 +188,18 @@ export class Rome {
     const here = this.open(name);
     const p = this.places.get(name);
     if (p) p.seenAt = ++this.clock;
-    void here
-      .then(async () => {
-        for (const n of this.town.areas[name].near) if (this.area === name) await this.open(n);
-        this.trim();
-      })
-      .catch(() => undefined);
+    void here.then(() => this.around(name), () => undefined);
     return here;
+  }
+  private again = 0;
+  /** となりを順に読む。読めない所があっても、残りは読む。少しおいて、もう一度ためす（それまでは、見えない壁のまま） */
+  private async around(name: AreaName): Promise<void> {
+    let left = false;
+    for (const n of this.town.areas[name].near) if (this.area === name) await this.open(n).catch(() => (left = true));
+    this.trim();
+    if (!left || this.area !== name) return;
+    window.clearTimeout(this.again);
+    this.again = window.setTimeout(() => this.area === name && void this.around(name), RETRY);
   }
 
   /** 歩いては行けない所へ移る（幕の裏で使う）。用意ができた瞬間に、光も遠景も切り替わる */
@@ -258,7 +271,7 @@ export class Rome {
     const { name } = def, s = new AssetScope(`rome_${name}`, this.lowRes, this.places.size ? undefined : this.onProgress);
     const an = Math.min(4, this.renderer.capabilities.getMaxAnisotropy()), big = { anisotropy: an, shrink: true };
     const floorTex = (f: FloorDef) => (f.tile ? this.tile(f.tex) : s.texture(`textures/${f.tex}.jpg`, { anisotropy: an * 2 }));
-    const [gltf, ta, tb, leaf, sun, amb, pano, floors] = await Promise.all([
+    const [gltf, ta, tb, leaf, sun, amb, pano, floors] = await all(s, [
       s.model(`models/rome_${name}.glb`),
       s.texture(`textures/rome_${name}_a.webp`, big),
       s.texture(`textures/rome_${name}_b.webp`, big),
@@ -278,6 +291,7 @@ export class Rome {
       else if (kind === 'leaf') m.material = s.own(leafMaterial(leaf, colorScale));
       else if (kind === 'water') m.material = s.own(waterMaterial({ pano: pano.tex, sun: sunV }));
       else m.material = s.own(vertexMaterial(colorScale, kind === 'cloth'));
+      s.own(m.geometry); // 読んだ木から抜き出すので、ここで持ち主を決めておかないと、手放せない
       if (kind === 'leaf') m.renderOrder = 2;
       if (part) parts.set(part, [...(parts.get(part) ?? []), m]);
       else {

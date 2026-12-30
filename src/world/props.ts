@@ -2,9 +2,10 @@
 // 街歩きや対局の場面が入れ替わっても、街といっしょに残る。場所を読みこむたびに組み立て、手放すたびに片づける。
 import * as THREE from 'three';
 import type { Dog } from '../characters/dog';
+import { mating, stubborn } from '../chess/mate';
 import { Game } from '../chess/rules';
 import type { Piece } from '../chess/types';
-import { clamp, damp, easeInOut, smooth } from '../core/math';
+import { clamp, easeInOut, smooth } from '../core/math';
 import { PUZZLES, type PuzzleDef } from '../data/puzzles';
 import { STOPS } from '../data/town';
 import type { App } from '../game/app';
@@ -13,9 +14,10 @@ import { boardAt } from '../match/table';
 import { preloadFaces } from '../ui/talk';
 import type { Collider } from './collision';
 import { Fires } from './fire';
+import { Hollows, Pads } from './gate';
 import { Guide } from './guide';
 import type { P2 } from './nav';
-import { shared } from './shaders';
+import { Strays } from './strays';
 import type { AreaName, Venue, VenueId } from './townmap';
 import { DOG_RADIUS } from './walker';
 
@@ -35,11 +37,9 @@ const SINK = 3.9, SINK_SEC = 3.6;
 /** 問題を解いたあとの、詰みの形。街の盤に、そのまま残しておく */
 export function solvedBoard(p: PuzzleDef): (Piece | null)[] {
   const g = new Game(p.fen);
-  g.move(p.hint);
-  if (p.in === 2) {
-    g.move(g.legalMoves()[0].uci);
-    const m = g.legalMoves().find((x) => x.mate);
-    if (m) g.move(m.uci);
+  for (let n = p.in as number; n > 0; n--) {
+    g.move(n === p.in ? p.hint : mating(g, n)[0]);
+    if (n > 1) g.move(stubborn(g, n - 1)[0]);
   }
   return g.board();
 }
@@ -55,77 +55,6 @@ interface Set {
   note: THREE.Mesh | null;
   /** 床の盤の駒。フランクも、ボールも、よけて通る */
   men: Collider[];
-}
-
-/** 光る形。門の石の丸みに、ぴったりかぶせる */
-const GLOW = {
-  vertex: 'attribute float k; varying float a; varying vec3 n; varying vec3 e; void main(){ a = k; vec4 w = modelMatrix * instanceMatrix * vec4( position, 1.0 ); n = normal; e = normalize( cameraPosition - w.xyz ); gl_Position = projectionMatrix * viewMatrix * w; }',
-  fragment: /* glsl */ `
-    uniform float uTime; varying float a; varying vec3 n; varying vec3 e;
-    void main() {
-      float rim = 1.0 - clamp( dot( normalize( n ), e ), 0.0, 1.0 ), p = 0.90 + 0.10 * sin( uTime * 2.2 );
-      vec3 c = mix( vec3( 1.0, 0.93, 0.62 ), vec3( 1.0, 0.62, 0.10 ), smoothstep( 0.25, 0.95, rim ) ) * p;
-      gl_FragColor = vec4( c * a, a * 0.96 );
-    }`,
-  halo: /* glsl */ `
-    varying vec2 u; varying float a;
-    void main() { float d = length( u ); float k = exp( - 4.2 * d * d ) * smoothstep( 1.0, 0.7, d ) * a * 0.55; if ( k < 0.004 ) discard; gl_FragColor = vec4( vec3( 1.0, 0.66, 0.20 ) * k, k * 0.35 ); }`,
-};
-const PREMUL = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
-
-/** 門の五つのしるし。集めた数だけ、下の大きな肉球から順に光る */
-class Pads {
-  readonly group = new THREE.Group();
-  private dome: THREE.InstancedMesh;
-  private halo: THREE.InstancedMesh;
-  private k = new THREE.InstancedBufferAttribute(new Float32Array(5), 1);
-  private lit = [0, 0, 0, 0, 0];
-
-  constructor() {
-    const g = new THREE.SphereGeometry(1, 22, 10, 0, Math.PI), h = new THREE.PlaneGeometry(2, 2);
-    g.setAttribute('k', this.k);
-    h.setAttribute('k', this.k);
-    this.dome = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ uniforms: { uTime: shared.uTime }, vertexShader: GLOW.vertex, fragmentShader: GLOW.fragment, ...PREMUL }), 5);
-    this.halo = new THREE.InstancedMesh(h, new THREE.ShaderMaterial({ vertexShader: 'attribute float k; varying vec2 u; varying float a; void main(){ u = position.xy; a = k; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4( position, 1.0 ); }', fragmentShader: GLOW.halo, ...PREMUL }), 5);
-    for (const m of [this.dome, this.halo]) {
-      m.frustumCulled = false;
-      this.group.add(m);
-    }
-    this.dome.renderOrder = 3;
-    this.halo.renderOrder = 3.5;
-    this.group.visible = false;
-  }
-  /** at は [中心, 横の半分, 縦の半分] */
-  place(at: readonly [THREE.Vector3, number, number][]): void {
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-    at.forEach(([c, a, b], i) => {
-      this.dome.setMatrixAt(i, m.compose(c, q, s.set(a * 1.015, b * 1.015, 0.076)));
-      this.halo.setMatrixAt(i, m.compose(c.clone().setZ(c.z + 0.1), q, s.set(a * 2.1 + 0.12, b * 2.1 + 0.12, 1)));
-    });
-    this.dome.instanceMatrix.needsUpdate = this.halo.instanceMatrix.needsUpdate = true;
-  }
-  /** すぐに、その数だけ光らせる（読みこみ直後） */
-  snap(n: number): void {
-    this.lit = this.lit.map((_, i) => (i < n ? 1 : 0));
-  }
-  update(dt: number, n: number, on: boolean): void {
-    let any = false;
-    for (let i = 0; i < 5; i++) {
-      this.lit[i] += ((i < n ? 1 : 0) - this.lit[i]) * damp(3.2, dt);
-      this.k.setX(i, this.lit[i]);
-      any ||= this.lit[i] > 0.01;
-    }
-    this.group.visible = any && on;
-    if (this.group.visible) this.k.needsUpdate = true;
-  }
-  dispose(): void {
-    this.group.removeFromParent();
-    for (const m of [this.dome, this.halo]) {
-      m.geometry.dispose();
-      (m.material as THREE.Material).dispose();
-      m.dispose();
-    }
-  }
 }
 
 /** 兄の書き置き。字は読めなくていい。だれの紙かが、肉球でわかればいい */
@@ -164,6 +93,8 @@ export class Props {
   private sets: Set[];
   private fires = new Fires();
   private pads = new Pads();
+  private hollows = new Hollows();
+  private strays: Strays;
   private paper = notePaper();
   /** 1こまに1つずつ片づける、重い支度 */
   private jobs: (() => void)[] = [];
@@ -185,8 +116,9 @@ export class Props {
   constructor(private app: App) {
     const { stage } = app;
     this.group.name = 'props';
+    this.strays = new Strays(stage);
     this.guide = new Guide(() => stage.nav);
-    this.group.add(this.guide.mesh, this.fires.mesh, this.pads.group);
+    this.group.add(this.guide.mesh, this.fires.mesh, this.pads.group, this.hollows.group);
     stage.scene.add(this.group);
     this.sets = BOARDS.map((id) => {
       const stop = STOPS.findIndex((s) => s.venue === id), puzzle = PUZZLES.find((p) => p.id === STOPS[stop]?.puzzle) ?? null;
@@ -277,23 +209,30 @@ export class Props {
         if (CATS[id].r) c.box = [{ t: 'cyl', c: [v.x, v.z - GAP], r: CATS[id].r }];
         rome.colliders.push(...c.box);
         preloadFaces([id]);
-        void stage.bring(id).then((d) => (c.open ? this.seat(id, d) : stage.dismiss(id)), () => undefined);
+        this.call(id);
       } else {
         this.drop(c.box);
         stage.dismiss(id);
       }
     }
+    this.strays.sync();
     const at = (['fire1', 'fire2', 'fire3', 'fire4'] as const).filter((n) => rome.hasPoint(n) && rome.isOpen(n < 'fire3' ? 'castle' : 'terrace')).map((n) => rome.point(n));
     this.fires.at(at);
     this.burning = at;
     if (rome.isOpen('castle') && rome.hasPoint('pad0')) {
       this.pads.place([0, 1, 2, 3, 4].map((i) => [rome.point(`pad${i}`), ...rome.size(`pad${i}`)]));
-      if (!this.gateOpen) this.pads.snap(this.count);
-      this.gateOpen = true;
-    } else this.gateOpen = false;
+      if (!this.nearGate) this.pads.snap(this.count);
+      this.nearGate = true;
+    } else this.nearGate = false;
     this.guide.stale();
   }
-  private gateOpen = false;
+  /** ねこを呼ぶ。読めなければ、少しおいてもう一度 */
+  private call(id: CatName): void {
+    const { stage } = this.app, c = this.cats[id];
+    void stage.bring(id).then((d) => (c.open ? this.seat(id, d) : stage.dismiss(id)), () => window.setTimeout(() => c.open && !stage.actor(id) && this.call(id), 5000));
+  }
+  /** 門のある場所が、読みこんであるか */
+  private nearGate = false;
   /** 燃えている火の場所。音の大きさを決めるのに使う */
   burning: THREE.Vector3[] = [];
 
@@ -365,6 +304,15 @@ export class Props {
     this.guide.to(g);
   }
 
+  /** 旅の終わり。友だちからもらった七つの駒を、門のくぼみへ順にはめる */
+  async setPieces(): Promise<void> {
+    const { rome } = this.app.stage, at = [0, 1, 2, 3, 4, 5, 6].map((i) => `sock${i}`);
+    if (!at.every((n) => rome.hasPoint(n))) return;
+    await this.hollows.fill(await this.app.pieces(), at.map((n) => [rome.point(n), rome.size(n)[1]]), (i) => {
+      this.app.audio.sfx('stone', { gain: 0.35 + 0.05 * i });
+      this.app.vibrate(10 + i * 2);
+    });
+  }
   /** 門が、地面の中へ沈む。終わるまで待てる。石の音は、節目の曲 gate の中に入っている */
   openGate(): Promise<void> {
     return new Promise((done) => (this.sinking = { t: 0, done }));
@@ -403,8 +351,10 @@ export class Props {
       this.doze(id, d, far);
       if (!d.talking) d.lookAt = this.awake[id] && far < 7 ? frank : null;
     }
+    this.strays.update(dt);
     this.gate(dt);
-    this.pads.update(dt, this.count, this.gateOpen && rome.shown('castle') && this.sunk < 0.999);
+    this.pads.update(dt, this.count, this.nearGate && rome.shown('castle') && this.sunk < 0.999);
+    this.hollows.update(dt);
     this.bell(dt);
     this.aimT -= dt;
     if (this.aimT <= 0) {
@@ -432,6 +382,8 @@ export class Props {
       o.visible = this.sunk < 0.999;
     }
     this.pads.group.position.set(j, y, 0);
+    this.hollows.group.position.copy(this.pads.group.position);
+    this.hollows.group.visible = this.sunk < 0.999;
   }
 
   private bell(dt: number): void {
@@ -445,6 +397,8 @@ export class Props {
     this.sets.forEach((s) => s.board?.dispose());
     this.guide.dispose();
     this.fires.dispose();
+    this.strays.dispose();
+    this.hollows.dispose();
     this.pads.dispose();
     this.paper.geometry.dispose();
     (this.paper.material as THREE.MeshBasicMaterial).map?.dispose();

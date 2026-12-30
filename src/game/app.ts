@@ -19,6 +19,8 @@ import type { Dog } from '../characters/dog';
 /** 場面。歩く・指す・蹴る・題名のどれか一つだけが動く */
 export interface Mode {
   readonly name: 'title' | 'walk' | 'match' | 'lesson' | 'lift' | 'scene';
+  /** 犬の毛を「軽い」で描く場面か。会話の間は、どの場面でも軽くする */
+  readonly plain?: boolean;
   update(dt: number): void;
   exit(): void;
   /** 画面を離れる直前。いまの状態を記録に書く */
@@ -44,6 +46,8 @@ export class App {
   private sinceFps = 0;
   private frames = 0;
   private lost = false;
+  /** 会話が閉じてから、毛をいつもの細かさへ戻すまでの残り(秒)。続けて話すときに、ちらつかせない */
+  private plainFor = 0;
   paused = false;
   /** 開発・計測用の口 */
   timeScale = 1;
@@ -198,6 +202,9 @@ export class App {
     this.gfx.begin(raw);
     const dt = clamp(raw / 1000, 0, 0.1) * this.timeScale;
     const c0 = performance.now();
+    if (this.talk.open || this.mode?.plain) this.plainFor = 0.4;
+    else this.plainFor -= dt;
+    this.stage.plain = this.plainFor > 0;
     if (!this.paused) {
       this.mode?.update(dt);
       this.props.update(dt);
