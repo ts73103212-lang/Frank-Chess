@@ -30,8 +30,8 @@
 | 1 | ローマの試作（歩く・話す・入門・一局・リフティング・保存と再開） | **できている** |
 | 2 | 実機での確認 | iPhone で、歩く・リフティング・操作・音は問題なし。作り直したフランクの速さの数字はまだ |
 | 3 | 犬の作り直し。フランクで細かさを決めてから、同じ作り方でダニエレへ | **できている**。2匹とも本人が見本ページで決めた（毛は長さ「ふつう」・細かさ「きれい」）。作り方はスキル `making-dogs` にまとめた。2匹が並ぶ場面の、iPhone での速さは未検証 |
-| 4 | ローマを約4倍に広げる。コロッセオ前・天使の橋・サンタンジェロ城。切符までに詰めチェス3問と、ねことの2局（[ROME.md](ROME.md)）。バーリからミラノまでの物語と名物も決めた（[STORY.md](STORY.md)） | **できている**。広い街の歩き心地と、iPhone での速さは未検証 |
-| 5 | バーリ＋地図と列車の移動。ルカは別のチャットで先に作る | **次はここ** |
+| 4 | ローマを約3倍に広げる。コロッセオ前・天使の橋・サンタンジェロ城。切符までに詰めチェス3問と、ねことの2局（[ROME.md](ROME.md)）。バーリからミラノまでの物語と名物も決めた（[STORY.md](STORY.md)） | **できている**。広い街の歩き心地と、iPhone での速さは未検証 |
+| 5 | バーリ＋地図と列車の移動 | **次はここ**。友だちの犬は、ルカ・ファビオ・アーレ・マルコ・リーノの5匹が先にできている（どれも本人が決定）。残りはジャンルイジとアンドレア |
 | 6 | ナポリ → フィレンツェ → ボローニャ → ヴェネツィア | これから |
 | 7 | トリノ → ミラノ → 花火とエンドロール → 翌朝のローマ、本気のダニエレ | これから |
 | 8 | 「もうひとつの夏」（強化再戦・新しい会話・フリーバトルの拡張） | これから |
@@ -40,8 +40,8 @@
 
 犬のときは、手本の絵を添えて、次のように書けばよい。作り方・合格の線・見本ページの出し方は、スキル [`making-dogs`](../.claude/skills/making-dogs/SKILL.md) が読み込まれる。
 
-> リポジトリの making-dogs スキルに沿って、ルカをフランクと同じ品質で作ってください。
-> 手本は添付の絵です。立ち姿（ななめ・横・うしろ）と、4本足で歩く姿（横・ななめ・前）。気になったところ: （あれば）
+> リポジトリの making-dogs スキルに沿って、ジャンルイジをフランクと同じ品質で作ってください。
+> 手本は添付の絵です。立ち姿（ななめ・横・うしろ）。気になったところ: （あれば）
 
 立ち姿3面と歩く姿3面の手本は、いちばん役に立つ材料。フランクは、これが届いてから胴の長さ・胸の厚み・首の角度・歩く顔つきが決まった。
 絵はリポジトリに入れない（公開の場所なので）。チャットに添付してもらうか、本人だけが開ける非公開のページで渡す。
@@ -59,7 +59,7 @@
 |---|---|---|
 | [フランクチェス](https://claude.ai/artifact/6m3GxXbGUebFb5f6tMvF5W) | ゲーム本体 | `npm run build:artifact` → `dist-artifact/` |
 | [フランクの見本](https://claude.ai/artifact/GSjrh1biycDgCZv9kbTin3) | 毛の細かさ・長さ・動き・表情を見くらべる、1匹だけのページ | `DOG=frank npm run build:viewer` → `dist-viewer/` |
-| [ダニエレの見本](https://claude.ai/artifact/VgSk7Z5zL7t2CnyadKpVFm)・[ルカの見本](https://claude.ai/artifact/R3AuAYv6LfNEi3vdTa6TyL)・[ファビオの見本](https://claude.ai/artifact/6xwmkV1f8nmdqc1zGxMjqC)・[アーレの見本](https://claude.ai/artifact/YH83Gt38dZ1DfQPjRswtAQ) | 同じ作りの、1匹だけのページ | `DOG=<犬> npm run build:viewer` → `dist-viewer/` |
+| [ダニエレの見本](https://claude.ai/artifact/VgSk7Z5zL7t2CnyadKpVFm)・[ルカの見本](https://claude.ai/artifact/R3AuAYv6LfNEi3vdTa6TyL)・[ファビオの見本](https://claude.ai/artifact/6xwmkV1f8nmdqc1zGxMjqC)・[アーレの見本](https://claude.ai/artifact/YH83Gt38dZ1DfQPjRswtAQ)・[マルコの見本](https://claude.ai/artifact/7MD7e5LeC9qvm79e5NjvAK)・[リーノの見本](https://claude.ai/artifact/8hKfALgiJwnaai1V3UKpf2) | 同じ作りの、1匹だけのページ | `DOG=<犬> npm run build:viewer` → `dist-viewer/` |
 | [完成した犬の保管庫](https://claude.ai/artifact/WzxBcYHKJKuZvkx1mDwciC) | 決まった犬の姿の控え。1画素も変えない約束の、もとになる | `python tools/dogs/vault.py` |
 | [フランクの旅の計画](https://claude.ai/artifact/HubjJWTBydHTkmxGKLebsH) | バーリからミラノまでの物語・街・名物の表（[STORY.md](STORY.md) と同じ中身） | |
 
