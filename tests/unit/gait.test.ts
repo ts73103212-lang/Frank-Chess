@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FL, FR, HL, HR, Stepper, type GaitSpec, type UprightFoot } from '../../src/characters/gait';
+import { DASH } from '../../src/world/walker';
 
 /** 体を動かして足運びを進める、小さな実験台。寸法はフランクに近い値 */
 class Bench {
@@ -48,7 +49,7 @@ class Bench {
 }
 
 describe('4本足の足運び', () => {
-  it.each([['歩き', 0.45], ['速歩', 1.15], ['駆け足', 2.6], ['全速力', 3.9]])('%s: 床に置いた足は、まっすぐでも曲がっても動かない', (_, v) => {
+  it.each([['歩き', 0.45], ['速歩', 1.15], ['駆け足', 2.6], ['全速力', 2.6 * DASH], ['その先', 3.9]])('%s: 床に置いた足は、まっすぐでも曲がっても動かない', (_, v) => {
     const b = new Bench();
     b.v = v;
     b.run(1.5).run(1.2, 1 / 60, 2.2).run(0.8, 1 / 60, -3);

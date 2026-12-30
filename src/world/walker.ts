@@ -5,8 +5,8 @@ import type { NavGrid, P2 } from './nav';
 import { clampZones, inZones } from './townmap';
 
 export const DOG_RADIUS = 0.3;
-/** 主人公が走る速さの倍率。街を広げたとき、本人が選んだ */
-export const DASH = 1.5;
+/** 主人公が走る速さの倍率。街を広げたとき、本人が iPhone で遊んで選んだ（1.5 は少し速すぎた） */
+export const DASH = 1.3;
 /** 4本足のときの頭の円。体の円より前に出る鼻先を、壁や鉢に入れないために使う。背の高さを 1 とする */
 const HEAD = { z: 0.35, r: 0.24 };
 /** 鼻がつかえたら、ここまで近ければ着いたことにする(m) */
