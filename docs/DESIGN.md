@@ -32,7 +32,7 @@
 | 3 | 犬の作り直し。フランクで細かさを決めてから、同じ作り方でダニエレへ | **できている**。2匹とも本人が見本ページで決めた（毛は長さ「ふつう」・細かさ「きれい」）。作り方はスキル `making-dogs` にまとめた。2匹が並ぶ場面の、iPhone での速さは未検証 |
 | 4 | ローマを約3倍に広げる。コロッセオ前・天使の橋・サンタンジェロ城。切符までに詰めチェス3問と、ねことの2局（[ROME.md](ROME.md)）。バーリからミラノまでの物語と名物も決めた（[STORY.md](STORY.md)） | **できている**。広い街の歩き心地と、iPhone での速さは未検証 |
 | 5 | 街を差し替えられる土台と、バーリからミラノまでの指示書（スキル [`making-cities`](../.claude/skills/making-cities/SKILL.md)、[docs/cities/](cities/)） | **できている**。列車・地図・手帳・保存・街ごとの音まで、見本の街で動く。本物の街では、まだ試していない |
-| 5b | バーリ | **次はここ**。友だちの犬は、ルカ・ファビオ・アーレ・マルコ・リーノの5匹が先にできている（どれも本人が決定）。ジャンルイジとアンドレアは、別のチャットで作っている |
+| 5b | バーリ | **次はここ**。友だちの犬は、7匹とも先にできている（どれも本人が見本ページで決定） |
 | 6 | ナポリ → フィレンツェ → ボローニャ → ヴェネツィア | これから |
 | 7 | トリノ → ミラノ → 花火とエンドロール → 翌朝のローマ、本気のダニエレ | これから |
 | 8 | 「もうひとつの夏」（強化再戦・新しい会話・フリーバトルの拡張） | これから |
@@ -41,7 +41,7 @@
 
 犬のときは、手本の絵を添えて、次のように書けばよい。作り方・合格の線・見本ページの出し方は、スキル [`making-dogs`](../.claude/skills/making-dogs/SKILL.md) が読み込まれる。
 
-> リポジトリの making-dogs スキルに沿って、ジャンルイジをフランクと同じ品質で作ってください。
+> リポジトリの making-dogs スキルに沿って、〈犬〉をフランクと同じ品質で作ってください。
 > 手本は添付の絵です。立ち姿（ななめ・横・うしろ）。気になったところ: （あれば）
 
 立ち姿3面と歩く姿3面の手本は、いちばん役に立つ材料。フランクは、これが届いてから胴の長さ・胸の厚み・首の角度・歩く顔つきが決まった。
@@ -58,7 +58,7 @@
 |---|---|---|
 | [フランクチェス](https://claude.ai/artifact/6m3GxXbGUebFb5f6tMvF5W) | ゲーム本体 | `npm run build:artifact` → `dist-artifact/` |
 | [フランクの見本](https://claude.ai/artifact/GSjrh1biycDgCZv9kbTin3) | 毛の細かさ・長さ・動き・表情を見くらべる、1匹だけのページ | `DOG=frank npm run build:viewer` → `dist-viewer/` |
-| [ダニエレの見本](https://claude.ai/artifact/VgSk7Z5zL7t2CnyadKpVFm)・[ルカの見本](https://claude.ai/artifact/R3AuAYv6LfNEi3vdTa6TyL)・[ファビオの見本](https://claude.ai/artifact/6xwmkV1f8nmdqc1zGxMjqC)・[アーレの見本](https://claude.ai/artifact/YH83Gt38dZ1DfQPjRswtAQ)・[マルコの見本](https://claude.ai/artifact/7MD7e5LeC9qvm79e5NjvAK)・[リーノの見本](https://claude.ai/artifact/8hKfALgiJwnaai1V3UKpf2) | 同じ作りの、1匹だけのページ | `DOG=<犬> npm run build:viewer` → `dist-viewer/` |
+| [ダニエレの見本](https://claude.ai/artifact/VgSk7Z5zL7t2CnyadKpVFm)・[ルカの見本](https://claude.ai/artifact/R3AuAYv6LfNEi3vdTa6TyL)・[ファビオの見本](https://claude.ai/artifact/6xwmkV1f8nmdqc1zGxMjqC)・[アーレの見本](https://claude.ai/artifact/YH83Gt38dZ1DfQPjRswtAQ)・[マルコの見本](https://claude.ai/artifact/7MD7e5LeC9qvm79e5NjvAK)・[リーノの見本](https://claude.ai/artifact/8hKfALgiJwnaai1V3UKpf2)・[ジャンルイジの見本](https://claude.ai/artifact/UQobLkL8Kuzr6Kuso9HPjA)・[アンドレアの見本](https://claude.ai/artifact/95nsYaRRnQd8NtmwVbNu2N) | 同じ作りの、1匹だけのページ | `DOG=<犬> npm run build:viewer` → `dist-viewer/` |
 | [完成した犬の保管庫](https://claude.ai/artifact/WzxBcYHKJKuZvkx1mDwciC) | 決まった犬の姿の控え。1画素も変えない約束の、もとになる | `python tools/dogs/vault.py` |
 | [フランクの旅の計画](https://claude.ai/artifact/HubjJWTBydHTkmxGKLebsH) | バーリからミラノまでの物語・街・名物の表（[STORY.md](STORY.md) と同じ中身） | |
 
@@ -91,7 +91,7 @@
 - フランクの白い毛は**本人の右耳の先だけ**（正面から見て左）。画像もモデルも**左右反転しない**
 - **止まると立ち、動くと4本足。** 会話・対局・リフティングの間は、立ったまま（座ったまま）でいる
 - コーギーの2匹の尻尾は、ほとんど無いに等しい短さ。毛に埋もれて、先だけが少し見える
-- 毛は、長さ「ふつう」・細かさ「きれい」（最大24枚）を標準にする。重い端末では自動で減る
+- 毛は、長さ「ふつう」。細かさは、PC が「きれい」（最大24枚）、**スマホは「軽い」（0枚）から始める**（2026-12-30、本人が iPhone で6匹を測った数字をもとに決めた）。設定で変えられ、スマホで「ふつう」「きれい」を選ぶと、カクつくことがあると知らせる
 - 歩くときの口は、手本の絵に合わせる。フランクは口を開けて笑い、立ち止まると口を閉じたほほえみに戻る。ダニエレは歩いていても口を閉じている
 - 口調: フランクは「ぼく」、素直で弾む。ダニエレは「おれ」、静かで「〜だな」。弟に考える時間をくれる
 - 大会は「夏」「旗」「歓声」で表す。大会名・年・実在の選手や団体の名前は出さない
@@ -205,12 +205,12 @@
   見えるはずのない場所は、読んであっても描かない（`plan.py` の `seen`。どの範囲から見えるかを、場所ごとに書いておく）
 - 環境音（川、風、火など）も、聞こえる所へ来てから展開し、離れたら手放す（`src/audio/audio.ts` の `ambience`）
 - 新しい造形の犬は、皮の上に薄い毛の層を何枚も重ねて描く（`src/characters/fur.ts`）。枚数だけで細かさが変わり、皮・骨・色は同じものを使う。
-  上限は、軽い＝0枚（毛並みの陰だけ）、ふつう＝12枚、自動・きれい＝24枚（`src/world/stage.ts` の `FUR`）
+  上限は、軽い＝0枚（毛並みの陰だけ）、ふつう＝12枚、きれい＝24枚（`src/world/stage.ts` の `FUR`。選ぶまでは `save.ts` の `furOf` が端末に合わせる）
 - 犬が小さく映るときは、層と層の間が画面の上で1.5画素を超えない範囲で、枚数を減らす（`furDog.ts` の `applyFur`）。
   24枚との差が目に見えない大きさでだけ減る。iPhone の画面なら、街歩きは12枚、題名は16枚、見本ページで顔に近づくと24枚になる
-- **会話とリフティングの間は、画質の設定にかかわらず毛の層を0枚（「軽い」）にする**（`app.ts` の `plainFor`、`stage.ts` の `plain`）。顔が大きく映るほど、重ね塗りで重くなるため（iPhoneで遊んだ本人の指摘）
+- **会話とリフティングの間は、毛の設定にかかわらず毛の層を0枚（「軽い」）にする**（`app.ts` の `plainFor`、`stage.ts` の `plain`）。顔が大きく映るほど、重ね塗りで重くなるため（iPhoneで遊んだ本人の指摘）
 - 画面の外の犬は、影の絵も含めて描かない
-- 画質は 自動／きれい／ふつう／軽い。「軽い」は絵も半分の大きさで読む
+- 絵の細かさ（`quality`）は 自動／きれい／ふつう／軽い。「軽い」は毛も軽くし、絵も半分の大きさで読む。毛の細かさ（`fur`）とは別の設定
 - 「自動」は、こま間隔を見ながら、画素の細かさ（最低50%）と毛の枚数（24→19→15→10→6）を一緒に上下させる（`src/core/autoscale.ts`、`stage.ts` の `furFor`）。
   目標は街歩きと対局が45fps、リフティングが60fps。下げても速くならないとき（省電力で30fpsに抑えられた端末など）は、ぼかし損なので元へ戻し、しばらく試さない。
   0.25秒を超える間隔は、一度きりなら読み込みの引っかかりとして数えず、続くなら本当に重いとみなす

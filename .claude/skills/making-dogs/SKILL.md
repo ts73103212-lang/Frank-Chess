@@ -16,7 +16,7 @@ description: Use when making, rebuilding or correcting a 3D dog of this game (�
 | 手本の6面と、それが写った見くらべの絵を、公開リポジトリに入れない | 本人の作品。`.cache/look/` に置く（git に入らない）。`git add` はファイル名で。別のチャットへは非公開のアーティファクトで渡す。ゲームに出す縮小版（`public/assets/portraits/`）は入れてよい |
 | 左右を反転して作らない | 白い耳先・顔の模様・傷は片側だけにある |
 | 衣装は着せない。細い革ひも1本と駒1つ | |
-| 決定済みの犬（`tools/dogs/vault.json` にある犬。ジャンルイジとアンドレアのほか全部）は1画素も変えない | 犬ごとに、`tools/` を直したら `build.py <犬> --check`（モデルが同じなら絵も同じ）、`src/characters/` を直したら `look.mjs same <犬>`（1匹ずつ） |
+| 決定済みの犬（`tools/dogs/vault.json` にある犬。いまは9匹全部）は1画素も変えない | 犬ごとに、`tools/` を直したら `build.py <犬> --check`（モデルが同じなら絵も同じ）、`src/characters/` を直したら `look.mjs same <犬>`（1匹ずつ） |
 | ゲームのページは、見本ページで本人の OK が出てから更新する | その犬の街がまだ無ければ、OK のあとも更新しない |
 | 測っていない速さや端末は「未検証」と書く | |
 

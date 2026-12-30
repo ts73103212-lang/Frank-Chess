@@ -170,6 +170,29 @@ test('保存が使えないブラウザーでも、断りを出して遊べる',
   await c.close();
 });
 
+test('毛の細かさは、スマホでは「軽い」から。細かくすると、カクつくことを知らせる', async ({ game: p }) => {
+  await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place: { x: 0, z: 0, yaw: 0 }, game: null });
+  const fur = (): Promise<number> => p.evaluate(() => fc.stage.frank.fur.layers);
+  expect(await p.evaluate(() => [fc.save.data.settings.fur, fc.stage.fur])).toEqual([null, 'low']);
+  await expect.poll(fur).toBe(0);
+  await p.getByRole('button', { name: '設定' }).tap();
+  const row = p.getByRole('radiogroup', { name: '毛の細かさ' }), warn = p.locator('.sheet .warn');
+  await expect(row.getByRole('radio', { name: '軽い' })).toHaveAttribute('aria-checked', 'true');
+  await expect(warn).toBeHidden();
+  await row.getByRole('radio', { name: 'きれい' }).tap();
+  await expect(warn).toContainText('カクつく');
+  await expect.poll(fur).toBeGreaterThan(0);
+  await p.evaluate(() => fc.save.save());
+  await p.reload();
+  await booted(p);
+  expect(await p.evaluate(() => [fc.save.data.settings.fur, fc.stage.fur])).toEqual(['high', 'high']);
+  await p.getByRole('button', { name: '設定' }).tap();
+  await expect(warn).toBeVisible();
+  await row.getByRole('radio', { name: '軽い' }).tap();
+  await expect(warn).toBeHidden();
+  await expect.poll(fur).toBe(0);
+});
+
 test('画質「軽い」: 小さい絵と少ない画素で描き、遊べる', async ({ game: p }) => {
   await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place: { x: 0, z: 0, yaw: 0 }, game: null });
   await p.evaluate(() => { fc.save.data.settings.quality = 'low'; fc.save.save(); });

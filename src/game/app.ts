@@ -3,7 +3,7 @@ import { GameAudio, type JingleName } from '../audio/audio';
 import { EngineClient } from '../chess/engine/client';
 import { Gfx } from '../core/gfx';
 import { angDiff, clamp, damp } from '../core/math';
-import { SaveManager, type SavedGame } from '../core/save';
+import { furOf, SaveManager, type SavedGame } from '../core/save';
 import { guardTaps, h, leave, setUiSound, wait } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { phrase } from '../ui/phrase';
@@ -113,6 +113,7 @@ export class App {
     this.audio.setVolumes({ master: s.master, bgm: s.bgm, sfx: s.sfx });
     this.talk.speed = s.text;
     this.stage.rig.calm = s.calm;
+    this.stage.fur = furOf(s);
     this.fpsEl.hidden = !s.fps;
     if (this.gfx.quality !== s.quality) this.gfx.setQuality(s.quality);
   }

@@ -3,7 +3,7 @@ import type { Level } from '../chess/profiles';
 import { CITIES, type City, mapSvg } from '../data/cities';
 import { LESSONS, type LessonDef } from '../data/lessons';
 import { PUZZLE_TOWNS, puzzleLesson, puzzlesOf } from '../data/puzzles';
-import type { MatchOptions, OpponentId, Settings } from '../core/save';
+import { furOf, touchFirst, type MatchOptions, type OpponentId, type Settings } from '../core/save';
 import { CITY, cityName, findsOf, ROUTE } from '../cities';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
@@ -144,6 +144,13 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     app.save.soon();
   };
   const pct = (v: number) => `${Math.round(v * 100)}`;
+  // スマホで毛を細かくすると、なめらかに動かないことがある。選んだその場で知らせる
+  const warn = h('p', { class: 'note warn', role: 'status' }), heavy = (): void => {
+    const on = touchFirst() && furOf(s) !== 'low';
+    warn.textContent = on ? 'スマホでは、フレームレートが落ちて、カクつくことがあります。気になったら「軽い」に戻してください。' : '';
+    warn.hidden = !on;
+  };
+  heavy();
   sh.body.append(
     h('h3', null, '音'),
     rangeRow('ぜんたい', s.master, 0, 1, 0.05, pct, (v) => set('master', v)),
@@ -164,7 +171,9 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     }, '対応している端末だけで動きます'),
     rangeRow('リフティングの判定', s.offset, -100, 100, 5, (v) => (v === 0 ? 'ふつう' : v > 0 ? `${v} 遅め` : `${-v} 早め`), (v) => set('offset', v), '音や画面が遅れて感じる端末では「遅め」に'),
     h('h3', null, '画質'),
-    segRow('描画のきめ細かさ', [['auto', '自動'], ['high', 'きれい'], ['mid', 'ふつう'], ['low', '軽い']], s.quality, (v) => set('quality', v), '会話とリフティングの間は、どれを選んでも毛並みを「軽い」で描きます。自動は、重いときだけ細かさを下げます。「軽い」は次に開いたときから絵も小さくなります'),
+    segRow('毛の細かさ', [['low', '軽い'], ['mid', 'ふつう'], ['high', 'きれい']], furOf(s), (v) => (set('fur', v), heavy()), '会話とリフティングの間は、どれを選んでも「軽い」で描きます'),
+    warn,
+    segRow('絵の細かさ', [['auto', '自動'], ['high', 'きれい'], ['mid', 'ふつう'], ['low', '軽い']], s.quality, (v) => set('quality', v), '自動は、重いときだけ細かさを下げます。「軽い」は毛も軽くし、次に開いたときから絵も小さくなります'),
     switchRow('表示の速さ(fps)を出す', s.fps, (v) => set('fps', v)),
   );
   if (o.onBench) {

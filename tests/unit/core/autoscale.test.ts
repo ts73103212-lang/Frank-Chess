@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AutoScale } from '../../../src/core/autoscale';
+import { defaultSettings, furOf } from '../../../src/core/save';
 import { furFor } from '../../../src/world/stage';
 
 /** 端末のまね。描く画素の数に比例する時間と、画素に関係ない時間を足し、画面の書きかえ間隔に合わせて待つ */
@@ -70,12 +71,18 @@ describe('画質「自動」の細かさ', () => {
   });
 
   it('毛の層は、標準で24枚。重いときは画素より速く減らし、いちばん軽いところで6枚', () => {
-    expect([1, 0.86, 0.74, 0.62, 0.5].map((k) => furFor('auto', k))).toEqual([24, 19, 15, 10, 6]);
+    expect([1, 0.86, 0.74, 0.62, 0.5].map((k) => furFor('high', k))).toEqual([24, 19, 15, 10, 6]);
     expect([furFor('high', 1), furFor('mid', 1), furFor('low', 1)]).toEqual([24, 12, 0]);
   });
 
-  it('会話とリフティングの間は、画質の設定が何でも、毛の層を重ねない', () => {
-    for (const q of ['auto', 'high', 'mid', 'low'] as const) expect(furFor(q, 1, true), q).toBe(0);
+  it('毛の細かさは、選ぶまで、スマホが「軽い」・PCが「きれい」。選んだら、どちらでもその通り', () => {
+    const s = defaultSettings();
+    expect([furOf(s, true), furOf(s, false)]).toEqual(['low', 'high']);
+    expect([furOf({ ...s, fur: 'mid' }, true), furOf({ ...s, fur: 'low' }, false)]).toEqual(['mid', 'low']);
+  });
+
+  it('会話とリフティングの間は、毛の設定が何でも、層を重ねない', () => {
+    for (const q of ['high', 'mid', 'low'] as const) expect(furFor(q, 1, true), q).toBe(0);
   });
 
   // ここから下は、こまの間隔を1つずつ渡す

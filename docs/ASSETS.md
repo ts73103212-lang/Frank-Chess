@@ -4,7 +4,7 @@
 |---|---|---|
 | フランク | `public/assets/models/frank.glb` | **作り直した造形**。`tools/dogs/` が生成。いただいた手本（立ち姿3面・歩く姿3面）に、輪郭・色・顔つきを合わせてある |
 | ダニエレ | `public/assets/models/daniele.glb` | **作り直した造形**。フランクと同じ道具で、手本（立ち姿3面・歩く姿3面）に合わせてある |
-| ルカ・ファビオ・アーレ・マルコ・リーノ | `public/assets/models/<犬>.glb` | できている（見本ページで決定ずみ）。同じ道具で、手本（立ち姿3面）に合わせてある。**立つだけで、4本足の動きは持たない**。ゲームには、その犬の街を作るときに出す |
+| ルカ・ファビオ・アーレ・マルコ・リーノ・ジャンルイジ・アンドレア | `public/assets/models/<犬>.glb` | できている（見本ページで決定ずみ）。同じ道具で、手本（立ち姿3面）に合わせてある。**立つだけで、4本足の動きは持たない**。ゲームには、その犬の街を作るときに出す |
 | ねこ（ティト、アドリアーノ、路地のねこ） | `public/assets/models/tito.glb` `adriano.glb` `cats.glb` | 生成（`tools/cats/`）。犬と同じ毛の描き方で、いすに座ったままの仕草だけを持つ。顔の小さな絵も、この3Dから撮ったもの |
 | 駒 | `public/assets/models/pieces.glb`、真上表示の絵 `ui/pieces.webp` | 生成（`tools/pieces/`） |
 | ローマの街 | `models/rome_<場所>.glb` 6つと `rome_map.json`（町割りと当たり判定）、`textures/rome_*` `pano_*` と床の絵 | 生成（`tools/world/`）。設計は [ROME.md](ROME.md) |

@@ -24,9 +24,9 @@ declare const __DOG__: keyof typeof SAMPLES;
 const ME = SAMPLES[__DOG__];
 
 const LEVELS = [
-  { label: '軽い', layers: FUR.low, text: '毛は絵だけ。いちばん速い' },
+  { label: '軽い', layers: FUR.low, text: '毛は絵だけ。いちばん速い。スマホの標準' },
   { label: 'ふつう', layers: FUR.mid, text: `毛の層を${FUR.mid}枚。重い端末向け` },
-  { label: 'きれい', layers: FUR.high, text: `毛の層を${FUR.high}枚。ゲームの標準。重い端末では自動で減る` },
+  { label: 'きれい', layers: FUR.high, text: `毛の層を${FUR.high}枚。PCの標準。重い端末では自動で減る` },
 ];
 const LENGTHS = [
   { label: '短め', k: 0.55 },

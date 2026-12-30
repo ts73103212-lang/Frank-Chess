@@ -75,6 +75,7 @@ export interface SavedGame {
 }
 
 export type Quality = 'auto' | 'high' | 'mid' | 'low';
+export type Fur = 'low' | 'mid' | 'high';
 export interface Settings {
   master: number;
   bgm: number;
@@ -82,6 +83,8 @@ export interface Settings {
   /** 1文字あたりの速さ。0=ゆっくり 1=ふつう 2=はやい 3=一度に */
   text: 0 | 1 | 2 | 3;
   quality: Quality;
+  /** 毛の細かさ。null は、選んでいない（端末に合わせる。furOf） */
+  fur: Fur | null;
   fps: boolean;
   /** 盤の見せ方 */
   view: '3d' | '2d';
@@ -141,8 +144,13 @@ export interface SaveData {
 }
 
 export const defaultSettings = (): Settings => ({
-  master: 0.9, bgm: 0.7, sfx: 0.9, text: 1, quality: 'auto', fps: false, view: '3d', confirm: false, calm: false, offset: 0, haptics: true,
+  master: 0.9, bgm: 0.7, sfx: 0.9, text: 1, quality: 'auto', fur: null, fps: false, view: '3d', confirm: false, calm: false, offset: 0, haptics: true,
 });
+
+/** 指で操作する端末（スマホ・タブレット）か */
+export const touchFirst = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+/** 毛の細かさ。スマホは、なめらかに動く「軽い」から始める。PC は「きれい」 */
+export const furOf = (s: Settings, touch = touchFirst()): Fur => s.fur ?? (touch ? 'low' : 'high');
 
 export const defaultMatch = (): MatchOptions => ({ level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 });
 
@@ -213,6 +221,7 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   fill(d as unknown as Record<string, unknown>, x);
   const s = defaultSettings();
   fill(s as unknown as Record<string, unknown>, isObj(x.settings) ? x.settings : {});
+  if (!['low', 'mid', 'high'].includes(s.fur as string)) s.fur = null;
   d.settings = s;
   d.v = SAVE_VERSION;
   const playable = (g: unknown): boolean => isObj(g) && Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string') && isObj(g.options) && KNOWN.foes.has(g.opponent as string);

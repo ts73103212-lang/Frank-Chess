@@ -88,6 +88,8 @@ test('会話を早く送りすぎて余ったタップでは、歩き出さず�
 test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける', async ({ game: p }) => {
   test.setTimeout(150_000);
   await enter(p, { x: 6.2, z: 1.6, yaw: 1.5 });
+  // スマホの標準は毛が「軽い」（0枚）。いちばん重い「きれい」で数える
+  await p.evaluate(() => { fc.save.data.settings.fur = 'high'; fc.applySettings(); });
   const load: number[][] = [];
   // 毛は、同じ皮を層の数だけ重ねて描く。層の数は端末の速さで変わるので、毛とそれ以外を分けて数える
   const see = async () =>

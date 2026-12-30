@@ -50,11 +50,11 @@ export class Strays {
   }
 
   update(dt: number): void {
-    const c = this.cats, { world, frank, gfx, plain } = this.stage;
+    const c = this.cats, { world, frank, coat, plain } = this.stage;
     if (!c) return;
     c.root.visible = world.shown(this.set!.area);
     if (!c.root.visible) return;
-    const n = plain ? 0 : gfx.quality === 'low' ? 3 : FUR, k = damp(9, dt);
+    const n = plain ? 0 : coat === 'low' ? 3 : FUR, k = damp(9, dt);
     if (n !== this.fur) c.setFur((this.fur = n));
     const p = frank.root.position;
     c.lookAt = frank.root.visible ? this.eye.set(p.x, p.y + 0.6, p.z) : null;

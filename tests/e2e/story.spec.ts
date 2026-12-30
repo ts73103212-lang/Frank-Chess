@@ -77,8 +77,9 @@ test('兄とのリフティング → 城の話 → 街へ。遊び終わると�
   await seed(p, { started: true, exp: 'rules', step: 'meet', place: { x: 3.9, z: -2.2, yaw: 1.2 } });
   await p.locator('#continue').tap();
   await onWalk(p);
+  await p.evaluate(() => { fc.save.data.settings.fur = 'high'; fc.applySettings(); });
   await p.waitForTimeout(700);
-  // 毛の層は、歩いている間だけ描く。顔が大きく映る会話と、2匹で動きまわるリフティングでは描かない
+  // 毛を「きれい」にしても、毛の層は、歩いている間だけ描く。顔が大きく映る会話と、2匹で動きまわるリフティングでは描かない
   const fur = () => p.evaluate(() => [fc.stage.frank, fc.stage.daniele].map((d) => d.fur.layers));
   for (const n of await fur()) expect(n).toBeGreaterThan(0);
   await p.locator('#action').tap();

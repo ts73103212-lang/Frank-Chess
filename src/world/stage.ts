@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { AssetScope } from '../core/assets';
-import type { Gfx, Quality } from '../core/gfx';
+import type { Gfx } from '../core/gfx';
+import type { Fur } from '../core/save';
 import { damp } from '../core/math';
 import { createDog, modelOf } from '../characters/create';
 import { type Dog, type DogId, CASTER_LAYER } from '../characters/dog';
@@ -15,11 +16,11 @@ import { LIGHTS } from './lights';
 import { type AreaName, islands, type LightName, type Venue, type VenueId } from './townmap';
 import { DOG_RADIUS } from './walker';
 
-/** 毛の細かさ（重ねる層の数）。画質の設定ごとの上限で、小さく映る間はさらに減る */
-export const FUR: Record<Quality, number> = { low: 0, mid: 12, auto: 24, high: 24 };
+/** 毛の細かさ（重ねる層の数）。設定ごとの上限で、小さく映る間はさらに減る */
+export const FUR: Record<Fur, number> = { low: 0, mid: 12, high: 24 };
 /** 画質「自動」で重いとき、描く細かさが k 割に下がったら毛を何枚にするか。毛は同じ場所を何度も塗るので、画素より速く減らす（半分の細かさで4分の1） */
 /** plain は、会話とリフティングの間。顔が大きく映って重くなるので、「軽い」の描き方にする */
-export const furFor = (q: Quality, k: number, plain = false): number => (plain ? FUR.low : Math.round(FUR[q] * Math.max(0, 1.5 * k - 0.5)));
+export const furFor = (f: Fur, k: number, plain = false): number => (plain ? FUR.low : Math.round(FUR[f] * Math.max(0, 1.5 * k - 0.5)));
 
 
 /** 街・犬・光をまとめ、毎こま描く舞台。場面ごとの処理(歩く・指す・蹴る)は外から操作する */
@@ -29,6 +30,8 @@ export class Stage {
   follow = new FollowCamera();
   /** 毛を「軽い」で描く間（会話とリフティング） */
   plain = false;
+  /** 設定の「毛の細かさ」 */
+  fur: Fur = 'low';
   readonly shadow: DropShadow;
   world!: World;
   frank!: Dog;
@@ -259,6 +262,11 @@ export class Stage {
     blobs[2].set(b.x, b.z, BALL_R * (1.05 + h * 0.5), this.ball.visible ? 0.62 * Math.exp(-h * 1.6) : 0);
   }
 
+  /** いま使う毛の細かさ。絵の細かさが「軽い」なら、毛も軽い */
+  get coat(): Fur {
+    return this.gfx.quality === 'low' ? 'low' : this.fur;
+  }
+
   render(dt: number): void {
     const { gfx, rig } = this;
     rig.update(dt, gfx.width, gfx.height);
@@ -270,7 +278,7 @@ export class Stage {
     for (const d of this.actors) {
       this.reach.center.copy(d.root.position).setY(d.root.position.y + 0.6);
       d.setOutside(!this.view.intersectsSphere(this.reach));
-      d.setFur(furFor(gfx.quality, gfx.fineness, this.plain));
+      d.setFur(furFor(this.coat, gfx.fineness, this.plain));
       d.fit((gfx.height * gfx.scale) / (2 * Math.tan(THREE.MathUtils.degToRad(rig.cam.fov / 2)) * Math.max(0.5, c.distanceTo(this.reach.center))));
     }
     const f = this.shadowFocus ?? this.frank.root.position;

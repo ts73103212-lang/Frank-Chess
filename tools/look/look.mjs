@@ -466,6 +466,7 @@ const DO = {
       const pic = async (label) => {
         // 自動で軽くするのを止めて、本来の細かさで撮り、描く量を数える
         const [calls, body, fur] = await p.evaluate(async () => {
+          fc.stage.fur = 'high';
           if (fc.gfx.quality !== 'high') fc.gfx.setQuality('high');
           for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
           const { calls, triangles } = fc.gfx.renderer.info.render, st = fc.stage;
@@ -491,6 +492,7 @@ const DO = {
       await p.evaluate(() => {
         Object.assign(fc.save.data, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place: { x: 1.6, z: -1.2, yaw: 2.2 }, game: null });
         fc.save.data.settings.quality = 'high';
+        fc.save.data.settings.fur = 'high';
         fc.save.save();
         fc.persist = () => undefined;
         fc.mode = null;

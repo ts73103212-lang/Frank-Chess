@@ -151,6 +151,7 @@ button { font: inherit; color: inherit; }
 .sheet h3:first-child { margin-top: 4px; }
 .sheet p { margin: 0 0 10px; font-size: 15px; line-height: 1.7; }
 .sheet .note { color: var(--sub); font-size: 13px; }
+.sheet .note.warn { margin: 0 0 10px; padding: 10px 14px; border-radius: 12px; background: #fde9d3; color: #7a3a00; }
 .row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; border-bottom: 1.5px solid #f0e2c6; }
 .row > span { font-size: 16px; line-height: 1.35; }
 .row > span small { display: block; color: var(--sub); font-size: 12.5px; }
