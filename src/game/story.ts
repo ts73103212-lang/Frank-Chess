@@ -104,9 +104,14 @@ export class Story implements TownHost, JourneyHost {
     if (this.turning) return false;
     this.turning = true;
     await this.app.veil(true, ms);
-    // 語りが出ている間は、待たせているうちに入らない
+    // 語りや、街ごとの待ち時間の絵（塔の階だん・ゴンドラ・路面電車）が幕の上に出ている間は、待たせているうちに入らない
+    const shown = () => !this.app.ui.querySelector('.nar:not(.slow), .duel') && !!document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.classList.contains('veil');
     const slow = h('div', { class: 'nar slow', role: 'status' }, h('div', { class: 'steps', 'aria-hidden': 'true' }, ...[1, 2, 3, 4, 5].map(() => icon('paw'))), h('p', null, ''));
-    const look = () => (this.app.ui.querySelector('.nar:not(.slow), .duel') ? void (t = setTimeout(look, 900)) : (slow.lastElementChild!.replaceChildren(phrase(CITIES.find((c) => c.id === this.d.city)!.wait)), this.app.ui.append(slow)));
+    const look = () => {
+      if (!shown()) return void (t = setTimeout(look, 900));
+      slow.lastElementChild!.textContent = phrase(CITIES.find((c) => c.id === this.d.city)!.wait);
+      this.app.ui.append(slow);
+    };
     let t = setTimeout(look, 1000);
     let ok = true;
     try {

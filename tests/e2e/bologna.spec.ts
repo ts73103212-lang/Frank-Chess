@@ -99,6 +99,8 @@ test('塔のとびらは、盤がすむまで開かない。すむと、てっ�
     const { stage } = fc, go = stage.go.bind(stage);
     stage.go = async (...a: unknown[]) => (await new Promise((r) => setTimeout(r, 900)), go(...a));
     setInterval(() => fc.persist(), 60);
+    // 階だんの絵の上に、幕のひとことが重なって出ないか
+    new MutationObserver(() => document.querySelector('#stairs ~ .nar.slow') && document.body.classList.add('twice')).observe(document.body, { childList: true, subtree: true });
   });
   await go(p, 51.9, -6.2, 'のぼる');
   await expect(p.locator('#stairs')).toBeVisible(); // 待つ間は、階だんの絵
@@ -107,7 +109,7 @@ test('塔のとびらは、盤がすむまで開かない。すむと、てっ�
   await talkOut(p);
   await walking(p);
   await expect(p.locator('#stairs')).toHaveCount(0);
-  expect(await p.evaluate(() => fc.stage.frank.root.position.z)).toBeLessThan(-100);
+  expect(await p.evaluate(() => [fc.stage.frank.root.position.z < -100, document.body.classList.contains('twice')])).toEqual([true, false]);
   await go(p, 45.4, -118.4, 'おりる');
   await expect.poll(() => p.evaluate(() => fc.stage.world.area), { timeout: 40_000 }).toBe('torri');
   await walking(p);
