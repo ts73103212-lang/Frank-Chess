@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { Game } from '../../src/chess/rules';
 import { newSave, normalize, SaveManager, type Store } from '../../src/core/save';
 import { ROME_SKETCH } from '../../src/data/romeMap';
 import { BROTHER_AT } from '../../src/data/places';
@@ -38,6 +39,13 @@ describe('節目へ飛ぶ（確認用）', () => {
     expect(b.data.flags.marks).toBe(7);
     a.unpeek();
     expect({ ...a.data, updatedAt: 0 }).toEqual({ ...mine, updatedAt: 0 });
+  });
+  it('旅の終わりがある街には、おわりの場面の節目が4つ。勝つ一手まえの盤は、f7 で詰む', () => {
+    const last = all.filter((m) => /-(card|mate|won|credits)$/.test(m.id));
+    expect(last.map((m) => m.id)).toEqual(['milano-card', 'milano-mate', 'milano-won', 'milano-credits']);
+    const g = last[1].data.game!, b = Game.fromMoves(g.startFen, g.moves);
+    expect(b.legalMoves().find((m) => m.uci === 'h5f7')?.mate).toBe(true);
+    expect(last.map((m) => m.act)).toEqual([undefined, undefined, 'finale', 'finale']);
   });
   it('どの節目の記録も、保存できる形になっていて、立つ所は歩いてよい範囲の中', () => {
     expect(new Set(all.map((m) => m.id)).size).toBe(all.length);

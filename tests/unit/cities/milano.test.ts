@@ -1,0 +1,76 @@
+// ミラノだけのしかけの決まり。どの街にも同じ試験は all.test.ts。
+import { describe, expect, it } from 'vitest';
+import { Game } from '../../../src/chess/rules';
+import { CITY } from '../../../src/cities';
+import { CARTE, foretell, REACT } from '../../../src/cities/milano/carte';
+import { AMICI, FUORI, LETTI, surprise } from '../../../src/cities/milano/notte';
+import { LEAST, SAY } from '../../../src/cities/milano/passaggi';
+import { NUMERI, PAROLE } from '../../../src/cities/milano/prologo';
+import { FERMATE, NOMI } from '../../../src/cities/milano/titoli';
+import { CITIES } from '../../../src/data/cities';
+import { PUZZLES } from '../../../src/data/puzzles';
+
+const city = CITY.get('milano')!;
+
+describe('先読みの札', () => {
+  it('6つの盤に1枚ずつ。札の手は、その盤の答えそのもの', () => {
+    const boards = city.tasks.filter((t) => t.kind === 'puzzle');
+    expect(boards.map((t) => t.id).sort()).toEqual([...CARTE].sort());
+    expect(REACT.length).toBe(CARTE.length);
+    for (const t of boards) {
+      if (t.kind !== 'puzzle') continue;
+      const p = PUZZLES.find((x) => x.id === t.puzzle)!, g = new Game(p.fen), text = foretell(p.id);
+      expect(g.legalMoves().some((m) => m.uci.startsWith(p.hint.slice(0, 4))), p.id).toBe(true);
+      expect(text, p.id).toMatch(/^(ポーン|ナイト|ビショップ|ルーク|クイーン|キング)は、\n[a-h][1-8]へ。$/);
+      expect(text, p.id).toContain(p.hint.slice(2, 4));
+    }
+  });
+});
+
+describe('止まった時間の、長い話', () => {
+  it('ことばは5つ。1文字ずつ読みがながある', () => {
+    expect(PAROLE.map((p) => p.kanji).join('')).toBe('二人零和有限確定完全情報');
+    for (const p of PAROLE) expect(p.kana).toMatch(/^[ぁ-ん]+$/);
+  });
+  it('指し方の数は、本当の数。はじめの3つは、この場で数えて同じになる', () => {
+    const count = (moves: string[], d: number): number => {
+      const list = Game.fromMoves(undefined, moves).legalMoves();
+      return d === 1 ? list.length : list.reduce((n, m) => n + count([...moves, m.uci], d - 1), 0);
+    };
+    expect([1, 2, 3].map((d) => count([], d).toLocaleString('en-US'))).toEqual(NUMERI.slice(0, 3));
+    const n = NUMERI.map((x) => Number(x.replaceAll(',', '')));
+    expect(n).toEqual([...n].sort((a, b) => a - b));
+  });
+});
+
+describe('絵の前の一局', () => {
+  it('おどろくのは、読みとちがう、わるくない手だけ', () => {
+    expect(surprise('e2e4', 'd2d4', 20, 10)).toBe(true);
+    expect(surprise('e2e4', 'e2e4', 20, 90)).toBe(false);
+    expect(surprise('e2e4', 'd2d4', 20, -300)).toBe(false);
+    expect(surprise('e2e4', null, 20, 90)).toBe(false);
+    expect(LETTI).toBeLessThan(6);
+  });
+  it('壁のむこうの出来事は、手数の順。食卓には6匹', () => {
+    const n = FUORI.map((f) => f.n);
+    expect(n).toEqual([...n].sort((a, b) => a - b));
+    expect(new Set(n).size).toBe(n.length);
+    expect(new Set(AMICI).size).toBe(6);
+  });
+});
+
+describe('旅のおわり', () => {
+  it('列車は、来た道をさかさまに。どの駅にも、その街の友だち', () => {
+    const back = CITIES.map((c) => c.id).filter((c) => c !== 'roma' && c !== 'milano').reverse();
+    expect(FERMATE.map((f) => f.city)).toEqual(back.map((c) => CITIES.find((x) => x.id === c)!.name));
+    expect(FERMATE.map((f) => f.who)).toEqual(back.map((c) => CITY.get(c)!.friend));
+  });
+  it('終わりの名前は、ゲームの中の者だけ。数字は、歩いたマスの8だけ', () => {
+    const all = NOMI.flatMap(([role, names]) => [role, ...names]).join('');
+    expect(all.match(/[0-9０-９]+/g)).toEqual(['8']);
+    for (const c of CITIES) expect(all).toContain(c.name);
+  });
+  it('いちばん長い移動の絵でも、ことばは待ち時間の中に1つは出る', () => {
+    for (const [k, list] of Object.entries(SAY)) expect(list.filter((s) => s.at < LEAST).length, k).toBeGreaterThan(0);
+  });
+});

@@ -122,6 +122,39 @@ describe('対局の進行', () => {
   });
 });
 
+describe('指すまでの間を、場面の側で決める（pace）', () => {
+  it('約束が終わるまで指さず、終わったら指す。undefined なら、いつもの間', async () => {
+    const { s, engine } = setup();
+    engine.plays = ['e7e5', 'b8c6'];
+    let go = (): void => undefined;
+    s.pace = () => new Promise<void>((ok) => (go = ok));
+    s.start();
+    s.play(mv('e2e4'));
+    await settle();
+    expect([s.phase, s.game.ply]).toEqual(['foe', 1]);
+    go();
+    await settle();
+    expect([s.phase, s.game.ply]).toEqual(['mine', 2]);
+    s.pace = () => undefined;
+    s.play(mv('g1f3'));
+    await settle();
+    expect(s.game.ply).toBe(4);
+  });
+  it('待っている間に「待った」をしたら、古い手は指さない', async () => {
+    const { s, engine } = setup();
+    engine.plays = ['e7e5'];
+    let go = (): void => undefined;
+    s.pace = () => new Promise<void>((ok) => (go = ok));
+    s.start();
+    s.play(mv('e2e4'));
+    await settle();
+    s.undo();
+    go();
+    await settle();
+    expect(s.game.ply).toBe(0);
+  });
+});
+
 describe('中断と再開', () => {
   it('自分の番で閉じれば、自分の番から', () => {
     const { s, engine } = setup({}, { moves: ['e2e4', 'e7e5'] });
