@@ -256,6 +256,31 @@
 
 共通の試験は、この街だけ「優勝」ということばを許している（花火とエンドロールのため）。大会の名前・年は、ここでも書かない。
 
+## 変えた所と、そのわけ
+
+| 変えたこと | わけ |
+|---|---|
+| 夜明けの屋上を、別の場所 `alba` にした | 夜の屋上と同じ形に、朝の光を焼くため。エンディングのときだけ、幕の裏で読む |
+| てっぺんで「……下だ！」のあと、広場へかけおりる絵まで、ひとつづきで見せる | 屋上から、もう一度おりる道を歩かせると、気もちが切れる |
+| 札が出る盤の順番は、自由。文字は「いま何枚めか」で変わる | 6つの盤は、好きな順に解ける。耳がぺたりとなるのは、いつも3枚め |
+| 読みどおりの手にすぐ返すのは、4回まで。わるい手には、おどろかない | ずっと続くとせわしない。へたな手に「見ていなかった」と言うと、ほめたことにならない |
+| 祝いの場面の台のまわりは、本物の犬8匹 | はかると 68回・33.8万三角形で、この街だけの上限（70回・36万）に入った |
+| 街の曲を、笛の音色から、金物とリードの管に変えた | はじめの版は、ヴェネツィアのガラスの楽器と音色が近かった（1.5。目安は2以上）。いまは、いちばん近い相手でも 2.5 |
+
+**席につく場面の落とし穴**: 街歩きの中のまま `frank.place` でいすにすわらせると、机といすの当たり判定が、毎こま、フランクを外へ押し出す。`prologo.ts` の `sit` は、席にいる間だけ、歩く係を休ませている（場面が終わって歩きにもどると、ひとりでに元どおり）。
+
+## 出典
+
+- **大聖堂**: 1386年に着工、さいごの仕上げは1965年。塔は135本、いちばん高い塔の金色の像は1774年。屋上に登れる。[italia.it](https://www.italia.it/en/lombardy/milan/milan-cathedral) [Wikipedia](https://www.wikipedia.org/wiki/Duomo_di_Milan)
+- **ガッレリア**: 1865年に着工、1867年に開いた。大聖堂の広場とスカラ座の広場をつなぐ
+- **牛のモザイク**: 牛の上で、かかとで3回まわると、いいことがあるという。[Atlas Obscura](https://atlasobscura.com/places/dancing-bull-of-good-fortune-milan) [Eataly](https://www.eataly.com/us_en/magazine/culture-and-tradition/milan-bull-story)
+- **スカラ座**: 1778年8月3日に開場。名前は、前にあった教会から。[Wikipedia](https://www.wikipedia.org/wiki/La_Scala) [EBSCO](https://www.ebsco.com/research-starters/history/opening-milans-la-scala)
+- **スフォルツェスコ城**: レオナルドが天井に木の絵をかいた部屋（サラ・デッレ・アッセ）。[Wikipedia](https://en.wikipedia.org/wiki/Sala_delle_Asse)
+- **ミラノ風リゾット**: サフランの色。色ガラスの職人の話は言い伝え。[Google Arts & Culture](https://artsandculture.google.com/story/vAUxhRe9GVJFKA)
+- **コトレッタ**: ほねつきの子牛をバターで焼く、街の認定の料理。[Linkiesta](https://www.linkiesta.it/2020/09/costolette-migliore-cotoletta-milanese-dove-mangiare-ristoranti-milano/)
+- **パネットーネ**: 「トーニのパン」は言い伝え。[Gambero Rosso](https://www.gamberorosso.it/attualita/come-e-nato-panettone/) [Dissapore](https://www.dissapore.com/spesa/panettone-origini-storia-e-leggende/)
+- **オッソブーコ**: 名前は「あなのあいた、ほね」。[Wikipedia](https://www.wikipedia.org/wiki/Ossobuco) [Great Italian Chefs](https://www.greatitalianchefs.com/recipes/ossobuco-alla-milanese-recipe)
+
 ## でき具合
 
 | | 状態 |
