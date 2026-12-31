@@ -188,7 +188,7 @@ export class Stage {
             d.dispose();
             throw new Error('街が替わった');
           }
-          d.root.visible = false;
+          d.setVisible(false); // 立つ所を決めた側が見せる
           await this.gfx.renderer.compileAsync(d.root, this.rig.cam, this.scene).catch(() => undefined);
           this.cast.set(id, d);
           this.scene.add(d.root);
@@ -214,6 +214,10 @@ export class Stage {
   /** いま舞台にいる出演者。いなければ null */
   actor(id: DogId): Dog | null {
     return id === 'frank' || id === 'daniele' ? this[id] : (this.cast.get(id) ?? null);
+  }
+  /** 呼んでいる最中か。舞台には入っていても、立つ所がまだ決まっていない */
+  due(id: DogId): boolean {
+    return this.casting.has(id);
   }
   /** いま舞台にいる全員 */
   get actors(): Dog[] {

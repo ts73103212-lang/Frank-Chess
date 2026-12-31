@@ -136,6 +136,19 @@ button { font: inherit; color: inherit; }
 .title.leave { opacity: 0; transition: opacity 0.25s; }
 .logo { margin: 0; text-align: center; color: #fff; font-weight: 900; font-size: clamp(44px, 13.4vw, 76px); line-height: 1.02; letter-spacing: -0.01em; filter: drop-shadow(0 5px 0 #1c2a5a) drop-shadow(0 10px 16px #1a10304d); }
 .logo span { display: inline-block; }
+/* 旅のおわりまで見た人の四つ星。数のわけは、どこにも書かない。題名の字の上の空きに、少しくいこませる */
+.stelle { --s: clamp(22px, 5.9vw, 32px); display: flex; justify-self: center; gap: calc(var(--s) * 0.36); margin: -17px 0 3px; }
+.stelle svg { width: var(--s); height: var(--s); overflow: visible; filter: drop-shadow(0 2px 0 #1c2a5a) drop-shadow(0 0 6px #fff1b0); animation: stella 0.55s cubic-bezier(0.3, 1.8, 0.5, 1) both; }
+.stelle svg:nth-child(1), .stelle svg:nth-child(4) { translate: 0 4px; }
+.stelle svg:nth-child(1) { animation-delay: 0.5s; }
+.stelle svg:nth-child(2) { animation-delay: 0.62s; }
+.stelle svg:nth-child(3) { animation-delay: 0.74s; }
+.stelle svg:nth-child(4) { animation: stella-new 1.3s 1.7s ease-out both; }
+.stelle polygon { fill: #ffd24a; stroke: #ffd24a; stroke-width: 2.4; stroke-linejoin: round; }
+.stelle polygon:first-child { stroke: #1c2a5a; stroke-width: 5.4; }
+.stelle.calm svg { animation: none; }
+@keyframes stella { from { opacity: 0; transform: scale(0.2) rotate(-40deg); } }
+@keyframes stella-new { 0% { opacity: 0; transform: scale(0.2) rotate(-70deg); } 35% { opacity: 1; transform: scale(1.9) rotate(0deg); filter: brightness(1.4) drop-shadow(0 0 12px #fff6c8); } 60% { transform: scale(0.94); } 100% { transform: none; } }
 .logo .c { color: #ffd98a; }
 .logo-box { display: grid; justify-items: center; }
 .logo-sub { margin: 12px 0 0; color: #fff; font-size: clamp(16px, 5.4vw, 31px); font-weight: 900; line-height: 1.25; letter-spacing: 0.13em; text-indent: 0.13em; white-space: nowrap; text-shadow: 0 0.13em 0 #1c2a5a, 0 0 3px #1c2a5a, 0 0 3px #1c2a5a, 0 4px 10px #1a103080; }
@@ -544,8 +557,10 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .result .tune .btn { font-size: 14px; padding-inline: 10px; }
 }
 @media (max-height: 460px) {
-  .logo-box { display: flex; align-items: flex-end; gap: 14px; }
-  .logo-sub { margin: 0 0 5px; }
+  .logo-box { grid-template: 1fr auto / auto auto; column-gap: 14px; align-items: end; }
+  .logo { grid-area: 1 / 1 / 3 / 2; }
+  .logo-sub { grid-area: 2 / 2; margin: 0 0 5px; }
+  .stelle { --s: 17px; grid-area: 1 / 2; margin: 0 0 7px; }
   .title-foot { padding: 3px 11px; font-size: 11.5px; }
   .title-foot.warn { padding: 4px 12px; font-size: 12px; }
   .title-menu { width: min(420px, 44vw); }
@@ -584,6 +599,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 /* とても低い画面。題名をつめて、2匹の顔にかからないようにする */
 @media (max-aspect-ratio: 1/1) and (max-height: 640px) {
   .title { padding-top: calc(16px + var(--t)); }
+  .stelle { --s: 17px; margin: -9px 0 1px; }
   .logo { font-size: 38px; }
   .logo-sub { margin-top: 7px; font-size: 16px; }
 }
@@ -596,5 +612,5 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .title-menu .sub { grid-template-columns: 1fr 1.6fr 1fr 1fr 1fr; gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .talk-more.on, .pin b, .lf-hint.go { animation: none; }
+  .talk-more.on, .pin b, .lf-hint.go, .stelle svg { animation: none; }
 }
