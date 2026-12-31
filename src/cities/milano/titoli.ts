@@ -19,9 +19,9 @@ export const FERMATE: readonly Fermata[] = [
 ];
 const ROMA = `${S('M0 300v-70q80-30 160-8t170-14 270 16v76z', '#7fa06a')}${S('M170 300V176q130-46 260 0v124z', '#e6c79a')}${[0, 1, 2, 3, 4, 5].map((i) => S(`M${190 + i * 38} 300v-34a13 13 0 0 1 26 0v34zM${190 + i * 38} 244v-24a13 13 0 0 1 26 0v24z`, '#a87850')).join('')}`;
 
-/** 名前がのぼっていく。役・名前の順 */
+/** 名前がのぼっていく。役・名前の順。はじめは、題名と副題 */
 export const NOMI: readonly (readonly [string, readonly string[]])[] = [
-  ['', ['フランクチェス']],
+  ['', ['フランクチェス', 'あの夏のイタリア']],
   ['旅をしたひと', ['フランク']],
   ['旅で会ったひと', ['ルカ', 'ファビオ', 'アーレ', 'マルコ', 'リーノ', 'ジャンルイジ', 'アンドレア']],
   ['兄', ['ダニエレ']],
@@ -42,7 +42,7 @@ export async function titoli(j: Journey, off: AbortSignal): Promise<void> {
   });
   const land = h('div', { class: 'mt-land' }), ball = h('div', { class: 'mt-ball', html: '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="#fff" stroke="#2b2545" stroke-width="2"/><path d="M20 12l8 6-3 9H15l-3-9zM20 2v10M36 15l-8 3M30 35l-5-8M10 35l5-8M4 15l8 3" fill="#2b2545" stroke="#2b2545" stroke-width="2"/></svg>' });
   const sec = (TAPPA * (FERMATE.length + 1)) / 1000;
-  const roll = h('div', { class: 'mt-roll', style: { '--sec': `${sec}s` } }, NOMI.map(([r, l]) => h('section', null, r ? h('small', null, r) : null, ...l.map((x) => h(r ? 'p' : 'h2', null, phrase(x))))));
+  const roll = h('div', { class: 'mt-roll', style: { '--sec': `${sec}s` } }, NOMI.map(([r, l]) => h('section', null, r ? h('small', null, r) : null, ...l.map((x, i) => h(r ? 'p' : i ? 'h3' : 'h2', null, phrase(x))))));
   const frank = h('img', { class: 'mt-frank', src: faceUrl('frank', 'smile'), alt: '' });
   const el = h('div', { class: `milano-titoli${calm ? ' calm' : ''}`, id: 'titoli' }, h('div', { class: 'mt-win' }, land, ball, h('div', { class: 'mt-frame' }), frank), h('div', { class: 'mt-names' }, roll));
   app.ui.append(el);

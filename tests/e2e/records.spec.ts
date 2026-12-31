@@ -122,6 +122,34 @@ test('はじまりの語りの途中で閉じても、つづきから同じ場�
   expect(await p.evaluate(() => [fc.save.data.exp, fc.save.data.step])).toEqual(['rules', 'meet']);
 });
 
+test('2つの画面で開いたとき: 古いほうへもどると、新しいほうの続きへ案内し、記録は巻きもどらない', async ({ game: p, context }) => {
+  await seed(p, { started: true, exp: 'rules', step: 'town', place: { x: 1, z: 5, yaw: 0 }, goals: 1 });
+  // あとから開いたほうで、旅が進む。iPhone のブラウザーのタブとして開いている
+  const q = await context.newPage();
+  await q.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => false }));
+  await q.goto(URL);
+  await booted(q);
+  await q.evaluate(() => { fc.save.data.goals = 7; fc.save.save(); });
+  await q.waitForTimeout(500);
+  await q.locator('.tile', { hasText: '設定' }).tap();
+  await expect(q.locator('.sheet')).toContainText('自動で保存しています');
+  await expect(q.locator('.sheet')).toContainText('ホーム画面に追加');
+  await q.close();
+  // 前から開いていたほうへもどる
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(p.locator('.dialog')).toContainText('ほかの画面で、旅が進んでいます');
+  await p.evaluate(() => { fc.save.data.goals = 2; fc.persist(); });
+  await p.waitForTimeout(350);
+  await p.locator('.dialog .btn', { hasText: '開き直す' }).tap();
+  await p.waitForFunction(() => document.getElementById('boot'));
+  await booted(p);
+  expect(await p.evaluate(() => [fc.save.data.goals, fc.save.late])).toEqual([7, false]);
+  await p.waitForTimeout(500);
+  await p.locator('.tile', { hasText: '設定' }).tap();
+  await expect(p.locator('.sheet')).toContainText('自動で保存しています');
+  await expect(p.locator('.sheet')).not.toContainText('ホーム画面に追加');
+});
+
 test('保存が使えないブラウザーでも、断りを出して遊べる', async ({ browser }) => {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   await c.addInitScript(() => Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('denied', 'SecurityError'); } }));

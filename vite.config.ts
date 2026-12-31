@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { glbToJson } from './src/core/gltfjson.ts';
@@ -21,11 +21,27 @@ const modelsAsJson = (): Plugin => {
   };
 };
 
+/** ほかのページの枠の中で開く公開先では、ホーム画面に置くための物は使われない。タグごと外す */
+const noHomeScreen = (): Plugin => {
+  let out = '';
+  return {
+    name: 'no-home-screen',
+    apply: 'build',
+    configResolved(c) {
+      out = resolve(c.root, c.build.outDir);
+    },
+    transformIndexHtml: (html) => html.replace(/\s*<link rel="(manifest|icon|apple-touch-icon)"[^>]*>/g, ''),
+    closeBundle() {
+      for (const f of ['manifest.webmanifest', 'icons']) rmSync(resolve(out, f), { recursive: true, force: true });
+    },
+  };
+};
+
 // base を相対にして、どの階層に置いても（静的ホスティングでもローカルでも）動くようにする
 export default defineConfig(({ mode }) => ({
   base: './',
   worker: { format: 'es' },
-  plugins: mode === 'artifact' ? [modelsAsJson()] : [],
+  plugins: mode === 'artifact' ? [modelsAsJson(), noHomeScreen()] : [],
   build: {
     // iOS 15 と、2021年ごろの Android の Chrome でも、書き方の古さで止まらないようにする
     target: ['es2021', 'safari15', 'chrome94', 'firefox98'],

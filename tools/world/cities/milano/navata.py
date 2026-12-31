@@ -15,7 +15,7 @@ A, B = P.NAVE, P.FIANCO
 TX, TY = P.TAVOLA
 CAMPATE = [NS - 6.5 + 4.6 * i for i in range(5)] + [NS + 14.6]          # 柱の y。絵の前には立てない
 HC, HV = 6.6, 10.4                                                       # 柱の上、天井のてっぺん
-QUADRO = (X - 5.6, X + 5.6, 1.75, 7.35)                                  # 絵: 西・東・下・上
+QUADRO = (X - 5.6, X + 5.6, 1.15, 7.45)                                  # 絵: 西・東・下・上
 CAMS = {'nv_wide': ((X, NS - 4, 3.2), (X, NN, 3.4), 60, 0), 'cena': ((X, TY - 11.5, 3.0), (X, NN, 2.9), 50, 0), 'cena_p': ((X, TY - 15.0, 3.1), (X, NN, 3.0), 50, 1)}
 EYES = [(X, TY - 15, 3.1), (X - 1.5, TY - 6, 2.2), (X + 1.5, TY - 6, 2.2), (X, TY - 4, 1.6), (X - 3, TY - 3, 1.5), (X + 3, TY - 3, 1.5)]
 
@@ -107,8 +107,23 @@ def fondo(M):
     rome.point('cena', X, NN - .1, z0)
 
 
+def sedia(M, L, x, y, h=1.0, w=.44, dy=.17):
+    """背の高い椅子。北がわ（絵の側）に背もたれ"""
+    n, d = 'noce', .335
+    if h < 1.2:
+        L.box((x - w / 2, y - .19, d - .05), (x + w / 2, y + .19, d), M[n]); L.box((x - w / 2 + .03, y - .18, d), (x + w / 2 - .03, y + .16, d + .045), M['velluto'], skip='-z')
+        for s in (-1, 1):
+            L.box((x + s * (w / 2 - .03) - .022, y - .18, 0), (x + s * (w / 2 - .03) + .022, y - .136, d - .05), M[n], skip='-z +z')
+    for s in (-1, 1):
+        L.box((x + s * w / 2 - .026, y + dy, 0), (x + s * w / 2 + .026, y + dy + .05, h), M[n], skip='-z'); sphere((x + s * w / 2, y + dy + .025, h + .03), .036, M['oro'], G, 7, 5)
+    L.box((x - w / 2 + .026, y + dy + .01, h - .10), (x + w / 2 - .026, y + dy + .045, h - .02), M[n]); L.box((x - w / 2 + .026, y + dy + .012, d + .10), (x + w / 2 - .026, y + dy + .040, h - .10), M['velluto'], skip='-z +z')
+
+
+SEDIE = [s * x for x in (4.90, 4.12, 3.34, 2.56, 1.78, 1.00) for s in (-1, 1)]   # 絵とおなじ13の席。まん中のひとつだけに、アンドレア
+
+
 def mensa(M):
-    """長い食卓。盤のところだけ、まん中に。いすは南に1つ、北に7つ"""
+    """長い食卓。盤のところだけ、まん中に。いすは南に1つ、北に13。北の12は、あいたまま"""
     l, d = P.MENSA, .60
     L = K.Lump()
     for a, b in ((TX - l, TX - .60), (TX + .60, TX + l)):                # 天板と白い布。まん中は盤の卓
@@ -122,12 +137,13 @@ def mensa(M):
             L.box((x - .07, TY - .42, 0), (x + .07, TY + .42, .50), M['noce']); L.box((x - .10, TY - .52, 0), (x + .10, TY + .52, .10), M['noce'])
     L.done('mensa')
     kit.chess_table(TX, TY, M, G, top='wood', legs='stone')
-    for i, x in enumerate((-3.35, -2.45, -1.55, 1.55, 2.45, 3.35)):      # 友だちのいす
-        q = (TX + x, TY + 1.06, 0)
-        lathe([(0, 0), (.17, 0), (.18, .03), (.15, .06), (.13, .24), (.20, .29), (.225, .31), (.225, .335), (.20, .35), (0, .35)], q, M['wood'], G, 12)
-        lathe([(.20, .35), (.205, .375), (.17, .395), (0, .40)], q, M['velluto'], G, 12)
-        rome.ccyl(q[:2], .24)
-        rome.point(f'posto{i + 1}', TX + x, TY + 1.06)
+    L = K.Lump()
+    for x in SEDIE:
+        sedia(M, L, TX + x, TY + 1.06)
+    sedia(M, L, TX, TY + 1.06, 1.34, .60, .27)                           # アンドレアのいすの、高い背もたれ
+    L.done('sedie')
+    for s in (-1, 1):
+        rome.cbox((TX + s * 2.95 - 2.2, TY + .84), (TX + s * 2.95 + 2.2, TY + 1.30))
     r = np.random.default_rng(7)
     for i, x in enumerate((-4.5, -3.5, -2.35, 2.35, 3.5, 4.5)):          # パン・皿・さかずき
         z = .584

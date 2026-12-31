@@ -426,7 +426,7 @@ export class Props {
     }
     for (const id of Object.keys(this.set.cats)) {
       const d = stage.actor(id), own = this.set.cats[id];
-      if (!d || own.venue === this.using) continue;
+      if (!d || stage.due(id) || own.venue === this.using) continue; // 席につく前に見せると、街のまん中に一瞬あらわれる
       const far = Math.hypot(d.root.position.x - p.x, d.root.position.z - p.z);
       d.setVisible(world.shown(stage.venue(own.venue).area));
       this.doze(id, d, far);

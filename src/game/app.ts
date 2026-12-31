@@ -107,6 +107,10 @@ export class App {
     this.save.onStatus = (st) => {
       if (st === 'full') this.toast('端末の空きが足りず、保存できませんでした', { sec: 5 });
     };
+    this.save.onLate = () => {
+      this.swapped = true;
+      this.halt('ほかの画面で、旅が進んでいます', 'こちらの画面は、前のままです。開き直すと、新しいほうのつづきから遊べます。');
+    };
     this.applySettings();
   }
 
@@ -187,8 +191,9 @@ export class App {
   private setHidden(on: boolean): void {
     this.hidden = on;
     this.audio.setHidden(on);
-    if (on) this.persist();
-    else this.last = performance.now();
+    if (on) return this.persist();
+    this.last = performance.now();
+    this.save.check();
   }
 
   /** いまの状態をすべて書く。遊んでいる途中の自動保存は soon で、少し後にまとめて書く */
@@ -258,7 +263,12 @@ export class App {
 
   /** 描画が切れたまま戻らないとき。保存した所から開き直してもらう */
   private stranded(): void {
-    this.ui.append(h('div', { class: 'sheet-back mid', role: 'alertdialog', 'aria-modal': 'true' }, h('div', { class: 'dialog' }, h('h2', null, phrase('画面を描けなくなりました')), h('p', null, phrase('ここまでの旅は保存してあります。開き直すと、つづきから遊べます。')), button('開き直す', { onTap: () => location.reload() }))));
+    this.halt('画面を描けなくなりました', 'ここまでの旅は保存してあります。開き直すと、つづきから遊べます。');
+  }
+  /** ここでは先へ進めない。遊びを止めて、開き直してもらう */
+  private halt(title: string, text: string): void {
+    this.paused = true;
+    this.ui.append(h('div', { class: 'sheet-back mid', role: 'alertdialog', 'aria-modal': 'true' }, h('div', { class: 'dialog' }, h('h2', null, phrase(title)), h('p', null, phrase(text)), button('開き直す', { onTap: () => location.reload() }))));
   }
 
   /**

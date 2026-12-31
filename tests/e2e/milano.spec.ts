@@ -25,6 +25,11 @@ const open = async (p: Page, data: Record<string, unknown>): Promise<void> => {
   await p.locator('#continue').tap();
   await walking(p);
 };
+/** 食卓の席は、あいたまま。友だちは、姿も形のファイルも出てこない */
+const soli = (p: Page): Promise<string[]> => p.evaluate(() => [
+  ...['luca', 'marco', 'ale', 'fabio', 'rino', 'gianluigi'].filter((id) => fc.stage.actor(id)),
+  ...performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/(luca|marco|ale|fabio|rino|gianluigi)[^/]*\.glb/.test(n)),
+]);
 /** 「場面をえらぶ」から飛ぶ */
 async function jump(p: Page, id: string): Promise<void> {
   await seed(p, begin(['ball']));
@@ -33,7 +38,7 @@ async function jump(p: Page, id: string): Promise<void> {
   await p.locator(`.lesson[data-id="${id}"]`).tap();
 }
 
-test('屋上へは、階段の絵のあいだに着く。石段をのぼって小窓をのぞくと、つぎは大聖堂の中へ', async ({ game: p }) => {
+test('屋上へは、階段の絵のあいだに着く。石段をのぼって小窓をのぞくと、つぎは大聖堂の中へ。アンドレアは、だまって待っている', async ({ game: p }) => {
   test.setTimeout(240_000);
   await open(p, begin(BOARDS, { place: { x: 93.4, z: -7.4, yaw: 0 } }));
   await expect.poll(() => goal(p)).toContain('屋上へ登ろう');
@@ -51,6 +56,16 @@ test('屋上へは、階段の絵のあいだに着く。石段をのぼって�
   await poll(p, async () => (await area(p)) === 'navata' && (await done(p, 'cena')));
   await talkOut(p);
   await expect.poll(() => goal(p)).toContain('絵の前で');
+  // アンドレアは、近づいても声をかけてこない。絵は、すぐ前まで行って見られる
+  await p.evaluate(() => {
+    const { hud } = fc, say = hud.bubble.bind(hud);
+    fc.heard = [];
+    hud.bubble = (t: string, ...r: unknown[]) => (fc.heard.push(t), say(t, ...r));
+  });
+  await go(p, 117.9, -127, '絵を見る');
+  await talkOut(p);
+  await walking(p);
+  expect(await p.evaluate(() => fc.heard)).toEqual([]);
 });
 
 test('大聖堂は、盤とねこが全部すむまで入れない', async ({ game: p }) => {
@@ -87,6 +102,7 @@ test('絵の前: 封をした札と、止まった時間の長い話のあと、
   await walking(p);
   await p.locator('#action', { hasText: '話す' }).tap({ timeout: 30_000 });
   await poll(p, async () => (await p.locator('.milano-carta.seal').count()) > 0);
+  expect(await soli(p)).toEqual([]);
   await poll(p, async () => (await p.locator('#gioco').count()) > 0);
   await expect.poll(async () => { await p.touchscreen.tap(195, 700); return clean(await p.locator('#gioco').textContent()); }, { timeout: 60_000, intervals: [400] }).toContain('完全情報');
   await expect.poll(async () => { if (await p.locator('#gioco').count()) await p.touchscreen.tap(195, 700); return p.locator('#gioco').count(); }, { timeout: 90_000, intervals: [400] }).toBe(0);
@@ -100,14 +116,16 @@ test('絵の前: 封をした札と、止まった時間の長い話のあと、
   await expect.poll(() => moves(p), { timeout: 40_000 }).toMatch(/^e2e4 \w{4}/);
 });
 
-test('勝つと、結果の札は出ずに旅のおわりへ。列車と名前を飛ばすと、つぎの朝の庭', async ({ game: p }) => {
-  test.setTimeout(300_000);
+test('勝つと、結果の札は出ずに旅のおわりへ。よろこぶのはフランクだけ。列車と名前を飛ばすと、つぎの朝の庭', async ({ game: p }) => {
+  test.setTimeout(360_000);
   await jump(p, 'milano-mate');
   await myTurn(p, 6, 60_000);
   await play(p, 'h5', 'f7');
   await p.locator('#fine-skip').waitFor({ timeout: 60_000 });
   await expect(p.locator('.result')).toHaveCount(0);
   expect(await done(p, 'duel')).toBe(true);
+  await poll(p, async () => (await p.locator('.milano-carta.bianca').count()) > 0, 120_000);
+  expect(await soli(p)).toEqual([]);
   await p.locator('#fine-skip').tap();
   await p.locator('#titoli').waitFor({ timeout: 60_000 });
   await expect(p.locator('#titoli')).toContainText('旅をしたひと');

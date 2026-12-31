@@ -274,7 +274,7 @@ export class Town {
     const { app, d } = this, { props } = app, i = AT[id === 'tito' ? 'tito' : 'gate'], had = props.has(i), { flags } = d;
     const all = id === 'adriano' && result === 'win', got = (all && props.count < STOPS.length) || (!had && (result === 'win' || !!flags[`beat_${id}`] || (flags[`tries_${id}`] ?? 0) >= 3));
     await this.host.must(async () => {
-      await app.stage.travel(app.stage.venue(CATS[id].venue).area);
+      await app.stage.go('roma', (t) => t.venues[CATS[id].venue].area);
       d.place = this.beside(id) ?? d.place;
       await this.host.walk();
       this.walking.hold();

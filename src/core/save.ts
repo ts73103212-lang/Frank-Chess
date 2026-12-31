@@ -158,6 +158,8 @@ export const furOf = (s: Settings, touch = touchFirst()): Fur => s.fur ?? (touch
 
 export const defaultMatch = (): MatchOptions => ({ level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 });
 
+/** 旅のおわりまで見た。題名の上に、星がともる。わけは、画面のどこにも書かない */
+export const crowned = (d: SaveData): boolean => d.step === 'final' || !!d.flags.summer;
 /** 二周目「もうひとつの夏」に入っているか。ミラノができるまでは、ローマの駅まで来たら二周目とみなす */
 export const secondLap = (d: SaveData): boolean => d.step === 'done' && (!!d.flags.summer || !KNOWN.cities.has('milano'));
 /** 「本気の一局」か。旅の終わりの兄と、もうひとつの夏の友だち */
@@ -176,6 +178,7 @@ export const newSave = (now = Date.now()): SaveData => ({
   prefs: { match: defaultMatch(), lift: 'normal' }, game: null, free: null, last: 'story', settings: defaultSettings(),
 });
 
+/** 記録の置き場。ふだんはブラウザーの localStorage。アプリにするときは、アプリ専用の置き場をここに差しかえる（docs/DESIGN.md「保存」） */
 export interface Store {
   getItem(k: string): string | null;
   setItem(k: string, v: string): void;
@@ -252,21 +255,25 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   return d;
 }
 
-function encode(seq: number, d: SaveData): string {
-  const body = JSON.stringify(d);
-  return JSON.stringify({ seq, sum: checksum(seq + body), body });
-}
-function decode(raw: string | null): { seq: number; data: SaveData } | null {
+const encode = (seq: number, body: string): string => JSON.stringify({ seq, sum: checksum(seq + body), body });
+function decode(raw: string | null): { seq: number; body: string; data: SaveData } | null {
   if (!raw) return null;
   try {
-    const o = JSON.parse(raw) as { seq: number; sum: string; body: string };
-    if (typeof o.body !== 'string' || checksum(o.seq + o.body) !== o.sum) return null;
-    const data = normalize(JSON.parse(o.body));
-    return data ? { seq: o.seq, data } : null;
+    const { seq, sum, body } = JSON.parse(raw) as { seq: number; sum: string; body: string };
+    if (typeof body !== 'string' || checksum(seq + body) !== sum) return null;
+    const data = normalize(JSON.parse(body));
+    return data ? { seq, body, data } : null;
   } catch {
     return null;
   }
 }
+/** 何回目の書き込みか。途中で切れた記録からも読める */
+const seqOf = (raw: string | null): number => Number(/^\{"seq":(\d+)/.exec(raw ?? '')?.[1] ?? 0);
+/** 時計のほかの中身。画面を離れるときの書き込みでは、時計だけが進む */
+const timeless = (body: string): string => body.replace(/"(createdAt|updatedAt|playSec)":[^,]+,/g, '');
+
+/** 長く開かなくても、端末の空きが減っても、記録を捨てないようにブラウザーへ頼む。聞き入れるかは、ブラウザーが決める */
+export const askToKeep = (): void => void navigator.storage?.persist?.().catch(() => undefined);
 
 export type SaveStatus = 'ok' | 'unavailable' | 'full';
 
@@ -281,10 +288,16 @@ export class SaveManager {
   /** 片方の置き場が壊れていて、もう片方から読み戻した */
   recovered = false;
   onStatus?: (s: SaveStatus) => void;
+  /** いちばん後に読んだ、または書いた中身 */
+  private body: string;
+  /** 別のタブや窓で、旅が先へ進んだ。こちらは古いので、開き直すまで何も書かない */
+  late = false;
+  onLate?: () => void;
 
   constructor(store: Store | null = SaveManager.browserStore()) {
     this.store = store;
     this.data = newSave();
+    this.body = JSON.stringify(this.data);
     if (!store) this.status = 'unavailable';
     this.load();
   }
@@ -301,22 +314,40 @@ export class SaveManager {
     }
   }
 
-  private load(): void {
-    if (!this.store) return;
-    const raw = SLOTS.map((s) => {
+  private raw(): (string | null)[] {
+    return SLOTS.map((s) => {
       try {
-        return this.store!.getItem(KEY + s);
+        return this.store?.getItem(KEY + s) ?? null;
       } catch {
         return null;
       }
     });
-    const got = raw.map(decode);
+  }
+  private load(): void {
+    const raw = this.raw(), got = raw.map(decode);
+    // 途中で切れたほうの番号も数に入れる。あとで、ほかの画面が書いたものと取りちがえない
+    this.seq = Math.max(...raw.map(seqOf));
     const best = got[0] && got[1] ? (got[0].seq >= got[1].seq ? 0 : 1) : got[0] ? 0 : got[1] ? 1 : -1;
     if (best < 0) return;
     this.recovered = raw.some((r, i) => r !== null && !got[i]);
     this.data = got[best]!.data;
-    this.seq = got[best]!.seq;
+    this.body = got[best]!.body;
     this.slot = 1 - best;
+  }
+
+  /** 別のタブや窓が、あとから書いていないか。書いていれば、こちらの古い続きで上書きしない */
+  check(): boolean {
+    if (this.late || this.own) return this.late;
+    const raw = this.raw(), seq = raw.map(seqOf), i = seq[0] > seq[1] ? 0 : 1;
+    if (seq[i] <= this.seq) return false;
+    if (timeless(decode(raw[i])?.body ?? '') === timeless(this.body)) {
+      this.seq = seq[i];
+      this.slot = 1 - i;
+      return false;
+    }
+    this.late = true;
+    this.onLate?.();
+    return true;
   }
 
   /** 確認のために節目へ飛んでいる間の、本人の記録 */
@@ -345,10 +376,13 @@ export class SaveManager {
     this.timer = null;
     this.dirty = false;
     if (this.own) return true;
+    if (this.check()) return false;
     this.data.updatedAt = now;
     if (!this.store) return false;
+    const body = JSON.stringify(this.data);
     try {
-      this.store.setItem(KEY + SLOTS[this.slot], encode(this.seq + 1, this.data));
+      this.store.setItem(KEY + SLOTS[this.slot], encode(this.seq + 1, body));
+      this.body = body;
       this.seq++;
       this.slot = 1 - this.slot;
       this.setStatus('ok');
@@ -400,6 +434,9 @@ export class SaveManager {
       if (!d) return false;
       this.own = null;
       this.data = d;
+      // 自分で選んだ記録なので、ほかの画面が先へ進んでいても、こちらを残す
+      this.seq = Math.max(this.seq, ...this.raw().map(seqOf));
+      this.late = false;
       this.save();
       return true;
     } catch {
