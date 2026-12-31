@@ -2,9 +2,9 @@
   "bgm": {
     "firenze_walk": {
       "src": "firenze/firenze_walk.mp3",
-      "loopLength": 64.28571428571429,
+      "loopLength": 60.0,
       "gain": 0.72,
-      "bpm": 112,
+      "bpm": 120,
       "key": "Dm"
     },
     "firenze_duel": {
@@ -23,9 +23,9 @@
     },
     "firenze_colle": {
       "src": "firenze/firenze_colle.mp3",
-      "loopLength": 37.89473922902494,
+      "loopLength": 36.0,
       "gain": 0.72,
-      "bpm": 76,
+      "bpm": 80,
       "key": "Dm"
     }
   },
