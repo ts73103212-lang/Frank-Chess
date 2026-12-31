@@ -71,7 +71,8 @@ describe('旅のおわり', () => {
     expect(FERMATE.map((f) => f.city)).toEqual(back.map((c) => CITIES.find((x) => x.id === c)!.name));
     expect(FERMATE.map((f) => f.who)).toEqual(back.map((c) => CITY.get(c)!.friend));
   });
-  it('終わりの名前は、ゲームの中の者だけ。数字は、歩いたマスの8だけ', () => {
+  it('終わりの名前は、題名と副題から。ゲームの中の者だけで、数字は、歩いたマスの8だけ', () => {
+    expect(NOMI[0]).toEqual(['', ['フランクチェス', 'あの夏のイタリア']]);
     const all = NOMI.flatMap(([role, names]) => [role, ...names]).join('');
     expect(all.match(/[0-9０-９]+/g)).toEqual(['8']);
     for (const c of CITIES) expect(all).toContain(c.name);
