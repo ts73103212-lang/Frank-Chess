@@ -94,6 +94,8 @@ export class MatchSession {
   on: (e: SessionEvent) => void = () => undefined;
   /** 自分から見た最新の形勢 */
   mine = 0;
+  /** 相手が手を決めてから、指すまでの間を、場面の側で決めたいとき。undefined を返せば、いつもの間 */
+  pace: ((r: ThinkResult) => Promise<void> | undefined) | null = null;
   private engine: EngineLike;
   private onSave: (g: SavedGame | null) => void;
   private wait: (ms: number) => Promise<void>;
@@ -244,8 +246,9 @@ export class MatchSession {
       if (at !== this.epoch) return;
     }
     // 1手に最低これだけは間を置く。早すぎると、何が起きたか見落とす
-    const rest = 620 + Math.min(500, this.game.legalMoves().length * 9) - (this.now() - t0);
-    if (rest > 0) await this.wait(rest);
+    const own = r ? this.pace?.(r) : undefined, rest = 620 + Math.min(500, this.game.legalMoves().length * 9) - (this.now() - t0);
+    if (own) await own;
+    else if (rest > 0) await this.wait(rest);
     if (at !== this.epoch) return;
     const mover = this.game.turn;
     let move = r ? this.game.move(r.uci) : null;

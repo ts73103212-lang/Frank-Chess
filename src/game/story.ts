@@ -174,6 +174,10 @@ export class Story implements TownHost, JourneyHost {
     app.props.read();
     if (m.act === 'duel') return void (await this.must(() => this.match(this.storyGame('daniele'), false)));
     if (m.act === 'gather') return void (await this.must(async () => (await app.stage.go('roma', 'garden'), void app.setMode(() => new GatherMode(app, () => void this.go(() => this.title()))))));
+    if (m.act === 'finale') {
+      await this.must(() => this.trip.walk());
+      return this.trip.city.finale!(this.trip);
+    }
     if (m.act === 'sendoff') {
       await this.must(() => this.pair('garden', BY_BOARD));
       return this.sendOff();
@@ -507,7 +511,7 @@ export class Story implements TownHost, JourneyHost {
     const { app } = this, { stage } = app, foe = FOES[saved.opponent], home = foe.city ?? 'roma', city = CITY.get(home), venue = saved.venue ?? foe.venue;
     if (city?.audio) void app.audio.town(home);
     // 街の友だちとの一局は、「〈街〉の勝負」の幕から。ねことの一局、指しかけの続き、ローマの兄とは、すぐ始める
-    const card = city?.friend === foe.id && !resumed ? duelCard(app.ui, foe, cityName(home), CITIES.find((c) => c.id === home)?.latin ?? '', app.save.data.settings.calm) : null;
+    const card = city?.friend === foe.id && !resumed ? duelCard(app.ui, foe, cityName(home), CITIES.find((c) => c.id === home)?.latin ?? '', app.save.data.settings.calm, city.duel) : null;
     if (card) app.audio.jingle('duel', { duck: 0.12 });
     let raise!: () => void;
     try {
@@ -519,6 +523,7 @@ export class Story implements TownHost, JourneyHost {
       const m = app.setMode(() => new MatchMode(app, {
         saved,
         resumed,
+        hush: saved.mode === 'story' && this.abroad && this.trip.ends(saved.opponent),
         curtain: card ? new Promise((r) => (raise = r)) : undefined,
         onOver: (r) => this.record(r, saved),
         onEnd: (r) => void this.result(saved, r, from),
@@ -559,6 +564,7 @@ export class Story implements TownHost, JourneyHost {
   }
 
   private async result(saved: SavedGame, r: MatchEnd, from: Place): Promise<void> {
+    if (saved.mode === 'story' && r.result === 'win' && this.abroad && this.trip.ends(saved.opponent)) return this.trip.triumph();
     const { app } = this, story = saved.mode === 'story';
     const head = { win: 'フランクの勝ち！', loss: `${FOES[saved.opponent].name}の勝ち`, draw: '引き分け' }[r.result];
     const why = REASON[r.reason] ?? DRAW_TEXT[r.reason as keyof typeof DRAW_TEXT];

@@ -13,7 +13,7 @@ export interface DuelCard {
 }
 
 /** 2匹の、いちばん不敵な顔。向きは変えない（左右を反転すると、白い耳の先が反対になる） */
-export function duelCard(ui: HTMLElement, foe: Foe, city: string, latin: string, calm: boolean): DuelCard {
+export function duelCard(ui: HTMLElement, foe: Foe, city: string, latin: string, calm: boolean, title = `${city}の勝負`): DuelCard {
   const side = (who: string, name: string, cls: string) => {
     const img = h('img', { src: faceUrl(who, 'check'), alt: '' });
     return { img, el: h('div', { class: `du-side ${cls}` }, h('div', { class: 'du-face' }, img), h('b', null, name)) };
@@ -21,7 +21,7 @@ export function duelCard(ui: HTMLElement, foe: Foe, city: string, latin: string,
   const a = side(foe.id, foe.name, 'foe'), b = side('frank', 'フランク', 'me');
   let next!: () => void;
   const tapped = new Promise<void>((r) => (next = r));
-  const el = h('button', { type: 'button', class: `duel${calm ? ' calm' : ''}`, id: 'duel', 'aria-label': `${city}の勝負。${foe.name}とフランク。押すと始まる`, data: fresh(), on: { click: () => next() }, style: { '--foe': foe.color } }, a.el, b.el, h('div', { class: 'du-mid' }, h('small', null, latin), h('strong', null, `${city}の勝負`)));
+  const el = h('button', { type: 'button', class: `duel${calm ? ' calm' : ''}`, id: 'duel', 'aria-label': `${title}。${foe.name}とフランク。押すと始まる`, data: fresh(), on: { click: () => next() }, style: { '--foe': foe.color } }, a.el, b.el, h('div', { class: 'du-mid' }, h('small', null, latin), h('strong', null, title)));
   // 顔の絵が届いてから動かし始める。届かなくても、待たせすぎない
   void Promise.race([Promise.all([a.img, b.img].map((i) => i.decode().catch(() => undefined))), wait(700)]).then(() => el.classList.add('go'));
   ui.append(el);

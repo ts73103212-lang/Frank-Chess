@@ -352,7 +352,7 @@ export class Journey {
     }
     if (t?.kind === 'match') {
       const key = `seen_${t.id}`;
-      if (!trip.flags[key]) await app.converse(t.before, { close: false });
+      if (!trip.flags[key]) await (t.run ? t.run(this) : app.converse(t.before, { close: false }));
       trip.flags[key] = 1;
       return this.play(me);
     }
@@ -390,6 +390,20 @@ export class Journey {
     if (!t) return;
     await this.walking.speak(t.after[win ? 'win' : 'loss'], true);
     await this.finish(t);
+  }
+
+  /** この街の友だちとの一局に勝ったら、そのまま旅の終わりの場面へ移るか */
+  ends(foe: string): boolean {
+    const { city } = this, t = city.tasks.find((x) => x.kind === 'match');
+    return !!city.finale && foe === city.friend && !!t && !this.has(t.id) && city.tasks.every((x) => x === t || this.has(x.id));
+  }
+  /** 勝った。街歩きにはもどらず、盤の前にすわったまま、旅の終わりの場面へ */
+  async triumph(): Promise<void> {
+    const { app, city, trip } = this;
+    trip.done[city.tasks.find((x) => x.kind === 'match')!.id] = Date.now();
+    trip.outcome = null;
+    app.save.save();
+    await city.finale!(this, true);
   }
 
   /** 物語の一局のあと。勝つか、三局がんばれば、つぎへ進める */

@@ -67,7 +67,7 @@ export type Task = TaskBase &
     /** ねこと一局。勝つか、3局がんばればすむ */
     | { kind: 'cat'; cat: string; before: Line[]; after: Record<MatchResult, Line[]> & { /** 3局がんばったあと */ give: Line[] } }
     /** 友だちと一局。勝つか、3局がんばればすむ */
-    | { kind: 'match'; before: Line[]; after: Record<MatchResult, Line[]> & { give: Line[] } }
+    | { kind: 'match'; before: Line[]; /** はじめて始めるとき、before のかわりに見せる場面 */ run?: (j: Journey) => Promise<void>; after: Record<MatchResult, Line[]> & { give: Line[] } }
     /** 友だちとリフティング。勝っても負けても、とばしてもすむ */
     | { kind: 'lift'; before: Line[]; ask: Line; after: { win: Line[]; loss: Line[]; skip: Line[] } }
     /** この街だけのしかけ。true を返すと、すんだことになる。場所を返すと、すんだうえで、幕をはさんでそこへ移る（歩いて行けない建物の中など） */
@@ -128,8 +128,10 @@ export interface CityDef {
   pick?: Line;
   /** 用事がぜんぶすんだとき。小さな駒と切符を受けとる前と後 */
   farewell: { before: Line[]; after: Line[] };
-  /** ミラノだけ。友だちとの一局がすむと、farewell のかわりに呼ばれる（途中で閉じたら、友だちに話しかけてもう一度）。おわりに j.host.epilogue を呼ぶ */
-  finale?: (j: Journey) => Promise<void>;
+  /** ミラノだけ。友だちとの一局がすむと、farewell のかわりに呼ばれる（途中で閉じたら、友だちに話しかけてもう一度）。勝ったときは、盤の前にすわったまま seated で呼ばれる。おわりに j.host.epilogue を呼ぶ */
+  finale?: (j: Journey, seated?: boolean) => Promise<void>;
+  /** 友だちとの一局の、幕の題。省略すると「〈街〉の勝負」 */
+  duel?: string;
   /** 街の生きもの・音 */
   life?: Life & {
     /** 火やろうそくをともす、見取り図の点 */

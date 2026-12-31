@@ -38,6 +38,8 @@ export interface MatchOptionsUi {
   resumed?: boolean;
   /** 前の幕が上がるまで、始まりの動きを待つ */
   curtain?: Promise<void>;
+  /** 勝ったとき、勝ちの音楽も結果の札も出さず、すわったまま、つぎの場面（旅の終わり）へ渡す */
+  hush?: boolean;
 }
 
 const pickOne = <T>(l: readonly T[]): T => l[(Math.random() * l.length) | 0];
@@ -356,6 +358,19 @@ export class MatchMode implements Mode {
     this.refresh();
   }
 
+  /** 場面の側から、相手にひとこと言わせる */
+  remark(text: string, sec = 2.4): void {
+    this.quiet = 7;
+    this.say.show(text, sec);
+  }
+  /** 相手の顔へ、しばらくカメラを寄せる。真上から見ている間は、動かさない */
+  lean(sec: number): void {
+    if (this.table.view !== '3d') return;
+    const { x, z } = this.table.venue, y = this.foe.headY;
+    this.app.stage.rig.to((tall) => shot(x, y + 0.34, z + (tall ? 1.35 : 1.0), x, y - 0.12, z - 1.06, tall ? 44 : 34), 0.7);
+    setTimeout(() => !this.closed && this.s.phase !== 'over' && this.app.stage.rig.to(this.playShot(), 0.7), sec * 1000);
+  }
+
   private speak(l: readonly string[], force = false): void {
     if (!force && this.quiet > 0) return;
     this.quiet = 7;
@@ -618,6 +633,10 @@ export class MatchMode implements Mode {
       await cutIn(this.app.ui, { who: win ? 'frank' : foe.id, face: win ? 'win' : 'check', text: 'チェック\nメイト！', color: win ? '#ee7f1a' : foe.color, calm: save.data.settings.calm, rev: !win });
     }
     if (this.closed) return;
+    if (win && this.o.hush) {
+      audio.bgm(null, 0.6);
+      return this.o.onEnd(end);
+    }
     audio.bgm(null, 0.6);
     this.app.jingle(result === 'win' ? 'win' : result === 'loss' ? 'lose' : 'draw');
     // 負けた相手も、フランクの一勝を喜んで顔を上げる

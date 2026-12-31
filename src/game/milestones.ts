@@ -2,6 +2,7 @@
 // 飛んでいる間は何も保存しないので、本人の記録は変わらない（core/save.ts の peek）。
 // 完成したら CHECKING を false にする。ボタンも一覧も消える。
 import { CITY, cityName, ROUTE } from '../cities';
+import type { CityDef } from '../cities/types';
 import { newTrip, type SaveData, type SavedGame } from '../core/save';
 import { BASIC } from '../data/lessons';
 import { FRIENDS } from '../data/friends';
@@ -17,7 +18,7 @@ export interface Milestone {
   /** その場面の直前の記録 */
   data: Partial<SaveData>;
   /** 記録だけでは始められない場面 */
-  act?: 'sendoff' | 'duel' | 'lift' | 'gather';
+  act?: 'sendoff' | 'duel' | 'lift' | 'gather' | 'finale';
 }
 export interface Chapter {
   title: string;
@@ -30,7 +31,7 @@ const paws = (n: number) => (1 << n) - 1;
 const base = (o: Partial<SaveData>): Partial<SaveData> => ({ started: true, exp: 'rules', ...o, flags: { lifted: 1, ...o.flags } });
 const town = (n: number, place: SaveData['place'], flags: Record<string, number> = {}): Partial<SaveData> => base({ step: 'town', place, flags: { marks: paws(n), ...flags } });
 /** 白の次の一手（クイーンで f7 をとる）で、チェックメイトになる盤 */
-const almost = (): SavedGame => ({ ...newGame('tito', 'story', { level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 }, 1), venue: 'tito', moves: 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6'.split(' ') });
+const almost = (foe = 'tito', venue = 'tito'): SavedGame => ({ ...newGame(foe, 'story', { level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 }, 1), venue, moves: 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6'.split(' ') });
 
 function rome(): Milestone[] {
   const n = STOPS.length, all = Object.fromEntries(Object.keys(FRIENDS).filter((k) => k !== 'daniele').map((k) => [`piece_${k}`, 1])), end = { ticket: 1, marks: paws(n), tito: 1, adriano: 1, beat_tito: 1, beat_adriano: 1, ...all };
@@ -54,6 +55,21 @@ function rome(): Milestone[] {
   ];
 }
 
+/** 旅のおわりの街だけにある、大事な場面 */
+function ending(c: CityDef, at: (n: number, met: boolean) => Partial<SaveData>): Milestone[] {
+  const { id } = c, all = c.tasks.length, s = c.stand[c.stand.length - 1], foe = c.foes.find((f) => f.id === c.friend)!;
+  const near = (n: number, flags: Record<string, number> = {}): Partial<SaveData> => {
+    const d = at(n, true), t = d.trips![id];
+    return { ...d, trips: { [id]: { ...t, flags: { ...t.flags, ...flags }, place: { x: s.x - 1.4, z: s.z + 1.2, yaw: 2.4 } } } };
+  };
+  return [
+    { id: `${id}-card`, name: '封をした札から', about: '絵の前の友だちに話しかける', data: near(all - 1) },
+    { id: `${id}-mate`, name: '最後の一局、あと一手', about: 'h5 のクイーンで f7 をとると、勝ち', data: { ...near(all - 1, { seen_duel: 1 }), game: almost(foe.id, foe.venue) } },
+    { id: `${id}-won`, name: '勝ったところから、エンディング', about: '祝いの夜から、朝の列車まで', data: near(all), act: 'finale' },
+    { id: `${id}-credits`, name: 'エンドロール', about: '朝の列車と、窓の外の街', data: near(all, { credits: 1 }), act: 'finale' },
+  ];
+}
+
 /** ローマのほかの街は、街の用事（tasks）の順に、自動で並ぶ */
 function abroad(id: string): Milestone[] {
   const c = CITY.get(id)!, visited = ROUTE.slice(0, ROUTE.indexOf(id) + 1), at = (n: number, met: boolean): Partial<SaveData> =>
@@ -61,7 +77,8 @@ function abroad(id: string): Milestone[] {
   return [
     { id: `${id}-0`, name: '列車で着いたところ', about: '友だちとの出会い', data: at(0, false) },
     ...c.tasks.map((t, i) => ({ id: `${id}-${t.id}`, name: t.goal, about: `金の足あと ${i} / ${c.tasks.length} から`, data: at(i, true) })),
-    { id: `${id}-end`, name: '用事が、ぜんぶすんだところ', about: '小さな駒と切符をもらう', data: at(c.tasks.length, true) },
+    { id: `${id}-end`, name: '用事が、ぜんぶすんだところ', about: c.finale ? '友だちに話しかけると、旅のおわりへ' : '小さな駒と切符をもらう', data: at(c.tasks.length, true) },
+    ...(c.finale ? ending(c, at) : []),
   ];
 }
 
