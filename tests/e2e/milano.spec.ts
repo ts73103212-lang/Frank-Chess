@@ -114,6 +114,17 @@ test('絵の前: 封をした札と、止まった時間の長い話のあと、
   expect(await p.evaluate(() => fc.audio.tracks.map((t: { name: string }) => t.name).sort())).toEqual(['milano_duel', 'milano_duel_hot']);
   await play(p, 'e2', 'e4');
   await expect.poll(() => moves(p), { timeout: 40_000 }).toMatch(/^e2e4 \w{4}/);
+  // 負けて「もう一局」でも、アンドレアは手を読んで、ひとこと言う（2局目からだまってしまったことがある）
+  const reads = () => p.evaluate(() => typeof fc.mode.s?.pace);
+  expect(await reads()).toBe('function');
+  await p.locator('#resign').tap();
+  await p.getByRole('button', { name: '投了する' }).tap();
+  await p.locator('#result-next').waitFor({ timeout: 30_000 });
+  await p.waitForTimeout(350);
+  await p.locator('.result .btn', { hasText: 'もう一局' }).tap();
+  await p.locator('#duel').tap({ timeout: 40_000 });
+  await myTurn(p, 0, 60_000);
+  await expect.poll(reads).toBe('function');
 });
 
 test('勝つと、結果の札は出ずに旅のおわりへ。よろこぶのはフランクだけ。列車と名前を飛ばすと、つぎの朝の庭', async ({ game: p }) => {

@@ -201,14 +201,15 @@ export class Notte {
 
   // ---------------------------------------------------------------- 一局の間
 
-  private game: { ply: number; mine: number; pv: string | null; read: number; wow: number; last: boolean; fired: number } | null = null;
+  /** of は、どの一局のものか。「もう一局」では、はじめから数えなおす */
+  private game: { of: MatchMode; ply: number; mine: number; pv: string | null; read: number; wow: number; last: boolean; fired: number } | null = null;
 
   private play(m: MatchMode): void {
     const { s } = m, moves = s.game.uciMoves(), n = Math.ceil(moves.length / 2);
-    if (!this.game) {
+    if (this.game?.of !== m) {
       // 旅のあとの「本気」の一局では、壁のむこうの夜は、もう終わっている
       const dopo = (s.saved.options.level as string) === 'ex';
-      this.game = { ply: moves.length, mine: s.mine, pv: null, read: 0, wow: 0, last: false, fired: dopo ? FUORI.length : FUORI.filter((f) => f.n <= n).length };
+      this.game = { of: m, ply: moves.length, mine: s.mine, pv: null, read: 0, wow: 0, last: false, fired: dopo ? FUORI.length : FUORI.filter((f) => f.n <= n).length };
       void this.quadro();
       preloadFaces([...FUORI.flatMap((f) => f.who ?? []), 'frank']);
       s.pace = (r) => this.pace(m, -r.scoreCp);
