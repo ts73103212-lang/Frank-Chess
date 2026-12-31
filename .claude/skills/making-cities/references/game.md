@@ -38,7 +38,7 @@
 | `j.walking.found(id)` | 手帳に書く |
 | `j.app.audio.sfx(名前)`、`j.app.jingle(名前)`、`j.app.vibrate(ms)` | 音とふるえ |
 | `j.app.stage` | `frank`、`actor(id)`、`rig.to(構図, 秒)`（カメラ）、`world.point(名前)`、`scene` |
-| `j.moveTo({ x, z, yaw })` | 白い幕をはさんで、歩いてつながっていない場所（建物の中など）へ。出口には、`places` の `run` で同じことをして `false` を返す。待つ間は、その街だけの絵を重ねる（見本は `bologna/stairs.ts` `venezia/ride.ts` `torino/tram.ts`。動きは CSS の `transform` だけ）。自分の絵が出ている間は、共通のひとこと（`src/data/cities.ts` の `wait`。1秒より長い白い幕に出る）は出ない |
+| `j.moveTo({ x, z, yaw })` | 白い幕をはさんで、歩いてつながっていない場所（建物の中など）へ。出口には、`places` の `run` で同じことをして `false` を返す。待つ間は、その街だけの絵を重ねる（見本は `bologna/stairs.ts` `venezia/ride.ts` `torino/tram.ts`。動きは CSS の `transform` だけ）。自分の絵が出ている間は、共通の足あとと、街ごとのひとこと（`src/ui/trail.ts`。ことばは `src/data/cities.ts` の `wait`、ふりと落ちの3組）は出ない |
 | `j.scene(毎こま, 終わり)` | 歩きを止めて、自分の画面だけの時間にする。終わったら `j.walk()` で街へもどる |
 | `parts(j)` | 街にいる間ずっと生きている物。`update(dt)` と `dispose()`。対局中・リフティング中も動くので、いらないときは止める |
 

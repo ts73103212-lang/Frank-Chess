@@ -99,6 +99,7 @@
 | 青の洞窟（カプリ島。水の下からの光、入口は高さ約1 m） | [Wikipedia](https://en.wikipedia.org/wiki/Blue_Grotto_(Capri))、[Lonely Planet](https://www.lonelyplanet.com/points-of-interest/grotta-azzurra/1015465) |
 | 79年の噴火とポンペイ | [UNESCO](https://whc.unesco.org/en/list/829)、[HISTORY](https://www.history.com/articles/pompeii) |
 | マルゲリータの名前（うたがう説もあるので「〜といわれる」） | [National Geographic](https://www.nationalgeographic.com/history/history-magazine/article/pizza-margherita-may-be-fit-for-a-queen-but-was-it-named-after-one) |
+| ピザは60〜90秒で焼く（待ち画面のことば「九十秒で 焼けるそうです」） | [ナポリピッツァ協会の規則](https://www.pizzanapoletana.org/public/pdf/Disciplinare_AVPN_2022.pdf)、[Fanpage](https://www.fanpage.it/napoli/pizza-napoletana-forno-legna/) |
 | ババ、もとはポーランドの王さま | [Gambero Rosso](https://www.gamberorossointernational.com/?p=363278)、[カンパニア州](https://agricoltura.regione.campania.it/Tipici/tradizionali/baba.htm) |
 | スフォリアテッラ、修道院で生まれた | [Atlas Obscura](https://www.atlasobscura.com/foods/sfogliatella)、[カンパニア州](https://agricoltura.regione.campania.it/tipici/tradizionali/sfogliatella.htm) |
 | タラッリ、あまったパン生地にラードとこしょう | [Gambero Rosso](https://www.gamberorosso.it/notizie/storie/taralli-pugliesi-e-napoletani-storia-caratteristiche-e-differenze/) |

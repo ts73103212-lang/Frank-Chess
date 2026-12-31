@@ -26,6 +26,7 @@ import { duelCard } from '../ui/duel';
 import { type ClassPick, confirmBox, keptNote, openCheck, openClass, openFree, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl, type Line, preloadFaces } from '../ui/talk';
+import { after, trail } from '../ui/trail';
 import { shot, type ShotFn } from '../world/camera';
 import { type CatName, Props } from '../world/props';
 import { inZone, type AreaName } from '../world/townmap';
@@ -106,13 +107,18 @@ export class Story implements TownHost, JourneyHost {
     await this.app.veil(true, ms);
     // 語りや、街ごとの待ち時間の絵（塔の階だん・ゴンドラ・路面電車）が幕の上に出ている間は、待たせているうちに入らない
     const shown = () => !this.app.ui.querySelector('.nar:not(.slow), .duel') && !!document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.classList.contains('veil');
-    const slow = h('div', { class: 'nar slow', role: 'status' }, h('div', { class: 'steps', 'aria-hidden': 'true' }, ...[1, 2, 3, 4, 5].map(() => icon('paw'))), h('p', null, ''));
+    const from = performance.now();
+    let slow: HTMLElement | null = null, since = 0, home = '';
+    // 別の街へ向かうときは、すぐに足あとを出す。街の中なら、長くかかったときだけ
     const look = () => {
-      if (!shown()) return void (t = setTimeout(look, 900));
-      slow.lastElementChild!.textContent = phrase(CITIES.find((c) => c.id === this.d.city)!.wait);
-      this.app.ui.append(slow);
+      const { bound } = this.app.stage.world;
+      if ((!bound && performance.now() - from < 1000) || !shown()) return void (t = setTimeout(look, 120));
+      const c = CITIES.find((x) => x.id === (bound ?? this.d.city))!;
+      home = `wait_${c.id}`;
+      slow = trail(this.app.ui, c, this.d.flags[home] ?? 0, this.d.settings.calm);
+      since = performance.now();
     };
-    let t = setTimeout(look, 1000);
+    let t = setTimeout(look, 60);
     let ok = true;
     try {
       await f();
@@ -123,8 +129,11 @@ export class Story implements TownHost, JourneyHost {
       this.app.toast(NO_LOAD, { sec: 5 });
     } finally {
       clearTimeout(t);
-      slow.remove();
       this.turning = false;
+    }
+    if (slow) {
+      this.d.flags[home] = after(this.d.flags[home] ?? 0, performance.now() - since);
+      void leave(slow, 260);
     }
     this.app.mode?.open?.();
     await this.app.veil(false, ms);

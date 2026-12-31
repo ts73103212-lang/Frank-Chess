@@ -384,16 +384,17 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .nar p { margin: 0; font-size: 19px; line-height: 2.1; white-space: pre-line; animation: fade 0.8s; }
 .ask-pic { position: absolute; left: 0; right: 0; top: calc(6% + var(--t)); margin: 0 auto; height: min(36%, 320px); border: 9px solid #fff; border-radius: 10px; rotate: -2.5deg; box-shadow: 0 2px 5px #20123a30, 0 16px 34px #20123a33; pointer-events: none; z-index: 9; animation: fade 0.5s; }
 .ask-pic.leave { opacity: 0; transition: opacity 0.3s; }
-.nar.slow { place-content: end center; padding-bottom: calc(18% + var(--b)); }
-.nar.slow p { font-size: 15px; color: var(--sub); }
-.nar.slow .steps { display: flex; justify-content: center; gap: 13px; margin-bottom: 14px; }
-.steps .ic { width: 21px; height: 21px; color: var(--orange); rotate: 90deg; opacity: 0.1; animation: steps 2s infinite; }
-.steps .ic:nth-child(even) { translate: 0 11px; }
-.steps .ic:nth-child(2) { animation-delay: 0.25s; }
-.steps .ic:nth-child(3) { animation-delay: 0.5s; }
-.steps .ic:nth-child(4) { animation-delay: 0.75s; }
-.steps .ic:nth-child(5) { animation-delay: 1s; }
-@keyframes steps { 12%, 45% { opacity: 0.9; } 75%, 100% { opacity: 0.1; } }
+/* 街の用意を待つ間（src/ui/trail.ts）。--u は、画面の短い辺が 375 のとき 1px */
+.nar.slow { --u: clamp(0.85px, 0.2667vmin, 1.5px); display: block; padding: 0; animation: fade 0.3s both; }
+.nar.slow.leave { opacity: 0; transition: opacity 0.25s; animation: none; }
+.trail i { position: absolute; width: calc(24 * var(--u)); height: calc(24 * var(--u)); margin: calc(-12 * var(--u)) 0 0 calc(-12 * var(--u)); color: var(--orange); }
+.trail i.big { width: calc(52 * var(--u)); height: calc(52 * var(--u)); margin: calc(-26 * var(--u)) 0 0 calc(-26 * var(--u)); color: #f5deaa; }
+.trail .ic { display: block; }
+.trail .small .ic { opacity: 0; }
+.trail svg { width: 100%; height: 100%; }
+.quips { position: absolute; left: calc(20px + var(--l)); right: calc(20px + var(--r)); top: 76%; display: grid; }
+.nar.slow .quips p { grid-area: 1 / 1; margin: 0; font-size: max(15px, calc(17 * var(--u))); line-height: 1.7; animation: none; }
+.quips p + p { opacity: 0; }
 .nar-skip { position: absolute; top: calc(12px + var(--t)); right: calc(12px + var(--r)); z-index: 11; }
 .nar.light p { color: #fff; text-shadow: 0 2px 10px #1a1030a0; }
 /* 友だちとの一局の前の幕。上に相手、下にフランク。斜めの切れ目で分ける */
