@@ -3,7 +3,7 @@
 import { launch, open, seed, serve, start } from './srv.mjs';
 const [name, size, patch, steps] = process.argv.slice(2);
 const S = await serve(), b = await launch();
-const p = await open(b, S.url, size);
+const p = await open(b, S.url, size, Number(process.env.DPR) || 1);
 if (patch !== 'new') await seed(p, { ...(process.env.CITY ? start(null) : { started: true, exp: 'new' }), ...JSON.parse(patch) });
 await p.waitForTimeout(500);
 let n = 0;
