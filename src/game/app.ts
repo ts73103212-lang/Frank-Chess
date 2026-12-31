@@ -177,7 +177,9 @@ export class App {
     this.gfx.targetFps = 45; // リフティングだけは、自分で 60 に上げる
     const m = make();
     this.mode = m;
-    this.stage.world.roam(m.name !== 'title');
+    this.stage.world.roam(m.name === 'walk');
+    // 盤に向かっている間は、裏で何も読まない。リフティングは、始まるときに自分で休ませる
+    this.stage.world.rest(m.name === 'match' || m.name === 'lesson');
     this.persist();
     return m;
   }

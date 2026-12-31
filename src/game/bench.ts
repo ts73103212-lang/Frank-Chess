@@ -60,7 +60,7 @@ export class BenchMode implements Mode {
       this.walker.halt();
       try {
         await stage.travel(s.area);
-        await Promise.all([s.area, ...stage.world.town.areas[s.area].near].map((a) => stage.world.open(a)));
+        await stage.gather(); // 街を歩くときと同じように、先にみんなそろえる
       } catch {
         continue; // 読みこめない所は、はからずに先へ
       }

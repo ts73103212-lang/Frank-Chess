@@ -106,7 +106,7 @@ let gate: { wait: Promise<void>; open: () => void } | null = null;
 async function opened(): Promise<void> {
   while (gate) await gate.wait;
 }
-/** 1こまも落としたくない場面（リフティング）の間、先読みの絵を開くのを休む */
+/** じゃまをしたくない場面（対局・リフティング）の間、先読みの絵を開くのを休む */
 export function restPictures(on: boolean): void {
   if (on === !!gate) return;
   if (!on) {

@@ -142,12 +142,12 @@ export class World {
   private beat = 0;
   /** となりの先読みを休んでいるか */
   private resting = false;
-  /** 1こまも落としたくない場面（リフティング）の間、となりの先読みを休む。どこかへ移るときは、自分で起きる */
+  /** じゃまをしたくない場面（対局・リフティング）の間、となりの先読みを休む。どこかへ移るときや、歩き始めるときは、自分で起きる */
   rest(on: boolean): void {
     this.resting = on;
     restPictures(on);
   }
-  /** 街を歩いて遊んでいるか。題名画面では、となりより先は読まない */
+  /** 街を歩いているか。そうでなければ、となりより先は読まない（歩き出すときに、幕の裏でそろえる） */
   private roaming = false;
   roam(on: boolean): void {
     if (on === this.roaming) return;
@@ -311,6 +311,7 @@ export class World {
    * 電波がわるければ、待たせすぎない所で切り上げる（残りは、歩いている間にゆっくり）
    */
   async gather(): Promise<void> {
+    this.rest(false);
     const done = hurry(), era = this.era, l = this.reach(this.area);
     let on = true;
     const all = async () => {

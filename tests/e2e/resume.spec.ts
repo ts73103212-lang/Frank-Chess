@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { booted, BY_TITO, catGame, expect, moves, myTurn, play, seed, test } from './helpers';
+import { booted, BY_TITO, catGame, expect, moves, myTurn, play, seed, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -95,4 +95,18 @@ test('庭で兄に頼んだ「一局」は、終わると庭へ戻る', async ({
   await p.locator('#result-next').tap();
   await at(p, 'walk');
   expect(await p.evaluate(() => [fc.save.data.free, fc.save.data.tally.daniele.loss])).toEqual([null, 1]);
+});
+
+test('指しかけの一局から始めても、対局の間は街のつづきを読まず、歩き出すときには、みんなそろっている', async ({ game: p }) => {
+  const town = ['garden', 'alley', 'arena', 'river', 'castle'], open = (): Promise<string[]> => p.evaluate((l) => l.filter((n) => fc.stage.world.isOpen(n)), town);
+  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { marks: 3, tito: 1 }, place: BY_TITO, game: catGame('e2e4 e7e5') });
+  await p.locator('#continue').tap();
+  await myTurn(p);
+  const now = await open();
+  expect(now).not.toContain('castle');
+  await p.waitForTimeout(3000);
+  expect(await open()).toEqual(now);
+  await menu(p, '中断してもどる');
+  await walking(p);
+  expect(await open()).toEqual(town);
 });

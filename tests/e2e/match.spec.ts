@@ -87,6 +87,8 @@ test('AIが考えている間も画面は止まらず、「つよい」でも待
   console.log(`  相手の応手まで ${Math.round(r.think)}ms、画面側の長い処理 ${r.long.map((x: number) => Math.round(x)).join(',') || 'なし'}`);
   expect(r.think).toBeLessThan(6000);
   expect(Math.max(0, ...r.long)).toBeLessThan(200);
+  // 盤に向かっている間は、街のつづきを裏で読んで、画面を重くしない
+  expect(await p.evaluate(() => ['garden', 'river', 'castle'].map((n) => fc.stage.world.isOpen(n)))).toEqual([true, false, false]);
 });
 
 test('投了: 下の道具からいつでも選べ、たしかめてから負けになる', async ({ game: p }) => {
