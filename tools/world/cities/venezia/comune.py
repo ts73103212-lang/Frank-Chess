@@ -308,13 +308,13 @@ def gondola(M, L=6.0, W=.56, seat='velluto', cover=False, sedili=True, forcola=T
     # へさきの飾り。首をもたげた板と、6つの歯
     x0, z0 = L / 2, gun(1)
     Q = Lump()
-    pr = [(-.10, -.62), (.06, -.50), (.14, -.20), (.10, .10), (.02, .34), (.10, .52), (.30, .50), (.26, .30), (.16, .12), (.22, -.22), (.14, -.60), (-.06, -.80)]
+    pr = [(-.05, -.34), (.06, -.32), (.14, -.12), (.10, .13), (.02, .34), (.10, .54), (.30, .52), (.26, .32), (.16, .14), (.22, -.08), (.14, -.34), (-.03, -.46)]
     k = len(pr) // 2
     V = [(x0 + a, s * .022, z0 + b) for s in (-1, 1) for a, b in pr]
     Q.add(V, [(i, i + 1, 10 - i, 11 - i) for i in range(5)] + [(12 + 11 - i, 12 + 10 - i, 12 + i + 1, 12 + i) for i in range(5)] + [(i, 12 + i, 12 + (i + 1) % 12, (i + 1) % 12) for i in range(12)], M['ferro'])
     for i in range(6):
-        z = z0 - .40 + i * .095
-        Q.box((x0 + .14, -.02, z), (x0 + .36, .02, z + .05), M['ferro'])
+        z = z0 - .30 + i * .080
+        Q.box((x0 + .14, -.02, z), (x0 + .34, .02, z + .045), M['ferro'])
     Q.box((x0 - .16, -.02, z0 - .14), (x0 + .10, .02, z0 - .08), M['ferro'])
     Q.done('ferro')
     lathe([(.05, 0), (.035, .10), (.06, .16), (.0, .22)], (-L / 2 + .04, 0, gun(0) - .02), M['ferro'], g, 7)      # ともの飾り
@@ -328,8 +328,8 @@ def gondola(M, L=6.0, W=.56, seat='velluto', cover=False, sedili=True, forcola=T
         S = Lump()
         S.box((-.55, -.36, .10), (-.05, .42, .34), M[seat]); S.box((-.72, -.40, .10), (-.55, .46, .74), M[seat])
         S.box((-.75, -.42, .72), (-.52, .48, .78), M['oro'])
-        for s in (-.33, .37):
-            S.box((.45, s - .12, .08), (.72, s + .14, .28), M[seat])
+        for s in (-.25, .30):
+            S.box((.45, s - .12, .08), (.72, s + .13, .27), M[seat])
         S.done('sedili')
         for s in (-1, 1):                              # 金の馬のような飾りは、玉で
             sphere((.15, s * .47 + .04, .40), .06, M['oro'], g, 7, 5)
@@ -522,7 +522,7 @@ def volta(M, g, x0, x1, ys, yn, zt, h, mat, lamp=True):
         T.box((x - .07, ys, zt - .20), (x + .07, yn, zt), M['bruno'], skip='+z +y')
     T.box((x0, ys, zt - .10), (x1, ys + .14, zt + .02), M['bruno'])
     T.done('travi')
-    for u in (L * .2, L * .5, L * .8):
+    for u in (L * .12, L * .5, L * .88):
         tube([(x0 + u, yn - .02, 2.95), (x0 + u, yn - .32, 3.02), (x0 + u, yn - .40, 2.92)], .016, M['iron'], g, 5)
         lanterna(M, g, x0 + u, yn - .40, 2.88, watt=30 if lamp else 0, s=1.25)
     rome.cbox((x0, yn), (x1, yn + 3))

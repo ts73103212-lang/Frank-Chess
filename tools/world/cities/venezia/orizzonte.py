@@ -192,8 +192,8 @@ def giorno(pan, M):
 
 
 def sera(pan, M):
-    """夕ぐれの大運河。むこう岸に館がならび、灯りがともる。北北東で運河が奥へ曲がり、そこにリアルト橋"""
-    q = plan.LIGHTS['dusk']
+    """夕ぐれの大運河。むこう岸に館がならび、灯りがともる。北のすこし東で運河が奥へ曲がり、そこにリアルト橋"""
+    q = plan.LIGHTS['crepuscolo']
     viola = (.50, .25, .40); D = 1200
     H = lambda n, a, b, c=viola, D=D: pan.hazy(bl.material(n, a, b, .10, stain=.3, stain_scale=.05, grain=0), D, c)  # noqa: E731
     W = [H(f'ew{i}', a, b) for i, (a, b) in enumerate((('#DE7F62', '#C96A50'), ('#EFC07C', '#DCA862'), ('#EBA48E', '#D78E78'), ('#F2DFBE', '#E0C89F'), ('#C8604C', '#B14F3E'), ('#E8CDB8', '#D6B6A0')))]
@@ -209,26 +209,26 @@ def sera(pan, M):
     az, i = -88.0, 0
     alt = 0
     while az < 88:
-        gola = 4.5 <= az < 19.5                            # 運河が奥へ曲がる所
+        gola = -1.5 <= az < 13.5                            # 運河が奥へ曲がる所
         if gola:
-            az = 19.5; continue
+            az = 13.5; continue
         w = r.uniform(21, 33); h = r.uniform(27, 38); d = 178 + r.uniform(-2, 4)
         a = math.degrees(w / d)
-        if az < 4.5 < az + a:
-            w = math.radians(4.5 - az) * d; a = 4.5 - az
+        if az < -1.5 < az + a:
+            w = math.radians(-1.5 - az) * d; a = -1.5 - az
             if w < 12:
-                az = 4.5; continue
+                az = -1.5; continue
         c = int(r.integers(6)); c = (c + 1) % 6 if c == alt else c; alt = c
         palazzo(pan, az + a / 2, d, w - .6, h, base, W[c], bi, tt[i % 2], dk, lit, int(r.uniform() < .35), (blu, ros, None)[i % 3], i)
         az += a; i += 1
     # 奥へつづく岸
-    for s, a0, dn in ((-1, 4.0, (196, 210, 224)), (1, 20.0, (196, 210, 224))):
+    for s, a0, dn in ((-1, -2.0, (196, 210, 224)), (1, 14.0, (196, 210, 224))):
         for j, d in enumerate(dn):
             palazzo(pan, a0 - s * (1.0 + j * .5), d, 9, 29 - j * 2, base, W[(j * 2 + (s > 0)) % 6], bi, tt[j % 2], dk, lit, j % 2, None, j)
-    rialto(pan, M, 12.0, 236, 12.6, base, bi, dk, lit[0], tt[0])
+    rialto(pan, M, 6.0, 236, 12.6, base, bi, dk, lit[0], tt[0])
     for j in range(9):
-        palazzo(pan, 5.0 + j * 1.75, 350 + (j % 3) * 14, 13, 24 + (j * 7) % 9, base, W[(j * 5 + 1) % 6], bi, tt[j % 2], dk, lit, j % 2, None, j)
-    campanile(pan, M, -10.5, 300, 13.2, base, mt, bi, vr, oro, dk, .95, 8.4)
-    campanile(pan, M, 30, 270, 8.5, base, mt, bi, tt[0], oro, dk, .9, 8.2, False)
+        palazzo(pan, -1.0 + j * 1.75, 350 + (j % 3) * 14, 13, 24 + (j * 7) % 9, base, W[(j * 5 + 1) % 6], bi, tt[j % 2], dk, lit, j % 2, None, j)
+    campanile(pan, M, -12.5, 300, 13.2, base, mt, bi, vr, oro, dk, .95, 8.4)
+    campanile(pan, M, 25, 270, 8.5, base, mt, bi, tt[0], oro, dk, .9, 8.2, False)
     campanile(pan, M, -52, 280, 8.6, base, mt, bi, tt[1], oro, dk, .9, 8.0, False)
     salute(pan, M, -27, 285, 27, base + 8, bi, pb, dk)

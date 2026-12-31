@@ -168,7 +168,7 @@ def caffe(M, F, C):
     T = Wall((X1, V['yn'] - .05, 0), (-1, 0, 0)); u = V['yn'] - .05 - V['ys']
     facade(T, u, V['h'], [K.finestra(T, a, 4.7, .8, 1.15, M, G, mat='verde', k=k) for k, a in ((1, 1.7), (2, 4.7))], M['crema_v'], G, base=V['z'])
     K.tetto(M, G, T, 0, u, V['h']); T.box((0, u), (V['z'], V['z'] + .22), (-.04, .06), M['istria'], G)
-    E.box((q - .02, q), (0, V['z']), (-.34, 0), M['istria'], G)
+    E.box((q - .02, q + .02), (0, V['z']), (-.34, 0), M['istria'], G)
     rome.picture(E, 1.55, 2.62, 1.9, .34, K.insegna('AL CANAL GRANDE  >', '#F2C230', '#26252B', 420, 72), G, .03, frame=M['nero'])
     kit.bunting(C, (AX1 + .2, YB - .4, 5.6), (X1 - .2, 4.5, 5.6), n=12)
 

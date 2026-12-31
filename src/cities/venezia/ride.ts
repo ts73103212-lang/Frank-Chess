@@ -27,7 +27,7 @@ export async function ride(j: Journey, to: P3): Promise<void> {
   let taps = 0, x = 0, last = performance.now(), on = true;
   await Promise.race([warm(), wait(700)]);
   const say = h('p', { class: 'venezia-words', role: 'status' }, phrase(WORDS[0]));
-  const banks = h('div', { class: 'venezia-banks', style: `background-image:url(${art('giro')})` });
+  const banks = h('div', { class: 'venezia-banks', style: { backgroundImage: `url(${art('giro')})` } });
   const boat = h('div', { class: 'venezia-boat' }, h('img', { src: art('barca'), alt: '' }));
   const el = h('div', {
     class: `venezia-ride${calm ? ' calm' : ''}`, data: fresh(),

@@ -4,8 +4,8 @@
 .venezia-banks { position: absolute; left: 0; right: 0; bottom: 40%; height: min(62vh, 560px); background-repeat: repeat-x; background-position: 0 100%; background-size: auto 100%; }
 .venezia-waves { position: absolute; left: -10%; right: -10%; bottom: 0; height: 40.5%; background: repeating-radial-gradient(ellipse 130px 7px at 50% 0, #ffffff2e 0 40%, #fff0 60%) 0 0 / 190px 34px, linear-gradient(#3d9a90, #0f4a4a); animation: venezia-flow 5s linear infinite; }
 @keyframes venezia-flow { to { background-position: -190px 0, 0 0; } }
-.venezia-boat { position: absolute; left: 50%; bottom: 22%; width: min(560px, 104vw); transform: translateX(-50%); transform-origin: 50% 80%; }
-.venezia-boat img { display: block; width: 100%; animation: venezia-bob 2.6s ease-in-out infinite; transform-origin: 50% 85%; pointer-events: none; }
+.venezia-boat { position: absolute; left: 50%; bottom: 21%; width: min(640px, 138vw); transform: translateX(-50%); transform-origin: 50% 80%; }
+.venezia-boat img { -webkit-mask: linear-gradient(#000 84%, #0000 95%); mask: linear-gradient(#000 84%, #0000 95%); display: block; width: 100%; animation: venezia-bob 2.6s ease-in-out infinite; transform-origin: 50% 85%; pointer-events: none; }
 @keyframes venezia-bob { 0%, 100% { transform: rotate(-1.6deg) translateY(0); } 50% { transform: rotate(1.6deg) translateY(7px); } }
 .venezia-boat.row { animation: venezia-row 0.5s ease-out; }
 @keyframes venezia-row { 40% { transform: translateX(-44%); } }

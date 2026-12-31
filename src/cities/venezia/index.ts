@@ -76,11 +76,13 @@ export const city: CityDef = {
     canale: { name: ['夕ぐれの大運河', 'Canal Grande'], bgm: 'venezia_walk' },
   },
   map: VENEZIA_SKETCH,
+  // 夕ぐれの大運河。水と空がすみれ色でも、2匹の顔とボールは、はっきり見える明るさに
+  lights: { crepuscolo: { top: '#3a3f7e', sky: '#c3b8e6', ground: '#b88064', hemi: 2.15, sun: '#ffb27a', power: 2.6, rim: '#ffc89a', motes: '#ffd9a0' } },
   audio: true,
-  arrive: { area: 'calli', x: -9.7, z: -1.2, yaw: 1.5 },
+  arrive: { area: 'calli', x: -9.9, z: -1.2, yaw: 1.5 },
   station: { area: 'calli', at: 'stazione', r: 1.7, h: 1.9 },
   stand: [
-    { area: 'calli', x: -8.0, z: -2.0, yaw: -1.1 },
+    { area: 'calli', x: -8.65, z: -1.95, yaw: -1.0 },
     { after: 'ladro', area: 'calli', x: 1.7, z: -1.6, yaw: -0.9 },
     { after: 'ponte1', area: 'calli', x: 22.4, z: -1.6, yaw: -0.9 },
     { after: 'ponte2', area: 'libreria', x: 45.9, z: -9.2, yaw: 0 },
@@ -368,8 +370,8 @@ export const city: CityDef = {
     sounds: [
       { name: 'amb_river', level: 0.16, at: [0.5, -4], near: 5, far: 22, light: 'day' },
       { name: 'amb_river', level: 0.16, at: [46, -13], near: 5, far: 16, light: 'day' },
-      { name: 'amb_river', level: 0.24, at: [80, -8], near: 10, far: 30, light: 'dusk' },
-      { name: 'bell_far', level: 0.2, at: [70, -20], near: 20, far: 60, light: 'dusk' },
+      { name: 'amb_river', level: 0.24, at: [80, -8], near: 10, far: 30, light: 'crepuscolo' },
+      { name: 'bell_far', level: 0.2, at: [70, -20], near: 20, far: 60, light: 'crepuscolo' },
     ],
   },
   parts: (j) => {

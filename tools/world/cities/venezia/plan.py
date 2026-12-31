@@ -14,7 +14,7 @@ LIGHTS = {
                 leaf=((1.26, 1.18, 0.90), (0.50, 0.62, 0.74)),
                 dome=((.150, .390, .800), (.40, .66, .92), (.98, .92, .84)), cloud=((1.34, 1.26, 1.14), (.80, .80, .86), .72), haze=((0.92, 0.89, 0.86), (0.70, 0.80, 0.90)), glow=None),
     # 夕ぐれ。日は北北西の低い所、橋の左の奥。水と空がすみれ色、窓とランタンが金色
-    'dusk': dict(az=318, el=9, color=(1.0, 0.54, 0.32), power=4.6, top=(0.24, 0.28, 0.74), hor=(1.04, 0.52, 0.52), sky=0.80,
+    'crepuscolo': dict(az=318, el=9, color=(1.0, 0.54, 0.32), power=6.0, top=(0.30, 0.33, 0.80), hor=(1.10, 0.58, 0.56), sky=1.12,
                  leaf=((.94, .56, .42), (.30, .32, .52)),
                  dome=((.050, .070, .250), (.250, .190, .440), (1.34, .56, .34)), cloud=((1.5, .60, .40), (.24, .17, .34), .42), haze=((.98, .48, .42), (.46, .33, .52)), glow=((1.2, .46, .16), 40)),
 }
@@ -63,7 +63,7 @@ AREAS = {
         dict(tex='venezia_assi', tile=2.4, rect=(SX[0], SX[1], S0, AY)),                    # 本の階段と読書台は、ひと続きに
         dict(tex='venezia_assi', tile=2.4, rect=(AX[0], SX[0], S1, AY)), dict(tex='venezia_assi', tile=2.4, rect=(SX[1], AX[1], S1, AY)),
     ]),
-    'canale': dict(light='dusk', pano=dict(tex='canale', at=(76, 2, 2.8), far=500), region=(56.0, 91.0, -9.0, 7.0), res=(1536, 702), near=['libreria'], seen=['fondamenta', 'volta', 'riva', 'pontile'], reach=60, water=SERA, floors=[
+    'canale': dict(light='crepuscolo', pano=dict(tex='canale', at=(76, 2, 2.8), far=500), region=(56.0, 91.0, -9.0, 7.0), res=(1536, 702), near=['libreria'], seen=['fondamenta', 'volta', 'riva', 'pontile'], reach=60, water=SERA, floors=[
         dict(M_, rect=(VOLTA['x0'], MOLO[0], S, 5.0)),
         dict(tex='venezia_assi', tile=2.4, rect=(MOLO[0], MOLO[1], S, MOLO[2])),
     ]),
