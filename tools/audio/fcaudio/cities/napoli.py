@@ -1,10 +1,11 @@
 """ナポリの曲と、海と鈴の音。どれも調は♭1つ（ヘ長調と、そのとなりのニ短調）。
 
-歩く曲（napoli_walk）: 4拍子の、ゆったり揺れる歌（1・2裏・3・4 と打つ、南の港の歌の足どり）。マンドリン2本の掛け合い。
-  1本目が4段登り（Do Re Mi Fa を、ヘ長調で）、2本目がころころと下りて返す。まん中は短調になり、窓の下で歌うような、ふるえる二重奏。
+ほかの街と聞きちがえないように、楽器から変えてある。**ギター・口笛・タンバリンは使わない。**主役は、街角の手回しピアノ（わざと少し狂った弦が、うなる）と、ふるえるマンドリンの歌。
+歩く曲（napoli_walk）: 4拍子の、ゆっくり揺れる歌。伴奏は、低い音が「1・2裏・3・4」と打つ、南の港の歌の足どり。
+  はじめは手回しピアノがひとりで歌い（節の長い音が、Fa・Sol・La・Si♭ と4段登る）、まん中は短調で、窓の下のマンドリンの二重奏。もどったら、いっしょに歌う。
 卵城の曲（napoli_ovo）: 夕方の、ゆっくりした舟歌。ハープの波に、クラリネット。
-ファビオとの一局（napoli_duel と napoli_duel_hot）: 低い弦が、石を積むように 3+3+2 で刻む。まん中で4段の壁が立ち、そこから反撃に出る。
-  盤が熱くなるほど、_hot の大太鼓・ホルン・高い弦・ふるえるマンドリンが重なる。2つは、長さも小節も和音も同じ。
+ファビオとの一局（napoli_duel と napoli_duel_hot）: もとの曲は、手回しピアノの低い弦が 3+3+2 で石を積み、上で同じ音がふるえつづける。
+  まん中は、低い音が Re から1段ずつ登って壁になり、いちばん上の Do# で止まってから、反撃に出る。盤が熱くなるほど、_hot の大太鼓・ホルン・高い弦・ふるえるマンドリンが重なる。2つは、長さも小節も和音も同じ。
 """
 
 from __future__ import annotations
@@ -14,9 +15,9 @@ from functools import lru_cache
 import numpy as np
 
 from .. import mallets, perc, strings, winds
-from ..arrange import SHAPES, block, low_line, pick, strum, voicings
+from ..arrange import low_line, voicings
 from ..catalog import Track
-from ..core import SR, pan, rng, secs, shaped_noise, smoothstep, wander
+from ..core import SR, db, eq, hz, lufs, pan, place, rng, secs, shaped_noise, smoothstep, wander
 from ..mixer import Mix
 from ..motifs import city_hook
 from ..score import Changes, Note, Tempo, melody, midi, perform
@@ -35,7 +36,6 @@ BGM = (
 BUS = (("hp", 40, 0.7), ("pk", 320, -1.0, 0.8), ("pk", 2600, 1.0, 0.7), ("hs", 2900, 2.5, 0.6))
 RANKS_HERE = 4  # ナポリで登れる段の数
 IN_F = 5  # ハ長調で書いた足どりを、ヘ長調へ
-SHAPES.update({"Bb": "x13331", "Gm": "355333", "Gm7": "353333", "C7": "x32310", "Fm": "133111", "Bbm": "x13321", "Db/F": "xx3121", "A7": "x02020"})
 
 
 def _part(ch, a, b):
@@ -56,85 +56,112 @@ def _tremolo(notes, tempo, tag, n, rate=12.6):
     return strings.play("mandolin", ev, n)
 
 
-# 2本目の返事（4小節。のぼりかけては、ころがり下りる）と、にぎやかな所で3度下に重なる声
-ANSWER = "r:1 D5:.5 G5:.5 Bb5:1 A5:.5_ G5:.5 | E5:1.5 F5:.5 G5:1 E5:1' | r:1 C5:.5 F5:.5 A5:1 G5:.5_ F5:.5 | E5:1 D5:.5_ C5:.5 Bb4:1' G4:1'"
-UNDER = "r:1 Bb4:.5 D5:.5 G5:1 F5:.5_ D5:.5 | C5:1.5 D5:.5 E5:1 C5:1' | r:1 A4:.5 C5:.5 F5:1 E5:.5_ C5:.5 | C5:1 Bb4:.5_ A4:.5 G4:1' E4:1'"
+# ---------------------------------------------------------------- 手回しピアノ
+
+
+def _tine(pitch, dur, vel, r):
+    """手回しピアノの1音。木の小槌が、少しずつ狂った3本の弦を打つ。フェルトがうすいので、かたく明るい。"""
+    f0 = float(hz(pitch))
+    n = secs(min(dur, 2.6) + 0.45)
+    t0 = float(np.interp(pitch, [36, 50, 62, 74, 88], [5.0, 3.6, 2.4, 1.5, 0.8]))
+    out = np.zeros(n)
+    wide = float(np.interp(pitch, [40, 60, 84], [3.0, 7.0, 9.0]))  # うなりは、高い音ほど速すぎないように
+    for cents, g in ((-wide, 0.40), (0.0, 0.50), (wide * 1.15, 0.40)):
+        f = f0 * 2 ** ((cents + r.normal(0, 0.6)) / 1200)
+        p = strings._pulse(SR / f, 0.13, 1500 + 2600 * vel + f, 0.03, r, noise_ms=2.0)
+        out += g * strings.ring(f, n, [(int(r.uniform(0, 0.0008) * SR), p)], t0=t0, th=0.34, fh=3000, planes=((0.0, 0.45, 0.72), (0.3, 1.4, 0.28)), off=secs(min(dur, 2.6)), t_off=0.12)
+    k = secs(0.030)
+    t = np.arange(k) / SR
+    place(out, eq(r.standard_normal(k) * np.exp(-t / 0.005), ("bp", 1100, 0.7)), 0, 0.16 * vel)  # 小槌の「コッ」
+    return out * 10 ** ((vel - 1) * 18 / 20)
+
+
+@lru_cache(maxsize=None)
+def _tine_level(pitch):
+    return db((-20.0 - lufs(strings.through("harp", _tine(pitch, 0.7, 0.7, rng("pianino", "level", pitch)))[: secs(0.6)])) * 0.85)
+
+
+def pianino(events, n):
+    dry = np.zeros(n)
+    for i, e in enumerate(events):
+        place(dry, _tine(e.pitch, e.dur * (0.5 if "'" in e.art else 0.98), e.vel, rng("pianino", i, e.pitch, round(e.t, 4))), secs(e.t), _tine_level(e.pitch))
+    return eq(strings.through("harp", dry), ("hp", 60, 0.7), ("pk", 480, -5.0, 0.7), ("pk", 2050, 6.0, 0.6), ("hs", 4800, -4))
+
+
+def _roll(notes, unit=0.25, least=0.9):
+    """手回しピアノの、長い音の弾き方: 同じ音を、細かく打ちつづける"""
+    out = []
+    for x in notes:
+        if x.dur < least:
+            out.append(x)
+            continue
+        k = int(round(x.dur / unit))
+        out += [Note(x.at + j * unit, unit, x.pitch, x.vel * (1.0 if j == 0 else 0.66 + 0.10 * (j % 2 == 0)), "_") for j in range(k)]
+    return out
+
+
+# 街角の歌。長い音が、Fa・Sol・La・Si♭ と4段登り、ころがるように下りてくる
+CANTO = (
+    "r:.5 C5:.5 F5:2 E5:.5 F5:.5 | r:.5 C5:.5 G5:2 F5:.5 G5:.5 | r:.5 F5:.5 A5:2 G5:.5 A5:.5 | r:.5 F5:.5 Bb5:2 A5:.5 Bb5:.5 |"
+    "D6:1.5 C6:.5 Bb5:1 G5:1 | C6:1.5 Bb5:.5 G5:1 E5:1 | A5:1.5 G5:.5 F5:1 C5:1 | E5:1 G5:1 Bb4:1 r:1"
+)
 # 窓の下の歌（ヘ短調）。上の声と、下の声
 SONG_1 = "C5:3_ Ab4:1 | Db5:2_ Bb4:2 | G4:2_ Bb4:1 E4:1 | F4:3 r:1 | F5:3_ Ab5:1 | Db5:2_ Bb4:1 F4:1 | E5:3_ G5:1 | Bb5:3 r:1"
 SONG_2 = "Ab4:3_ F4:1 | Bb4:2_ F4:2 | E4:2_ G4:1 C4:1 | Ab3:3 r:1 | Db5:3_ F5:1 | Bb4:2_ F4:1 Db4:1 | Bb4:3_ E5:1 | G5:3 r:1"
 
 
 def walk() -> Song:
-    bar, bpm = 4, 100
+    bar, bpm = 4, 88
     A, B, A2, end = 0, 32, 64, 96
     tempo = Tempo(bpm, end)
     main = "F | C7 | F | Bb | Gm | C7 | F | C7"
     ch = Changes.parse(main, bar, A) + Changes.parse("Fm | Bbm | C7 | Fm | Db/F | Bbm | C7 | C7", bar, B) + Changes.parse(main, bar, A2)
-    mix = Mix(tempo.samples, secs(2.2))
+    mix = Mix(tempo.samples, secs(2.4))
     N = mix.n
     parts = {}
-    p = lambda ev, tag, t=0.007, d=0.06: perform(ev, tempo, tag, t, d)
+    p = lambda ev, tag, t=0.006, d=0.06: perform(ev, tempo, tag, t, d)
 
-    # ---------------------------------------------------- マンドリン2本の掛け合い
-    m1 = city_hook(RANKS_HERE, A, 0.68, IN_F) + city_hook(RANKS_HERE, A2, 0.72, IN_F)
-    parts["mandolin"] = m1
-    mix.add("mandolin", strings.play("mandolin", p(m1, "nw.m1", 0.008), N), -20.0, at=0.30, send=-11)
-    m2 = melody(ANSWER, A + 16, 0.60, bar) + melody(ANSWER, A2 + 16, 0.66, bar)
-    parts["mandolin_2"] = m2
-    mix.add("mandolin_2", strings.play("mandolin", p(m2, "nw.m2", 0.008), N), -20.5, at=-0.34, send=-11)
-    m3 = melody(UNDER, A2 + 16, 0.52, bar)
-    parts["mandolin_fill"] = m3
-    mix.add("mandolin_fill", strings.play("mandolin", p(m3, "nw.m3", 0.010), N), -26.5, at=0.34, send=-10)
-    # 口笛は、もどってきた所だけ、1本目に重なる
-    w = city_hook(RANKS_HERE, A2, 0.60, IN_F)
-    parts["whistle"] = w
-    mix.add("whistle", winds.line("whistle", p(w, "nw.wh", 0.010, 0.05), N), -23.5, at=0.10, send=-9)
+    # ---------------------------------------------------- 手回しピアノの右手: 節。長い音は、同じ音を打ちつづける
+    canto = melody(CANTO, A, 0.70, bar) + melody(CANTO, A2, 0.64, bar)
+    parts["pianino"] = canto
+    mix.add("pianino", pianino(p(_roll(canto), "nw.rh", 0.005), N), -19.5, at=0.10, send=-12)
+    # 左手: 「1・2裏・3・4」の揺れる足どり。まん中は、和音をひとつずつ、そっとくずす
+    lh = []
+    for (t0, _, a, b, _), v in zip(_fifths(ch, 41, 54), voicings(ch, 57, 70, 3)):
+        if B <= t0 < A2:
+            lh += [Note(t0, 3.8, a, 0.50)] + [Note(t0 + 0.5 + 0.5 * k, 1.4, v[q], 0.36) for k, q in enumerate((0, 1, 2, 1, 2, 1))]
+        else:
+            lh += [Note(t0, 1.4, a, 0.64), Note(t0 + 1.5, 0.45, b, 0.50), Note(t0 + 2, 0.9, a, 0.54), Note(t0 + 3, 0.9, b, 0.52)]
+            lh += [Note(t0 + k, 0.4, q, g, "'") for k, g in ((1, 0.34), (1.5, 0.46), (3, 0.44)) for q in v]
+    parts["pianino_low"] = lh
+    mix.add("pianino_low", pianino(p(lh, "nw.lh", 0.005), N), -23.0, at=-0.14, send=-13)
 
-    # ---------------------------------------------------- 窓の下の歌
-    for key, text, v, lv, at in (("trem_1", SONG_1, 0.58, -21.0, 0.22), ("trem_2", SONG_2, 0.48, -24.5, -0.28)):
+    # ---------------------------------------------------- 窓の下の歌: ふるえるマンドリン2本
+    for key, text, v, lv, at in (("trem_1", SONG_1, 0.62, -20.0, 0.24), ("trem_2", SONG_2, 0.50, -23.5, -0.28)):
         parts[key] = melody(text, B, v, bar)
         mix.add(key, _tremolo(parts[key], tempo, "nw." + key, N), lv, at=at, send=-9)
+    # もどったら、マンドリンも同じ歌を、1オクターブ下でうたう。ピアノは飾りにまわる
+    back = [x.moved(semis=-12) for x in melody(CANTO, A2, 0.66, bar)]
+    parts["trem_3"] = back
+    mix.add("trem_3", _tremolo(back, tempo, "nw.t3", N), -21.0, at=-0.24, send=-9)
+    # 弦: うしろの敷物。まん中から
+    pad = [Note(t0, d, q, 0.40) for (t0, d, _), vv in zip(_part(ch, B, end).items, voicings(_part(ch, B, end), 53, 67, 3)) for q in vv]
+    parts["pad"] = pad
+    mix.add("pad", winds.ensemble(p(pad, "nw.pd", 0.010, 0.04), N, "nw.pd", attack=0.5, release=0.6, bright=-2.0), -26.5, send=-9)
+    # クラリネット: もどった所で、下の返事
+    cl = melody("r:4 | r:4 | r:4 | r:4 | Bb4:2_ D5:2 | C5:2_ Bb4:2 | A4:3 r:1 | G4:2 E4:1 r:1", A2, 0.50, bar)
+    parts["clarinet"] = cl
+    mix.add("clarinet", winds.line("clarinet", p(cl, "nw.cl", 0.010, 0.05), N), -25.5, at=0.34, send=-9)
 
-    # ---------------------------------------------------- ギターとベース: 1・2裏・3・4 の、揺れる足どり
-    gt = []
-    for lo, hi, v in ((A, B, 0.48), (B, A2, 0.40), (A2, end, 0.52)):
-        gt += strum(_part(ch, lo, hi), [(1, 0.42, 0.66, "d"), (1.5, 0.44, 1.0, "u"), (3, 0.5, 0.84, "d"), (3.5, 0.3, 0.5, "u")], v, "432", 0.014)
-    parts["guitar"] = gt
-    mix.add("guitar", strings.play("guitar", p(gt, "nw.gt", 0.006, 0.09), N), -24.0, at=-0.12, send=-14, bands=[("pk", 260, -1.5, 1.0)])
     bs = []
-    for t0, _, a, b, _ in _fifths(ch):
-        k = 0.82 if B <= t0 < A2 else 1.0
-        bs += [Note(t0, 1.4, a, 0.66 * k), Note(t0 + 1.5, 0.45, b, 0.44 * k), Note(t0 + 2, 0.9, a, 0.56 * k), Note(t0 + 3, 0.9, b, 0.50 * k)]
+    for t0, _, a, b, _ in _fifths(ch, 29, 43):
+        bs += [Note(t0, 1.4, a, 0.60), Note(t0 + 2, 1.6, a if B <= t0 < A2 else b, 0.46)]
     parts["bass"] = bs
-    mix.add("bass", strings.play("bass", p(bs, "nw.bs", 0.005, 0.05), N), -22.5, send=-22, bands=[("pk", 170, 1.0, 0.9), ("pk", 430, 2.5, 0.7)])
-
-    # ---------------------------------------------------- アコーディオン: まん中は、窓の明かり。もどったら輪の仲間
-    mid, back = _part(ch, B, A2), _part(ch, A2, end)
-    pad = [Note(t0, d * 0.94, q, 0.34) for (t0, d, _), vv in zip(mid.items, voicings(mid, 50, 63, 2)) for q in vv]
-    stab = block(back, voicings(back, 57, 71, 3), [(1.5, 0.45, 1.0, "'"), (3, 0.6, 0.84, "'")], 0.48)
-    parts["accordion_low"] = pad + stab
-    mix.add("accordion", winds.accordion(p(pad, "nw.ac", 0.010, 0.05), N, reeds=(0.0, 8.0), bright=-1.0, seed="nw.ac"), -27.5, at=0.08, send=-9)
-    mix.add("accordion_stab", winds.accordion(p(stab, "nw.st"), N, reeds=(0.0, 8.0), bright=-0.5, seed="nw.st"), -29.5, at=0.12, send=-13)
-
-    gl = [Note(A2 + 4 * i, 2, midi(q), 0.42) for i, q in enumerate(["F5", "G5", "A5", "Bb5"])] + [Note(B + 30, 2, midi("G5"), 0.30)]
-    parts["glock"] = gl
-    mix.add("glock", mallets.play("glock", p(gl, "nw.gl"), N, center=80), -32.0, at=0.25, send=-8)
-
-    # ---------------------------------------------------- 打楽器: 木片が、足どりをなぞる
-    wd, ta, dr, cl = [], [], [], []
-    for t0 in range(0, end, 4):
-        calm = B <= t0 < A2
-        wd += [Note(t0 + 1.5, 0.3, 60, 0.46, "l"), Note(t0 + 3, 0.3, 60, 0.40)] if not calm else [Note(t0 + 1.5, 0.3, 60, 0.32, "l")]
-        dr += [Note(t0, 0.5, 60, 0.54 if t0 >= A2 else 0.40), Note(t0 + 1.5, 0.4, 60, 0.30, "k"), Note(t0 + 2, 0.5, 60, 0.36 if t0 >= A2 else 0.24)]
-        if t0 >= A2:
-            ta += [Note(t0 + 1, 0.4, 60, 0.40, "s"), Note(t0 + 1.5, 0.4, 60, 0.46), Note(t0 + 3, 0.4, 60, 0.54), Note(t0 + 3.5, 0.4, 60, 0.36, "s")]
-            cl += [Note(t0 + 3, 0.4, 60, 0.46)]
-    q = lambda ev, tag: perform(ev, tempo, tag, 0.004, 0.08)
-    mix.add("wood", perc.play("wood", q(wd, "nw.wd"), N, 0.36), -34.0, send=-11)
-    mix.add("drum", perc.play("drum", q(dr, "nw.dr"), N, 0.0), -30.0, send=-18)
-    mix.add("tambourine", perc.play("tambourine", q(ta, "nw.ta"), N, -0.38), -34.0, send=-14)
-    mix.add("clap", perc.play("clap", q(cl, "nw.cl"), N, 0.30, 0.3), -37.0, send=-10)
-    return Song("napoli_walk", "F", bpm, tempo, mix, ch, parts, bus_bands=BUS, room_gain=2.0)
+    mix.add("bass", strings.play("bass", p(bs, "nw.bs", 0.005, 0.05), N), -24.0, send=-22, bands=[("pk", 170, 1.0, 0.9), ("pk", 430, 2.5, 0.7)])
+    # カスタネットのような木片だけ。太鼓もタンバリンも、鳴らさない
+    wd = [Note(t0 + k, 0.3, 60, g, a) for t0 in [*range(A + 16, B, 4), *range(A2, end, 4)] for k, g, a in ((1.5, 0.44, "l"), (1.75, 0.30, "l"), (3, 0.40, ""))]
+    mix.add("wood", perc.play("wood", perform(wd, tempo, "nw.wd", 0.004, 0.08), N, 0.36), -35.0, send=-11)
+    return Song("napoli_walk", "F", bpm, tempo, mix, ch, parts, bus_bands=(("hp", 40, 0.7), ("pk", 430, -4.5, 0.7), ("pk", 2050, 4.0, 0.7), ("hs", 4500, -4.0, 0.6)), room_gain=1.5)
 
 
 def ovo() -> Song:
@@ -177,7 +204,8 @@ def ovo() -> Song:
 
 DUEL_BPM = 126
 W1, W2, W3, DUEL_END = 0, 32, 64, 96  # 石を積む、4段の壁が立つ、反撃に出る
-DUEL_CHORDS = "Dm | Dm | Bb | A7 | Dm | Gm | A7 | Dm |" "F | C | F | Bb | Gm | Dm | A7 | A7 |" "Dm | Dm | Gm | Gm | Bb | C | A7 | A7"
+# まん中は、低い音が Re・Mi・Fa・Sol・Si♭・Do・Do# と、1段ずつ登る
+DUEL_CHORDS = "Dm | Dm | Bb | A7 | Dm | Gm | A7 | Dm |" "Dm | C/E | F | Gm | Gm/Bb | F/C | A7/C# | A7 |" "Dm | Dm | Gm | Gm | Bb | C | A7 | A7"
 STONES = "D3:3.5 F3:.5 | A3:3 r:1 | Bb3:2 F3:1 D3:1 | E3:3 r:1 | F3:3.5 A3:.5 | Bb3:3 r:1 | A3:2 G3:1 E3:1 | D3:3 r:1"
 STRIKE = "D5:.5' r:.5 D5:.5' F5:.5' A5:1' r:1 | r:4 | G4:.5' r:.5 G4:.5' Bb4:.5' D5:1' r:1 | r:4 | D5:.5' r:.5 D5:.5' F5:.5' Bb5:1' r:1 | C5:.5' r:.5 C5:.5' E5:.5' G5:1' r:1 | C#5:.5' r:.5 C#5:.5' E5:.5' A5:1' r:1 | r:4"
 DRUM_OF = {"D": "d", "A": "a", "G": "g", "C": "c", "F": "f", "B": "f"}
@@ -189,39 +217,55 @@ def _duel():
 
 
 def duel() -> Song:
-    """考えるじゃまをしない、もとの曲。低い所だけで、がっしり歩く。"""
+    """もとの曲。低い弦を小槌で打つ、せまい刻み。上では、同じ音が、ふるえたまま動かない。"""
     tempo, ch = _duel()
     mix = Mix(tempo.samples, secs(2.0))
     N = mix.n
     parts = {}
-    p = lambda ev, tag, t=0.005, d=0.07: perform(ev, tempo, tag, t, d)
+    p = lambda ev, tag, t=0.004, d=0.06: perform(ev, tempo, tag, t, d)
+    lows = low_line(ch, lo=38, hi=50)
 
-    gt = pick(ch, lambda k, c: "B 3 4 B 3 4 B 3" if k % 2 == 0 else "B 3 4 B 2 3 4 3", 0.5, 0.52, bass_vel=1.24, top_vel=0.84, soft=0.15)
-    parts["guitar"] = gt
-    mix.add("guitar", strings.play("guitar", p(gt, "nd.gt", 0.004, 0.08), N), -21.0, at=-0.24, send=-14, bands=[("pk", 260, -1.0, 1.0)])
+    # 石を積む刻み（3+3+2）。3つめの石だけ、半音ずれて、また戻る。8小節の終わりは、頭だけ打って止まる
+    st = []
+    for i, (t0, _, a, c) in enumerate(lows):
+        if i % 8 == 7:
+            st += [Note(t0, 2.4, a, 0.78), Note(t0, 2.4, a + 12, 0.60)]
+            continue
+        peek = a + (1 if i % 2 == 0 else -1)
+        for k, q, g in ((0, a, 1.0), (0.5, a, 0.52), (1, a, 0.60), (1.5, a, 0.92), (2, a, 0.54), (2.5, a, 0.60), (3, peek, 0.90), (3.5, a, 0.62)):
+            st += [Note(t0 + k, 0.44, q, 0.72 * g), Note(t0 + k, 0.44, q + 12, 0.56 * g)]
+    parts["pianino_low"] = st
+    mix.add("pianino_low", pianino(p(st, "nd.st", 0.003), N), -19.5, at=-0.08, send=-15)
+
+    # ふるえつづける、上の1音。半音ずつ、せまってくる
+    al = melody("A5:8 | A5:4 Bb5:4 | A5:8 | Bb5:4 r:4", W1, 0.46, 8) + melody("A5:4 G5:4 | A5:4 Bb5:4 | Bb5:4 C6:4 | C#6:7 r:1", W2, 0.50, 8)
+    parts["pianino"] = al
+    mix.add("pianino", pianino(p(_roll(al, 0.25), "nd.al", 0.004), N), -26.0, at=0.30, send=-9)
+
     bs = []
-    for t0, _, a, b, _ in _fifths(ch, 31, 45):
-        bs += [Note(t0, 1.4, a, 0.66), Note(t0 + 1.5, 1.4, a, 0.54), Note(t0 + 3, 0.9, b, 0.50)]
+    for i, (t0, _, a, _) in enumerate(low_line(ch, lo=28, hi=43)):
+        bs += [Note(t0, 1.4, a, 0.68)] + ([] if i % 8 == 7 else [Note(t0 + 1.5, 1.3, a, 0.52), Note(t0 + 3, 0.9, a, 0.56)])
     parts["bass"] = bs
-    mix.add("bass", strings.play("bass", p(bs, "nd.bs", 0.004, 0.05), N), -22.0, send=-20, bands=[("pk", 170, 1.0, 0.9), ("pk", 430, 4.0, 0.7)])
+    mix.add("bass", strings.play("bass", p(bs, "nd.bs", 0.004, 0.05), N), -22.5, send=-20, bands=[("pk", 170, 1.0, 0.9), ("pk", 430, 4.0, 0.7)])
 
-    # 石を積む低い歌と、壁の上の見張り（返事はクラリネット）
-    ce = melody(STONES, W1, 0.60, 4)
+    # 石を積む低い歌（チェロ）。壁の上の見張り（クラリネット）。反撃は、手回しピアノの右手
+    ce = melody(STONES, W1, 0.64, 4)
     parts["cello"] = ce
-    mix.add("cello", winds.line("cello", p(ce, "nd.ce", 0.008, 0.05), N), -21.0, at=0.16, send=-10)
-    hook = city_hook(RANKS_HERE, W2, 0.58, IN_F)
-    md = hook + melody(STRIKE, W3, 0.60, 4)
-    parts["mandolin"] = md
-    mix.add("mandolin", strings.play("mandolin", p(md, "nd.md", 0.006, 0.05), N), -20.5, at=0.26, send=-11)
-    cl = melody("D5:2 Bb4:1 G4:1 | A4:3 r:1 | C#5:2 E5:2 | A4:3 r:1", W2 + 16, 0.54, 4) + melody("r:4 | A4:2 F4:2 | r:4 | Bb4:2 G4:2 | r:4 | r:4 | r:4 | E4:2 G4:2", W3, 0.52, 4)
+    mix.add("cello", winds.line("cello", p(ce, "nd.ce", 0.008, 0.05), N), -21.5, at=0.16, send=-10)
+    cl = city_hook(RANKS_HERE, W2, 0.52, IN_F - 12) + melody("D5:2 Bb4:1 G4:1 | A4:3 r:1 | C#5:2 E5:2 | A4:3 r:1", W2 + 16, 0.56, 4)
+    cl += melody("r:4 | A4:2 F4:2 | r:4 | Bb4:2 G4:2 | r:4 | r:4 | r:4 | E4:2 G4:2", W3, 0.52, 4)
     parts["clarinet"] = cl
-    mix.add("clarinet", winds.line("clarinet", p(cl, "nd.cl", 0.009, 0.05), N), -22.5, at=0.02, send=-9)
+    mix.add("clarinet", winds.line("clarinet", p(cl, "nd.cl", 0.009, 0.05), N), -23.0, at=0.02, send=-9)
+    sk = melody(STRIKE, W3, 0.62, 4)
+    parts["strike"] = sk
+    mix.add("strike", pianino(p(sk, "nd.sk", 0.005), N), -22.0, at=0.26, send=-11)
 
-    dr = [Note(t0 + k, 0.5, 60, v, a) for t0 in range(0, DUEL_END, 4) for k, v, a in ((0, 0.52, "h"), (1.5, 0.38, "h"), (3, 0.40, "k"))]
-    mix.add("drum", perc.play("drum", p(dr, "nd.dr", 0.003, 0.06), N, 0.0), -29.0, send=-16)
-    br = [Note(t0 + k, 0.5, 60, v) for t0 in range(0, DUEL_END, 4) for k, v in ((1, 0.40), (3, 0.44))]
-    mix.add("brush", perc.play("brush", p(br, "nd.br", 0.004, 0.08), N, 0.30), -37.0, send=-14)
-    return Song("napoli_duel", "Dm", DUEL_BPM, tempo, mix, ch, parts, bus_bands=BUS, room_gain=1.5)
+    # 石の「ゴッ」と、心音
+    dr = [Note(t0 + k, 0.5, 60, v, a) for i, t0 in enumerate(range(0, DUEL_END, 4)) for k, v, a in ((0, 0.64, "h"), (1.5, 0.44, "h"), (3, 0.50, "h")) if not (i % 8 == 7 and k)]
+    mix.add("drum", perc.play("drum", p(dr, "nd.dr", 0.003), N, 0.0), -25.5, send=-15)
+    wd = [Note(t0 + 3, 0.3, 60, 0.44, "l") for i, t0 in enumerate(range(0, DUEL_END, 4)) if i % 8 != 7]
+    mix.add("wood", perc.play("wood", p(wd, "nd.wd", 0.003), N, 0.34), -34.0, send=-8)
+    return Song("napoli_duel", "Dm", DUEL_BPM, tempo, mix, ch, parts, bus_bands=(("hp", 38, 0.7), ("pk", 320, -1.0, 0.8), ("pk", 1300, 1.0, 0.7), ("hs", 4500, -1.0, 0.6)), room_gain=1.0)
 
 
 def duel_hot() -> Song:
