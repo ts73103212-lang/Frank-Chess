@@ -1,6 +1,6 @@
 """ミラノの曲。パイプオルガンと、ことばのない低い声の街。大きな石の広間の響き。太鼓も、はじく弦も使わない（エンドロールだけ、旅の楽器がみんな集まる）。
 
-歩く曲（milano_walk）: ホ短調。笛の音色の管がゆっくり分散和音を鳴らし、低い声が歌う。まん中で、声が1小節に1段ずつ、8段を登る。
+歩く曲（milano_walk）: ホ短調。金物の管がゆっくり分散和音を鳴らし、リードの管がうしろで和音をのばし、低い声が歌う。まん中で、声が1小節に1段ずつ、8段を登る。
 アンドレアとの一局（milano_duel と milano_duel_hot）: ロ短調。3つずつの音型が、4つずつの拍とずれながら、休まず回る。
   2つめのまとまりでは、声が節を先に言い、オルガンはそのあとを、そのとおりになぞる。先に読まれている一局。
   _hot は、全部の管を開いたオルガン、大太鼓、高い声、ふるえる弦。長さも小節も和音も、もとの曲と同じ。
@@ -135,18 +135,18 @@ def walk() -> Song:
     p = lambda ev, tag, t=0.010, d=0.05: perform(ev, tempo, tag, t, d)
 
     vs = voicings(ch, 59, 76, 3)
-    # 笛の管。8分音符で、行って、もどる
+    # 金物の管。8分音符で、行って、もどる
     ar = []
     for (t0, d, _), v in zip(ch.items, vs):
         order = (0, 1, 2, 1, 2, 1, 0, 1)
         for k in range(int(d * 2)):
             ar.append(Note(t0 + k / 2, 0.62, v[order[k % 8]] + (12 if B <= t0 < C and k % 4 == 2 else 0), 0.52 + (0.10 if k % 4 == 0 else 0)))
     parts["flauto"] = ar
-    mix.add("flauto", organo("flauto4", p(ar, "mw.fl", 0.007), N, "fl", chiff=0.10), -24.5, at=0.10, send=-5)
-    # うしろで、ずっと鳴っている和音。オルガンらしい、金物の明るさ
+    mix.add("flauto", organo("principale", p(ar, "mw.fl", 0.007), N, "fl", chiff=0.12), -25.0, at=0.10, send=-5)
+    # うしろで、ずっと鳴っている和音。低いリードの管の、ざらっとした響き（ガラスの楽器のヴェネツィアと、はっきり分ける）
     ac = _voices(ch, voicings(ch, 55, 71, 3), 0.55)
     parts["principale"] = _flat(ac)
-    mix.add("principale", organo("principale", p(_flat(ac), "mw.ac", 0.004), N, "ac", chiff=0.02, attack=0.07, release=0.16), -24.0, at=-0.12, send=-5)
+    mix.add("principale", organo("ancia", p(_flat(ac), "mw.ac", 0.004), N, "ac", chiff=0.0, attack=0.07, release=0.16), -23.0, at=-0.12, send=-5)
     pd = [Note(t0, d * 0.97, q, 0.6) for t0, d, q, _ in low_line(ch, lo=33, hi=45)]
     parts["pedale"] = pd
     mix.add("pedale", organo("pedale", p(pd, "mw.pd", 0.0), N, "pd", chiff=0.0, attack=0.06, release=0.14), -26.0, send=-9)
