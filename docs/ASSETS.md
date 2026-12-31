@@ -9,6 +9,7 @@
 | 駒 | `public/assets/models/pieces.glb`、真上表示の絵 `ui/pieces.webp` | 生成（`tools/pieces/`） |
 | ローマの街 | `models/rome_<場所>.glb` 6つと `rome_map.json`（町割りと当たり判定）、`textures/rome_*` `pano_*` と床の絵 | 生成（`tools/world/`）。設計は [ROME.md](ROME.md) |
 | 顔の表情・立ち絵 | `public/assets/portraits/` | 犬は、いただいた絵を縮めたもの（`tools/art/`）。ねこは3Dから撮ったもの |
+| 夏のラジオ | 形は `src/world/radio.ts`（絵を読まず、頂点の色だけ）。会話の絵 `portraits/radio_smile.webp` は、その形を写したもの（`node tools/world/look/radio.mjs`） | 生成 |
 | 曲・効果音 | `public/assets/audio/` | 合成（`tools/audio/`） |
 | 書体 | `public/assets/fonts/` | Zen Maru Gothic から使う字だけ抜いたもの（`tools/fonts/`） |
 

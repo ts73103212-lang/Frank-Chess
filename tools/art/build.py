@@ -4,6 +4,7 @@
 
 絵のフォルダには 00-Frank.png … 08-Andrea.png と faces/<名前>/<表情>.png が入っている想定。
 名前を書くと、その犬の表情6枚と全身の絵だけを作る（ほかの犬の絵は要らない）。書かなければ、下の表のとおりに全部を作る。
+Daniele-EX（本気の兄）のような、表情だけの絵は、全身の絵が無くてよい。
 """
 import os
 import sys
@@ -40,7 +41,7 @@ def main(src, only):
     total = 0
     cast = {d: d.lower() for d in only} or CAST
     full = {f[:-4]: f[3:-4].lower() for f in sorted(os.listdir(src)) if f.endswith('.png') and f[3:-4] in only} if only else FULL
-    if only and len(full) < len(only):
+    if only and len(full) < sum('-' not in d for d in only):
         raise SystemExit(f'全身の絵が見つからない: {src} に 02-Luca.png のような名前で置く')
     for d, name in cast.items():
         for f in FACES:

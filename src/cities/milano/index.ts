@@ -75,14 +75,11 @@ const gira = async (j: Journey): Promise<boolean> => {
   return true;
 };
 /** 窓のむこうの声を聞く。街じゅうが、同じ試合を見ている */
-const radio = (n: 1 | 2) => async (j: Journey): Promise<boolean> => {
+const finestre = async (j: Journey): Promise<boolean> => {
   j.app.audio.sfx('radio_murmur', { gain: 0.8 });
-  await j.walking.speak(n === 1 ? [
+  await j.walking.speak([
     { who: 'frank', face: 'thinking', text: 'どの窓からも、\n同じ声がするよ。' },
     { who: 'frank', face: 'in-check', text: 'あっ、しずかになった。\n……みんな、息を止めてる。' },
-  ] : [
-    { who: 'frank', face: 'win', text: 'わあっ、いま、\n街ぜんぶが、ゆれた！' },
-    { who: 'frank', face: 'smile', text: '角からの、高い球を、\n頭で、どーん！ だって。' },
   ]);
   return false;
 };
@@ -291,14 +288,13 @@ export const city: CityDef = {
     { id: 'castello', area: 'navigli', at: 'tram', r: 1.5, h: 2.0, label: '窓の絵', icon: 'search', find: 'milano_castello', quiet: true, say: [
       { who: 'frank', face: 'smile', text: '電車の窓に、お城の絵。\n赤いれんがの、大きな塔だ。' },
     ] },
-    { id: 'radio1', area: 'navigli', at: 'radio1', r: 5.4, h: 1.9, label: '耳をすます', icon: 'search', say: [], run: radio(1), quiet: true },
+    { id: 'radio1', area: 'navigli', at: 'radio1', r: 5.4, h: 1.9, label: '耳をすます', icon: 'search', say: [], run: finestre, quiet: true },
     { id: 'risotto', area: 'navigli', at: 'risotto', r: 1.3, h: 1.6, label: 'のぞく', icon: 'search', find: 'milano_risotto', say: [
       { who: 'frank', face: 'win', text: '金色の、ごはんだ！\nお皿ごと、光ってるみたい。' },
     ] },
     { id: 'cotoletta', area: 'navigli', at: 'cotoletta', r: 1.7, h: 1.6, label: '札を読む', icon: 'search', find: 'milano_cotoletta', quiet: true, say: [
       { who: 'frank', face: 'smile', text: 'ほねのついた、カツレツ。\n……ほね。いいひびき。' },
     ] },
-    { id: 'radio2', area: 'navigli', at: 'radio2', r: 3.0, h: 1.9, label: '耳をすます', icon: 'search', say: [], run: radio(2), quiet: true },
     { id: 'schermo', area: 'duomo', at: 'schermo', r: 4.6, h: 1.8, label: '見上げる', icon: 'eye', quiet: true, say: [
       { who: 'frank', face: 'thinking', text: '青い影が、走ってる。\nだれも、しゃべらない。' },
       { who: 'frank', face: 'in-check', text: 'わっ、大きな影が、\n手の先で、球をはじいた……！' },
@@ -319,6 +315,16 @@ export const city: CityDef = {
     ] },
     { id: 'esci', area: 'navata', at: 'uscita', r: 1.4, h: 1.8, label: '外へ', icon: 'next', quiet: true, say: [], run: async (j) => (await vai(j, 'fuori', { ...SAGRATO, yaw: 0 }), false) },
   ],
+  radio: {
+    area: 'navigli',
+    at: [48, -5.4],
+    voice: [
+      ['——バーの下を、たたいて……\n線の内がわに、ぽとり。', 'aww'],
+      ['——角から 高い球。頭で……入ったあ！\nまた、あの ひかえの選手！', 'goal'],
+    ],
+    frank: { who: 'frank', face: 'win', text: 'わあっ、街ぜんぶが ゆれた！\nどーん！ って、マルコみたいだね。' },
+    hint: '運河の岸の、食堂の前。',
+  },
   finds: [
     { id: 'milano_risotto', kind: 'gourmet', name: 'ミラノ風リゾット', hint: '運河の、ランタンの食堂。', text: 'サフランで、金色に染めたお米の料理。\n大聖堂の色ガラスの職人が思いついた、という言い伝えがある。' },
     { id: 'milano_cotoletta', kind: 'gourmet', name: 'コトレッタ', hint: '運河の食堂の、立て札。', text: 'ほねつきの子牛に、卵とパン粉をつけて、バターで焼く。\nミラノの街が、名物としてみとめた料理。' },

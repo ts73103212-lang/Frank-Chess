@@ -188,7 +188,7 @@ function patch(m: THREE.MeshLambertMaterial, uniforms: Record<string, { value: u
 }
 
 /** 体のすぐ下の、やわらかい陰。床から浮いて見えないように */
-const CONTACT = {
+export const CONTACT = {
   uniforms: { k: { value: 0.62 } },
   vertexShader: 'varying vec2 u; void main(){ u = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
   fragmentShader: 'uniform float k; varying vec2 u; void main(){ float d = dot( u, u ); if ( d > 1.0 ) discard; float a = 1.0 - d; gl_FragColor = vec4( vec3( 0.10, 0.06, 0.05 ), k * a * a * smoothstep( 0.0, 0.25, a ) ); }',

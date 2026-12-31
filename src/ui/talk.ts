@@ -20,7 +20,7 @@ export interface Choice<T> {
   value: T;
 }
 
-export const NAMES: Record<Who, string> = { frank: 'フランク', tito: 'ティト', adriano: 'アドリアーノ', ...Object.fromEntries(Object.entries(FRIENDS).map(([k, f]) => [k, f.name])) };
+export const NAMES: Record<Who, string> = { frank: 'フランク', radio: 'ラジオ', tito: 'ティト', adriano: 'アドリアーノ', ...Object.fromEntries(Object.entries(FRIENDS).map(([k, f]) => [k, f.name])) };
 /** 街のねこの、染めた顔。preloadFaces が作る。できるまでは、もとのねこの顔 */
 const dyedFaces = new Map<string, string>();
 export const faceUrl = (who: string, face: FaceName): string => dyedFaces.get(`${who}_${face}`) ?? `./assets/portraits/${modelOf(who)}_${face}.webp`;

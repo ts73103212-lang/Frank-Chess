@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { isCat } from '../characters/coat';
 import type { Dog, DogId } from '../characters/dog';
-import type { CityDef, CityPlace, Where } from '../cities/types';
-import { setPlace } from '../core/save';
+import type { CityDef, CityPlace, Radio, Where } from '../cities/types';
+import { setPlace, type Trip } from '../core/save';
 import type { BgmName } from '../audio/audio';
-import { clamp, smooth } from '../core/math';
+import { angDiff, clamp, smooth } from '../core/math';
 import { BROTHER_R, ROME_PLACES, TOWN_PLACES, type Place } from '../data/places';
 import { CHATS, FINDS, INSPECT } from '../data/rome';
 import { ROME_SKETCH } from '../data/romeMap';
@@ -15,6 +15,7 @@ import { plainMarks, type Sketch, StreetMap } from '../ui/streetmap';
 import type { Line } from '../ui/talk';
 import { WalkInput } from '../world/input';
 import type { NavGrid, P2 } from '../world/nav';
+import { RADIO_R, STOOL, TALL } from '../world/radio';
 import type { AreaName } from '../world/townmap';
 import { Toys } from '../world/toys';
 import { DASH, Walker } from '../world/walker';
@@ -106,7 +107,7 @@ export class WalkMode implements Mode {
       sfx: (n, p) => app.audio.sfx(n, p),
       ambience: (n, l) => app.audio.ambience(n, l),
       on: (w, at) => this.onToy(w, at),
-    }, o.city ? (o.city.life ?? {}) : null);
+    }, o.city ? { ...o.city.life, sounds: [...(o.city.life?.sounds ?? []), { name: 'radio_murmur', level: 0.6, at: o.city.radio.at, near: 2, far: 13 }] } : null);
     this.toys.goals = save.data.goals;
     stage.land.add(this.toys.group);
     frank.onStep = (_s, run) => this.toys.step(frank.root.position.x, frank.root.position.z, run);
@@ -220,6 +221,9 @@ export class WalkMode implements Mode {
           if (t.find) this.found(t.find);
         } });
       }
+      // 聞くまでは、近づくと印が出る。聞いたあとは、すぐそばでだけ
+      const { radio } = this.o.city, [x, z] = radio.at, heard = () => !!this.trip?.flags.radio;
+      list.push({ id: 'radio', x, z, r: RADIO_R, h: (radio.on ?? STOOL) + TALL + 0.22, label: '聞く', icon: 'radio', get quiet() { return heard(); }, when: () => world.isOpen(radio.area), run: () => this.listen(radio) });
       return list;
     }
     list.push(
@@ -403,6 +407,30 @@ export class WalkMode implements Mode {
       await this.app.converse(CHATS[n % CHATS.length]);
       this.app.save.save();
     });
+  }
+
+  /** いまの街の記録。ローマでは無い */
+  private get trip(): Trip | undefined {
+    return this.app.save.data.trips[this.app.save.data.city];
+  }
+  /** 夏のラジオ。声の切れはしを聞いて、フランクがひとこと。はじめてなら、手帳に書く */
+  private async listen(r: Radio): Promise<void> {
+    const { app, trip } = this, { stage, audio, save } = app, { frank, rig } = stage, at = frank.root.position;
+    // ひとことは、ラジオとカメラの間を向いて言う。顔が見えて、ラジオにも話しかけているように見える
+    const turn = () => {
+      const eye = Math.atan2(rig.cam.position.x - at.x, rig.cam.position.z - at.z), set = Math.atan2(r.at[0] - at.x, r.at[1] - at.z);
+      void app.turn(frank, eye + clamp(angDiff(eye, set), -0.6, 0.6), 0.3);
+    };
+    await this.engage(null, async () => {
+      rig.to(app.talkShot(at, _v.set(r.at[0], 0, r.at[1])), 0.8);
+      frank.perk();
+      await app.converse([...r.voice.map(([text, crowd]): Line => ({ who: 'radio', text, act: () => crowd && audio.sfx(`radio_${crowd}`) })), { ...r.frank, act: turn }]);
+    });
+    if (!trip || trip.flags.radio) return;
+    trip.flags.radio = 1;
+    save.save();
+    audio.sfx('stamp');
+    app.toast('手帳に「夏のラジオ」を書いた', { gold: true, sec: 3 });
   }
 
   private shake(): void {

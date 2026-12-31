@@ -308,6 +308,18 @@ export const city: CityDef = {
     { id: 'napoli_azzurra', kind: 'story', name: '青の洞窟', hint: '望遠鏡の、右のはし。', text: 'カプリ島の、海の洞窟。水の下から入る日の光で、中がまっ青に光る。\n入口は、高さ1メートルほどしかない。' },
     { id: 'napoli_corno', kind: 'play', name: '赤い角のお守り', hint: '下町の通りに、3つ。', text: '赤い角を、3つ見つけた。幸運をよぶ、ナポリのお守り。\n自分で買うより、人にもらうのがよいといわれる。' },
   ],
+  radio: {
+    area: 'spacca',
+    at: [3.4, -11.9],
+    yaw: -1.1,
+    voice: [
+      ['——ああ、味方の足に当たって……。', 'aww'],
+      ['——つづいて、赤い札。\n若い選手が、うつむいて出ていきます。'],
+      ['——でも、この町で生まれた主将は、\n手をたたいています。さあ、もう一度！'],
+    ],
+    frank: { who: 'frank', face: 'check', text: 'この町の、キャプテン……。\nファビオと、おんなじだ！' },
+    hint: '下町の一本道の、入り口。',
+  },
 
   cats: [
     {
@@ -422,7 +434,6 @@ export const city: CityDef = {
     fires: [{ area: 'spacca', at: 'fuoco' }],
     sounds: [
       { name: 'amb_square', level: 0.28, at: [0, -4], near: 8, far: 26, light: 'day' },
-      { name: 'radio_murmur', level: 0.42, at: [1.4, -12], near: 3, far: 13, light: 'day' },
       { name: 'crowd_loop_small', level: 0.2, at: [0, -34], near: 5, far: 16, light: 'day' },
       { name: 'napoli_sea', level: 0.5, at: [33, -39], near: 9, far: 22, light: 'sunset' },
     ],

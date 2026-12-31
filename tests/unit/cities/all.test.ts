@@ -12,6 +12,7 @@ import { FRIENDS } from '../../../src/data/friends';
 import { PUZZLES } from '../../../src/data/puzzles';
 import { FINDS } from '../../../src/data/rome';
 import { LIGHTS } from '../../../src/world/lights';
+import { RADIO_R } from '../../../src/world/radio';
 import { leftWords, needed } from '../../../src/cities/journey';
 import { bumpy, steep } from '../slopes';
 import { doorway, inZone, inZones, type RawTown, readTown, type TownMap, type Zone } from '../../../src/world/townmap';
@@ -155,6 +156,26 @@ describe.each([...CITY.values()].map((c) => [c.id, c] as const))('%s', (id, c: C
     if (!real) return;
     const n = (k: string) => c.finds.filter((f) => f.kind === k).length;
     expect([n('gourmet'), n('story'), n('play')]).toEqual([4, 4, 1]);
+  });
+
+  it('夏のラジオが、どの街にも1つ。歩いて近づけて、声のあとに、フランクがひとこと言う', () => {
+    const { radio: r } = c, all = [...r.voice.map((v) => v[0]), r.frank.text];
+    expect(far(r.at, r.area)).toBeLessThan(RADIO_R - 0.3);
+    if (r.on === undefined) expect(far(r.at, r.area), '丸いすが、歩く所をふさぐ').toBeGreaterThan(0.2);
+    // ほかの印と重ならない
+    const marks = [...c.places.map((p) => [p.id, at(map, p.at)!] as const), ...Object.values(map.venues).map((v) => [v.id, [v.x, v.z]] as const), ['station', at(map, c.station.at)!] as const, ...c.stand.map((s) => [c.friend, [s.x, s.z]] as const)];
+    for (const [k, [x, z]] of marks) expect(Math.hypot(x - r.at[0], z - r.at[1]), `ラジオと ${k} が近すぎる`).toBeGreaterThan(1.5);
+    expect(r.voice.length).toBeGreaterThanOrEqual(1);
+    expect(r.voice.length).toBeLessThanOrEqual(3);
+    for (const [t] of r.voice) expect(t).toMatch(/^——/);
+    expect(r.frank.who).toBe('frank');
+    for (const t of all) {
+      expect(t, '数字は出さない').not.toMatch(/[0-9０-９]/);
+      // 幅 375 の iPhone でも、決めた所でだけ改行する
+      for (const l of t.split('\n')) expect([...l.replace(/ /g, '')].length, l).toBeLessThanOrEqual(18);
+      expect(t.split('\n').length).toBeLessThanOrEqual(2);
+    }
+    expect(r.hint).toBeTruthy();
   });
 
   it('大会の名前を出さず、本気の開け方も書かない', () => {

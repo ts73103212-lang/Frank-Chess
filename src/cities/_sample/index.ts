@@ -23,6 +23,7 @@ export const city: CityDef = {
   ],
   places: [{ id: 'pine', area: 'alley', at: [28.6, -4.2], r: 1.7, h: 1.6, label: 'ながめる', icon: 'eye', say: [{ who: 'frank', face: 'smile', text: 'いいにおいの木だ。' }], find: '_sample_pine' }],
   finds: [{ id: '_sample_pine', kind: 'story', name: '見本の木', hint: '路地の先。', text: '見本の木。' }],
+  radio: { area: 'alley', at: [18, 5.1], yaw: 3.14, voice: [['——見本の声が、聞こえます。'], ['——入ったあ！', 'goal']], frank: { who: 'frank', face: 'check', text: 'いまの、だれだろう？' }, hint: '路地のすみ。' },
   cats: [
     { id: '_sample_cat', base: 'tito', coat: COATS.tuxedo, voice: 0.9, venue: 'tito', hello: { who: '_sample_cat', face: 'smile', text: 'また来たね。' }, chats: [[{ who: '_sample_cat', face: 'thinking', text: '魚の夢を見てたんだ。' }]] },
     // 用事の無いねこ。詰めチェスの盤の前にすわっていて、解いたあとに話せる

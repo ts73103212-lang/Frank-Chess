@@ -191,6 +191,59 @@
       ],
       "gain": 0.759
     },
+    "woof_frank": {
+      "src": [
+        "sfx/woof_frank_1.mp3",
+        "sfx/woof_frank_2.mp3"
+      ],
+      "gain": 0.393
+    },
+    "woof_daniele": {
+      "src": [
+        "sfx/woof_daniele.mp3"
+      ],
+      "gain": 0.406
+    },
+    "blip_frank": {
+      "src": [
+        "sfx/blip_frank.mp3"
+      ],
+      "gain": 0.196
+    },
+    "blip_daniele": {
+      "src": [
+        "sfx/blip_daniele.mp3"
+      ],
+      "gain": 0.146
+    },
+    "crowd_loop_small": {
+      "src": [
+        "sfx/crowd_loop_small.mp3"
+      ],
+      "gain": 0.149,
+      "loop": true,
+      "loopLength": 8.0
+    },
+    "crowd_loop_big": {
+      "src": [
+        "sfx/crowd_loop_big.mp3"
+      ],
+      "gain": 0.221,
+      "loop": true,
+      "loopLength": 8.0
+    },
+    "cheer": {
+      "src": [
+        "sfx/cheer.mp3"
+      ],
+      "gain": 0.725
+    },
+    "aww": {
+      "src": [
+        "sfx/aww.mp3"
+      ],
+      "gain": 0.374
+    },
     "floor_note": {
       "src": [
         "sfx/floor_note_1.mp3",
@@ -249,6 +302,24 @@
       "gain": 0.09,
       "loop": true,
       "loopLength": 8.0
+    },
+    "blip_radio": {
+      "src": [
+        "sfx/blip_radio.mp3"
+      ],
+      "gain": 0.139
+    },
+    "radio_goal": {
+      "src": [
+        "sfx/radio_goal.mp3"
+      ],
+      "gain": 0.291
+    },
+    "radio_aww": {
+      "src": [
+        "sfx/radio_aww.mp3"
+      ],
+      "gain": 0.227
     },
     "birds_loop": {
       "src": [
@@ -377,59 +448,6 @@
         "sfx/idea.mp3"
       ],
       "gain": 0.329
-    },
-    "woof_frank": {
-      "src": [
-        "sfx/woof_frank_1.mp3",
-        "sfx/woof_frank_2.mp3"
-      ],
-      "gain": 0.393
-    },
-    "woof_daniele": {
-      "src": [
-        "sfx/woof_daniele.mp3"
-      ],
-      "gain": 0.406
-    },
-    "blip_frank": {
-      "src": [
-        "sfx/blip_frank.mp3"
-      ],
-      "gain": 0.196
-    },
-    "blip_daniele": {
-      "src": [
-        "sfx/blip_daniele.mp3"
-      ],
-      "gain": 0.146
-    },
-    "crowd_loop_small": {
-      "src": [
-        "sfx/crowd_loop_small.mp3"
-      ],
-      "gain": 0.149,
-      "loop": true,
-      "loopLength": 8.0
-    },
-    "crowd_loop_big": {
-      "src": [
-        "sfx/crowd_loop_big.mp3"
-      ],
-      "gain": 0.221,
-      "loop": true,
-      "loopLength": 8.0
-    },
-    "cheer": {
-      "src": [
-        "sfx/cheer.mp3"
-      ],
-      "gain": 0.725
-    },
-    "aww": {
-      "src": [
-        "sfx/aww.mp3"
-      ],
-      "gain": 0.374
     },
     "step_stone": {
       "src": [

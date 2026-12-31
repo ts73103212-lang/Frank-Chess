@@ -325,6 +325,16 @@ export const city: CityDef = {
     { id: 'bologna_finestrella', kind: 'story', name: '運河が見える小窓', hint: '橋の上の、小さな赤い戸。', text: 'ピエッラ通りのかべにある、小さな窓。\nあけると、家のあいだを流れる運河が見える。' },
     { id: 'bologna_voltone', kind: 'play', name: 'ささやきの丸天井', hint: '声を聞いた柱へ、もう一度。', text: '柱のすみで小さく話すと、向かいのすみに声がとどく。\nないしょ話を、3つ聞いた。' },
   ],
+  radio: {
+    area: 'portici',
+    at: [-15.0, -3.95],
+    voice: [
+      ['——ひとり少ないまま、守りきって、\nもう、終わりの笛の ほんの少し前……。'],
+      ['——球の前に、ひとり。……入ったあ！\nフランチェスコ！ フランチェスコです！', 'goal'],
+    ],
+    frank: { who: 'frank', face: 'in-check', text: 'あっ！\nぼくと同じ名前の選手だ！' },
+    hint: '柱の回廊の、窓の下。',
+  },
 
   cats: [
     {
