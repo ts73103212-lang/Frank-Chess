@@ -63,7 +63,7 @@ def pontile(M, F, C):
     n = 5
     for i in range(n):                                 # 北のふち
         a, b = MX0 + (MX1 - MX0) * i / n, MX0 + (MX1 - MX0) * (i + 1) / n
-        L.box((a, MY - .16, -.10), (b, MY + .04, .10), M['istria' if False else 'bruno'])
+        L.box((a, MY - .16, -.10), (b, MY + .04, .10), M['bruno'])
     for i in range(4):
         a, b = MX1, -12.0 + 4.35 * i
         L.box((a - .16, b, -.10), (a + .04, b + 4.35, .10), M['bruno'])

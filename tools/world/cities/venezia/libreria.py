@@ -65,8 +65,8 @@ def gondola_libri(M, F):
             for s in (-1, 1):
                 if abs(x) > 1.5 and s > 0:
                     continue
-                k = int(4 + 4.4 * (1 - (x / 2.3) ** 2) + r.integers(0, 3) + (2 if s > 0 else 0))
-                K.pila(M, L, x, s * .19 * (abs(x) < 1.5) + .03, .10, k, r, w=.31, d=.33, yaw=r.normal(0, .05))
+                k = int(3 + 2.6 * (1 - (x / 2.3) ** 2) + r.integers(0, 2) + (1 if s > 0 else 0))
+                K.pila(M, L, x, s * .19 * (abs(x) < 1.5) + .03, .10, k, r, w=.31, d=.33, hs=(.07, .13), yaw=r.normal(0, .05))
         L.done('carico')
     L = K.Lump()
     for x in (-1.3, 1.3):                              # 台木
@@ -93,11 +93,11 @@ def scalone(M, F):
     for s, x in ((-1, SX0 - .26), (1, SX1 + .26)):
         L = K.Lump()
         for i in range(9):
-            y = S0 + .22 + i * .40
+            y = S0 + .18 + i * (S1 - S0) / 9
             top = plan.ground(SX0 + 1, y) + (.42 if i % 2 else .30) + r.uniform(0, .10)
             z = 0.0
             while z < top:
-                z = K.pila(M, L, x, y, z, 1, r, w=.40, d=.36, hs=(.07, .12), yaw=math.pi / 2 * (i % 2))
+                z = K.pila(M, L, x, y, z, 1, r, w=.40, d=.32, hs=(.10, .17), yaw=math.pi / 2 * (i % 2))
         L.done('sponda_libri')
         rome.cbox((x - .24, S0 - .05), (x + .24, S1 + .2))
     for s, x in ((-1, SX0 - .28), (1, SX1 + .28)):      # 登り口の、2本の灯り
@@ -205,7 +205,7 @@ def squero(M, F, C):
     # 両どなりの家
     for a, w2, h2, m, k in ((30.4, 5.2, 6.4, 'rosso_v', 0), (35.6, 4.6, 5.6, 'crema_v', 1), (52.0, 4.6, 6.6, 'rosa_v', 2), (56.6, 5.4, 5.8, 'ocra_v', 3)):
         V = Wall((a, YR, 0), (0, -1, 0)); us = (w2 * .28, w2 * .72)
-        K.casa(M, G, (a, YR), (0, -1), w2, h2, [*[K.lontana(V, u, .6, .8, 1.2, M, G, k=k) for u in us], *[K.lontana(V, u, 3.2, .8, 1.4, M, G, k=k + 1, arch=.38, shut=None) for u in us]], m, base=Z - .1, corner=False)
+        K.casa(M, G, (a, YR), (0, -1), w2, h2, [*[K.lontana(V, u, .6, .8, 1.2, M, G, k=k) for u in us], *[K.lontana(V, u, 3.2, .8, 1.4, M, G, k=k + 1, arch=.38, shut=None) for u in us]], m, base=Z - .1, corner=False, fine=False)
         K.camino(M, G, a + w2 * .5, YR + 1.4, h2 + .4, 1.6, mat=m)
     Q = Wall((52.0, YR + 6, 0), (-1, 0, 0)); Q.quad((0, 6), (0, 6.6), 0, M['rosa_v'], G); Q = Wall((40.2, YR, 0), (1, 0, 0)); Q.quad((0, 6), (0, 5.6), 0, M['crema_v'], G)
     mesh('dietro', [(47.2, y + 5, 0), (52, y + 5, 0), (52, y + 5, 3.4), (47.2, y + 5, 3.4)], [(0, 1, 2, 3)], M['mattone'], G)
@@ -220,7 +220,6 @@ def squero(M, F, C):
 
 def piazza(M, F, C):
     kit.chess_table(39.4, 2.3, M, G, legs='iron', seats=('stool', None))
-    K.fanale(M, G, 53.0, 4.25, 2.6) if False else None
     r = np.random.default_rng(4); L = K.Lump()          # 道ばたの木箱と本
     for x, y, yaw in ((36.0, 4.0, .1), (42.55, 5.2, -.15), (49.4, 5.75, .05), (50.5, 5.8, -.06)):
         T = K.cassa(M, L, x, y, h=.34, yaw=yaw)

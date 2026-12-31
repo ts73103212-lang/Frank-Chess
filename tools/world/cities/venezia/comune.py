@@ -133,23 +133,43 @@ def camino(M, g, x, y, z, h=1.5, s=1.0, mat='rosso_v'):
     lathe([(.20 * s, h * .60), (.24 * s, h * .62), (.50 * s, h * .98), (.52 * s, h * 1.04), (.40 * s, h * 1.04)], (x, y, z), M['istria' if mat != 'istria' else mat], g, 8, smooth=False)
 
 
-def tetto(M, g, W, u0, u1, h):
+def coppi(W, u0, u1, v, d0, mat, g, pitch=.46, seg=4, length=.62, slope=.42):
+    """軒先の丸瓦を1列。遠くの家は、数と丸みをへらす"""
+    v_, f_ = [], []
+    n = max(1, round((u1 - u0) / pitch)); p = (u1 - u0) / n
+    for i in range(n):
+        up = i % 2 == 0; k = len(v_)
+        for e, (dy, off) in enumerate(((0, 0), (length * slope, -length))):
+            for j in range(seg + 1):
+                a = math.pi * j / seg; rr = p * .60 * (1 - .10 * e)
+                v_.append(W.p(u0 + (i + .5) * p - math.cos(a) * rr, v + dy + (.045 if up else 0) + math.sin(a) * rr * (.75 if up else -.45), d0 + off))
+        for j in range(seg):
+            q = (k + j, k + j + 1, k + seg + 2 + j, k + seg + 1 + j); f_.append(q if up else q[::-1])
+        if up:
+            f_.append(tuple(k + j for j in range(seg + 1)))
+    mesh('coppi', v_, f_, mat, g, smooth=False)
+
+
+def tetto(M, g, W, u0, u1, h, fine=True):
     """軒。白い歯の形の石と、赤い丸瓦"""
-    bl.cornice(W, u0, u1, h - .14, M['istria'], g, out=.20)
+    if fine:
+        bl.cornice(W, u0, u1, h - .14, M['istria'], g, out=.20)
+    else:
+        W.box((u0, u1), (h - .14, h + .08), (0, .18), M['istria'], g)
     L = Lump()
-    n = max(2, round((u1 - u0) / .42))
+    n = max(2, round((u1 - u0) / (.52 if fine else .9)))
     for i in range(n):
         a = u0 + (i + .5) * (u1 - u0) / n
-        L.box(W.p(a - .07, h - .30, 0), W.p(a + .07, h - .13, .13), M['istria'], skip='+z')
+        L.box(W.p(a - (.08 if fine else .12), h - .30, 0), W.p(a + (.08 if fine else .12), h - .13, .13), M['istria'], skip='+z')
     L.done('dentelli')
-    bl.coppi(W, u0, u1, h + .10, .34, M['roof'], g, pitch=.36, rows=1)
+    coppi(W, u0, u1, h + .10, .34, M['roof'], g, *((.46, 4) if fine else (.66, 3)))
     mesh('roof', [W.p(u0, h + .26, -.12), W.p(u1, h + .26, -.12), W.p(u1, h + 1.05, -2.2), W.p(u0, h + 1.05, -2.2)], [(0, 1, 2, 3)], M['roof'], g)
     for u, s in ((u0, 0), (u1, 1)):                    # 屋根のはしの三角。横から見たときに、うすい板に見えない
         q = [W.p(u, h - .1, 0), W.p(u, h + .26, -.12), W.p(u, h + 1.05, -2.2), W.p(u, h - .1, -2.2)]
         mesh('timpano', q, [(0, 1, 2, 3) if s else (3, 2, 1, 0)], M['zoc'], g)
 
 
-def casa(M, g, o, n, w, h, holes, mat='rosso_v', top=True, zoc=.62, base=0.0, corner=True):
+def casa(M, g, o, n, w, h, holes, mat='rosso_v', top=True, zoc=.62, base=0.0, corner=True, fine=True):
     """家の1面。すそは、しっくいの落ちたれんが。base を水面より下にすると、水から立つ家になる"""
     W = Wall((*o, 0), (*n, 0))
     zt = base + zoc if base > -.2 else .35
@@ -167,7 +187,7 @@ def casa(M, g, o, n, w, h, holes, mat='rosso_v', top=True, zoc=.62, base=0.0, co
                 L.box(W.p(a, zt + .05 + i * .44, -.01), W.p(a + s * q, zt + .42 + i * .44, .022), M['istria'], skip='-z')
         L.done('cantonali')
     if top:
-        tetto(M, g, W, 0, w, h)
+        tetto(M, g, W, 0, w, h, fine)
     return W
 
 
@@ -345,7 +365,7 @@ def fila(M, L, T, w, r, h=(.20, .30), d=.18):
     """立てた本の列。T の原点から +x へ、幅 w"""
     x = 0.0
     while x < w - .02:
-        a, b = r.uniform(.030, .065), r.uniform(*h)
+        a, b = r.uniform(.045, .095), r.uniform(*h)
         L.box((x, 0, 0), (min(w, x + a) - .003, d, b), M[DORSI[int(r.integers(6))]], T=T, skip='-z')
         x += a
 
@@ -452,7 +472,7 @@ def sponda(M, F, g, x, n, y0, case, seed=0):
                 for a in (u - .68, u + .55):
                     L.box(W.p(a, Z - .1, -.02), W.p(a + .13, 1.05, .05), M['istria'])
                 L.box(W.p(u - .72, Z - .1, 0), W.p(u + .72, Z + .12, .34), M['istria']); L.done('portacqua')
-        casa(M, g, o, (n, 0), w, h, hs, mat, base=Z - .1, corner=False)
+        casa(M, g, o, (n, 0), w, h, hs, mat, base=Z - .1, corner=False, fine=False)
         for u in us[:: 2]:                              # 窓辺の花
             for j in range(3):
                 q = W.p(u - .28 + j * .28, 3.30 + r.uniform(0, .1), .14)

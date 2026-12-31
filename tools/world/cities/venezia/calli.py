@@ -111,9 +111,9 @@ def cicchetti(M, W, c):
         for i in range(6):
             a, d = c - .62 + i * .245, .20 - r * .26
             q = W.p(a, .72, d)
-            lathe([(.085, 0), (.09, .02), (.08, .038), (0, .038)], q, M['pane'], G, 9)
+            lathe([(.085, 0), (.09, .02), (.08, .038), (0, .038)], q, M['pane'], G, 6)
             m = ('bacca', 'gambero', 'polenta', 'oliva', 'bacca', 'velluto')[(i + 2 * r) % 6]
-            sphere((q.x, q.y, q.z + .055), .055, M[m], G, 7, 4, (1, 1, .6))
+            sphere((q.x, q.y, q.z + .055), .055, M[m], G, 6, 3, (1, 1, .6))
             sphere((q.x, q.y, q.z + .098), .020, M['oliva' if m != 'oliva' else 'velluto'], G, 5, 3)
             L.box((q.x - .004, q.y - .004, q.z + .09), (q.x + .004, q.y + .004, q.z + .19), M['ivory'], skip='-z')
     L.done('stecchini')
@@ -122,8 +122,8 @@ def cicchetti(M, W, c):
 def baccala(M, W, c):
     """干しダラの白いクリーム。ポレンタの上に"""
     q = W.p(c - .42, .72, -.02)
-    lathe([(0, 0), (.13, 0), (.24, .12), (.25, .14), (.21, .13), (0, .11)], q, M['white'], G, 14)
-    lathe([(.21, .13), (.15, .20), (.07, .25), (0, .27)], q, M['bacca'], G, 12, bump=lambda a, z: .10 * math.sin(3 * a + z * 30))
+    lathe([(0, 0), (.13, 0), (.24, .12), (.25, .14), (.21, .13), (0, .11)], q, M['white'], G, 10)
+    lathe([(.21, .13), (.15, .20), (.07, .25), (0, .27)], q, M['bacca'], G, 9, bump=lambda a, z: .10 * math.sin(3 * a + z * 30))
     sphere((q.x, q.y, q.z + .275), .025, M['oliva'], G, 6, 4)
     L = K.Lump()
     p = W.p(c + .30, .72, 0)
@@ -134,7 +134,7 @@ def baccala(M, W, c):
     L.done('polenta')
     for i in range(6):
         a, b = p.x - .22 + (i % 3) * .22, p.y - .10 + (i // 3) * .21
-        sphere((a, b, p.z + .075), .05, M['bacca'], G, 7, 4, (1.1, .9, .6))
+        sphere((a, b, p.z + .075), .05, M['bacca'], G, 6, 3, (1.1, .9, .6))
 
 
 def rio_(M, F, C, p, ovest, est, fondo, seed):
@@ -222,8 +222,8 @@ def rio2(M, F, C):
 def pozzo(M, F, x, y):
     """広場のまん中の井戸。白い石の、ふくらんだ箱"""
     lathe([(.95, 0), (.95, .13), (.80, .13), (.80, .24), (.62, .24)], (x, y, 0), M['istria_d'], G, 8, smooth=False)
-    lathe([(.50, .24), (.55, .32), (.50, .38), (.62, .72), (.66, .82), (.60, .86), (.46, .86), (.44, .80), (0, .80)], (x, y, 0), M['istria'], G, 14)
-    lathe([(.40, .87), (.40, .90), (0, .92)], (x, y, 0), M['iron'], G, 12)
+    lathe([(.50, .24), (.55, .32), (.50, .38), (.62, .72), (.66, .82), (.60, .86), (.46, .86), (.44, .80), (0, .80)], (x, y, 0), M['istria'], G, 12)
+    lathe([(.40, .87), (.40, .90), (0, .92)], (x, y, 0), M['iron'], G, 8)
     for k in range(4):
         a = -math.pi / 2 + (k - 1.5) * .7
         sphere((x + math.cos(a) * .58, y + math.sin(a) * .58, .60), .085, M['istria_d'], G, 7, 5)
@@ -241,11 +241,11 @@ def frittelle(M, F, C, x, y):
     K.tenda(M, G, x - 1.0, x + 1.0, y - .55, y + .42, 1.98, 2.34, b='velluto', n=9)
     r = np.random.default_rng(3)
     for i, (a, b) in enumerate(((x - .42, 11), (x + .22, 8))):  # 粉砂糖をかけた、まるい揚げ菓子の山
-        lathe([(0, 0), (.24, 0), (.29, .03), (.24, .025), (0, .02)], (a, y, .60), M['white'], G, 14)
+        lathe([(0, 0), (.24, 0), (.29, .03), (.24, .025), (0, .02)], (a, y, .60), M['white'], G, 9)
         for j in range(b):
             q = j * 2.4; s, z = (.17, .0) if j < 6 else (.09, .085) if j < 10 else (0, .16)
             c = (a + math.cos(q) * s, y + math.sin(q) * s * .8, .665 + z)
-            sphere(c, .070, M['fritto'], G, 8, 6, (1, 1, .85), wob=.08); sphere((c[0], c[1], c[2] + .016), .062, M['bacca'], G, 7, 4, (1, 1, .75))
+            sphere(c, .070, M['fritto'], G, 6, 4, (1, 1, .85), wob=.08); sphere((c[0], c[1], c[2] + .016), .062, M['bacca'], G, 6, 3, (1, 1, .75))
     rome.cbox((x - .9, y - .36), (x + .9, y + .45)); rome.point('frittelle', x, y - .35)
 
 
