@@ -82,13 +82,15 @@ def san_petronio(pan, M, az, d, s, base):
     c = pan.pol(az, d, base); a = math.radians(-az)
     X, Y = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
     Q = lambda x, y, z: tuple(c + X * x * s + Y * y * s + Vector((0, 0, z * s)))  # noqa: E731
-    f = lambda x: 1.75 - .62 * min(1, abs(x) / .5) if abs(x) <= .5 else (1.05 - .25 * (abs(x) - .5) / .5)  # noqa: E731
-    xs = [-1, -.501, -.5, 0, .5, .501, 1]
+    f = lambda x: 1.62 - .22 * abs(x) / .40 if abs(x) <= .40 else 1.02 - .20 * (abs(x) - .40) / .60  # noqa: E731  まん中の高い段と、両わきの低い段
+    xs = [-1, -.401, -.4, 0, .4, .401, 1]
     v = []
     for x in xs:
         v += [Q(x, 0, -1), Q(x, 0, .62), Q(x, 0, f(x)), Q(x, 3.2, f(x))]
     k = lambda j: [(4 * i + j, 4 * i + 4 + j, 4 * i + 5 + j, 4 * i + 1 + j) for i in range(6)]  # noqa: E731
     mesh('sp0', v, k(0), M['travert'], 'far'); mesh('sp1', v, k(1), M['torre'], 'far'); mesh('sp2', v, k(2), M['roof0'], 'far')
+    for x, z, q in ((0, 1.18, .10), (-.7, .78, .075), (.7, .78, .075)):      # まるい窓
+        mesh('w', [Q(x + q * math.cos(t), -.01, z + q * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 12, endpoint=False)], [tuple(range(12))], M['dark'], 'far')
     for x, w, h in ((0, .16, .52), (-.7, .11, .36), (.7, .11, .36)):
         mesh('w', [Q(x - w, -.01, -.2), Q(x + w, -.01, -.2), Q(x + w, -.01, h * .7), Q(x, -.01, h), Q(x - w, -.01, h * .7)], [(0, 1, 2, 3, 4)], M['dark'], 'far')
 
