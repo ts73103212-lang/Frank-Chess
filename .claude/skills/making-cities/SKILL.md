@@ -52,7 +52,7 @@ description: Use when building, extending or correcting a city stage of this gam
    uv venv --python 3.13 .cache/venv && uv pip install -p .cache/venv -r tools/requirements.txt
    PY=$PWD/.cache/venv/bin/python tools/world/setup.sh
    ```
-2. **読む**　`docs/cities/<街>.md`、`docs/STORY.md` の「全体の約束」とその章、`src/cities/types.ts`、見本の街 `src/cities/_sample/index.ts` と `tools/world/cities/_template/`。`docs/cities/<街>.md` の「確かめる」を先に調べ、出典を書く。
+2. **読む**　`docs/cities/<街>.md`、`docs/STORY.md` の「全体の約束」とその章、`src/cities/types.ts`、見本の街 `src/cities/_sample/index.ts` と `tools/world/cities/_template/`。**できあがった街の実物はバーリ**（`src/cities/bari/`、`tools/world/cities/bari/`、`tests/e2e/bari.spec.ts`）。書き方に迷ったら、まずここを見る。`docs/cities/<街>.md` の「確かめる」を先に調べ、出典を書く。
 3. **町割り**　`plan.py` に、場所・歩ける範囲・盤・カメラの向きを書く。形は、大きな箱だけ。→ [map.md](references/map.md)
 4. **箱の街で、物語を通す**　`index.ts` を最後の切符まで書き、全部の場所を下書きで焼き（1か所 2〜3分）、**遠景も下書きを作る**（1枚 10秒〜1分。遠景の無い場所は「読みこめませんでした」になる）。スマホの画面で歩いて、全部の用事をする。→ [game.md](references/game.md)
    **ここで町割りと流れを決めきる。** 道のり・待ち時間・印の重なり・せりふの長さは、箱の街で全部分かる。
@@ -60,7 +60,7 @@ description: Use when building, extending or correcting a city stage of this gam
 6. **遠景**　町割りに合わせて描きこみ、下書き `768 4` で見てから本番 `3072 40`。
 7. **下書きで総点検**　全部の場所を下書きで焼き、下の「焼く前の点検」を1つずつ。直すのは、ここまで。
 8. **本番の光**　1か所ずつ、うしろで動かす（10〜28分/か所）。待つ間に、音・せりふ・試験・出典。
-9. **試験**　`npx tsc --noEmit`、`npm test`、`npm run e2e -- <街> cities`、最後に、ほかに何も動かさずに `npm run e2e`（約14分。うしろで）。
+9. **試験**　`npx tsc --noEmit`、`npm test`、`npm run e2e -- <街> cities`、最後に、ほかに何も動かさずに `npm run e2e`（約22分。うしろで）。
 10. **見せる・しまう**　街の見本ページを出し、本人の感想を直してから、主のチャットへ返す。→ [handover.md](references/handover.md)
 
 区切りごとにコミットして自分の枝へ送る（作業場は、しばらく使わないと消える）。**本番の光が途中の物は、コミットしない**（`_a` と `_b`、`.glb` は同じ回の組でないと、ちぐはぐに写る）。
@@ -85,7 +85,7 @@ description: Use when building, extending or correcting a city stage of this gam
 | 一度に読む場所 | いまいる所と両どなり（`near`）だけ |
 | 音 | 街ひとつで 1.2 MB。曲は1つで足りる |
 
-## ローマで何度もつまずいた所
+## ローマとバーリで何度もつまずいた所
 
 | 起きたこと | 先にすること |
 |---|---|
@@ -101,6 +101,12 @@ description: Use when building, extending or correcting a city stage of this gam
 | e2e が、早く押しすぎて落ちた | 決まった秒数で待たず、`expect.poll` かボタンそのものを待つ。画面の外の犬は `root.visible` が false なので `shown` を見る。押せない印（`aria-disabled`）を押す試験は `{ force: true }` |
 | 文字が一部だけ別の書体になった | 新しい漢字を使ったら `$PY tools/fonts/build.py tools/world/.cache/fonts`（`font.test` が見つける） |
 | 文字の試験が合わない | 画面の文には、見えないつなぎ（`\u200b` `\u2060`）が入る。取りのぞいてくらべる |
+| 何も無い所で止まる。入口が狭く感じる | 通りの口は、両どなりの広場の、歩ける範囲の**南のはしまで**開ける。カメラの手前の壁は写らないので、南がそろわないと見えない壁になる。幅は 5 m 以上 |
+| 手前の柱が、紙のようにうすく見えて道をかくした | 通りの口の柱は、奥（北）の片がわだけ。`tools/world/cities/bari/comune.py` の `portico` が使える |
+| 光の絵がすき間だらけで、絵の MB が上限をこえた | 東西に長い1枚の面（岸壁など）は、6 m ずつに分ける（同じファイルの `lungo`）。焼いた記録の「充填」が 50% より低ければ、長い面をさがす |
+| 大きなねこ（アドリアーノ）が、机の盤で奥の段にかぶった | いすに乗せず、地面にすわらせる（`seatY: 0`） |
+| 自分で出した札が、店や犬をかくした | `fresh()` を付け、カメラも `rig.to` で寄せる。縦の画面では下、横では右に |
+| `flow.mjs` が、街のできる前に動いて失敗した | 「つづきから」のあとに `until:fc.mode?.name==="walk"&&!document.querySelector(".veil.on")` をはさむ。となりのとなりへは `js:fc.stage.travel("<場所>").then(()=>1)` のあとで `at:` |
 | 時刻のちがう場所へ歩いて入ると、光が急に変わる | 間に、屋根のある暗い通りをはさむ。→ map.md の「時刻のちがう場所をつなぐ」 |
 
 ## 参照
@@ -111,13 +117,16 @@ description: Use when building, extending or correcting a city stage of this gam
 | `index.ts` の書き方、しかけ、リフティング、音、e2e | [references/game.md](references/game.md) |
 | 別のチャットを始める・見本ページ・返す・取り込む | [references/handover.md](references/handover.md) |
 
-## 本人がローマを見て言ったこと
+## 本人が街を見て言ったこと
 
 主のチャットがここへ短く足す。**ここに書いてあることは、上の目安より優先する。**
 
 | 本人のことば（2026-12-30・31） | 街づくりで守ること |
 |---|---|
-| 「歩き心地は非常に良好」「作りとしては非常によい」 | 道の広さ・カメラ・建物の作り込みは、ローマと同じ調子でよい |
+| 「三つのエリアの入り口が狭くて入りにくい。広げて欲しい」（バーリ） | 通りの口は幅 5 m 以上、南のはしを広場とそろえる（上の表）。`docs/cities/<街>.md` に「細い道」「せまい通り」とあっても、**細く見せるだけ**で、歩ける幅は 5 m 以上。高い壁・頭の上の洗たく物・奥行きで、細く見せる |
+| 「メインキャラは、詰めチェスとネコに勝ってから対戦の制限と、会話内容の調整」（バーリ） | 友だちとの一局の `needs` をたどると、街の詰めチェスとねこの一局が全部入るようにする（`all.test.ts` が見張る）。待ってもらうことばを `early` に、その子らしく2枚まで。はじめの遊びのあとにも、条件を一度言わせる |
+| 「迷わない、地図もわかりやすい。リフティングもすんなり入れた。用事もOK」（バーリ） | 地図・用事の数（7つ）・着いてすぐの遊びは、バーリと同じ調子でよい |
+| 「歩き心地は非常に良好」「作りとしては非常によい」（ローマ） | 道の広さ・カメラ・建物の作り込みは、ローマと同じ調子でよい |
 | 「走る速さは少し速すぎる感じ。1.5倍を1.3倍に」 | 走りは約 3.4 m/s（共通の部品 `walker.ts` の `DASH`）。広場の端から端まで約7秒で着くので、見せ場をつめこみすぎない |
 | 「スマホでは、描写がふえるタイミングで fps が一桁になり、画面が黒くなる」 | 原因は、絵の持ちすぎ。いまは自動で4分の1に縮めて持つ（`src/core/pictures.ts`）。**いちばん重い所でも、絵の合計は 90 MB まで**（ローマの広場が 88 MB。設定の「表示の速さ(fps)を出す」で、右に出る MB）。絵の枚数と大きさは、ローマの同じ広さの場所を超えない。`near` は、本当に見える場所だけにする |
 | 「直前まで描写されないから、初見プレイヤーは迷うかも」 | 右上に小さな地図が出る（共通の部品）。`index.ts` の `map` に、その街の目じるしを3〜7つ書く（→ game.md「小さな地図」）。いちばんの名所は、着いた所からも見えるように置く |
