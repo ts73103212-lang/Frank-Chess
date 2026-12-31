@@ -67,7 +67,7 @@ export const city: CityDef = {
   areas: {
     lungomare: { name: ['白い海岸通り', 'Lungomare'], bgm: 'bari_walk' },
     vecchia: { name: ['白い迷路', 'Bari Vecchia'], bgm: 'bari_walk' },
-    porto: { name: ['夕方の古い港', 'Porto Vecchio'], bgm: 'terrace' },
+    porto: { name: ['夕方の古い港', 'Porto Vecchio'], bgm: 'bari_porto' },
   },
   map: BARI_SKETCH,
   audio: true,
@@ -310,7 +310,7 @@ export const city: CityDef = {
   ],
   foes: [
     {
-      id: 'luca', name: 'ルカ', color: '#d9542b', venue: 'molo', seatY: 0.2, headY: 1.15,
+      id: 'luca', name: 'ルカ', color: '#d9542b', venue: 'molo', bgm: 'bari_duel', seatY: 0.2, headY: 1.15,
       say: {
         start: ['よーし、いっくよー！', 'わくわくするね！'],
         capture: ['もらったー！', 'びゅーん！'],

@@ -117,6 +117,13 @@ describe.each([...CITY.values()].map((c) => [c.id, c] as const))('%s', (id, c: C
     }
   });
 
+  it('曲は、どれも書き出してある。友だちとの一局の重ねる層は、もとの曲と同じ長さ', () => {
+    const bgm = (id: string): Record<string, { src: string; loopLength: number }> => (existsSync(file(`audio/${id}.json`)) ? JSON.parse(readFileSync(file(`audio/${id}.json`), 'utf8')).bgm : {});
+    const own = bgm(c.id), all = { ...bgm('manifest'), ...own };
+    for (const s of [...Object.values(c.areas).map((a) => a.bgm), ...c.foes.map((f) => f.bgm)]) if (s) expect(existsSync(file(`audio/${all[s]?.src}`)), s).toBe(true);
+    for (const [k, v] of Object.entries(own)) if (k.endsWith('_hot')) expect(Math.abs(v.loopLength - own[k.slice(0, -4)]!.loopLength), k).toBeLessThan(1e-6);
+  });
+
   it('場所どうしは、歩いてつながっている。となりどうしは、おたがいに near に書いてある', () => {
     const names = Object.keys(map.areas), seen = new Set([c.arrive.area]), q = [c.arrive.area];
     for (const a of names) for (const b of map.areas[a].near) expect(map.areas[b]?.near, `${b} の near に ${a}`).toContain(a);

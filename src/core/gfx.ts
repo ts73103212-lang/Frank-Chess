@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { AutoScale } from './autoscale';
+import { type AutoScale, type Memo, type Scene, Tuners } from './autoscale';
 import { probe } from './pictures';
 
 export type Quality = 'auto' | 'high' | 'mid' | 'low';
@@ -73,23 +73,25 @@ export class FrameMeter {
   }
 }
 
-/** 60fps を狙う場面で、この端末にちょうどよかった段。次に開いたとき、出だしから使う。旅の記録とは別に、端末に置く */
-const FINE = 'frank-chess-fine60';
-function recall(): number {
-  try {
-    return Number(localStorage.getItem(FINE)) || 0;
-  } catch {
-    return 0;
-  }
-}
-function remember(level: number): void {
-  try {
-    if (level) localStorage.setItem(FINE, String(level));
-    else localStorage.removeItem(FINE);
-  } catch {
-    /* 書けない端末では、開くたびに調べ直す */
-  }
-}
+/** ちょうどよかった細かさの覚え書き。旅の記録とは別に、端末に置く。書けない端末では、開くたびに調べ直す */
+const memo: Memo = {
+  get: (k) => {
+    try {
+      const v = localStorage.getItem(k);
+      return v === null ? null : Number(v) || 0;
+    } catch {
+      return null;
+    }
+  },
+  set: (k, v) => {
+    try {
+      if (v === null) localStorage.removeItem(k);
+      else localStorage.setItem(k, String(v));
+    } catch {
+      /* 覚えなくても遊べる */
+    }
+  },
+};
 
 /**
  * 幕を上げてよいか。初めて映る物は、描く用意に時間がかかり、はじめの数こまだけ遅くなる。
@@ -113,16 +115,18 @@ export class Gfx {
   scale = 1;
   quality: Quality;
   private fps = 45;
-  /** 目標ごとの調整係。リフティングと街歩きでは、ちょうどよい細かさが違うので、別々に覚えておく */
-  private autos = new Map<number, AutoScale>();
+  private tuners: Tuners;
+  private near = false;
   private dirty = false;
   onResize?: (w: number, h: number) => void;
 
   constructor(
     private host: HTMLElement,
     quality: Quality,
+    touch = false,
   ) {
     this.quality = quality;
+    this.tuners = new Tuners(memo, touch);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false, stencil: false });
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.info.autoReset = false;
@@ -147,7 +151,7 @@ export class Gfx {
     }
   }
 
-  /** 自動調整の目標。街歩きや対局は 45、リフティング中は 60 を狙う */
+  /** 自動調整の目標。街歩き・会話・対局は 45、リフティング中は 60 を狙う */
   get targetFps(): number {
     return this.fps;
   }
@@ -156,10 +160,18 @@ export class Gfx {
     this.fps = v;
     this.dirty = true;
   }
+  /** 犬に寄って話しているか。会話は、街歩きとは別の細かさで描く */
+  set closeUp(on: boolean) {
+    if (on === this.near) return;
+    this.near = on;
+    this.auto.fresh();
+    this.dirty = true;
+  }
+  private get scene(): Scene {
+    return this.fps > 45 ? 'lift' : this.near ? 'talk' : 'walk';
+  }
   private get auto(): AutoScale {
-    let a = this.autos.get(this.fps);
-    if (!a) this.autos.set(this.fps, (a = new AutoScale(this.fps > 45 ? Math.max(this.autos.get(45)?.level ?? 0, recall()) : 0)));
-    return a;
+    return this.tuners.of(this.scene);
   }
 
   get portrait(): boolean {
@@ -178,14 +190,13 @@ export class Gfx {
 
   setQuality(q: Quality): void {
     this.quality = q;
-    this.autos.clear();
-    remember(0);
+    this.tuners.clear();
     this.dirty = true;
   }
 
   private resize(): void {
     const w = Math.max(1, this.host.clientWidth), h = Math.max(1, this.host.clientHeight);
-    const s = Math.min(window.devicePixelRatio || 1, CAP[this.quality]) * this.auto.scale;
+    const s = Math.min(window.devicePixelRatio || 1, CAP[this.quality]) * this.fineness;
     const moved = w !== this.width || h !== this.height;
     if (!moved && Math.abs(s - this.scale) < 1e-3) return;
     this.width = w;
@@ -200,6 +211,6 @@ export class Gfx {
   private adapt(intervalMs: number): void {
     if (this.quality !== 'auto' || !this.auto.feed(intervalMs, this.fps)) return;
     this.resize();
-    if (this.fps > 45) remember(this.auto.level);
+    this.tuners.keep(this.scene);
   }
 }
