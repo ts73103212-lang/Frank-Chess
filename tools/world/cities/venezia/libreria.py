@@ -34,7 +34,10 @@ def negozio(M, F, C):
     ar = [dict(u0=a, u1=a + 2.3, v0=0, v1=2.75, arch=.75, depth=.55, sill=False) for a in (.55, 3.35)]
     L = K.Lump()
     for a in ar:
-        W.quad((a['u0'], a['u1']), (0, a['v1']), -.54, M['bruno'], G)
+        U, V = np.linspace(a['u0'], a['u1'], 7), [0, *[q for z in (.12, .52, .92, 1.32, 1.72, 2.12) for q in (z, z + .27)], a['v1']]
+        for v0, v1 in zip(V[:-1], V[1:]):               # 奥の板。1枚だと、本にかくれて「見えない面」にされ、向こうの家が見える
+            for u0, u1 in zip(U[:-1], U[1:]):
+                W.quad((u0, u1), (v0, v1), -.54, M['bruno'], G)
         scaffale(M, L, X0 + a['u0'] + .08, X0 + a['u1'] - .08, YB + .50, (.12, .52, .92, 1.32, 1.72), r, d=.16)
         scaffale(M, L, X0 + a['u0'] + .30, X0 + a['u1'] - .30, YB + .50, (2.12,), r, d=.16)
     L.done('libri')
@@ -47,7 +50,7 @@ def negozio(M, F, C):
         for u in (a['u0'] - .16, a['u1']):
             W.box((u, u + .16), (0, 2.0), (0, .04), M['istria'], G)
     rome.picture(W, 3.1, 3.02, 2.9, .46, K.insegna('LIBRERIA', '#1F6B66', '#F7E7B8', 420, 68), G, .05, frame=M['oro'])
-    K.scrostato(W, 3.1, 1.1, .20, M, G, 3); K.scrostato(W, 6.3, 1.6, .36, M, G, 5)
+    K.scrostato(W, 3.1, 1.1, .20, M, G, 3); K.scrostato(W, 6.4, 2.72, .28, M, G, 5)
     rome.cbox((X0, YB), (AX0, YB + 3)); K.camino(M, G, X0 + 1.8, YB + 1.6, 7.1, 1.7, mat='ocra_v')
     E = Wall((AX0, YB, 0), (1, 0, 0))                    # 読書台のわきの壁
     K.casa(M, G, (AX0, YB), (1, 0), AY - YB + 1.6, 6.7, [K.finestra(E, 3.4, 2.4, .8, 1.3, M, G, mat='azzurro', k=1), K.finestra(E, 5.6, 2.4, .8, 1.3, M, G, mat='azzurro', k=2)], 'ocra_v', base=Z, corner=False)
@@ -62,11 +65,11 @@ def gondola_libri(M, F):
         K.gondola(M, 5.4, .50, sedili=False, forcola=False)
         r = np.random.default_rng(8); L = K.Lump()
         for i, x in enumerate(np.linspace(-1.75, 1.75, 11)):
-            for s in (-1, 1):
-                if abs(x) > 1.5 and s > 0:
-                    continue
+            t = x / 5.4 + .5; q = .05 * math.sin(math.pi * t)
+            d = .8 * .5 * math.sin(math.pi * (t * .94 + .03)) ** .62 - .08      # 舟の内がわの、半分の幅。本の角を外へ出さない
+            for s in ((-1, 1) if abs(x) < 1.5 else (0,)):
                 k = int(3 + 2.6 * (1 - (x / 2.3) ** 2) + r.integers(0, 2) + (1 if s > 0 else 0))
-                K.pila(M, L, x, s * .19 * (abs(x) < 1.5) + .03, .10, k, r, w=.31, d=.33, hs=(.07, .13), yaw=r.normal(0, .05))
+                K.pila(M, L, x, s * d / 2 + q, .13, k, r, w=.30, d=min(.33, d - .02) if s else 2 * d - .08, hs=(.07, .13), yaw=float(np.clip(r.normal(0, .04), -.07, .07)))
         L.done('carico')
     L = K.Lump()
     for x in (-1.3, 1.3):                              # 台木
