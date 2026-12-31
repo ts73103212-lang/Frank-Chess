@@ -16,7 +16,8 @@ from mathutils import Matrix, Vector
 _s = importlib.util.spec_from_file_location('napoli_da_bari', os.path.join(plan.HERE, 'cities', 'bari', 'comune.py'))
 B = importlib.util.module_from_spec(_s); _s.loader.exec_module(B)
 R = B.R
-Lump, put, slab, wslab, bench = B.Lump, B.put, B.slab, B.wslab, B.bench
+Lump, put, slab, wslab, bench, rowboat = B.Lump, B.put, B.slab, B.wslab, B.bench, B.rowboat
+portico, balaustra, lampione, bitta = B.portico, B.balaustra, B.lampione, B.bitta
 finestra, porta, balcone, stesa, vaso, tenda, sea, lungo, cassa, botte = B.finestra, B.porta, B.balcone, B.stesa, B.vaso, B.tenda, B.sea, B.lungo, B.cassa, B.botte
 AZZURRI = ('#6FB1E4', '#FFFFFF')
 

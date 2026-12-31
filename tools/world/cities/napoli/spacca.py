@@ -32,7 +32,7 @@ def stazione(M, F, C):
 
 def pizzeria(M, F, C):
     """火のもえる窯の口と、焼きたてをならべた窓"""
-    x0, x1, h = -10.2, -X, 10.2
+    x0, x1, h = -10.2, -X, 11.4
     L = x1 - x0
     W = Wall((x0, Y, 0), (0, -1, 0))
     door = K.porta(W, 2.85, 1.05, 2.2, M, G, 'door2', arch=0)
@@ -64,7 +64,7 @@ def pizzeria(M, F, C):
     kit.lamp_light((ox, oy - .95, 1.25), 26, size=.2)
     K.pizza(M, G, ox - .08, oy - .90, .885, .15, 5)
     rome.cbox((ox - .95, oy - .85), (ox + .95, Y))
-    rome.point('fuoco', ox, oy - .48, .92)
+    rome.point('fuoco', ox, oy - .60, .40)
     # えんとつの筒
     lathe([(.16, 1.8), (.16, 3.4), (.22, 3.42), (.22, 3.52), (0, 3.6)], (ox, Y - .28, 0), M['iron'], G, 10)
     # 台
@@ -86,7 +86,7 @@ def pizzeria(M, F, C):
 
 def cortile(M, F, C):
     """大きな門の奥に、階段の見える中庭"""
-    x0, x1, h = X, 11.2, 9.6
+    x0, x1, h = X, 11.2, 10.6
     W = Wall((x0, Y, 0), (0, -1, 0))
     L, a, b = x1 - x0, 1.3, 6.1
     arc = dict(u0=a, u1=b, v0=0, v1=4.7, arch=1.9, depth=.55, sill=False)
@@ -141,6 +141,9 @@ def cortile(M, F, C):
     rome.cbox((x0, Y), (x0 + a, Y + 1)); rome.cbox((x0 + b, Y), (x1, Y + 1)); rome.cbox((x0 + a, Y), (x0 + b, Y + 1))
     # うたの譜面台がわりの、古い木箱とマンドリン
     mandolino(M, 9.55, Y - .32, .0)
+    W.box((6.13, 6.17), (1.62, 1.66), (.12, .20), M['iron'], G)
+    K.corno(M, G, (x0 + 6.15, Y - .19, 1.63), .30, math.pi)                 # かくれた赤い角。門の柱のかげ
+    rome.point('corno', x0 + 6.15, Y - .3)
 
 
 def mandolino(M, x, y, z):
@@ -196,20 +199,19 @@ def via(M, F, C):
     ym = 14.6
     # 西
     W1 = Wall((-X, Y0, 0), (1, 0, 0)); L1 = ym - Y0
-    K.casa(M, G, (-X, Y0), (1, 0), L1, 10.2, [K.porta(W1, 4.35, 1.1, 2.3, M, G, 'verde', arch=.5), K.finestra(W1, 1.4, 1.05, .85, 1.25, M, G, k=1, mat='verde'), *K.piani(W1, (1.4, 4.2), (3.95, 6.6, 8.6), M, G, F, balc=((0, 0), (0, 1), (1, 0)), seed=31, hs=(1.5, 1.2, .95))], 'rosso_n')
+    K.casa(M, G, (-X, Y0), (1, 0), L1, 11.4, [K.porta(W1, 4.35, 1.1, 2.3, M, G, 'verde', arch=.5), K.finestra(W1, 1.4, 1.05, .85, 1.25, M, G, k=1, mat='verde'), *K.piani(W1, (1.4, 4.2), (3.95, 6.6, 8.6), M, G, F, balc=((0, 0), (0, 1), (1, 0)), seed=31, hs=(1.5, 1.2, .95))], 'rosso_n')
     W2 = Wall((-X, ym, 0), (1, 0, 0)); L2 = Y1 - ym
-    K.casa(M, G, (-X, ym), (1, 0), L2, 9.2, [K.finestra(W2, 3.9, 1.05, .85, 1.25, M, G, k=2, mat='azzurro'), *K.piani(W2, (1.4, 3.9), (3.95, 6.55), M, G, F, balc=((0, 1), (1, 0)), seed=41, mat='azzurro', hs=(1.5, 1.2))], 'crema_n')
+    K.casa(M, G, (-X, ym), (1, 0), L2, 11.0, [K.finestra(W2, 3.9, 1.05, .85, 1.25, M, G, k=2, mat='azzurro'), *K.piani(W2, (1.4, 3.9), (3.95, 6.55, 8.9), M, G, F, balc=((0, 1), (1, 0)), seed=41, mat='azzurro', hs=(1.5, 1.2, 1.1))], 'crema_n')
     # 東
     E1 = Wall((X, ym - .8, 0), (-1, 0, 0)); L3 = ym - .8 - Y0
-    K.casa(M, G, (X, ym - .8), (-1, 0), L3, 9.6, [K.finestra(E1, 3.4, 1.05, .85, 1.25, M, G, k=0, mat='verde'), *K.piani(E1, (1.2, 3.5), (3.95, 6.6, 8.35), M, G, F, balc=((0, 0), (1, 1)), seed=51, hs=(1.5, 1.2, .8))], 'giallo_n')
+    K.casa(M, G, (X, ym - .8), (-1, 0), L3, 10.6, [K.finestra(E1, 3.4, 1.05, .85, 1.25, M, G, k=0, mat='verde'), *K.piani(E1, (1.2, 3.5), (3.95, 6.6, 8.35), M, G, F, balc=((0, 0), (1, 1)), seed=51, hs=(1.5, 1.2, .8))], 'giallo_n')
     E2 = Wall((X, Y1, 0), (-1, 0, 0)); L4 = Y1 - ym + .8
-    K.casa(M, G, (X, Y1), (-1, 0), L4, 10.8, [K.porta(E2, 1.5, 1.1, 2.3, M, G, 'door2', arch=.5), *K.piani(E2, (1.4, 4.6), (3.95, 6.6, 8.8), M, G, F, balc=((0, 1), (1, 0), (0, 0)), seed=61, hs=(1.5, 1.2, 1.0))], 'rosa_n')
+    K.casa(M, G, (X, Y1), (-1, 0), L4, 11.8, [K.porta(E2, 1.5, 1.1, 2.3, M, G, 'door2', arch=.5), *K.piani(E2, (1.4, 4.6), (3.95, 6.6, 8.8), M, G, F, balc=((0, 1), (1, 0), (0, 0)), seed=61, hs=(1.5, 1.2, 1.0))], 'rosa_n')
     rome.cbox((-X - 1, Y0), (-X, Y1)); rome.cbox((X, Y0), (X + 1, Y1))
     # 頭の上の洗たく物と旗。奥の丸屋根が見えるように、奥ほど高くする
-    for y, z, s in ((10.4, 7.9, 1), (12.1, 6.3, 2), (13.9, 8.7, 3), (15.6, 8.2, 4), (18.2, 9.0, 6)):
+    for y, z, s in ((10.4, 8.8, 1), (13.0, 9.6, 3), (16.2, 10.1, 4), (18.6, 10.7, 6)):
         K.stesa(C, (-X + .05, y, z), (X - .05, y + .25, z + .1), seed=s, sag=.24)
-    kit.bunting(C, (-X + .05, 9.4, 5.2), (X - .05, 9.6, 5.5), sag=.42, n=17)
-    kit.bunting(C, (-X + .05, 16.8, 7.5), (X - .05, 16.9, 7.3), sag=.35, n=17, start=1)
+    kit.bunting(C, (-X + .05, 14.4, 10.0), (X - .05, 14.5, 9.9), sag=.30, n=17, start=1)
     for W, u, v in ((W1, 2.8, 6.3), (E2, 3.0, 6.4)):
         K.bandiere(C, W, u, v)
     # 壁のほこらと花（道の角ごとにある、小さな祭だん）
@@ -255,7 +257,7 @@ def aiuole(M, F, C):
     for s, e in ((-1, 3), (1, 7)):
         for k, (a, b) in enumerate(((4.3, 8.0), (8.7, 12.4))):
             x0, x1 = sorted((s * a, s * b))
-            K.aiuola(M, F, G, x0, x1, 21.2, 27.6, seed=e + k, n=24)
+            K.aiuola(M, F, G, x0, x1, 21.2, 27.6, seed=e + k, n=52)
         rome.cbox((s * 3.9, Y1), (s * 13.3, 28.2))
         for y in (20.8, 23.4, 26.0, 28.1):
             lathe([(.13, 0), (.13, .05), (.085, .10), (.075, .38), (.12, .44), (.10, .52), (0, .56)], (s * 3.55, y, 0), M['iron'], G, 9)
@@ -277,8 +279,17 @@ def davanti(M, F, C):
     rome.point('radio', 1.4, 12.0)
 
 
+def fianchi(M, F, C):
+    """広場の両はしの、つづきの家"""
+    for x0, x1, h, mat, sh in ((-26.0, -17.2, 8.6, 'rosa_n', 'verde'), (18.6, 26.0, 9.8, 'crema_n', 'verde')):
+        W = Wall((x0, Y, 0), (0, -1, 0)); L = x1 - x0
+        us = [L * (i + .5) / 3 for i in range(3)]
+        K.casa(M, G, (x0, Y), (0, -1), L, h, [K.porta(W, us[1], 1.1, 2.3, M, G, 'door2', arch=.5), *K.piani(W, us, (3.7, 6.3), M, G, mat=sh, hs=(1.4, 1.1))], mat)
+
+
 def build(M, F, C):
     K.begin(M, G)
+    fianchi(M, F, C)
     stazione(M, F, C); pizzeria(M, F, C); cortile(M, F, C); pasticceria(M, F, C)
     via(M, F, C); aiuole(M, F, C); davanti(M, F, C)
 

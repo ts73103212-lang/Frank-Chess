@@ -1,0 +1,24 @@
+.napoli-dark { position: absolute; inset: 0; z-index: 12; overflow: hidden; background: radial-gradient(circle at 50% 66%, #171331, #07060f 62%); touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; animation: fade 0.4s; }
+.napoli-dark.leave { opacity: 0; transition: opacity 0.42s; }
+.napoli-dark canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.napoli-hint { position: absolute; left: 0; right: 0; bottom: calc(24px + var(--b)); margin: 0; text-align: center; font-size: 19px; font-weight: 900; color: #ffe2aa; pointer-events: none; }
+.napoli-side { position: absolute; top: 58%; font-size: 30px; color: #ffe2aa66; pointer-events: none; }
+.napoli-side.l { left: calc(18px + var(--l)); }
+.napoli-side.r { right: calc(18px + var(--r)); }
+.napoli-scope { position: absolute; inset: 0; z-index: 12; display: grid; align-content: center; justify-items: center; gap: 16px; background: #0c0a14; animation: fade 0.2s; }
+.napoli-scope.leave { opacity: 0; transition: opacity 0.2s; }
+.napoli-lens { position: relative; width: min(88vw, 56vh); aspect-ratio: 1; overflow: hidden; border-radius: 50%; box-shadow: 0 0 0 10px #4a3018, 0 0 0 15px #d8a648, 0 0 0 19px #7a5528; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.napoli-golfo { position: absolute; left: 0; top: 0; width: 400%; height: 100%; max-width: none; pointer-events: none; }
+.napoli-lens::after { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 38px 14px #0c0a14cc; pointer-events: none; }
+.napoli-glow { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+.napoli-lens[data-end='left'] .napoli-glow { opacity: 1; background: radial-gradient(circle at 46% 36%, #ffb05a66, transparent 42%); }
+.napoli-lens[data-end='right'] .napoli-glow { opacity: 1; background: radial-gradient(circle at 56% 62%, #4fc8ffaa, transparent 30%); }
+.napoli-say { margin: 6px 12px 0; min-height: 54px; display: grid; place-items: center; text-align: center; font-size: 19px; font-weight: 900; color: #fff3d8; }
+.napoli-row { display: flex; align-items: center; gap: 14px; }
+.napoli-turn { display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: 50%; background: #d8a648; color: #3a2410; touch-action: none; }
+@media (max-height: 480px) {
+  .napoli-scope { grid-template-columns: auto minmax(0, 330px); grid-template-rows: 1fr 1fr; align-content: center; justify-content: center; gap: 10px 44px; }
+  .napoli-lens { grid-row: 1 / 3; width: 78vh; }
+  .napoli-say { align-self: end; }
+  .napoli-row { align-self: start; }
+}

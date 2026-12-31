@@ -27,15 +27,17 @@ ARCO = dict(x0=13.4, x1=23.0, ys=28.2, yn=34.65, z=3.9, h=6.6)
 
 CITTA = dict(tex='spacca', at=(0, 10, 2.8), far=500)
 AREAS = {
-    'spacca': dict(light='day', pano=CITTA, region=(-17.0, 17.0, -10.0, 28.6), res=(1180, 1340), near=['plebiscito'], seen=['largo', 'spacca'], reach=44, floors=[
-        dict(tex='napoli_basolo', tile=3.2, rect=(-26, 26, -16, 28.4)),
+    'spacca': dict(light='day', pano=CITTA, region=(-17.0, 17.0, -10.0, 28.6), res=(1180, 1340), near=['plebiscito'], seen=['largo', 'spacca', 'plebiscito'], reach=44, floors=[
+        dict(tex='napoli_basolo', tile=3.2, rect=(-26, 26, -16, 12)),
+        dict(tex='napoli_basolo', tile=3.2, rect=(-26, 13.4, 12, 28.4)),
     ]),
     'plebiscito': dict(light='day', pano=CITTA, region=(-16.0, 16.0, 20.0, 47.0), res=(1536, 1296), near=['spacca', 'ovo'], seen=['largo', 'spacca', 'plebiscito', 'arco'], reach=66, floors=[
         dict(tex='napoli_basolo', tile=3.2, rect=(-26, 13.4, 28.4, 52)),
+        dict(tex='napoli_basolo', tile=3.2, rect=(13.4, 19.9, 36.0, 52)),
     ]),
     'ovo': dict(light='sunset', pano=dict(tex='ovo', at=(32, 31, 2.8), far=500), region=(13.0, 47.0, 20.0, 50.0), res=(1536, 1356), near=['plebiscito'], seen=['plebiscito', 'arco', 'belvedere', 'ponte'], reach=46, water=SERA, floors=[
         dict(tex='napoli_basolo', tile=3.2, rect=(13.4, 62, 12, 36.0)),
-        dict(tex='napoli_basolo', tile=3.2, rect=(32.7, 39.3, 36.0, 49.4)),
+        dict(tex='napoli_basolo', tile=3.2, rect=(32.7, 39.3, 36.0, 50.0)),
     ]),
 }
 ZONES = [
