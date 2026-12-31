@@ -1,7 +1,7 @@
 import './styles/main.css';
 import { CITY, ROUTE } from './cities';
 import { App } from './game/app';
-import { chapters, toured } from './game/milestones';
+import { befriended, chapters, toured } from './game/milestones';
 import { Story } from './game/story';
 
 const bar = [...document.querySelectorAll('#boot .row i')];
@@ -20,8 +20,9 @@ function fromCity(app: App): void {
     const { data } = chapters()[0].list.find((m) => m.id === 'dawn')!;
     if (!d.started) Object.assign(d, structuredClone(data));
     else if (d.step === 'final' || d.step === 'done') {
-      // はじめの見本で進めた記録には、旅した街の分が無い。友だちに会いに行けるように足す
+      // はじめの見本で進めた記録には、旅した街と、会った友だちの分が無い。会いに行けて、「対局」でも選べるように足す
       d.visited = [...new Set([...d.visited, ...data.visited!])];
+      d.flags = { ...befriended(Object.keys(data.trips!)), ...d.flags };
       for (const [c, t] of Object.entries(data.trips!)) if (!d.trips[c]?.flags.ticket) d.trips[c] = structuredClone(t);
     }
     app.save.save();

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, lose, myTurn, pick, play, savedGame, seed, talkOut, test, walking } from './helpers';
+import { choices, expect, lose, myTurn, pick, play, savedGame, seed, talkOut, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -36,6 +36,7 @@ test('駅の地図からルカに会いに行くと、本気の一局ができ�
   await walking(p);
   expect(await goal(p)).toBe('ルカに話しかけよう');
   await talk(p);
+  await choices(p);
   // ボタンの名前に、ほかの部品の飾りが付いていない（リフティングの色の帯と、同じ名前を使ってしまったことがある）
   await expect(p.locator('.choice b', { hasText: 'リフティング' })).toHaveCSS('position', 'static');
   await pick(p, '本気の一局');

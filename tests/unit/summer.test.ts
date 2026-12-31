@@ -84,6 +84,11 @@ describe('もうひとつの夏', () => {
       expect([data.trips![c.id].flags.ticket, c.tasks.filter((t) => !data.trips![c.id].done[t.id]).length], `${id} ${c.id}`).toEqual([1, 0]);
     }
   });
+  it('終章と、もうひとつの夏のどの節目でも、旅で出会った友だちとねこは、もう顔なじみ。「対局」や「リフティング」で、影のままにならない', () => {
+    const l = chapters()[0].list, summer = chapters().find((c) => c.title === 'もうひとつの夏')!.list, late = [...l.slice(l.findIndex((m) => m.id === 'dawn')), ...summer], cats = towns.flatMap((c) => c.tasks.flatMap((t) => (t.kind === 'cat' ? [t.cat] : [])));
+    expect(cats.length).toBe(towns.length);
+    for (const { id, data } of late) expect(['tito', 'adriano', ...towns.map((c) => c.friend), ...cats].filter((k) => !data.flags![k]), id).toEqual([]);
+  });
   it('どの街でも、着いた所から友だちの所まで歩いて行ける。つながっていない街には、入る口がある', () => {
     const cut = towns.filter((c) => {
       const on = islands(mapOf(c.id).zones).find((i) => i.areas.has(c.arrive.area))!.areas;

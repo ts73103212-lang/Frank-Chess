@@ -34,12 +34,18 @@ const abroads = (): string[] => ROUTE.filter((c) => c !== 'roma');
 /** 旅を終えた街の記録。用事も、ラジオも、切符も、ぜんぶ済んでいる */
 export const toured = (ids: readonly string[]): SaveData['trips'] =>
   Object.fromEntries(ids.map((id) => [id, { ...newTrip(), done: Object.fromEntries(CITY.get(id)!.tasks.map((t) => [t.id, DAY])), flags: { met: 1, ticket: 1, radio: 1 } }]));
+/** その街で出会った友だちと、用事の相手のねこ。小さな駒も、受けとっている */
+export const befriended = (ids: readonly string[]): Record<string, number> =>
+  Object.fromEntries(ids.flatMap((id) => {
+    const { friend, tasks } = CITY.get(id)!;
+    return [friend, `piece_${friend}`, ...tasks.flatMap((t) => (t.kind === 'cat' ? [t.cat] : []))].map((k) => [k, 1]);
+  }));
 const town = (n: number, place: SaveData['place'], flags: Record<string, number> = {}): Partial<SaveData> => base({ step: 'town', place, flags: { marks: paws(n), ...flags } });
 /** 白の次の一手（クイーンで f7 をとる）で、チェックメイトになる盤 */
 const almost = (foe = 'tito', venue = 'tito'): SavedGame => ({ ...newGame(foe, 'story', { level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 }, 1), venue, moves: 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6'.split(' ') });
 
 function rome(): Milestone[] {
-  const n = STOPS.length, all = Object.fromEntries(Object.keys(FRIENDS).filter((k) => k !== 'daniele').map((k) => [`piece_${k}`, 1])), end = { ticket: 1, marks: paws(n), tito: 1, adriano: 1, beat_tito: 1, beat_adriano: 1, home: 1, sworn: 1, ...all };
+  const n = STOPS.length, end = { ticket: 1, marks: paws(n), tito: 1, adriano: 1, beat_tito: 1, beat_adriano: 1, home: 1, sworn: 1, ...befriended(abroads()) };
   const last = (o: Partial<SaveData>): Partial<SaveData> => base({ step: 'final', visited: [...ROUTE], trips: toured(abroads()), ...o });
   const top = { ...end, gate: 1, top: 1 }, duel = (moves: string): SavedGame => ({ ...newGame('daniele', 'story', { level: 'normal', side: 'w', handicap: 'none', teacher: false, hints: false, undo: false, base: 0, inc: 0 }, 7), venue: 'terrace', moves: moves.split(' ') });
   return [
@@ -66,13 +72,13 @@ function rome(): Milestone[] {
 
 /** 旅のあと。友だちが、強くなって待っている */
 function summer(): Milestone[] {
-  const towns = abroads().map((id) => CITY.get(id)!), pieces = Object.fromEntries(towns.map((c) => [`piece_${c.friend}`, 1])), trips = toured(abroads());
+  const towns = abroads().map((id) => CITY.get(id)!), trips = toured(abroads());
   for (const c of towns) {
     const s = c.stand[c.stand.length - 1];
     trips[c.id].place = { x: s.x - 1.2, z: s.z + 0.8, yaw: 2.2 };
   }
   const at = (city: string, o: Partial<SaveData> = {}): Partial<SaveData> =>
-    base({ step: 'done', city, visited: [...ROUTE], trips, ...o, flags: { ticket: 1, marks: paws(STOPS.length), home: 1, sworn: 1, gate: 1, top: 1, met: 1, summer: 1, ...pieces, ...o.flags } });
+    base({ step: 'done', city, visited: [...ROUTE], trips, ...o, flags: { ticket: 1, marks: paws(STOPS.length), tito: 1, adriano: 1, home: 1, sworn: 1, gate: 1, top: 1, met: 1, summer: 1, ...befriended(abroads()), ...o.flags } });
   const first = towns[0], { venue } = first.foes.find((f) => f.id === first.friend)!, last = almost(first.friend, venue);
   return [
     { id: 'summer', name: 'ローマの庭', about: '駅から、友だちに会いに行ける', data: at('roma', { place: { x: -4.6, z: -0.6, yaw: 1.5 } }) },
