@@ -1,6 +1,7 @@
 // 旅のおわり。最後のひと蹴り → 花火に染まる色ガラス → まっしろな札 → とびらの外の祭り → 夜明けの屋上 → 朝の列車。
 // とちゅうで閉じても、アンドレアに話しかければ、はじめから見られる。
 import * as THREE from 'three';
+import { CITY, ROUTE } from '../index';
 import type { Journey } from '../journey';
 import type { Dog } from '../../characters/dog';
 import { shot, type ShotFn } from '../../world/camera';
@@ -8,7 +9,7 @@ import { Sparks } from '../../world/fx';
 import { Walker } from '../../world/walker';
 import { button, h, leave, wait } from '../../ui/dom';
 import { phrase } from '../../ui/phrase';
-import type { Line } from '../../ui/talk';
+import { faceUrl, type Line } from '../../ui/talk';
 import { AMICI, NX, TAV, notte } from './notte';
 import { card } from './carte';
 import { passa } from './passaggi';
@@ -22,6 +23,13 @@ const PUNTI: Record<string, readonly [number, number, number]> = {
   fabio: [0, 0, 0.585], frank: [0.05, 1.15, 0], luca: [-1.0, 0.75, 0], ale: [-1.55, -0.35, 0], marco: [1.2, 0.05, 0], rino: [1.05, 1.1, 0], gianluigi: [2.05, -0.55, 0], andrea: [-0.62, -0.95, 0],
 };
 const COLORI = ['#ff5a3c', '#ffd04a', '#5aa8ff', '#6fe08a', '#ff8ad0', '#ffffff'];
+
+/** 旅で聞いたラジオの声を、旅の順に1つずつ。聞いていない街は null（ザー……） */
+export const voci = (trips: Readonly<Record<string, { flags: Record<string, number> }>>): (readonly [string, string?] | null)[] =>
+  ROUTE.filter((c) => c !== 'roma' && c !== 'milano' && !c.startsWith('_')).map((c) => {
+    const v = CITY.get(c)!.radio.voice;
+    return trips[c]?.flags.radio ? (v.find((x) => x[1] === 'goal') ?? v[v.length - 1]) : null;
+  });
 
 class Fermo extends Error {}
 
@@ -256,7 +264,28 @@ export async function finale(j: Journey, seated = false): Promise<void> {
   const alba = async (): Promise<void> => {
     app.audio.ambience('crowd_loop_big', 0);
     n.fire = 0;
-    const told = app.narrate(['祭りの、あと。'], { skip: false });
+    // 人のいなくなった広場で、だれかのラジオが、夏をはじめから話している。1つも聞いていなければ、出さない
+    const told = (async () => {
+      await app.narrate(['祭りの、あと。'], { skip: false });
+      const all = voci(app.save.data.trips);
+      if (!all.some(Boolean)) return;
+      const text = h('p'), el = h('div', { class: 'milano-onde', role: 'status' }, h('img', { src: faceUrl('radio', 'smile'), alt: '' }), text);
+      app.ui.append(el);
+      kill.push(() => el.remove());
+      app.audio.sfx('radio_murmur', { gain: 0.5 });
+      await nap(700);
+      for (const v of all) {
+        text.replaceChildren(phrase(v ? v[0] : 'ザー……'));
+        text.classList.toggle('off', !v);
+        if (v) app.blip('radio');
+        if (v?.[1]) app.audio.sfx(`radio_${v[1]}`, { gain: 0.4 });
+        await nap(v ? 2500 : 700);
+      }
+      text.replaceChildren();
+      await nap(500);
+      await s(leave(el, 400));
+    })();
+    told.catch(() => undefined);
     j.scene();
     AMICI.forEach((id) => dog(id).setVisible(false));
     n.stars = 3;

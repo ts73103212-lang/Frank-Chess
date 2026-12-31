@@ -4,6 +4,7 @@ import { Game } from '../../../src/chess/rules';
 import { CITY } from '../../../src/cities';
 import { CARTE, foretell, REACT } from '../../../src/cities/milano/carte';
 import { AMICI, FUORI, LETTI, surprise } from '../../../src/cities/milano/notte';
+import { voci } from '../../../src/cities/milano/fine';
 import { LEAST, SAY } from '../../../src/cities/milano/passaggi';
 import { NUMERI, PAROLE } from '../../../src/cities/milano/prologo';
 import { FERMATE, NOMI } from '../../../src/cities/milano/titoli';
@@ -69,6 +70,14 @@ describe('旅のおわり', () => {
     const all = NOMI.flatMap(([role, names]) => [role, ...names]).join('');
     expect(all.match(/[0-9０-９]+/g)).toEqual(['8']);
     for (const c of CITIES) expect(all).toContain(c.name);
+  });
+  it('祭りのあとのラジオは、聞いた街の声だけを、旅の順に', () => {
+    const way = CITIES.map((c) => c.id).filter((c) => c !== 'roma' && c !== 'milano'), on = { flags: { radio: 1 } };
+    expect(voci({}).every((v) => v === null)).toBe(true);
+    const all = voci(Object.fromEntries(way.map((c) => [c, on])));
+    all.forEach((v, i) => expect(CITY.get(way[i])!.radio.voice).toContain(v));
+    expect(all).toHaveLength(way.length);
+    expect(voci({ napoli: on }).findIndex(Boolean)).toBe(way.indexOf('napoli'));
   });
   it('いちばん長い移動の絵でも、ことばは待ち時間の中に1つは出る', () => {
     for (const [k, list] of Object.entries(SAY)) expect(list.filter((s) => s.at < LEAST).length, k).toBeGreaterThan(0);
