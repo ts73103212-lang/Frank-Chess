@@ -148,7 +148,9 @@ button { font: inherit; color: inherit; }
 .logo { margin: 0; text-align: center; color: #fff; font-weight: 900; font-size: clamp(44px, 13.4vw, 76px); line-height: 1.02; letter-spacing: -0.01em; filter: drop-shadow(0 5px 0 #1c2a5a) drop-shadow(0 10px 16px #1a10304d); }
 .logo span { display: inline-block; }
 .logo .c { color: #ffd98a; }
-.logo small { display: block; margin-top: 12px; font-size: 14px; font-weight: 900; letter-spacing: 0.06em; }
+.logo-box { display: grid; justify-items: center; }
+.logo-sub { margin: 12px 0 0; color: #fff; font-size: clamp(16px, 5.4vw, 31px); font-weight: 900; line-height: 1.25; letter-spacing: 0.13em; text-indent: 0.13em; white-space: nowrap; text-shadow: 0 0.13em 0 #1c2a5a, 0 0 3px #1c2a5a, 0 0 3px #1c2a5a, 0 4px 10px #1a103080; }
+.logo-sub::after { content: ""; display: block; height: 0.25em; margin-top: 0.22em; border-radius: 1em; background: linear-gradient(90deg, #2f9a62 34%, #fffaf0 34% 66%, #dc4a35 66%); box-shadow: 0 0.13em 0 #1c2a5a; }
 .title-menu { width: min(400px, 100%); display: grid; gap: 12px; pointer-events: auto; }
 .title-menu .btn { min-height: 58px; font-size: 19px; }
 .title-menu .sub { display: grid; grid-template-columns: 1fr 1.32fr 1fr 1fr 1fr; gap: 8px; }
@@ -480,6 +482,8 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .du-mid strong { font-size: clamp(18px, 3.1vw, 38px); }
   .title { align-items: flex-start; justify-content: center; gap: 34px; padding-left: max(6vw, calc(24px + var(--l))); }
   .logo { font-size: clamp(40px, 9.5vh, 92px); text-align: left; }
+  .logo-box { justify-items: start; }
+  .logo-sub { font-size: clamp(15px, 3.7vh, 36px); text-indent: 0; }
   .title-menu { width: min(420px, 38vw); }
   .title-foot { text-align: left; }
   .sheet-back { place-items: center; }
@@ -551,7 +555,8 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .result .tune .btn { font-size: 14px; padding-inline: 10px; }
 }
 @media (max-height: 460px) {
-  .logo small { display: none; }
+  .logo-box { display: flex; align-items: flex-end; gap: 14px; }
+  .logo-sub { margin: 0 0 5px; }
   .title-foot { padding: 3px 11px; font-size: 11.5px; }
   .title-foot.warn { padding: 4px 12px; font-size: 12px; }
   .title-menu { width: min(420px, 44vw); }
@@ -586,6 +591,12 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
   .talk-choices:not(:has(small)) { grid-template-columns: 1fr 1fr; bottom: calc(228px + var(--b)); }
   .talk-choices:not(:has(small)) .choice { padding-inline: 4px; font-size: 15px; letter-spacing: 0; }
   .lf-hint { bottom: calc(12px + var(--b)); }
+}
+/* とても低い画面。題名をつめて、2匹の顔にかからないようにする */
+@media (max-aspect-ratio: 1/1) and (max-height: 640px) {
+  .title { padding-top: calc(16px + var(--t)); }
+  .logo { font-size: 38px; }
+  .logo-sub { margin-top: 7px; font-size: 16px; }
 }
 @media (max-width: 374px) {
   .talk-text { font-size: 17px; }
