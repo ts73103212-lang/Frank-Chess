@@ -12,6 +12,7 @@ import { FRIENDS } from '../../../src/data/friends';
 import { PUZZLES } from '../../../src/data/puzzles';
 import { FINDS } from '../../../src/data/rome';
 import { LIGHTS } from '../../../src/world/lights';
+import { leftWords, needed } from '../../../src/cities/journey';
 import { doorway, inZone, inZones, type RawTown, readTown, type TownMap, type Zone } from '../../../src/world/townmap';
 import { filePrefix } from '../../../src/world/world';
 
@@ -92,6 +93,13 @@ describe.each([...CITY.values()].map((c) => [c.id, c] as const))('%s', (id, c: C
       expect(c.tasks.flatMap((t) => (t.kind === 'puzzle' ? [t.puzzle] : [])).sort()).toEqual(own.sort());
       expect(n('cat')).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  it('友だちとの一局は、詰めチェスとねこの一局が、ぜんぶすんでから', () => {
+    const duel = c.tasks.find((t) => t.kind === 'match')!, first = needed(c.tasks, duel);
+    expect(c.tasks.filter((t) => (t.kind === 'puzzle' || t.kind === 'cat') && !first.includes(t)).map((t) => t.id)).toEqual([]);
+    // 「のこりは…」のことばは、どこまで進んでいても、1枚に収まる
+    for (let i = 0; i < first.length; i++) for (const l of leftWords(first.slice(i)).split('\n')) expect([...l].length, l).toBeLessThanOrEqual(20);
   });
 
   it('対局の強さが、用意してある', () => {

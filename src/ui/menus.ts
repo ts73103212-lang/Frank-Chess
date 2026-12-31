@@ -335,14 +335,20 @@ const pawsOf = (app: App, city: string): string => {
   const t = CITY.get(city)?.tasks, got = app.save.data.trips[city]?.done;
   return t && got ? `・金の足あと ${t.filter((x) => got[x.id]).length}/${t.length}` : '';
 };
+/** 盤の相手に選べるか。街の友だちは、詰めチェスとねこの一局をすませて、物語の一局が始められるようになってから */
+const playable = (app: App, id: OpponentId): boolean => {
+  const c = CITY.get(FOES[id].city ?? 'roma'), t = c?.friend === id ? c.tasks.find((x) => x.kind === 'match') : undefined, done = app.save.data.trips[c?.id ?? '']?.done;
+  return !t || !!done?.[t.id] || (t.needs ?? []).every((n) => !!done?.[n]);
+};
 /** もう会ったか。ねこは、街で話しかけると名前がわかる */
 const met = (app: App, id: OpponentId): boolean => id === 'daniele' || !!app.save.data.flags[id];
 
-/** 相手の顔ならべ。まだ会っていない相手は、影だけ。open なら、全員の顔を出す */
-function cast(app: App, all: readonly OpponentId[], now: OpponentId, pick: (id: OpponentId) => void, open = false): HTMLElement {
+/** 相手の顔ならべ。まだ会っていない相手は、影だけ。open なら、全員の顔を出す。shut の相手は、顔は見えても選べない */
+function cast(app: App, all: readonly OpponentId[], now: OpponentId, pick: (id: OpponentId) => void, open = false, shut: readonly OpponentId[] = []): HTMLElement {
   const shade = (id: string, where: string) => h('button', { type: 'button', disabled: true, 'aria-label': `${where}でまだ会っていない相手` }, h('span', { class: 'shade', style: { '--m': `url("${new URL(`./assets/portraits/${id}_shade.webp`, document.baseURI).href}")` } }), '？？？');
   const mine = all.map((id) => {
     if (!open && !met(app, id)) return shade(modelOf(id), cityName(FOES[id].city ?? 'roma'));
+    if (shut.includes(id)) return h('button', { type: 'button', class: 'shut', disabled: true, 'aria-label': `${nameOf(id)}（まだ指せない）`, data: { id } }, h('img', { src: faceUrl(id, 'smile'), alt: '' }), nameOf(id));
     const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(id === now), data: { id }, on: { click: () => {
       if (b.getAttribute('aria-checked') === 'true') return;
       uiSound('ui_toggle');
@@ -359,6 +365,7 @@ export type PlayTab = 'foe' | 'puzzle';
 export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => void, solve?: (p: ClassPick) => void, tab: PlayTab = 'foe', who: OpponentId = 'daniele'): void {
   const p: MatchOptions = { ...app.save.data.prefs.match };
   const sh = sheet(app, '対局', { full: true }), foes = h('div'), shelf = h('div', { class: 'class-list' });
+  const shut = foesOf().filter((id) => met(app, id) && !playable(app, id));
   let side: Color | 'r' = p.side, foe = who;
   const clock = `${p.base}+${p.inc}`;
   const show = () => {
@@ -374,7 +381,8 @@ export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => 
   sh.body.append(foes, shelf);
   show();
   foes.append(
-    cast(app, foesOf(), foe, (id) => (foe = id)),
+    cast(app, foesOf(), foe, (id) => (foe = id), false, shut),
+    shut.length ? note(`${shut.map(nameOf).join('・')}とは、その街の詰めチェスとねこの一局がすむと指せます。`, { marginTop: '8px' }) : '',
     segRow<Level>('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], p.level, (v) => (p.level = v)),
     segRow<string>('先手・後手', [['w', '先手（白）'], ['b', '後手（黒）'], ['r', 'おまかせ']], side, (v) => (side = v as Color | 'r')),
     segRow('相手のハンデ', [['none', 'なし'], ['rook', 'ルーク落ち'], ['queen', 'クイーン落ち']], p.handicap, (v) => (p.handicap = v)),

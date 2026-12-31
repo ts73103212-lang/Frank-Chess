@@ -46,6 +46,22 @@ export interface JourneyHost {
 /** 記録にある場所が、どの街角か */
 const areaIn = (t: TownMap, p: P2 | null): AreaName | null => (p && (t.zones.find((q) => inZone(q, p.x, p.z)) ?? t.zones.find((q) => inZone(q, p.x, p.z, -0.05)))?.area) || null;
 
+/** その用事の前に、すませておく用事ぜんぶ。needs を、もとまでたどる */
+export function needed(tasks: readonly Task[], t: Task): Task[] {
+  const got = new Set<string>(), walk = (x: Task): void => (x.needs ?? []).forEach((n) => {
+    const p = tasks.find((q) => q.id === n);
+    if (p && !got.has(n)) (got.add(n), walk(p));
+  });
+  walk(t);
+  return tasks.filter((x) => got.has(x.id));
+}
+/** のこりの用事を、フランクのことばで。詰めチェスとねこを数え、どちらも無ければ、つぎの行き先を言う */
+export function leftWords(left: readonly Task[]): string {
+  const n = (k: Task['kind']) => left.filter((t) => t.kind === k).length, p = n('puzzle'), c = n('cat');
+  const l = [p && `詰めチェスが${p}つ`, c && (c > 1 ? `ねことの一局が${c}回` : 'ねことの一局')].filter(Boolean);
+  return l.length ? `のこりは、${l.join('と、\n')}だね。` : `さきに、\n「${left[0].goal}」だね。`;
+}
+
 /** 街の置き物。盤とねこと火 */
 export function propsOf(app: App, c: CityDef): PropsSetting {
   const boards = new Map<string, PropsSetting['boards'][number]>();
@@ -145,6 +161,11 @@ export class Journey {
     this.walking.renew(this.plan());
   }
 
+  /** 友だちとの一局が始められるまでに、のこっている用事。物語の一局がすんでいれば、空 */
+  private get before(): Task[] {
+    const { tasks } = this.city, duel = tasks.find((t) => t.kind === 'match');
+    return duel && !this.has(duel.id) ? needed(tasks, duel).filter((t) => !this.has(t.id)) : [];
+  }
   private isFriend(t: Task): boolean {
     return t.kind === 'match' || t.kind === 'lift' || (t.kind === 'talk' && !t.at);
   }
@@ -341,6 +362,8 @@ export class Journey {
       { label: 'リフティングで勝負！', value: 'lift' as const }, { label: '一局やろう', value: 'match' as const }, { label: 'おしゃべりする', value: 'chat' as const }, { label: 'またあとで', value: 'bye' as const },
     ]);
     if (c === 'chat') return this.chat(`chat_${me}`, city.chats);
+    const left = this.before;
+    if (c === 'match' && left.length) return app.converse([...(city.early ?? [{ who: me, face: 'smile', text: '一局は、町の盤とねこに\n勝ってからにしよう。' }]), { who: 'frank', face: 'thinking', text: leftWords(left) }]);
     await app.talk.close();
     if (c === 'lift') this.host.openLift(me);
     else if (c === 'match') await this.host.free('walk');
