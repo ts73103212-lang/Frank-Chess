@@ -109,7 +109,7 @@
 | フリッテッレはカーニバルの菓子。昔ながらの物は、干しぶどうと松の実入り | [Dissapore](https://www.dissapore.com/cucina/storia-delle-frittelle-veneziane/)、[Linkiesta](https://www.linkiesta.it/2022/02/frittelle-dove-mangiarle-carnevale-venezia/) |
 | チケッティとバーカロ、バッカラ・マンテカート | [Wikipedia](https://en.wikipedia.org/wiki/Cicchetti)、[Wikipedia](https://en.wikipedia.org/wiki/Baccal%C3%A0_mantecato) |
 
-## つぎの街へ（作っていて分かったこと）
+## つぎの街へ（作っていて分かったこと。スキル `making-cities` に移した）
 
 - `GROUND` の階段は、床の絵では上の面しか写らない。下に水や空がある橋では、段のけこみを形で作る（`comune.py` の `gradini`）。ふちと前の面は1枚につなぐ。細い面を別々にすると、焼いた光のつぎ目が点線に見える。
 - 面の向きがさかさだと、見えない面を捨てる手順が、ときどき1枚だけ残して穴になる。`bake.cull` の「裏返し」の数が多い形は、向きを直す。

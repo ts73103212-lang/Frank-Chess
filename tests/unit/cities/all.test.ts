@@ -185,7 +185,8 @@ describe.each([...CITY.values()].map((c) => [c.id, c] as const))('%s', (id, c: C
     }
     for (const a of Object.values(map.areas)) for (const k of a.pano.near ? ['far.jpg', 'near.webp'] : ['far.jpg']) expect(existsSync(file(`textures/pano_${a.pano.tex}_${k}`)), `${a.name} の遠景 pano_${a.pano.tex}_${k}（panorama.py で作る）`).toBe(true);
     for (const f of readdirSync(file('textures')).filter((x) => x.startsWith(`pano_${id}_`))) size(`textures/${f}`, 6e5);
-    expect(sum, '街ひとつの重さ').toBeLessThan(7e6);
+    // ミラノだけは大きめ（歩く3か所に、大聖堂の屋上と中。本人の希望）
+    expect(sum, '街ひとつの重さ').toBeLessThan(id === 'milano' ? 1e7 : 7e6);
     if (id !== 'milano') expect(nextStop(id)).not.toBeNull();
   });
 });
