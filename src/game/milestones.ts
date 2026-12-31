@@ -10,8 +10,6 @@ import { STOPS } from '../data/town';
 import { newGame } from '../match/session';
 
 export const CHECKING = true;
-/** 終章の見本（VITE_START=finale）には、ほかの街のファイルを入れない。行き先と一覧も、ローマだけにする */
-export const ROME_ONLY = import.meta.env.VITE_START === 'finale';
 
 export interface Milestone {
   id: string;
@@ -60,6 +58,23 @@ function rome(): Milestone[] {
   ];
 }
 
+/** 旅のあと。友だちが、強くなって待っている */
+function summer(): Milestone[] {
+  const towns = ROUTE.filter((c) => c !== 'roma').map((id) => CITY.get(id)!), pieces = Object.fromEntries(towns.map((c) => [`piece_${c.friend}`, 1]));
+  const trips = Object.fromEntries(towns.map((c) => {
+    const s = c.stand[c.stand.length - 1];
+    return [c.id, { ...newTrip(), done: Object.fromEntries(c.tasks.map((t) => [t.id, DAY])), flags: { met: 1, ticket: 1, radio: 1 }, place: { x: s.x - 1.2, z: s.z + 0.8, yaw: 2.2 } }];
+  }));
+  const at = (city: string, o: Partial<SaveData> = {}): Partial<SaveData> =>
+    base({ step: 'done', city, visited: [...ROUTE], trips, ...o, flags: { ticket: 1, marks: paws(STOPS.length), home: 1, sworn: 1, gate: 1, top: 1, met: 1, summer: 1, ...pieces, ...o.flags } });
+  const first = towns[0], { venue } = first.foes.find((f) => f.id === first.friend)!, last = almost(first.friend, venue);
+  return [
+    { id: 'summer', name: 'ローマの庭', about: '駅から、友だちに会いに行ける', data: at('roma', { place: { x: -4.6, z: -0.6, yaw: 1.5 } }) },
+    ...towns.map((c) => ({ id: `summer-${c.id}`, name: `${cityName(c.id)}の${FRIENDS[c.friend].name}`, about: '話しかけると、本気の一局と、本気のリフティング', data: at(c.id) })),
+    { id: 'summer-last', name: '本気の一局、あと一手', about: 'h5 のクイーンで f7 をとると、勝ち', data: at(first.id, { game: { ...last, options: { ...last.options, level: 'ex', hints: false, undo: false } }, flags: { [`ex_${first.friend}`]: 1, [`sum_${first.friend}`]: 1 } }) },
+  ];
+}
+
 /** 旅のおわりの街だけにある、大事な場面 */
 function ending(c: CityDef, at: (n: number, met: boolean) => Partial<SaveData>): Milestone[] {
   const { id } = c, all = c.tasks.length, s = c.stand[c.stand.length - 1], foe = c.foes.find((f) => f.id === c.friend)!;
@@ -93,7 +108,8 @@ export function chapters(): Chapter[] {
   const lift = Object.fromEntries(Object.keys(FRIENDS).map((k) => [k, { win: 0, loss: 0, rally: 0, perfect: 0, ex: { win: 0, loss: 0 } }]));
   return [
     { title: 'ローマ', list: rome() },
-    ...ROUTE.filter((c) => c !== 'roma' && !ROME_ONLY).map((c) => ({ title: cityName(c), list: abroad(c) })),
+    ...ROUTE.filter((c) => c !== 'roma').map((c) => ({ title: cityName(c), list: abroad(c) })),
+    { title: 'もうひとつの夏', list: summer() },
     {
       title: 'メインキャラみんな', list: [
         { id: 'lift', name: 'みんなとリフティング', about: '相手と強さを、ぜんぶ選べる', data: base({ step: 'done', lift }), act: 'lift' },

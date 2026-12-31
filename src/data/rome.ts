@@ -31,6 +31,8 @@ export const MORNING: Line[] = [
   { who: 'daniele', face: 'smile', text: 'おはよう。\nポーンをにぎったまま、ぐっすりだったな。' },
   { who: 'frank', face: 'smile', text: 'お城の上の夢、見てた！' },
   { who: 'daniele', face: 'win', text: '夢じゃないさ。\nほら。夏は、まだ残ってるぞ。' },
+  { who: 'daniele', face: 'smile', text: 'みんなから、手紙も来てる。\n「もう一回、指そう」だとさ。' },
+  { who: 'frank', face: 'win', text: 'ぼくも、会いたい！\nいってきます！' },
 ];
 
 export const LIFT_FIRST: Line[] = [

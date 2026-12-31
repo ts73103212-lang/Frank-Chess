@@ -81,6 +81,8 @@ button { font: inherit; color: inherit; }
 .choice { width: 100%; min-height: 60px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 0 #d3bf98, 0 8px 22px #20123a30; }
 .choice:active { box-shadow: 0 1px 0 #d3bf98; }
 .choice .lb { display: grid; gap: 1px; text-align: center; }
+/* 幅のない空白を入れた名前は、そこでだけ折り返す */
+.choice .cut { word-break: keep-all; }
 .choice small { font-size: 13px; font-weight: 700; color: var(--sub); }
 .choice.first { background: var(--green); color: #fff; box-shadow: 0 4px 0 var(--green-d), 0 8px 22px #20123a30; }
 .choice.first small { color: #d8f0e2; }

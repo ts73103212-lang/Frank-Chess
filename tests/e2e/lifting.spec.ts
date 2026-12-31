@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, mode, seed, test } from './helpers';
+import { expect, lose, mode, seed, test } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -13,16 +13,6 @@ async function start(p: Page, level = 'ふつう'): Promise<void> {
   await p.locator('.seg button', { hasText: level }).tap();
   await p.locator('.sheet .btn.orange').tap();
   await p.waitForFunction(() => fc.mode?.name === 'lift', null, { timeout: 15_000 });
-}
-/** あと1点で負ける形から、蹴り出すだけで返さずに試合を終える */
-async function lose(p: Page): Promise<void> {
-  await p.evaluate(() => (fc.mode.match.score.rival = 2));
-  for (let i = 0; i < 100 && !(await p.evaluate(() => fc.mode.ended)); i++) {
-    if (await p.evaluate(() => fc.mode.match.state === 'serve' && fc.mode.match.server === 'player')) await p.touchscreen.tap(200, 500);
-    await p.waitForTimeout(200);
-  }
-  await p.locator('#result-next').waitFor({ timeout: 15_000 });
-  await p.waitForTimeout(350);
 }
 const score = (p: Page): Promise<number[]> => p.evaluate(() => [fc.mode.match.score.player, fc.mode.match.score.rival]);
 

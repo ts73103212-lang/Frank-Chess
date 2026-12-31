@@ -100,6 +100,10 @@ export interface Power {
   sigma: number;
   /** 相手が取りこぼす割合のもと */
   slip: number;
+  /** ラリーが rally 回続いたときの、取りこぼしの増えかた。長く続くと疲れてくる */
+  tire: (rally: number) => number;
+  /** 弟の得意技を取りこぼす割合の下限 */
+  awe: (rally: number) => number;
   /** 相手が、弟の立っている所と逆の側をねらう割合 */
   wit: number;
   /** 判定のやさしさと、ラリー1回ごとに細くなる量・細くなる限り */
@@ -112,8 +116,9 @@ export interface Power {
   sway: readonly [number, number];
 }
 export const POWER: Record<LiftLevel, Power> = {
-  normal: { sigma: 0.052, slip: 0.0058, wit: 0, ease: 1.03, shrink: 0.034, floor: 0.446, haste: [0.02, 0.32], sway: [2, 9] },
-  ex: { sigma: 0.02, slip: 0.0024, wit: 0.65, ease: 0.79, shrink: 0.051, floor: 0.29, haste: [0.03, 0.42], sway: [1, 6] },
+  normal: { sigma: 0.052, slip: 0.0058, tire: (n) => 1 + n * 0.13 + Math.max(0, n - 8) * 0.3 + Math.max(0, n - 18) ** 2 * 0.05, awe: () => 0.3, wit: 0, ease: 1.03, shrink: 0.034, floor: 0.446, haste: [0.02, 0.32], sway: [2, 9] },
+  // 本気の相手は、20〜40回つづけてくる。20回をこえるまでは、まず落とさない。長くつづくぶん、判定が細くなるのも、球が速くなるのも、ゆっくり
+  ex: { sigma: 0.02, slip: 0.001, tire: (n) => 1 + Math.max(0, n - 21) ** 2 * 0.4, awe: (n) => lerp(0.01, 0.36, clamp((n - 18) / 18, 0, 1)), wit: 0.55, ease: 0.88, shrink: 0.021, floor: 0.3, haste: [0.014, 0.36], sway: [2, 15] },
 };
 /** 走って1秒に進める距離(m)。楽に走る速さと、いちばん急いだときの速さ */
 const DASH = 1.3, SPRINT = 4;
@@ -314,9 +319,9 @@ export class LiftMatch {
 
   private planRival(): void {
     const f = this.flight!;
-    let slip = this.power.slip * PRESSURE[f.grade] * (1 + this.rally * 0.13 + Math.max(0, this.rally - 8) * 0.3 + Math.max(0, this.rally - 18) ** 2 * 0.05); // 長く続くと疲れてくる
+    let slip = this.power.slip * PRESSURE[f.grade] * this.power.tire(this.rally);
     slip *= CHASE.still + CHASE.far * Math.min(1.2, f.run) ** 2; // 走らされるほど届きにくい
-    if (f.special) slip = Math.max(slip * 2.6, 0.3);
+    if (f.special) slip = Math.max(slip * 2.6, this.power.awe(this.rally));
     const lead = this.score.rival - this.score.player;
     slip *= lead > 0 ? 1 + TENSION.ahead * lead : TENSION.behind ** -lead;
     let miss = this.rand() < Math.min(slip, 0.72);

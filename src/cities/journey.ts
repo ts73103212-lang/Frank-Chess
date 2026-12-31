@@ -2,11 +2,12 @@
 // どこまで進んだかは trips の記録だけで決まるので、いつ閉じても続きから始められる。
 import * as THREE from 'three';
 import type { OpponentId, SavedGame, Trip } from '../core/save';
-import { newTrip } from '../core/save';
+import { newTrip, secondLap } from '../core/save';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
 import { PUZZLES, puzzleLesson } from '../data/puzzles';
 import type { Odds } from '../data/storyGames';
+import { HOW_BALL, HOW_DUEL, SUMMER, type Summer } from '../data/summer';
 import { ODDS } from '../data/town';
 import type { App } from '../game/app';
 import { SceneMode } from '../game/scene';
@@ -31,11 +32,15 @@ export interface JourneyHost {
   must(f: () => Promise<void> | void): Promise<void>;
   match(g: SavedGame, resumed: boolean): Promise<void>;
   storyGame(foe: OpponentId, odds?: Odds): SavedGame;
+  /** もうひとつの夏の、本気の一局 */
+  earnestGame(foe: OpponentId): SavedGame;
   clear(foe: OpponentId): Promise<boolean>;
   lift(level: LiftLevel, from: 'walk' | 'title', foe: string): Promise<void>;
+  /** もうひとつの夏の、本気のリフティング */
+  earnestLift(foe: string): Promise<void>;
   openLift(foe: string): void;
   free(from: 'walk'): Promise<void>;
-  /** 列車で、つぎの街へ。まだできていなければ、試作版の終わりの札 */
+  /** 列車で、つぎの街へ。旅を終えたあとは、行き先を手帳の地図で選ぶ。まだできていなければ、試作版の終わりの札 */
   station(): Promise<void>;
   menu(): void;
   notebook(): void;
@@ -147,10 +152,10 @@ export class Journey {
   }
 
   private plan(): Pick<WalkOptions, 'goal' | 'lead' | 'errands' | 'brother' | 'who' | 'onDaniele'> {
-    const { city, next, trip } = this, s = this.stand, ticket = !!trip.flags.ticket;
-    const own = next && this.isFriend(next), lead = !next && ticket ? this.target(city.station) : !next || own ? s : this.target(next);
+    const { city, next, leaving } = this, s = this.stand;
+    const own = next && this.isFriend(next), lead = leaving ? this.target(city.station) : !next || own ? s : this.target(next);
     return {
-      goal: next ? next.goal : ticket ? '駅へ行こう' : `${this.friend}に話しかけよう`,
+      goal: next ? next.goal : leaving ? (this.back ? '駅から、つぎの街へ' : '駅へ行こう') : `${this.friend}に話しかけよう`,
       lead,
       errands: this.errands(),
       who: city.friend,
@@ -160,6 +165,15 @@ export class Journey {
   }
   private renew(): void {
     this.walking.renew(this.plan());
+  }
+  /** もうひとつの夏。旅を終えたあとに、また会いに来たときの、友だちのことば */
+  private get back(): Summer | null {
+    return (!this.next && !!this.trip.flags.ticket && secondLap(this.d) && SUMMER[this.city.friend]) || null;
+  }
+
+  /** あとは、駅へ行くだけか。もうひとつの夏では、友だちと一度話してから */
+  private get leaving(): boolean {
+    return !this.next && !!this.trip.flags.ticket && (!this.back || !!this.d.flags[`sum_${this.city.friend}`]);
   }
 
   /** 友だちとの一局が始められるまでに、のこっている用事。物語の一局がすんでいれば、空 */
@@ -211,7 +225,7 @@ export class Journey {
       list.push({ id: `cat-${c.id}`, x: v.x, z: v.z, area: v.area, goal: false, quiet: true, ...this.catMark(c), run: () => this.cat(c) });
     }
     const s = city.station, p = this.target(s);
-    if (p) list.push({ id: 'station', ...p, r: s.r, h: s.h, label: '駅へ', icon: 'ticket', goal: !next && !!this.trip.flags.ticket, run: () => this.station() });
+    if (p) list.push({ id: 'station', ...p, r: s.r, h: s.h, label: '駅へ', icon: 'ticket', goal: this.leaving, run: () => this.station() });
     return list;
   }
 
@@ -359,6 +373,7 @@ export class Journey {
     }
     if (t?.kind === 'lift') return this.kickOff(t);
     if (!this.next && !trip.flags.ticket) return this.farewell();
+    if (this.back) return this.summer(this.back);
     const c = await app.talk.choose(city.idle ?? { who: me, face: 'smile', text: 'フランク！ どうしたの？' }, [
       { label: 'リフティングで勝負！', value: 'lift' as const }, { label: '一局やろう', value: 'match' as const }, { label: 'おしゃべりする', value: 'chat' as const }, { label: 'またあとで', value: 'bye' as const },
     ]);
@@ -368,6 +383,29 @@ export class Journey {
     await app.talk.close();
     if (c === 'lift') this.host.openLift(me);
     else if (c === 'match') await this.host.free('walk');
+  }
+
+  /** 旅のあとの友だち。どれだけ強くなったかを、盤とボールで見せてくれる */
+  private async summer(s: Summer): Promise<void> {
+    const { app, d } = this, me = this.city.friend, key = `sum_${me}`;
+    if (!d.flags[key]) {
+      await app.converse(s.hello, { close: false });
+      d.flags[key] = 1;
+      app.save.save();
+      setTimeout(() => app.mode?.name === 'walk' && this.renew()); // 案内を、つぎの街へ
+    }
+    const v = await app.talk.choose(s.idle, [
+      { label: '本気の一局', value: 'match' as const }, { label: '本気の\u200bリフティング', value: 'lift' as const }, { label: 'おしゃべりする', value: 'chat' as const }, { label: 'またあとで', value: 'bye' as const },
+    ]);
+    if (v === 'chat') return this.chat(`chat_sum_${me}`, s.chats);
+    if (v === 'bye') return app.talk.close();
+    const game = v === 'match', go = await (game ? app.talk.choose(s.duel, HOW_DUEL) : app.talk.choose(s.ball, HOW_BALL));
+    if (go && game && !(await this.host.clear(me))) return app.talk.close();
+    await app.talk.close();
+    if (go === null) return;
+    if (!go) return game ? this.host.free('walk') : this.host.openLift(me);
+    if (!game) return this.host.earnestLift(me);
+    await this.host.go(() => this.host.match(this.host.earnestGame(me), false));
   }
 
   private async kickOff(t: Got<'lift'>): Promise<void> {
@@ -409,7 +447,7 @@ export class Journey {
 
   /** 物語の一局のあと。勝つか、三局がんばれば、つぎへ進める */
   async afterMatch(foe: string, result: MatchEnd['result']): Promise<void> {
-    const { app, city, d, trip } = this, cat = city.cats.some((c) => c.id === foe);
+    const { app, city, d, trip } = this, cat = city.cats.some((c) => c.id === foe), summer = trip.outcome?.ex && SUMMER[foe];
     const t = city.tasks.find((x): x is Got<'cat'> | Got<'match'> => (x.kind === 'cat' ? x.cat === foe : x.kind === 'match' && foe === city.friend));
     await this.host.must(async () => {
       await this.walk();
@@ -418,7 +456,8 @@ export class Journey {
     const had = !t || this.has(t.id), got = !had && (result === 'win' || !!d.flags[`beat_${foe}`] || (d.flags[`tries_${foe}`] ?? 0) >= 3);
     const say = t?.after;
     await this.walking.engage(app.stage.actor(foe), async () => {
-      if (say) await app.converse(result !== 'win' && got ? say.give : say[result]);
+      if (summer) await app.converse(summer.after[result]);
+      else if (say) await app.converse(result !== 'win' && got ? say.give : say[result]);
     }, cat ? (this.beside(foe) ?? undefined) : undefined);
     trip.outcome = null;
     app.save.save();

@@ -31,6 +31,8 @@ export interface Tally {
   draw: number;
   /** 勝ったときの最短手数（自分の手だけを数える） */
   best?: number;
+  /** 「本気の一局」の戦績（上の勝ち負けにも数える） */
+  ex?: { win: number; loss: number; draw: number };
 }
 export interface LiftTally {
   win: number;
@@ -106,7 +108,7 @@ export interface Trip {
   flags: Record<string, number>;
   place: { x: number; z: number; yaw: number } | null;
   /** 物語の一局が決着してから、その後の場面を見終わるまでの印 */
-  outcome: { foe: OpponentId; result: 'win' | 'loss' | 'draw' } | null;
+  outcome: { foe: OpponentId; result: 'win' | 'loss' | 'draw'; ex?: true } | null;
 }
 export const newTrip = (): Trip => ({ done: {}, flags: {}, place: null, outcome: null });
 
@@ -158,6 +160,10 @@ export const defaultMatch = (): MatchOptions => ({ level: 'easy', side: 'w', han
 
 /** 二周目「もうひとつの夏」に入っているか。ミラノができるまでは、ローマの駅まで来たら二周目とみなす */
 export const secondLap = (d: SaveData): boolean => d.step === 'done' && (!!d.flags.summer || !KNOWN.cities.has('milano'));
+/** 「本気の一局」か。旅の終わりの兄と、もうひとつの夏の友だち */
+export const inEarnest = (g: SavedGame): boolean => g.options.level === 'ex' || (g.mode === 'story' && g.opponent === 'daniele');
+/** フリーバトルでも「本気」を選べる相手か。友だちは街で、兄は城の上で、一度始めると開く */
+export const earnestOpen = (d: SaveData, foe: OpponentId): boolean => secondLap(d) && !!d.flags[foe === 'daniele' ? 'met' : `ex_${foe}`];
 /** その街での居場所を書く */
 export function setPlace(d: SaveData, city: string, p: { x: number; z: number; yaw: number }): void {
   if (city === 'roma') d.place = p;

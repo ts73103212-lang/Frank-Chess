@@ -96,3 +96,13 @@ export async function talkOut(p: Page): Promise<void> {
   }
   await walking(p);
 }
+/** リフティング。あと1点で負ける形から、蹴り出すだけで返さずに試合を終える */
+export async function lose(p: Page): Promise<void> {
+  await p.evaluate(() => (fc.mode.match.score.rival = 2));
+  for (let i = 0; i < 100 && !(await p.evaluate(() => fc.mode.ended)); i++) {
+    if (await p.evaluate(() => fc.mode.match.state === 'serve' && fc.mode.match.server === 'player')) await p.touchscreen.tap(200, 500);
+    await p.waitForTimeout(200);
+  }
+  await p.locator('#result-next').waitFor({ timeout: 15_000 });
+  await p.waitForTimeout(350);
+}
