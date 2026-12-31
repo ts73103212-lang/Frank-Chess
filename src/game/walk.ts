@@ -47,6 +47,8 @@ export interface WalkOptions {
   goal?: string | null;
   /** 兄に話しかけたとき。無ければ世間話 */
   onDaniele?: () => Promise<void> | void;
+  /** 旅を終えた朝の、静かなローマ。曲も、人のざわめきも無い */
+  hushed?: boolean;
   onStation?: () => Promise<void> | void;
   onMenu: () => void;
   onNotebook: () => void;
@@ -105,7 +107,7 @@ export class WalkMode implements Mode {
     this.walker.dash = DASH;
     this.toys = new Toys(stage, {
       sfx: (n, p) => app.audio.sfx(n, p),
-      ambience: (n, l) => app.audio.ambience(n, l),
+      ambience: (n, l) => app.audio.ambience(n, o.hushed && (n === 'radio_murmur' || n === 'amb_square') ? 0 : l),
       on: (w, at) => this.onToy(w, at),
     }, o.city ? { ...o.city.life, sounds: [...(o.city.life?.sounds ?? []), { name: 'radio_murmur', level: 0.6, at: o.city.radio.at, near: 2, far: 13 }] } : null);
     this.toys.goals = save.data.goals;
@@ -177,7 +179,7 @@ export class WalkMode implements Mode {
       }
       return;
     }
-    this.app.audio.bgm((AREA_BGM[a] ?? 'rome_walk') as BgmName);
+    this.app.audio.bgm(this.o.hushed ? null : ((AREA_BGM[a] ?? 'rome_walk') as BgmName));
     // 境目を行ったり来たりしても、札はくり返さない。庭と路地は、はじめから知っている街
     if (first ? a !== 'garden' && !this.app.save.data.flags[`at_${a}`] : was !== null && a !== 'garden' && a !== 'alley' && t - this.named > 20) {
       this.named = t;

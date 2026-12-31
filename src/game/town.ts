@@ -3,11 +3,12 @@
 import * as THREE from 'three';
 import type { OpponentId, SavedGame, StoryStep } from '../core/save';
 import { BROTHER_AT, ROME_PLACES } from '../data/places';
+import { ADRIANO_HUSH, GATE_START, TITO_HUSH } from '../data/finale';
 import { PUZZLES, puzzleLesson } from '../data/puzzles';
 import { INSPECT } from '../data/rome';
 import type { Odds } from '../data/storyGames';
 import {
-  ADRIANO_AGAIN, ADRIANO_CHATS, ADRIANO_DARE, ADRIANO_LATER, ADRIANO_NEED, ADRIANO_STATUE, ADRIANO_WAKE, CAT_AFTER, CAT_BOARD, CAT_HELLO, CAT_KEPT, CAT_ODDS, CLIMB, GATE_AFTER, GATE_GOAL, GATE_LIT, GATE_LOOK, GATE_OPEN, GATE_SET,
+  ADRIANO_AGAIN, ADRIANO_CHATS, ADRIANO_DARE, ADRIANO_LATER, ADRIANO_NEED, ADRIANO_STATUE, ADRIANO_WAKE, CAT_AFTER, CAT_BOARD, CAT_HELLO, CAT_KEPT, CAT_ODDS, CLIMB, GATE_AFTER, GATE_GOAL, GATE_LIT, GATE_LOOK,
   ODDS, PAW_TOAST, STOPS, TERRACE_FIRST, TITO_CHATS, TITO_WAIT, type StopId,
 } from '../data/town';
 import { LessonMode } from '../match/lesson';
@@ -19,6 +20,7 @@ import type { P2 } from '../world/nav';
 import { CATS, type CatName } from '../world/props';
 import type { AreaName } from '../world/townmap';
 import type { App } from './app';
+import { setKeys } from './keys';
 import { SceneMode } from './scene';
 import { WalkMode, type Errand, type WalkOptions } from './walk';
 
@@ -221,6 +223,8 @@ export class Town {
         if (y) await this.host.go(() => this.host.match(d.game!, true));
         return;
       }
+      // 旅を終えた朝の町では、ねこたちも、勝負の話をしない
+      if (d.step === 'final' && (id === 'tito' || !d.flags.gate)) return app.converse(id === 'tito' ? TITO_HUSH : ADRIANO_HUSH);
       if (id === 'tito') {
         if (!props.has(AT.arena) && !d.flags.tito) return app.converse(TITO_WAIT);
         if (!d.flags.tito) {
@@ -304,9 +308,8 @@ export class Town {
     const { app, d } = this, { props } = app;
     return this.walking.engage(null, async () => {
       app.stage.rig.to(TO_GATE, 1.3);
-      await app.converse(GATE_SET);
-      await props.setPieces();
-      await app.converse(GATE_OPEN);
+      await app.converse(GATE_START);
+      await setKeys(app);
       app.jingle('gate');
       await props.openGate();
       d.flags.gate = 1;

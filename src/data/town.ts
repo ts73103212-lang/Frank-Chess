@@ -268,12 +268,6 @@ export const SEE_OFF: Line[] = [
 
 export const FINAL_GOAL = 'お城の、閉じた門へ';
 /** 七つの駒を、門のくぼみにはめる */
-export const GATE_SET: Line[] = [
-  { who: null, text: '七つのくぼみに、七つの駒。\nひとつずつ、そっとはめていく。' },
-];
-export const GATE_OPEN: Line[] = [
-  { who: 'adriano', face: 'smile', text: '七つ、そろった。\n……長いこと、待ったぞ。さあ、門よ。' },
-];
 export const GATE_AFTER: Line[] = [
   { who: 'adriano', face: 'thinking', text: '行きなさい。\n風と、兄が、上で待っている。' },
 ];
@@ -281,13 +275,6 @@ export const GATE_AFTER: Line[] = [
 export const CLIMB = ['らせんの坂を、ぐるぐる、ぐるぐるのぼる。', '外に出ると、空は夕焼けだった。'];
 
 export const TERRACE_FIRST: Line[] = [{ who: 'frank', face: 'in-check', text: 'わあ……。\n街が、ぜんぶ見える。' }];
-export const TERRACE_MEET: Line[] = [
-  { who: 'daniele', face: 'smile', text: '来たな、フランク。' },
-  { who: 'frank', face: 'win', text: '来たよ、兄ちゃん。\n門、開いたよ！' },
-  { who: 'daniele', face: 'thinking', text: 'ルカ、ファビオ、アーレ、マルコ、\nリーノ、ジャンルイジ、アンドレア。\n……いい顔になったな。' },
-  { who: 'daniele', face: 'check', text: 'すわれよ。\nここからは、兄じゃない。相手だ。' },
-];
-export const TERRACE_AGAIN: Line[] = [{ who: 'daniele', face: 'check', text: '日は、まだ沈まない。\nもう一局だ。' }];
 /** 本気の一局のあと、また城の上へ来たとき */
 export const TERRACE_CHATS: Line[][] = [
   [

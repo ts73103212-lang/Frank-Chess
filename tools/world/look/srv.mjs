@@ -19,6 +19,7 @@ export async function open(b, url, size, dpr = 1) {
   const c = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: true, isMobile: Math.min(w, h) < 700, locale: 'ja-JP' });
   const p = await c.newPage();
   p.on('pageerror', (e) => console.log('例外', e.message));
+  p.on('response', (r) => r.status() === 404 && console.log('無い', r.url()));
   p.on('console', (m) => m.type() === 'error' && console.log('記録', m.text()));
   await p.goto(`${url}/game/index.html?debug${process.env.CITY?.startsWith('_') ? '&sample' : ''}`);
   await booted(p);

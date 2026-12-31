@@ -1,3 +1,4 @@
+import { furl } from './flags';
 import * as THREE from 'three';
 import { AssetScope } from '../core/assets';
 import { smooth } from '../core/math';
@@ -242,6 +243,16 @@ export class World {
   hasPoint(name: string): boolean {
     return Object.values(this.town.areas).some((a) => a.points[name]);
   }
+  /** 夏のおわり。旗をしまう（ひもと、忘れられた何枚かだけが残る） */
+  furl(on: boolean): void {
+    if (on === this.furled) return;
+    this.furled = on;
+    for (const p of this.places.values()) this.flags(p.group);
+  }
+  private furled = false;
+  private flags(g: THREE.Group): void {
+    for (const m of g.children as THREE.Mesh[]) if (m.name.endsWith('_cloth')) furl(m.geometry, this.furled);
+  }
   /** 動く物。まだ読みこんでいなければ空 */
   part(name: string): THREE.Object3D[] {
     return [...this.places.values()].flatMap((p) => p.parts.get(name) ?? []);
@@ -464,6 +475,7 @@ export class World {
       const map: [number, number, number, number] = r && !f.tile ? [r[0], r[2], 1 / (r[1] - r[0]), 1 / (r[3] - r[2])] : [0, 0, k, k];
       g.add(this.floor(s, f, floorMaterial({ ...base, hill: this.town.ground.length > 0, albedo: tex, gloss, map, ...(f.glow ? { glow: this.glow, board: [FLOOR_BOARD.x0, FLOOR_BOARD.z0, 1 / 6.8, 1 / 6.8] as [number, number, number, number] } : {}) })));
     }
+    if (this.furled) this.flags(g);
     g.updateMatrixWorld(true);
     const own = [ta, tb, sun, amb, ...floors.flatMap(({ f, tex, gloss }) => [...(f.tile ? [] : [tex]), ...(gloss ? [gloss] : [])])];
     await Promise.all([this.send([...new Set([...own, ...floors.map((q) => q.tex), leaf, pano.tex])]), this.places.size ? this.prepare?.(g) : null]);

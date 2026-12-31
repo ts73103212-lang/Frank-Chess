@@ -47,7 +47,12 @@ const ROME = (app: App): PropsSetting => ({
   cats: CATS,
   fires: [{ at: 'fire1', area: 'castle' }, { at: 'fire2', area: 'castle' }, { at: 'fire3', area: 'terrace' }, { at: 'fire4', area: 'terrace' }],
   strays: ROME_STRAYS,
+  // 旅を終えた朝から、庭にも赤いラジオが来ている
+  radio: homecoming(app) ? DAWN_SET : null,
 });
+const homecoming = ({ save: { data: d } }: App): boolean => d.step === 'final' || !!d.flags.home;
+/** 庭のラジオ。むかって左、石の手すりの前 */
+const DAWN_SET = { area: 'garden' as AreaName, at: [-7.05, -4.2] as const, yaw: 0.5 };
 /** いすの中心まで(m)。match/seat.ts と同じ */
 const GAP = 1.06;
 /** 城から庭まで、並んでいる順。i 番目と i+1 番目の境目が DOORS[i] */
@@ -145,13 +150,7 @@ export class Props {
     this.cats = Object.fromEntries(Object.keys(this.set.cats).map((id) => [id, { open: false, box: [] }]));
     this.guide = new Guide(() => stage.nav, (x, z) => stage.world.ground(x, z));
     this.group.add(this.guide.mesh, this.fires.mesh, this.pads.group, this.hollows.group);
-    const r = this.set.radio;
-    if (r) {
-      this.radio = new RadioSet(r.on);
-      this.radio.group.position.set(r.at[0], stage.world.ground(...r.at), r.at[1]);
-      this.radio.group.rotation.y = r.yaw ?? 0;
-      this.group.add(this.radio.group);
-    }
+    this.tuneIn();
     stage.land.add(this.group);
     this.sets = this.set.boards.map((b) => ({ v: stage.venue(b.venue), puzzle: PUZZLES.find((p) => p.id === b.puzzle) ?? null, done: b.done, open: false, solved: false, board: null, note: null, men: [] }));
     this.read();
@@ -163,12 +162,27 @@ export class Props {
 
   // ---------------------------------------------------------------- 記録に合わせる
 
+  /** ラジオを置く。ローマの庭には、旅を終えてから */
+  private tuneIn(): void {
+    const r = this.set.radio, { world } = this.app.stage;
+    this.radio?.dispose();
+    this.radio = r ? new RadioSet(r.on) : null;
+    if (!r || !this.radio) return;
+    this.radio.group.position.set(r.at[0], world.ground(...r.at), r.at[1]);
+    this.radio.group.rotation.y = r.yaw ?? 0;
+    this.group.add(this.radio.group);
+    if (world.isOpen(r.area)) this.radio.light(world.sunAt(...r.at));
+  }
   /** 記録を読み直す。はじめから遊び直したときや、しるしが増えたときに呼ぶ */
   read(): void {
     const f = this.app.save.data.flags;
     this.marks = f.marks ?? 0;
     this.awake.adriano = !!f.adriano;
     if (!this.sinking) this.sunk = f.gate ? 1 : 0;
+    if (this.app.stage.world.city === 'roma' && homecoming(this.app) !== !!this.radio) {
+      this.set.radio = homecoming(this.app) ? DAWN_SET : null;
+      this.tuneIn();
+    }
     for (const s of this.sets) {
       const done = !!s.puzzle && s.done();
       if (done === s.solved && (s.men.length || s.v.kind !== 'floor')) continue;
@@ -362,14 +376,19 @@ export class Props {
     return i > 0 ? (doorway(zones, path[i - 1], path[i]) ?? g) : g;
   }
 
-  /** 旅の終わり。友だちからもらった七つの駒を、門のくぼみへ順にはめる */
-  async setPieces(): Promise<void> {
+  /** 旅の終わり。友だちからもらった七つの駒を、門の前に用意する */
+  async holdPieces(): Promise<void> {
     const { world } = this.app.stage, at = [0, 1, 2, 3, 4, 5, 6].map((i) => `sock${i}`);
-    if (!at.every((n) => world.hasPoint(n))) return;
-    await this.hollows.fill(await this.app.pieces(), at.map((n) => [world.point(n), world.size(n)[1]]), (i) => {
-      this.app.audio.sfx('stone', { gain: 0.35 + 0.05 * i });
-      this.app.vibrate(10 + i * 2);
-    });
+    if (at.every((n) => world.hasPoint(n))) this.hollows.ready(await this.app.pieces(), at.map((n) => [world.point(n), world.size(n)[1]]));
+  }
+  /** i 番目のくぼみへ、駒をはめる */
+  async putPiece(i: number): Promise<void> {
+    await this.hollows.put(i);
+    this.app.audio.sfx('stone', { gain: 0.3 + 0.04 * i });
+    this.app.vibrate(10 + i * 2);
+  }
+  shinePieces(k: number): void {
+    this.hollows.shine(k);
   }
   /** 門が、地面の中へ沈む。終わるまで待てる。石の音は、節目の曲 gate の中に入っている */
   openGate(): Promise<void> {

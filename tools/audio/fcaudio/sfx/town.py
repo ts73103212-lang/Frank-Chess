@@ -290,3 +290,52 @@ def paper(k):
     x += 0.32 * grains(n, r, 520 * e, lambda q: puff(secs(0.005), q, 2000, 8000, 0.0004, 0.0011))
     place(x, strike(secs(0.10), [(330, 0.035, 0), (640, 0.026, -3), (1180, 0.016, -7)], 1.6, r), 0, 0.35)
     return air(eq(x, ("hs", 4800, -7)), -18)
+
+
+# ---------------------------------------------------------------- 兄の、銀のモノクル
+
+
+@sfx("box_open", -25)
+def box_open(k):
+    """小さな木箱。留め金が「かち」と外れ、ちょうつがいが短くきしむ。"""
+    r = rng("box_open")
+    n = secs(0.62)
+    x = np.zeros(n)
+    place(x, strike(secs(0.14), [(1420, 0.030, 0), (2650, 0.022, -3), (4300, 0.012, -8)], 0.4, r), 0, 0.75)
+    t = np.arange(secs(0.24)) / SR
+    e = smoothstep(t / 0.05) * smoothstep((0.24 - t) / 0.07)
+    creak = np.sign(np.sin(TAU * np.cumsum(62 + 90 * t) / SR)) * e
+    place(x, eq(creak, ("bp", 880, 2.2), ("pk", 1500, 5, 2.5)), secs(0.10), 0.22)
+    place(x, strike(secs(0.24), [(236, 0.085, 0), (412, 0.060, -3), (735, 0.036, -6), (1210, 0.018, -12)], 1.6, r), secs(0.355), 1.0)
+    return air(eq(x, ("hs", 5200, -5)), -19)
+
+
+@sfx("chain", -29)
+def chain(k):
+    """細い銀の鎖が、するすると出てくる。さいごに輪がひとつ、ちりんと鳴る。"""
+    r = rng("chain")
+    n = secs(1.05)
+    x = np.zeros(n)
+    at = 0.0
+    while at < 0.60:
+        f = r.uniform(4300, 7200)
+        place(x, strike(secs(0.08), [(f, 0.030, 0), (f * 1.52, 0.018, -5), (f * 2.17, 0.010, -10)], 0.15, r), secs(at), r.uniform(0.25, 0.75) * (0.5 + 0.5 * np.sin(np.pi * min(1, at / 0.55))))
+        at += r.uniform(0.018, 0.046)
+    place(x, strike(secs(0.42), [(3135, 0.34, 0), (4690, 0.22, -7), (7020, 0.12, -13)], 0.25, r, 0.002), secs(0.62), 1.0)
+    return air(eq(x, ("hp", 1200), ("hs", 9000, -6)), -15)
+
+
+@sfx("lens_down", -24)
+def lens_down(k):
+    """モノクルを、石の盤のわきへ、そっと置く。"""
+    r = rng("lens_down")
+    n = secs(0.55)
+    x = np.zeros(n)
+    ring = [(2480, 0.20, 0), (3890, 0.14, -4), (6100, 0.08, -10)]
+    place(x, strike(secs(0.34), ring, 0.3, r, 0.002), 0, 0.9)
+    place(x, strike(secs(0.10), [(520, 0.028, 0), (980, 0.018, -4)], 1.0, r), 0, 0.6)
+    place(x, strike(secs(0.30), ring, 0.3, r, 0.004), secs(0.075), 0.45)
+    for i in range(6):
+        f = r.uniform(4600, 7000)
+        place(x, strike(secs(0.05), [(f, 0.022, 0)], 0.15, r), secs(0.12 + 0.028 * i), 0.22)
+    return air(x, -17)

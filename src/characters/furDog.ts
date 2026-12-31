@@ -199,6 +199,10 @@ export class FurDog extends Dog {
     if (n !== this.fur.layers) this.fur.setLayers(n);
   }
 
+  override eyeAt(side: 'L' | 'R') {
+    const e = this.eyes.find((x) => x.s === (side === 'L' ? 1 : -1));
+    return e ? { head: this.bones.head, p: e.p.clone(), q: e.q.clone() } : null;
+  }
   override get fours(): number {
     return this.step.q;
   }

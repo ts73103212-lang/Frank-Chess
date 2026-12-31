@@ -34,7 +34,7 @@ const town = (n: number, place: SaveData['place'], flags: Record<string, number>
 const almost = (foe = 'tito', venue = 'tito'): SavedGame => ({ ...newGame(foe, 'story', { level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 }, 1), venue, moves: 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6'.split(' ') });
 
 function rome(): Milestone[] {
-  const n = STOPS.length, all = Object.fromEntries(Object.keys(FRIENDS).filter((k) => k !== 'daniele').map((k) => [`piece_${k}`, 1])), end = { ticket: 1, marks: paws(n), tito: 1, adriano: 1, beat_tito: 1, beat_adriano: 1, ...all };
+  const n = STOPS.length, all = Object.fromEntries(Object.keys(FRIENDS).filter((k) => k !== 'daniele').map((k) => [`piece_${k}`, 1])), end = { ticket: 1, marks: paws(n), tito: 1, adriano: 1, beat_tito: 1, beat_adriano: 1, home: 1, sworn: 1, ...all };
   return [
     { id: 'opening', name: 'はじまりの朝', about: '幕開けの語りと、兄との出会い', data: { started: true, exp: null, step: 'opening' } },
     { id: 'lesson', name: 'チェス入門', about: '兄に、駒の動かし方を教わる', data: { started: true, exp: 'new', step: 'lesson' } },

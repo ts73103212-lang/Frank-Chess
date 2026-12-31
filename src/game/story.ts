@@ -3,17 +3,18 @@ import { secondLap, type MatchOptions, type OpponentId, type SavedGame, type Tal
 import { CITY, cityName, nextStop } from '../cities';
 import { Journey, type JourneyHost, propsOf } from '../cities/journey';
 import { CITIES } from '../data/cities';
+import { AGAIN_TOP, ANSWER_GOAL, LAST, MEET_TOP, RESUME_TOP } from '../data/finale';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
 import { BASIC } from '../data/lessons';
 import { BROTHER_AT, ROME_PLACES } from '../data/places';
 import {
-  AFTER, LIFT_AFTER, LIFT_FIRST, LIFT_OPEN, MEET_NEW, MORNING, OPENING, OPENING_TALK, RETURN_TO_MATCH, TICKET, CHATS,
+  LIFT_AFTER, LIFT_FIRST, LIFT_OPEN, MEET_NEW, MORNING, OPENING, OPENING_TALK, TICKET, CHATS,
 } from '../data/rome';
 import { type Odds, STORY_GAMES } from '../data/storyGames';
 import {
-  BALL_REST, BALL_WARM, BROTHER_GLAD, BROTHER_WAITS, FINAL_GOAL, HOMEWARD, KNOWS_RULES, KNOWS_WELL, LEAVE, LEAVE_HINT, LESSON_END, NEXT_MORNING, SEE_OFF, STOPS, TERRACE_AGAIN,
-  TERRACE_CHATS, TERRACE_MEET,
+  BALL_REST, BALL_WARM, BROTHER_GLAD, BROTHER_WAITS, FINAL_GOAL, HOMEWARD, KNOWS_RULES, KNOWS_WELL, LEAVE, LEAVE_HINT, LESSON_END, NEXT_MORNING, SEE_OFF, STOPS,
+  TERRACE_CHATS,
 } from '../data/town';
 import { TARGET, type LiftLevel } from '../lifting/core';
 import { LessonMode } from '../match/lesson';
@@ -33,6 +34,7 @@ import { inZone, type AreaName } from '../world/townmap';
 import { Walker } from '../world/walker';
 import type { App } from './app';
 import { BenchMode } from './bench';
+import { FAR, Finale, FIRST } from './finale';
 import { GatherMode } from './gather';
 import { LiftMode, type LiftEnd } from './lift';
 import { chapters, CHECKING, type Milestone } from './milestones';
@@ -53,6 +55,8 @@ const FOE_NO: readonly OpponentId[] = ['daniele', 'tito', 'adriano'];
 const REASON: Record<string, string> = { checkmate: 'チェックメイト', resign: '投了', timeout: '時間切れ' };
 /** 兄の立ち位置。はじめはぶどう棚の下、つぎに庭の床の盤のそば、フランクが街を歩く間は城の門の前 */
 const { pergola: UNDER_PERGOLA, board: BY_BOARD, gate: BY_GATE } = BROTHER_AT;
+/** 返事を待っている兄 */
+const BESIDE_TREE: At = { ...FIRST.daniele, yaw: -0.6 };
 /** 庭で兄と話すときに、フランクが立つ所 */
 const BESIDE: At = { x: BY_BOARD.x - 1.05, z: BY_BOARD.z + 0.18, yaw: 1.45 };
 /** 庭から、川のむこうの城をながめる構図 */
@@ -71,10 +75,13 @@ export class Story implements TownHost, JourneyHost {
   private town: Town;
   /** ローマのほかの街 */
   readonly trip: Journey;
+  /** 旅を終えたあとの、朝と一局 */
+  readonly finale: Finale;
   constructor(private app: App) {
     app.toTitle = () => void this.must(() => this.title());
     this.town = new Town(app, this);
     this.trip = new Journey(app, this);
+    this.finale = new Finale(app);
     // 街を替える瞬間に、前の街の場面と置き物を片づけ、新しい街の置き物を用意する
     app.stage.onCity = {
       leave: () => {
@@ -155,6 +162,7 @@ export class Story implements TownHost, JourneyHost {
       app.save.unpeek();
     }
     const { d } = this;
+    this.finale.dress();
     app.props.read();
     app.setMode(() =>
       new TitleMode(app, {
@@ -251,6 +259,7 @@ export class Story implements TownHost, JourneyHost {
     }
     if (d.flags.outcome) return void this.afterMatch(FOE_NO[Math.floor(d.flags.outcome / 10)] ?? 'daniele', OUTCOME[(d.flags.outcome % 10) - 1] ?? 'draw');
     if (d.step === 'opening') return void this.opening(); // 幕は opening が自分で引く
+    if (d.step === 'final' && !d.flags.home && !d.flags.gate) return void this.dawn();
     void this.go(() => (d.step === 'lesson' ? this.lessons() : this.walk()));
   }
 
@@ -284,8 +293,8 @@ export class Story implements TownHost, JourneyHost {
         },
       ),
     );
-    frank.place(-5.7, -1.15, 1.35);
-    daniele.place(-4.75, -1.0, -1.75);
+    frank.place(FIRST.frank.x, FIRST.frank.z, FIRST.frank.yaw);
+    daniele.place(FIRST.daniele.x, FIRST.daniele.z, FIRST.daniele.yaw);
     for (const x of [frank, daniele]) {
       x.stopShot();
       x.setPose('idle', 0);
@@ -293,7 +302,7 @@ export class Story implements TownHost, JourneyHost {
       x.mood = 'normal';
     }
     app.stage.ball.visible = false;
-    rig.to(() => shot(-4.9, 2.4, 6.2, -4.6, 2.3, -2.2, 46), 0);
+    rig.to(FAR, 0);
     // 強さを尋ねるのは1回だけ。後から設定や対局の条件で変えられる
     if (!this.d.exp) {
       app.talk.skipping = false;
@@ -348,8 +357,9 @@ export class Story implements TownHost, JourneyHost {
     const at = d.place ? { ...d.place } : undefined;
     await app.stage.travel(area ?? 'garden');
     if (at) app.stage.frank.place(at.x, at.z, at.yaw);
+    this.finale.dress();
     await app.stage.gather();
-    app.setMode(() => new WalkMode(app, { ...this.plan(), at, tutorial, onMenu: () => this.menu(), onNotebook: () => this.notebook() }));
+    app.setMode(() => new WalkMode(app, { ...this.plan(), at, tutorial, hushed: this.finale.hushed, onMenu: () => this.menu(), onNotebook: () => this.notebook() }));
   }
   notebook(): void {
     openNotebook(this.app, 'trip', (to) => void this.fly(to));
@@ -370,17 +380,18 @@ export class Story implements TownHost, JourneyHost {
   /** いまの行き先と、そこでの用事 */
   plan(): Plan {
     const { d, town, app } = this, { step, flags } = d, up = app.stage.world.area === 'terrace', ticket = !!flags.ticket;
-    const study = step === 'meet' || step === 'lesson', ball = step === 'ball', walk = step === 'town', final = step === 'final';
+    const study = step === 'meet' || step === 'lesson', ball = step === 'ball', walk = step === 'town', final = step === 'final', asked = final && !flags.sworn && !flags.gate;
     const goal = study ? 'ぶどう棚の兄に話しかけよう'
       : ball ? '兄とボールで遊ぼう'
+      : asked ? ANSWER_GOAL
       : final ? (up ? '兄に話しかけよう' : flags.gate ? '門をくぐって、城の上へ' : FINAL_GOAL)
       : town.seeking ? town.goal : '遊んだら、東の駅へ';
     return {
       goal,
-      lead: up || study || ball ? null : final ? town.gateway : town.seeking ? town.lead : step === 'after' ? { ...ROME_PLACES.station, area: 'alley' } : null,
+      lead: up || study || ball || asked ? null : final ? town.gateway : town.seeking ? town.lead : step === 'after' ? { ...ROME_PLACES.station, area: 'alley' } : null,
       errands: town.errands(),
-      brother: up ? this.lookout : study ? UNDER_PERGOLA : walk ? BY_GATE : final ? null : BY_BOARD,
-      onDaniele: up ? () => this.summit() : study ? () => this.meet() : ball ? () => this.ball([], BALL_WARM) : walk ? () => this.atGate() : () => this.hub(),
+      brother: up ? this.lookout : study ? UNDER_PERGOLA : walk ? BY_GATE : asked ? BESIDE_TREE : final ? null : BY_BOARD,
+      onDaniele: up ? () => this.summit() : asked ? () => this.answer() : study ? () => this.meet() : ball ? () => this.ball([], BALL_WARM) : walk ? () => this.atGate() : () => this.hub(),
       onStation: ticket ? () => this.station() : undefined,
     };
   }
@@ -623,8 +634,17 @@ export class Story implements TownHost, JourneyHost {
     if (this.abroad) return this.trip.afterMatch(foe, result);
     if (foe !== 'daniele') return this.town.afterCat(foe as CatName, result);
     const { app, d } = this;
+    const first = d.step === 'final';
     await this.must(() => this.pair('terrace', this.lookout));
-    await app.converse(AFTER[result]);
+    await app.converse(LAST[result]);
+    if (!first) {
+      // 旅のあとの、何度めかの一局。兄は、またここで待っている
+      delete d.flags.outcome;
+      const p = app.stage.frank.root.position;
+      d.place = { x: p.x, z: p.z, yaw: app.stage.frank.yaw };
+      app.save.save();
+      return void (await this.go(() => this.walk()));
+    }
     await this.home(NEXT_MORNING);
     d.step = 'done';
     d.flags.summer = 1;
@@ -685,22 +705,25 @@ export class Story implements TownHost, JourneyHost {
   private async summit(): Promise<void> {
     const { app, d } = this;
     if (d.game?.opponent === 'daniele') {
-      await app.converse(RETURN_TO_MATCH);
+      await this.finale.greet(RESUME_TOP);
       return void (await this.go(() => this.match(d.game!, true)));
     }
-    if (d.step === 'final') {
+    const duel = async () => {
       if (!(await this.clear('daniele'))) return;
-      await app.converse(d.flags.met ? TERRACE_AGAIN : TERRACE_MEET);
+      await this.finale.greet(d.flags.met ? AGAIN_TOP : MEET_TOP);
       d.flags.met = 1;
-      return void (await this.go(() => this.match(this.storyGame('daniele'), false)));
-    }
+      await this.go(() => this.match(this.storyGame('daniele'), false));
+    };
+    if (d.step === 'final') return duel();
     const c = await app.talk.choose({ who: 'daniele', face: 'smile', text: 'いい風だな、フランク。' }, [
-      { label: 'もう一局やろう', value: 'match' as const },
+      { label: '本気の一局', value: 'duel' as const },
+      { label: 'いつもの一局', value: 'match' as const },
       { label: 'おしゃべりする', value: 'chat' as const },
       { label: 'またあとで', value: 'bye' as const },
     ]);
     if (c === 'chat') return this.chat('chat_top', TERRACE_CHATS);
     await app.talk.close();
+    if (c === 'duel') return duel();
     if (c === 'match') await this.free('walk');
   }
   private chat(key: string, l: Line[][]): Promise<void> {
@@ -844,7 +867,7 @@ export class Story implements TownHost, JourneyHost {
     await this.hello(to);
   }
 
-  /** ミラノの一局と花火のあと。翌朝のローマの庭へ帰ると、城の門の前で、兄との最後の一局が待っている */
+  /** 旅のおわりのあと。翌朝のローマの庭へ帰る */
   async epilogue(lines: string[]): Promise<void> {
     const { app, d } = this, t = d.trips[d.city];
     if (t) t.flags.ticket = 1;
@@ -852,9 +875,26 @@ export class Story implements TownHost, JourneyHost {
     d.city = 'roma';
     d.step = 'final';
     delete d.flags.outcome;
-    await this.home(lines);
-    await this.walk();
+    d.place = null;
     app.save.save();
+    await this.dawn(lines);
+  }
+  /** 終わったはずの朝。申し込みに答えるまで見ていなければ、続きからは、いつもここから */
+  private async dawn(lines: readonly string[] = []): Promise<void> {
+    const { d, finale } = this;
+    await this.must(() => finale.raise(lines));
+    const yes = await finale.dawn();
+    d.place = { ...FIRST.frank };
+    if (yes) await finale.accept();
+    await this.go(() => this.walk());
+  }
+  /** 「またあとで」のあと、庭の兄に話しかけた */
+  private async answer(): Promise<void> {
+    if (!(await this.finale.ask())) return;
+    const { frank } = this.app.stage;
+    this.d.place = { x: frank.root.position.x, z: frank.root.position.z, yaw: frank.yaw };
+    await this.finale.accept();
+    await this.go(() => this.walk());
   }
 
   /** つぎの街へ。まだできていなければ、試作版の終わり */

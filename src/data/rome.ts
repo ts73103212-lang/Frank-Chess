@@ -19,28 +19,6 @@ export const MEET_NEW: Line[] = [
   { who: 'frank', face: 'smile', text: 'やりたい！ いますぐやりたい！' },
 ];
 
-export const RETURN_TO_MATCH: Line[] = [
-  { who: 'daniele', face: 'smile', text: '盤は、そのままにしてある。\n続きをやろう。' },
-];
-
-/** 城の上の、本気の一局のあと。負けても、物語はそこで終わらない */
-export const AFTER: Record<'win' | 'loss' | 'draw', Line[]> = {
-  win: [
-    { who: 'daniele', face: 'in-check', text: '……おれの、負けだ。' },
-    { who: 'daniele', face: 'win', text: 'はじめて本気でやって、はじめて負けた。\n……うれしいもんだな、フランク。' },
-    { who: 'frank', face: 'smile', text: 'へへ。……もう一回、やる？' },
-  ],
-  loss: [
-    { who: 'daniele', face: 'smile', text: 'いい一局だった。' },
-    { who: 'frank', face: 'loss', text: '……くやしい。\nくやしいけど、もう一回やりたい。' },
-    { who: 'daniele', face: 'win', text: 'その「もう一回」が言えるやつが、\n強くなるんだ。' },
-  ],
-  draw: [
-    { who: 'daniele', face: 'thinking', text: '引き分けか。\n最後まで、よく守ったな。' },
-    { who: 'frank', face: 'win', text: 'まけてないってことだよね？ やった！' },
-  ],
-};
-
 /** 切符を受けとったあと */
 export const TICKET: Line[] = [
   { who: 'frank', face: 'in-check', text: '切符？ ……「ローマ発、バーリ行き」！' },

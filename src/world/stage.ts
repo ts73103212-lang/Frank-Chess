@@ -13,6 +13,7 @@ import { CameraRig, FollowCamera } from './camera';
 import { NavGrid } from './nav';
 import { type Pick, World } from './world';
 import { floorShared, shared } from './shaders';
+import { Monocle } from './monocle';
 import { DropShadow } from './shadow';
 import { LIGHTS } from './lights';
 import { type AreaName, islands, type LightName, type Venue, type VenueId } from './townmap';
@@ -40,6 +41,8 @@ export class Stage {
   world!: World;
   frank!: Dog;
   daniele!: Dog;
+  /** 兄の銀のモノクル。かけるまでは、どこにも出ない */
+  readonly lens = new Monocle();
   /** 場所を読みこんだ・手放した。置き物が、よける物を足し引きする所（道の地図は、このあと作り直す） */
   onTown: (() => void) | null = null;
   /** 街の道。歩いてつながっていない場所（城の上のテラスなど）は、別の地図 */
@@ -333,6 +336,7 @@ export class Stage {
     this.settleGround(dt);
     shared.uTime.value = this.time % 3600;
     shared.uShake.value.w *= Math.exp(-3.4 * dt);
+    this.lens.update(dt);
     this.relight();
     const blobs = floorShared.uBlob.value, me = this.frank.root.position, far = (d: Dog) => (d.root.visible ? d.root.position.distanceToSquared(me) : Infinity);
     for (const d of this.actors) {

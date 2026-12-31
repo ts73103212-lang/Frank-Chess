@@ -564,6 +564,24 @@
         "sfx/paper.mp3"
       ],
       "gain": 0.214
+    },
+    "box_open": {
+      "src": [
+        "sfx/box_open.mp3"
+      ],
+      "gain": 0.32
+    },
+    "chain": {
+      "src": [
+        "sfx/chain.mp3"
+      ],
+      "gain": 0.068
+    },
+    "lens_down": {
+      "src": [
+        "sfx/lens_down.mp3"
+      ],
+      "gain": 0.204
     }
   }
 }
