@@ -22,6 +22,12 @@ const look = (): void => {
   if (a) a.lookAt = trip!.app.stage.frank;
 };
 
+/** 丘の上。2匹のうしろから、夕焼けの街ぜんたいを見せる */
+const veduta = (): void => {
+  const r = trip?.app.stage.rig;
+  r?.to((tall) => (tall ? shot(61.0, 2.7, -4.2, 60.9, 1.0, -14, 58) : shot(60.6, 2.1, -5.6, 60.6, 1.2, -14, 48)), 1.6);
+};
+
 const boar = (j: Journey): Promise<boolean> => {
   let got: 'luck' | 'near' | null = null;
   return j.walking.engage(null, async () => {
@@ -194,7 +200,7 @@ export const city: CityDef = {
     {
       id: 'ball', kind: 'lift', goal: '丘の上へ行こう', needs: ['duel'],
       before: [
-        { who: 'ale', face: 'smile', text: 'ごらん。空が、ぜんぶ\n絵の具になる時間だ。' },
+        { who: 'ale', face: 'smile', text: 'ごらん。空が、ぜんぶ\n絵の具になる時間だ。', act: veduta },
         { who: 'frank', face: 'win', text: '街じゅう、ばら色だ！\n橋も、丸屋根も見える！' },
         { who: 'ale', face: 'check', text: 'ボールは、筆だよ。\n1本の線が、描けるんだ。' },
       ],

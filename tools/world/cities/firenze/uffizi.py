@@ -48,7 +48,7 @@ def galleria(M, F, C):
         mesh('timpano', v, [tuple(range(len(v)))], M['chianca'], G)
     K.lungo(lambda a, b: (S.box((a, b), (4.98, 5.10), (0, .07), M['chianca'], G), K.tegole(S, a, b, H, 'tetto', M, G)), 0, L, L / 3)
     W = Wall((X0, 34.0, 0), (-1, 0, 0))            # 川の側（西）の面
-    holes = [K.finestra(W, u, v, 1.0, 1.6, M, G, k=int(u)) for v in (1.2, 5.4) for u in (24.4, 21.0, 17.6)]
+    holes = [K.finestra(W, u, v, 1.0, 1.6, M, G, k=int(u)) for v in (1.2, 5.4) for u in (24.4, 21.0, 17.6, 14.2, 10.8, 7.4, 4.0)]
     K.lungo(lambda a, b: facade(Wall((X0, 34.0 - a, 0), (-1, 0, 0)), b - a, H, [dict(q, u0=q['u0'] - a, u1=q['u1'] - a) for q in holes if a <= q['u0'] < b], M['calce2'], G, base=.4), 0, 34 - YB, (34 - YB) / 4)
     facade(Wall((X0, YB, 0), (-1, 0, 0)), YB - YC + .30, H, [dict(u0=.25, u1=1.55, v0=0, v1=ZT - .5, arch=.6, depth=.4, sill=False)], M['calce2'], G)
     rome.cbox((X0, YB - .1), (X1, YB + 3))

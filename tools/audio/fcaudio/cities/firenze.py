@@ -182,11 +182,11 @@ def colle() -> Song:
     N = mix.n
     hp = []
     for (t0, d, c), v in zip(ch.items, voicings(ch, 52, 69, 3)):
-        hp += [Note(t0 + 0.5 * j, 2.0, p, 0.46 - 0.03 * j) for j, p in enumerate((v[0] - 12, v[0], v[1], v[2], v[1]))]
+        hp += [Note(t0 + 0.5 * j, min(2.0, 3 - 0.5 * j), p, 0.46 - 0.03 * j) for j, p in enumerate((v[0] - 12, v[0], v[1], v[2], v[1]))]
     mel = valle(0, 0.56)
     solo = valle(24, 0.60)
     pad = [Note(t0, d, p, 0.36) for (t0, d, _), v in zip(ch.items, voicings(ch, 52, 69, 3)) for p in v]
-    gl = [Note(t, 2, p, 0.34) for t, p in ((9 + 1, 81), (21 + 1, 86), (33 + 1, 81), (45 + 1, 86))]
+    gl = [Note(t, 2, p, 0.34) for t, p in ((9 + 1, 81), (21 + 1, 86), (33 + 1, 81), (45 + 0.9, 86))]
     parts = {"harp": hp, "lute": mel, "strings": solo, "pad": pad, "glock": gl}
     mix.add("harp", strings.play("harp", perform(hp, tempo, "fc.hp", 0.012, 0.06), N), -24.0, at=-0.22, send=-8)
     mix.add("lute", strings.play("guitar", perform(mel, tempo, "fc.lu", 0.015, 0.05), N), -22.0, at=0.14, send=-7)

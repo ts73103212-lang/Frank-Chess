@@ -207,6 +207,7 @@ def bottega(M, F, C, x0, x1, h0, mat, k, tenda=('white', 'velluto'), merce=None)
     W.quad((.28, w - .28), (h0 + .72, h0 + 2.35), -.55, M['legno'], G)
     K.wslab(W, (.12, w - .12), (h0 + .60, h0 + .72), (-.05, .30), M['legno'], .02, under=True)
     K.tenda(M, G, x0 + .15, x1 - .15, YF - .85, YF, h0 + 2.30, h0 + 2.72, *tenda, n=7)
+    kit.bunting(C, (x0 + .05, YF - .16, h0 + 3.22), (x1 - .05, YF - .16, h0 + 3.22), .10, 6, k, .26)      # 試合の日の、小さな旗
     (merce or (lambda *a: gioielli(M, *a, k)))(x0 + .4, x1 - .4, YF - .12, h0 + .73)
     return W
 

@@ -10,12 +10,14 @@ export const sway = (t: number): number => Math.sin((t / 2.2) * Math.PI * 2);
 export const lands = (x: number): boolean => Math.abs(x) < 0.34;
 
 const PORCO = `<svg viewBox="0 0 220 190" aria-hidden="true">
-<path d="M22 188c4-40 20-58 34-70C48 78 74 34 116 30c14-14 30-20 38-16 2 10-3 20-10 26 20 8 34 26 38 44l22 14c8 6 9 22 2 30-6 8-18 9-28 7-10 12-24 20-40 22 2 12 6 22 14 31z" fill="#5f9080" stroke="#33564b" stroke-width="4" stroke-linejoin="round"/>
-<path d="M120 34c-20 2-34 12-42 26 14-4 34-6 52 4M70 96c-8 24-12 52-10 80M88 90c-6 26-8 52-4 84M108 100c-6 22-6 44 0 72" fill="none" stroke="#3f6b5e" stroke-width="4" stroke-linecap="round"/>
-<path d="M118 60c-10-14-26-20-40-18 0 16 10 30 28 34z" fill="#4c7a6b" stroke="#33564b" stroke-width="4" stroke-linejoin="round"/>
-<circle cx="146" cy="70" r="6" fill="#1d2f29"/><path d="M134 58q10-6 20 0" fill="none" stroke="#33564b" stroke-width="4" stroke-linecap="round"/>
-<path d="M150 124q22 12 44 4" fill="none" stroke="#1d2f29" stroke-width="6" stroke-linecap="round"/>
-<g class="naso"><path d="M186 82c16 2 28 12 28 24s-10 20-22 18-20-10-20-22 4-21 14-20z" fill="#f2c350" stroke="#9a6f1c" stroke-width="4"/><circle cx="196" cy="98" r="4" fill="#7a5414"/><circle cx="196" cy="112" r="4" fill="#7a5414"/></g></svg>`;
+<path d="M10 188c0-52 14-92 44-116l-8-18 18 8 2-22 14 16 12-20 8 22c22-4 36 4 46 18l52 28c8 5 10 18 4 26-6 7-20 8-34 5-14 10-28 16-40 18 0 14 4 25 12 35z" fill="#5f9080" stroke="#33564b" stroke-width="4" stroke-linejoin="round"/>
+<path d="M40 104c-10 22-14 50-13 78M58 100c-9 24-13 52-12 82M78 118c-8 20-10 42-8 64M62 74c8-4 14-5 22-4M44 88c6-5 10-7 16-8" fill="none" stroke="#3f6b5e" stroke-width="4" stroke-linecap="round"/>
+<path d="M104 62C96 44 98 26 108 14c14 8 22 24 20 44z" fill="#4c7a6b" stroke="#33564b" stroke-width="4" stroke-linejoin="round"/>
+<path d="M110 54c-4-10-3-20 1-28 7 7 10 16 9 26z" fill="#7fae9d"/>
+<circle cx="136" cy="78" r="5.500" fill="#1d2f29"/><path d="M124 70q9-8 20-2" fill="none" stroke="#33564b" stroke-width="4" stroke-linecap="round"/>
+<path d="M142 122q24 8 50 0" fill="none" stroke="#1d2f29" stroke-width="6" stroke-linecap="round"/>
+<path d="M164 126c-3-10 0-18 6-22 3 7 4 14 2 22z" fill="#fffaf0" stroke="#33564b" stroke-width="3" stroke-linejoin="round"/>
+<g class="naso"><path d="M178 86c12-4 24 2 28 13 3 11-3 20-14 22-9 1-17-4-20-14-2-9 0-18 6-21z" fill="#f2c350" stroke="#9a6f1c" stroke-width="4"/><ellipse cx="196" cy="98" rx="3.500" ry="4.500" fill="#7a5414"/><ellipse cx="198" cy="110" rx="3.500" ry="4.500" fill="#7a5414"/></g></svg>`;
 const COIN = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#f4c64f" stroke="#a5761d" stroke-width="3"/><circle cx="20" cy="20" r="11.500" fill="none" stroke="#c99433" stroke-width="2"/><path d="M20 27c-4 0-6-2-6-4.200s3-2.800 6-2.800 6 .6 6 2.800-2 4.200-6 4.200zM13.500 18a2 2.600 0 1 0 .1 0zM18 14.500a2 2.600 0 1 0 .1 0zM22.500 14.500a2 2.600 0 1 0 .1 0zM27 18a2 2.600 0 1 0 .1 0z" fill="#a5761d"/></svg>';
 
 /** 格子に落ちたら 'luck'、3回とも外れたら 'near'、やめたら null */
