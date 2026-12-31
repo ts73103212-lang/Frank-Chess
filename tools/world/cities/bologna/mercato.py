@@ -40,6 +40,13 @@ def ponte(M, F, C):
     mesh('parapetto', v, f, M['chianca'], G)
     for x, xx in ((XA - .22, XA), (XB, XB + .22)):     # 手すりのはしの柱
         K.slab((x, YS - .10, -.05), (xx, YS + .34, .58), M['chianca'], .03)
+    # 橋の道に、石のすじ。まるい山だと、足もとで分かる
+    for i in range(1, 10):
+        x = XA + (XB - XA) * i / 10
+        t = (alto(x + .07) - alto(x - .07)) / .14
+        v = [(x + s * .08, y, alto(x) + s * .08 * t + .022) for y in (YS + .28, YN) for s in (-1, 1)]
+        mesh('costola', v, [(0, 1, 3, 2)], M['chianca'], G)
+        mesh('costola', [(p[0], p[1], p[2] - e) for p in ((v[0], v[2]) if x < (XA + XB) / 2 else (v[3], v[1])) for e in (.05, 0)], [(0, 1, 3, 2)], M['chianca'], G)
     # 運河。橋の下を南北に
     for y0, y1 in ((-14, YS), (YS, 4.0), (4.0, 12), (12, 27)):
         mesh('acqua', [(XA, y0, Z), (XB, y0, Z), (XB, y1, Z), (XA, y1, Z)], [(0, 1, 2, 3)], M['acqua'], G + '_water')

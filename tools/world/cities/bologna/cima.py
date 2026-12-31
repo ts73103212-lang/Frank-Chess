@@ -36,8 +36,7 @@ def build(M, F, C):
         merli(M, 115.8, 123.0, 'y', x, 0); merli(M, 124.2, YN - .16, 'y', x, hb)
         box((x - .18, 123.0, 0), (x + .18, 124.2, .95 + hb), M['mattone'], G); box((x - .22, 122.96, .95 + hb), (x + .22, 124.24, 1.03 + hb), M['chianca'], G)
     if K.HIGH:
-        for i in range(3):
-            y = 123.0 + .4 * i; K.slab((44.5, y, HB * (i + 1) / 3 - .17), (51.5, y + .05, HB * (i + 1) / 3 - .002), M['chianca'], .01)
+        kit.steps(M, G, which=[5])
     rome.cbox((XW - 1, YN - .3), (XE + 1, YN + 1)); rome.cbox((XW - 1, 112), (XW + .2, YN)); rome.cbox((XE - .2, 112), (XE + 1, YN))
     rome.point('vista', 48, YN - .4)
     # 階段の小屋（下りる口）

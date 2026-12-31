@@ -145,13 +145,10 @@ def fontana(M, F, C):
 def tavolata(M, F, C):
     """一段高い台の上の、長い食卓。まん中に盤"""
     x0, x1 = 54.0, XE
-    for i in range(4 if K.HIGH else 0):
-        z1 = HP * (i + 1) / 4; y = 2.6 + 1.2 * i / 4
-        K.lungo(lambda a, b: K.slab((a, y, z1 - .17), (b, y + .05, z1 - .002), M['chianca'], .01), x0, x1)
     if K.HIGH:
-        Wall((x0, 12.0, 0), (-1, 0, 0)).quad((0, 8.2), (0, HP), 0, M['mattone'], G)
-        K.slab((x0 - .06, 3.8, HP - .10), (x0 + .22, 12.0, HP + .02), M['chianca'], .02)
-        mesh('fianco', [(x0, 2.6, 0), (x0, 3.8, HP), (x0, 3.8, 0)], [(0, 1, 2)], M['mattone'], G)
+        kit.steps(M, G, which=[3])
+        K.slab((x0 - .02, 1.2, -.05), (x0 + .24, 12.0, HP + .34), M['mattone'], .02); K.slab((x0 - .08, 1.14, HP + .34), (x0 + .30, 12.0, HP + .44), M['chianca'], .03, under=True)
+        rome.cbox((x0 - .1, 1.2), (x0 + .3, 12.0))
     with K.su(HP, F, C):
         cx, cy = 59.4, 5.4
         kit.chess_table(cx, cy, M, G, top='stone')

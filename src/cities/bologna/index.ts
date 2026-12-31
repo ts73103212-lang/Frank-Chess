@@ -12,8 +12,6 @@ import { whisperGame } from './whisper';
 import './style.css';
 
 let trip: Journey | null = null;
-/** その場の地面の高さ。高さのしくみが無いうちは 0 */
-const ground = (j: Journey, x: number, z: number): number => (j.app.stage.world as { ground?: (x: number, z: number) => number }).ground?.(x, z) ?? 0;
 /** とびらの遠くから、低い声がひびく */
 const rumble = (gain = 0.3) => (): void => trip?.app.audio.sfx('woof_daniele', { rate: 0.72, gain });
 const given = (name = 'paper') => (): void => trip?.app.audio.sfx(name);
@@ -22,7 +20,7 @@ const LOFT: P3 = { area: 'cima', x: 47.9, z: -121.4, yaw: Math.PI }, DOOR: P3 = 
 
 const listen = async (j: Journey): Promise<boolean> => {
   let ok = false;
-  const again = j.has('voce'), y = ground(j, -4.5, -17);
+  const again = j.has('voce'), y = j.app.stage.rise(-4.5, -17);
   await j.walking.engage(null, async () => {
     if (again) {
       j.app.stage.rig.to((tall) => (tall ? shot(-1.9, y + 1.7, -13.2, -4.4, y + 0.75, -17.4, 46) : shot(-0.6, y + 1.7, -12.8, -3.4, y + 0.9, -17.4, 40)), 0.8);
@@ -54,7 +52,7 @@ const listen = async (j: Journey): Promise<boolean> => {
 
 const window_ = async (j: Journey): Promise<boolean> => {
   await j.walking.engage(null, async () => {
-    const y = ground(j, 8.5, -3);
+    const y = j.app.stage.rise(8.5, -3);
     j.app.stage.rig.to((tall) => (tall ? shot(8.5, y + 2.05, -0.9, 8.5, y + 0.95, -5.5, 46) : shot(8.5, y + 1.95, -1.5, 8.5, y + 1.0, -5.5, 40)), 0.9);
     await j.app.converse([{ who: 'frank', face: 'thinking', text: 'かべに、小さな戸がある。\nあけても、いいのかな……。' }]);
     swing(1);
@@ -279,7 +277,7 @@ export const city: CityDef = {
       { who: 'frank', face: 'thinking', text: 'ちっちゃな指輪みたいな、\nパスタがいっぱい。' },
       { who: 'frank', face: 'win', text: '中に、おにくが\nかくれてるんだって！' },
     ] },
-    { id: 'ragu', area: 'mercato', at: 'ragu', r: 1.8, h: 2.0, label: 'のぞく', icon: 'search', find: 'bologna_ragu', say: [
+    { id: 'ragu', area: 'mercato', at: 'ragu', r: 2.0, h: 2.0, label: 'のぞく', icon: 'search', find: 'bologna_ragu', say: [
       { who: 'frank', face: 'win', text: 'おなべが、ことこと。\n朝から、ずっと煮てるみたい。' },
       { who: 'frank', face: 'smile', text: '平たいパスタに、\nよーくからめるんだって！' },
     ] },

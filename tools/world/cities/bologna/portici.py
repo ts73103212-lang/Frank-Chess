@@ -139,8 +139,9 @@ def corte(M, F, C):
     for i in range(16):
         y = 3.9 + i * .47
         F.card((3.0 + .35 * math.sin(i * 2.1), y, hz(y) + .22), Vector((-.4, -1, .4)), .52, ('lavender', 'bush_a', 'white_a')[i % 3], ref=(3.1, y, hz(y) - .3), sway=.35)
-    # 丘の石垣
+    # 丘の石垣と、段のふち
     if K.HIGH:
+        kit.steps(M, G, which=[0])
         for a, b in ((-7.0, x0), (x1, 6.0)):
             Wall((a, y1, 0), (0, -1, 0)).quad((0, b - a), (0, P.H), 0, M['mattone_d'], G)
 
