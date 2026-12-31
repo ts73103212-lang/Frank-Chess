@@ -110,3 +110,40 @@ test('指しかけの一局から始めても、対局の間は街のつづき�
   await walking(p);
   expect(await open()).toEqual(town);
 });
+
+test('街へ入る間は、すぐに足あとが歩きだし、ひとことが替わる。つぎに来ると、別のひとことから', async ({ game: p }) => {
+  /** いま読めることばと、見えているフランクの足あとの数 */
+  const card = (): Promise<[string, number]> => p.evaluate(() => {
+    const on = (q: string): Element[] => [...document.querySelectorAll(q)].filter((e) => +getComputedStyle(e).opacity > 0.6);
+    return [on('.nar.slow:not(.leave) .quips p').map((e) => e.textContent!.replace(/[\u200b\u2060]/g, '')).join('/'), on('.nar.slow .small .ic').length];
+  });
+  await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1 }, city: 'bari', visited: ['roma', 'bari'], trips: { bari: { done: {}, flags: { met: 1 }, place: null, outcome: null } } });
+  // 電波の弱い所のつもりで、街の見取り図だけを遅らせる
+  await p.route('**/models/bari_map.json', async (r) => (await new Promise((f) => setTimeout(f, 3500)), r.continue()));
+  await p.evaluate(() => {
+    const t: number[] = ((window as unknown as { seen: number[] }).seen = []);
+    new MutationObserver(() => {
+      if (document.querySelector('.veil.on')) t[0] ??= performance.now();
+      if (document.querySelector('.nar.slow')) t[1] ??= performance.now();
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  });
+  await p.locator('#continue').tap();
+  await expect.poll(async () => (await card())[0], { timeout: 15_000 }).toBe('波を、よせたり返したりしています…');
+  const few = (await card())[1];
+  await expect.poll(async () => (await card())[0], { timeout: 9000 }).toBe('ときどき、ボールも 返ってきます。');
+  expect((await card())[1]).toBeGreaterThan(few + 4);
+  // 別の街へ向かうときは、1秒待たずに出る
+  expect(await p.evaluate(() => { const [veil, card] = (window as unknown as { seen: number[] }).seen; return card - veil; })).toBeLessThan(1300);
+  await walking(p);
+  await expect(p.locator('.nar')).toHaveCount(0);
+
+  // どの組まで読めたかを覚えていて、つぎは、その先から（数え方は tests/unit/ui/trail.test.ts）
+  const next = await p.evaluate(() => fc.save.data.flags.wait_bari);
+  await p.unroute('**/models/bari_map.json');
+  await p.reload();
+  await booted(p);
+  await calm(p);
+  await p.locator('#continue').tap();
+  await expect.poll(async () => (await card())[0], { timeout: 15_000 }).toBe(['波を、よせたり返したりしています…', 'パスタを、指で はじいています…', 'だれかが、もう ボールを けっています…'][next]);
+  await walking(p);
+});

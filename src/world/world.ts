@@ -210,14 +210,20 @@ export class World {
     if (city === this.city) return this.travel(typeof pick === 'string' ? pick : pick(this.town));
     this.rest(false);
     this.leaving++;
+    this.bound = city;
     let area: AreaName;
     try {
       area = await this.start(city, pick);
+    } catch (e) {
+      this.bound = null;
+      throw e;
     } finally {
       this.leaving--;
     }
-    await this.travel(area);
+    await this.travel(area).finally(() => (this.bound = null));
   }
+  /** 向かっている、別の街。長くかかると分かっているので、幕の上の絵を、待たせずに出す */
+  bound: string | null = null;
   /** 立てる場所が1つでもあるか。街を替える途中で読めなくなると、無くなる */
   get alive(): boolean {
     return this.places.size > 0;
