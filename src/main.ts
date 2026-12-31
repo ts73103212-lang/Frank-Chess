@@ -1,5 +1,6 @@
 import './styles/main.css';
-import { CITY } from './cities';
+import { CITY, ROUTE } from './cities';
+import { newTrip } from './core/save';
 import { App } from './game/app';
 import { Story } from './game/story';
 
@@ -15,7 +16,10 @@ const fonts = (): Promise<unknown> =>
 function fromCity(app: App): void {
   const id = import.meta.env.VITE_START as string | undefined, d = app.save.data;
   if (!id || d.started || !CITY.has(id)) return;
-  Object.assign(d, { started: true, exp: 'rules', step: 'after', city: id, visited: ['roma', id], flags: { ticket: 1, lifted: 1 } });
+  // それまでの街は通ってきて、ラジオも聞いたことにする（旅の終わりに、その声が出てくる）
+  const visited = ROUTE.slice(0, ROUTE.indexOf(id) + 1);
+  const trips = Object.fromEntries(visited.slice(1, -1).map((c) => [c, { ...newTrip(), flags: { met: 1, radio: 1 } }]));
+  Object.assign(d, { started: true, exp: 'rules', step: 'after', city: id, visited, trips, flags: { ticket: 1, lifted: 1 } });
   app.save.save();
 }
 
