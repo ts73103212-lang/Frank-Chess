@@ -72,7 +72,7 @@ def bosco(M, F, C):
     r = np.random.default_rng(6)
     for i, (x, y, top, q) in enumerate(((60.7, 18.4, 6.2, 1.25), (58.7, 17.2, 6.1, 1.35), (60.2, 15.0, 4.6, 1.0), (69.3, 18.4, 6.2, 1.25), (71.4, 17.3, 6.3, 1.4), (69.9, 15.0, 4.6, 1.0), (73.8, 18.6, 7.6, 1.6), (76.6, 16.0, 7.2, 1.7), (80.5, 18.0, 8.0, 1.9))):
         z = z_(x, y); h = top - z
-        kit.round_tree(F, x, y, M, G, h=h, r=q, z=z, seed=i + 1, cards=int(23 * q * q + 14), tint=((1, 1, 1), (.90, 1, .88), (1.06, 1, .84))[i % 3], collide=False)
+        kit.round_tree(F, x, y, M, G, h=h, r=q, z=z, seed=i + 1, cards=int(22 * q * q + 14), tint=((1, 1, 1), (.90, 1, .88), (1.06, 1, .84))[i % 3], collide=False)
     for i, (x, y, h) in enumerate(((57.7, 24.6, 5.2), (57.9, 28.4, 6.0), (57.7, 32.0, 5.4))):          # 西のはしの糸杉。川向こうの近い屋根をかくす
         kit.cypress(F, x, y, M, G, h=h, r=.72, z=P.CIMA, seed=i + 4, cards=54, collide=False)
     rome.cbox((56, 22.4), (58.5, 34))
