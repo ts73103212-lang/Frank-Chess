@@ -75,6 +75,7 @@ def tramonto(pan, M):
         somma = 505 * math.exp(-e * 3.4)
         somma = min(somma, 372 + 34 * math.sin(x * 34) + 14 * math.sin(x * 71))
         edge = max(0, 1 - max(abs(x), abs(y)) ** 6)
+        u = min(1, max(0, (x - .24) / .34)); edge *= 1 - u * u * (3 - 2 * u)   # 右のすそは早めに海へ。カプリ島をかくさない
         return (max(cone, somma) + 7 * nz(x * 2, y * 2)) * edge - 6
     rilievo(pan, -15, 3400, base, 1900, 1300, vesuvio, H('nv', '#8A6672', '#6B4F62', 5200, warm, .0016), 170, 60)
     # 山すその町と、灯り
@@ -91,7 +92,7 @@ def tramonto(pan, M):
     def isola(x, y):
         a = 300 * math.exp(-((x - .34) / .30) ** 2) + 215 * math.exp(-((x + .46) / .20) ** 2) + 78 * max(0, 1 - x * x) ** .3
         return (a + 9 * nz(x * 1.6, y)) * max(0, 1 - y * y) * max(0, 1 - abs(x) ** 9) - 6
-    rilievo(pan, .4, 5000, base, 400, 240, isola, capri)
+    rilievo(pan, 6.2, 4600, base, 430, 240, isola, capri)
     B.riva(pan, M, 46, 90, 420, base, 5, H('nr2', '#A58478', '#8E6E68', 1400))
     B.borgo(pan, M, 47, 90, 430, 620, base + 5, 90, W, H('nst', '#B99A8C', '#A5867C', 1900), (9, 18), .03)
     for az, d, s in ((-4, 560, 11), (-26, 760, 13), (4, 900, 12)):

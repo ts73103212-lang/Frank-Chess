@@ -63,9 +63,10 @@ for (const [name, play, want] of [['鈴の鳴るほうをたたくと、通れ�
     await talkOut(p);
     expect((await trip(p)).flags.blind).toBe(want);
     await walking(p);
-    // 馬の台の中に、はまっていない
-    await expect(p.locator('#action')).toBeAttached();
-    expect(await p.evaluate(() => { const f = fc.stage.frank.root.position; return fc.stage.nav.clear({ x: f.x, z: f.z }, { x: 0, z: -33 }); })).toBe(true);
+    // 馬の台に、はまっていない。歩いてもどれば、もう一度できる
+    await p.evaluate(() => fc.mode.walker.goTo(-2.4, -29.8));
+    await p.waitForFunction(() => !fc.mode.walker.walking, null, { timeout: 60_000 });
+    await expect(p.locator('#action')).toContainText('目をつぶる', { timeout: 20_000 });
   });
 }
 
@@ -91,7 +92,7 @@ test('望遠鏡: 左のはしで火山、右のはしで青の洞窟。手帳に
 
 test('赤い角は、3つ見つけたときに手帳へ', async ({ game: p }) => {
   test.setTimeout(120_000);
-  await seed(p, begin(['team'], { place: { x: 2.4, z: -14, yaw: 1.6 } }, { corno_banco: 1, corno_portone: 1 }));
+  await seed(p, begin(['team'], { place: { x: 2.4, z: -15.1, yaw: 1.6 } }, { corno_banco: 1, corno_portone: 1 }));
   await enter(p);
   expect(await found(p, 'napoli_corno')).toBe(false);
   await p.locator('#action', { hasText: 'のぞく' }).tap({ timeout: 40_000 });
