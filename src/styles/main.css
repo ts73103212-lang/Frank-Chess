@@ -49,6 +49,7 @@ button { font: inherit; color: inherit; }
 .btn.chip { min-height: 44px; padding: 6px 14px; font-size: 14px; border-radius: 22px; background: #fffaf0ee; color: var(--ink); box-shadow: 0 2px 0 #d3bf98, 0 4px 12px #1a10301f; gap: 5px; }
 .btn.chip:active { transform: translateY(1px); box-shadow: 0 1px 0 #d3bf98; }
 .btn.chip .ic svg { width: 19px; height: 19px; }
+.to-chapter { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 14px; }
 .btn.text { background: none; box-shadow: none; color: var(--sub); min-height: 44px; font-size: 15px; }
 .btn.wide { width: 100%; }
 

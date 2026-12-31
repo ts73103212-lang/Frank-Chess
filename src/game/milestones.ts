@@ -70,7 +70,7 @@ function summer(): Milestone[] {
   const first = towns[0], { venue } = first.foes.find((f) => f.id === first.friend)!, last = almost(first.friend, venue);
   return [
     { id: 'summer', name: 'ローマの庭', about: '駅から、友だちに会いに行ける', data: at('roma', { place: { x: -4.6, z: -0.6, yaw: 1.5 } }) },
-    ...towns.map((c) => ({ id: `summer-${c.id}`, name: `${cityName(c.id)}の${FRIENDS[c.friend].name}`, about: '話しかけると、本気の一局と、本気のリフティング', data: at(c.id) })),
+    ...towns.map((c) => ({ id: `summer-${c.id}`, name: `${cityName(c.id)}の${FRIENDS[c.friend].name}`, about: '話しかけると、本気で勝負できる', data: at(c.id) })),
     { id: 'summer-last', name: '本気の一局、あと一手', about: 'h5 のクイーンで f7 をとると、勝ち', data: at(first.id, { game: { ...last, options: { ...last.options, level: 'ex', hints: false, undo: false } }, flags: { [`ex_${first.friend}`]: 1, [`sum_${first.friend}`]: 1 } }) },
   ];
 }

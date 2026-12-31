@@ -260,12 +260,14 @@ function openTransfer(app: App): void {
 // ---------------------------------------------------------------- 節目へ飛ぶ（確認用）
 
 export function openCheck(app: App, l: Chapter[], go: (m: Milestone) => void): void {
-  const sh = sheet(app, '場面をえらぶ', { full: true });
+  const sh = sheet(app, '場面をえらぶ', { full: true }), heads = l.map((c) => h('h3', null, c.title));
   sh.foot.remove();
   sh.body.append(
     note('確認用です。どの場面へ飛んでも、あなたの記録は変わりません。タイトルへもどると、いつもの記録にもどります。'),
-    h('div', { class: 'class-list' }, ...l.flatMap((c) => [
-      h('h3', null, c.title),
+    // 街が多いので、名前を押すと、そこまで送る
+    h('div', { class: 'to-chapter' }, ...l.map((c, i) => button(c.title, { class: 'chip', onTap: () => heads[i].scrollIntoView({ behavior: app.save.data.settings.calm ? 'auto' : 'smooth' }) }))),
+    h('div', { class: 'class-list' }, ...l.flatMap((c, i) => [
+      heads[i],
       ...c.list.map((m, i) => h('button', { class: 'lesson', type: 'button', data: { id: m.id }, on: { click: () => { uiSound('ui_tap'); sh.close(); go(m); } } }, h('span', { class: 'mk' }, i + 1), h('span', null, h('b', null, m.name), h('small', null, m.about)))),
     ])),
   );
