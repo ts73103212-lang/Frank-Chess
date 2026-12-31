@@ -34,6 +34,13 @@ VITE_START=<街> npm run build:artifact      # dist-artifact/ に、その街か
 - 本人に書くこと: リンク、見てほしい所3つまで、iPhone の「設定 → この端末の速さをはかる」のお願い、まだ確かめていないこと（速さ・音）
 - 「フランクチェス」本体のページは、主のチャットが更新する
 
+### 曲を聞いてもらう（本人の決めた方法）
+
+「クリックですぐ聞けるように3つ出力して。今後はこの確認方法にしよう」（2026-12-31）。曲を作ったとき・直したときは、見本ページのリンクだけでなく、押せばすぐ聞ける mp3 を3つ、`SendUserFile` で送る: `<街>_1_街の曲.mp3`、`<街>_2_一局のもとの曲.mp3`、`<街>_3_一局が熱くなると.mp3`。3 は、20秒から `_hot` が重なる例（2つの音の割合は、ゲームでいちばん熱いときと同じ）:
+```bash
+ffmpeg -i <街>_duel.mp3 -i <街>_duel_hot.mp3 -filter_complex "[1]afade=t=in:st=20:d=2:curve=qsin[h];[0][h]amix=inputs=2:normalize=0,volume=0.66" -c:a libmp3lame -q:a 4 3.mp3
+```
+
 ## 返す（街のチャット）
 
 1. `git fetch origin claude/youthful-rubin-u1o5a2 && git merge FETCH_HEAD`。自分のファイルのほかでぶつかったら、相手の版を取る。書体（`public/assets/fonts/`、`tools/fonts/`）は、`build.py` で作り直す。
