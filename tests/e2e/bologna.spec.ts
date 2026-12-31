@@ -95,10 +95,12 @@ test('塔のとびらは、盤がすむまで開かない。すむと、てっ�
   await p.locator('#continue').tap();
   await walking(p);
   await go(p, 51.9, -6.2, 'のぼる');
+  await expect(p.locator('#stairs')).toBeVisible(); // 待つ間は、階だんの絵
   await expect.poll(async () => { if (await p.evaluate(() => fc.talk.open)) await p.touchscreen.tap(195, 700); return p.evaluate(() => fc.stage.world.area); }, { timeout: 40_000 }).toBe('cima');
   await p.waitForFunction(() => fc.talk.open, null, { timeout: 20_000 }); // 幕が上がってから話しだす
   await talkOut(p);
   await walking(p);
+  await expect(p.locator('#stairs')).toHaveCount(0);
   await go(p, 45.4, -118.4, 'おりる');
   await expect.poll(() => p.evaluate(() => fc.stage.world.area), { timeout: 40_000 }).toBe('torri');
   await walking(p);

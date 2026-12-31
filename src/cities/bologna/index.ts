@@ -7,6 +7,7 @@ import { shot } from '../../world/camera';
 import type { Journey } from '../journey';
 import type { CityDef, P3 } from '../types';
 import { BOLOGNA_SKETCH } from './sketch';
+import { stairs } from './stairs';
 import { echo, swing, swingDoor } from './things';
 import { whisperGame } from './whisper';
 import './style.css';
@@ -88,7 +89,7 @@ const climb = async (j: Journey): Promise<boolean> => {
     ]);
     return false;
   }
-  await j.moveTo(LOFT);
+  await stairs(j, true, () => j.moveTo(LOFT));
   await j.walking.speak([{ who: 'frank', face: 'in-check', text: 'はあ、はあ……。\n階だん、長かったあ！' }, { who: 'frank', face: 'win', text: '着いた！ 塔の、てっぺんだ！' }]);
   return false;
 };
@@ -309,7 +310,7 @@ export const city: CityDef = {
       { who: 'frank', face: 'smile', text: 'マルコの食卓も、\nあんなに小さく見えるよ。' },
     ] },
     { id: 'scala', area: 'cima', at: 'scala', r: 1.6, h: 2.0, label: 'おりる', icon: 'hand', say: [], run: async (j) => {
-      await j.moveTo(DOOR);
+      await stairs(j, false, () => j.moveTo(DOOR));
       return false;
     } },
   ],

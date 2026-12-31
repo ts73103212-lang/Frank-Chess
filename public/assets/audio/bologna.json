@@ -9,16 +9,16 @@
     },
     "bologna_duel": {
       "src": "bologna/bologna_duel.mp3",
-      "loopLength": 55.384625850340136,
+      "loopLength": 58.18181405895692,
       "gain": 0.7,
-      "bpm": 104,
+      "bpm": 132,
       "key": "Gm"
     },
     "bologna_duel_hot": {
       "src": "bologna/bologna_duel_hot.mp3",
-      "loopLength": 55.384625850340136,
+      "loopLength": 58.18181405895692,
       "gain": 0.7,
-      "bpm": 104,
+      "bpm": 132,
       "key": "Gm"
     }
   },

@@ -53,11 +53,11 @@ AREAS = {
         dict(tex='bologna_selciato', tile=2.8, rect=(4.2, 12.8, -4.0, 3.9)),
         dict(tex='cobble', tile=2.6, rect=(12.8, 34.4, -13, 11.0)),
     ]),
-    'torri': dict(light='sunset', pano=dict(tex='torri', at=(54, 2, 2.6), far=500), region=(34.0, 71.0, -9.0, 13.0), res=(1536, 913), near=['mercato'], seen=['mercato', 'volta', 'torri', 'piede', 'palco'], reach=44, floors=[
+    'torri': dict(light='sunset', pano=dict(tex='torri', at=(54, 2, 2.6), far=500), region=(34.0, 71.0, -9.0, 13.0), res=(1536, 913), near=['mercato', 'cima'], seen=['mercato', 'volta', 'torri', 'piede', 'palco'], reach=44, floors=[
         dict(tex='cobble', tile=2.6, rect=(34.4, 54.0, -13, 13.0)), dict(tex='cobble', tile=2.6, rect=(54.0, 65.0, -13, .8)), dict(tex='cobble', tile=2.6, rect=(65.0, 84, -13, 13.0)),
         dict(tex='bologna_selciato', tile=2.8, rect=(54.0, 65.0, .8, 12.0)),
     ]),
-    'cima': dict(light='sunset', pano=dict(tex='cima', at=(48, 121, 2.6), far=300), region=(41.0, 55.0, 111.0, 131.0), res=(512, 731), near=[], seen=['cima'], reach=30, floors=[
+    'cima': dict(light='sunset', pano=dict(tex='cima', at=(48, 121, 2.6), far=300), region=(41.0, 55.0, 111.0, 131.0), res=(512, 731), near=['torri'], seen=['cima'], reach=30, floors=[
         dict(tex='cotto', tile=2.4, rect=(43.6, 52.4, 109.0, 127.4)),
     ]),
 }

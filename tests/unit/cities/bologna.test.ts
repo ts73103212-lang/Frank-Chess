@@ -1,4 +1,5 @@
 // ボローニャだけのしかけの決まり。どの街にも同じ試験は all.test.ts。
+import { STEPS, cry, reached } from '../../../src/cities/bologna/stairs';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../../../src/cities';
 import { bounced } from '../../../src/cities/bologna/things';
@@ -52,4 +53,21 @@ it('マルコは、丸天井の用事がすむまで、歩いて行けない所�
   expect(a.after).toBeUndefined();
   expect(a.z).toBeLessThan(-25);
   expect(b.after).toBe('voltone');
+});
+
+describe('塔の階だんの、待ち時間の絵', () => {
+  it('段の数は増えるだけで、用意が終わるまでは498段に届かない', () => {
+    let was = -1;
+    for (let ms = 0; ms <= 60_000; ms += 100) {
+      const n = reached(ms);
+      expect(n).toBeGreaterThanOrEqual(was);
+      expect(n).toBeLessThan(STEPS);
+      was = n;
+    }
+  });
+  it('「まだ半分」は、半分に来てから言う', () => {
+    expect(cry(STEPS / 2 - 1, true).text).toContain('のぼって');
+    expect(cry(STEPS / 2, true).text).toContain('半分');
+    expect(cry(0, false).text).toContain('おりて');
+  });
 });
