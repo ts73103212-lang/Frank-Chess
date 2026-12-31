@@ -88,6 +88,10 @@ export const city: CityDef = {
     { who: 'luca', face: 'check', text: 'フランク！ ダニエレの弟だ！\nねえねえ、ボールで遊ぼうよ！' },
   ],
   idle: { who: 'luca', face: 'win', text: 'フランク！ フランク！\nなにして遊ぶ？' },
+  early: [
+    { who: 'luca', face: 'in-check', text: 'さしたい！ すっごく、さしたい！\nでも、がまん、がまん！' },
+    { who: 'luca', face: 'check', text: '町の盤をぜんぶ解いて、\nニコラに勝ったら、勝負だよ！' },
+  ],
   chats: [
     [
       { who: 'luca', face: 'check', text: 'ダニエレ？ 前に指したよ！\nずーっと、にこにこしてた。' },
@@ -120,14 +124,17 @@ export const city: CityDef = {
       after: {
         win: [
           { who: 'luca', face: 'win', text: 'つよーい！ 楽しかったー！\n足が、まだはねてるよ！' },
+          { who: 'luca', face: 'smile', text: 'チェスの勝負は、町の盤と\n市場のニコラに勝ってからね！' },
           { who: 'luca', face: 'check', text: 'つぎは、白い迷路の市場！\n先に行ってるね！' },
         ],
         loss: [
           { who: 'luca', face: 'win', text: 'やったあ！ でも、いまの\nきみの球、きらきらしてた！' },
+          { who: 'luca', face: 'smile', text: 'チェスの勝負は、町の盤と\n市場のニコラに勝ってからね！' },
           { who: 'luca', face: 'check', text: 'つぎは、白い迷路の市場！\n先に行ってるね！' },
         ],
         skip: [
           { who: 'luca', face: 'smile', text: 'じゃあ、あとでぜったいね！' },
+          { who: 'luca', face: 'smile', text: 'チェスの勝負は、町の盤と\n市場のニコラに勝ってからね！' },
           { who: 'luca', face: 'check', text: 'つぎは、白い迷路の市場！\n先に行ってるね！' },
         ],
       },
@@ -193,7 +200,8 @@ export const city: CityDef = {
     {
       id: 'duel', kind: 'match', goal: '港でルカと一局', needs: ['pasta', 'chiesa', 'cat', 'barca'],
       before: [
-        { who: 'luca', face: 'win', text: 'フランク！ 待ってたよー！\nさあ、チェスで勝負だ！' },
+        { who: 'luca', face: 'win', text: 'フランク！ 盤もニコラも、\nぜんぶすんだんだね！' },
+        { who: 'luca', face: 'win', text: 'ずーっと、待ってたよー！\nさあ、チェスで勝負だ！' },
         { who: 'luca', face: 'check', text: 'ぼくのクイーン、\nすっごく速いよ！' },
         { who: 'frank', face: 'smile', text: 'だいじょうぶ。\nちゃんと、数えて守るから！' },
       ],

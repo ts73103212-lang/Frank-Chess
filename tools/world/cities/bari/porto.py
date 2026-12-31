@@ -18,7 +18,8 @@ CAMS = {'p_wide': ((58, -13, 5.0), (58, 8, 1.4), 52, 0)}
 
 def arco(M, F, C):
     """屋根の下の通り。南はあいていて、カメラが横から見る。北は窓のない壁"""
-    zt, h, ys, yn = 3.42, 5.8, -1.8, 2.05
+    A = plan.load('plan').ARCO
+    zt, h, ys, yn = A['z'], A['h'], A['ys'], A['yn']
     N = Wall((X0, yn, 0), (0, -1, 0))
     L = X1 - X0
     N.quad((0, L), (0, zt), 0, M['calce2'], G)
@@ -26,8 +27,8 @@ def arco(M, F, C):
     n = 4
     for i in range(n + 1):                             # 天井をささえるアーチの骨。北の壁の付け柱から、南のはりへ
         x = X0 + .22 + (L - .44) * i / n
-        box((x - .2, yn - .26, 0), (x + .2, yn, 2.3), M['pietra'], G, bevel=.02)
-        P = [(x, yn - .13 - (yn - .13 - ys) * t, 2.3 + (zt - 2.42) * math.sin(math.pi * min(1, t * 1.6) / 2)) for t in np.linspace(0, 1, 9)]
+        box((x - .2, yn - .26, 0), (x + .2, yn, zt - 1.12), M['pietra'], G, bevel=.02)
+        P = [(x, yn - .13 - (yn - .13 - ys) * t, zt - 1.12 + 1.0 * math.sin(math.pi * min(1, t * 1.6) / 2)) for t in np.linspace(0, 1, 9)]
         v, f = [], []
         for _, y, z in P:
             v += [(x - .2, y, z), (x + .2, y, z), (x + .2, y, zt), (x - .2, y, zt)]
@@ -38,29 +39,28 @@ def arco(M, F, C):
     mesh('soffitto', [(X0, ys, zt), (X1, ys, zt), (X1, yn, zt), (X0, yn, zt)], [(3, 2, 1, 0)], M['calce2'], G)
     S = Wall((X0, ys, 0), (0, -1, 0))                  # 通りの上の家。南の面
     S.quad((0, L), (zt - .12, zt + .16), .04, M['pietra'], G)
-    wins = [K.finestra(S, u, 4.0, .75, 1.15, M, G, k=i, mat='verde') for i, u in enumerate((1.6, 4.2, 6.8))]
+    wins = [K.finestra(S, u, 4.5, .75, 1.15, M, G, k=i, mat='verde') for i, u in enumerate((1.6, 4.2, 6.8))]
     facade(S, L, h, wins, M['calce'], G, base=zt)
     K.wslab(S, (-.04, L + .04), (h - .02, h + .14), (-.3, .09), M['chianca'], .03, under=True)
     E = Wall((X1, ys, 0), (1, 0, 0))                   # 港へ向く東の面。u は北へ
-    q = 3.85                                           # q より南が、通りの口
+    q = yn - ys                                           # q より南が、通りの口
     D = Wall((X1, ys + q, 0), (1, 0, 0))
-    K.casa(M, G, (X1, ys + q), (1, 0), 9.0 - q, h, [K.finestra(D, 1.75, 1.1, .75, 1.1, M, G, k=1), K.finestra(D, 1.75, 3.55, .75, 1.15, M, G, k=2)], 'calce')
-    K.portico(M, G, E, 0, q, zt, h, [K.finestra(E, 2.0, 3.95, .75, 1.05, M, G, k=0)], jamb=q)
+    K.casa(M, G, (X1, ys + q), (1, 0), 7.2 - yn, h, [K.finestra(D, 1.75, 1.1, .75, 1.1, M, G, k=1), K.finestra(D, 1.75, 3.55, .75, 1.15, M, G, k=2)], 'calce')
+    K.portico(M, G, E, 0, q, zt, h, [K.finestra(E, u, 4.45, .75, 1.05, M, G, k=k) for k, u in ((0, 1.75), (2, 4.75))], jamb=q)
     rome.lantern(N, 2.1, 2.45, M, G); rome.lantern(N, 6.3, 2.45, M, G)
     for u in (2.1, 6.3):
         lathe([(.040, -.12), (.070, .04)], N.p(u, 2.35, .34), M['glow'], G, 6, smooth=False)
         kit.lamp_light((X0 + u, yn - .55, 2.25), 26)
     rome.cbox((X0, yn), (X1, yn + 6))
     L_ = K.Lump()
-    K.cassa(M, L_, 42.0, 1.72, yaw=.1); K.cassa(M, L_, 42.05, 1.74, z=.27, yaw=-.12)
-    L_.done('casse'); rome.cbox((41.6, 1.5), (42.4, 2.05))
-    K.botte(M, G, 46.9, 1.70)
+    K.cassa(M, L_, 42.0, yn - .33, yaw=.1); K.cassa(M, L_, 42.05, yn - .31, z=.27, yaw=-.12)
+    L_.done('casse'); rome.cbox((41.6, yn - .55), (42.4, yn))
+    K.botte(M, G, 46.9, yn - .35)
 
 
 def molo(M, F, C):
     """岸のふち。もやいの杭、舟、網とたる"""
-    K.slab((X1, Y - .55, -.02), (92, Y + .03, .10), M['chianca'], .04)
-    box((X1, Y, -1.2), (92, Y + .02, .02), M['pietra'], G, skip='-z -y')
+    K.lungo(lambda a, b: (K.slab((a, Y - .55, -.02), (b, Y + .03, .10), M['chianca'], .04), box((a, Y, -1.2), (b, Y + .02, .02), M['pietra'], G, skip='-z -y')), X1, 92, 4.8)
     rome.cbox((X1, Y - .5), (92, Y + 1))
     for x in (51.4, 57.0, 62.4, 67.2):
         K.bitta(M, G, x, Y - .78)

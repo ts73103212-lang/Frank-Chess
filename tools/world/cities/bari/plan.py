@@ -3,6 +3,7 @@
 
   lungomare（白い海岸通り）→ vicolo（せまい路地）→ vecchia（白い迷路の広場）→ arco（屋根の下。昼から夕方へ）→ porto（夕方の港）
 
+通りの口は、となりの広場の歩ける範囲の南のはし（y=-3）まで開ける。何も無い所で止まると、見えない壁に当たったように感じる（本人の感想）。
 arco のまん中でカメラを左から右へ振る（yaw 14 → -14）。横長の画面でも、昼の広場と夕方の港が、いっしょに写らない。
 """
 
@@ -20,6 +21,9 @@ SEA = -.42                                         # 海の高さ。手すりご
 MARE = ('#04507a', '#1583a8')                      # 昼の海（深い所、波のあたま）
 SERA = ('#1d2650', '#5a4a78')                      # 夕方の海
 
+VICOLO = 3.7                                       # 路地の、北の家のならび
+ARCO = dict(ys=-3.8, yn=2.65, z=3.9, h=6.3)        # 屋根の下の通り。南のふち・北の壁・天井・家の高さ
+
 AREAS = {
     'lungomare': dict(light='day', pano=dict(tex='lungomare', at=(6, 2, 2.6), far=500), region=(-21.0, 13.0, -9.0, 7.0), res=(1536, 723), near=['vecchia'], seen=['lungomare', 'vicolo'], reach=40, water=MARE, floors=[
         dict(tex='bari_chianca', tile=3.0, rect=(-34, 12.5, -13, 6.0)),
@@ -33,10 +37,10 @@ AREAS = {
     ]),
 }
 ZONES = [
-    dict(id='lungomare', area='lungomare', rect=(-14.4, 12, -2, 5), yaw=[(-14.4, 22), (-12, 18), (-8.5, 6), (-5, 0), (6, 0), (12, -8)], lift=.55),
-    dict(id='vicolo', area='vecchia', rect=(11, 21, -1, 2), yaw=[(11, -7), (15, -5), (21, -11)], lift=.8),
+    dict(id='lungomare', area='lungomare', rect=(-14.4, 12, -3, 5), yaw=[(-14.4, 22), (-12, 18), (-8.5, 6), (-5, 0), (6, 0), (12, -8)], lift=.55),
+    dict(id='vicolo', area='vecchia', rect=(11, 21, -3, 2.75), yaw=[(11, -7), (15, -5), (21, -11)], lift=.8),
     dict(id='vecchia', area='vecchia', rect=(20, 40, -3, 8), yaw=[(20, -11), (25, -2), (30.5, 0), (36, 4), (40, 13)], lift=1.15),
-    dict(id='arco', area='porto', rect=(39, 49, -1, 1.6), yaw=[(39, 11), (40, 13), (44, 0), (48, -13), (49, -13)], lift=.6),
+    dict(id='arco', area='porto', rect=(39, 49, -3, 2.2), yaw=[(39, 11), (40, 13), (44, 0), (48, -13), (49, -13)], lift=.6),
     dict(id='porto', area='porto', rect=(48, 68, -3, 6), yaw=[(48, -13), (52, 14), (56, 14), (61, 0), (68, -10)], lift=.75),
 ]
 VENUES = {

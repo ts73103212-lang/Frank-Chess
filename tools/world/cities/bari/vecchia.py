@@ -16,7 +16,7 @@ CX, CY = 30.5, 11.7                                # 教会の正面のまん中
 
 def vicolo(M, F, C):
     """せまい路地。パン屋の窓、トンネルの口、揚げ物の大なべ"""
-    y, h = 2.95, 6.3
+    y, h = plan.load('plan').VICOLO, 6.3
     x0, x1, x2 = 12.6, 16.3, 20.0
     W = Wall((x0, y, 0), (0, -1, 0))
     arco = dict(u0=2.35, u1=3.45, v0=0, v1=2.35, arch=.55, depth=.7, sill=False)
@@ -46,7 +46,7 @@ def vicolo(M, F, C):
     d = K.porta(W2, .95, .95, 1.95, M, G, 'verde')
     K.casa(M, G, (x1, y), (0, -1), x2 - x1, h - .7, [d, K.finestra(W2, 2.6, 1.0, .75, 1.1, M, G, k=2, mat='verde'), K.finestra(W2, .95, 3.2, .7, 1.1, M, G, k=1), K.finestra(W2, 2.7, 3.2, .7, 1.1, M, G, k=0)], 'calce3')
     # 揚げ物の大なべ（スガリオッツェ）
-    px, py = 18.7, 2.42
+    px, py = 18.7, y - .53
     lathe([(.30, 0), (.27, .05), (.24, .34), (.33, .44), (.33, .50), (.24, .50)], (px, py, 0), M['iron'], G, 14)
     lathe([(.26, .44), (.40, .56), (.43, .70), (.40, .70), (.37, .62), (0, .62)], (px, py, 0), M['black'], G, 16)
     lathe([(.375, .645), (0, .645)], (px, py, 0), M['brass'], G, 16)
@@ -65,7 +65,7 @@ def vicolo(M, F, C):
     rome.cbox((x0, y), (x2, y + 6))
     # 家の東がわ（広場へ向く面）と、西がわ（海へ向く面）
     E = Wall((x2, y, 0), (1, 0, 0))
-    K.casa(M, G, (x2, y), (1, 0), 5.7, h - .7, [K.finestra(E, 1.6, 1.0, .75, 1.1, M, G, k=1), K.finestra(E, 1.6, 3.2, .7, 1.1, M, G, k=2), K.finestra(E, 4.0, 3.2, .7, 1.1, M, G, k=0)], 'calce3')
+    K.casa(M, G, (x2, y), (1, 0), 8.65 - y, h - .7, [K.finestra(E, 1.6, 1.0, .75, 1.1, M, G, k=1), K.finestra(E, 1.6, 3.2, .7, 1.1, M, G, k=2), K.finestra(E, 4.0, 3.2, .7, 1.1, M, G, k=0)], 'calce3')
     O = Wall((x0, 13.0, 0), (-1, 0, 0))
     K.casa(M, G, (x0, 13.0), (-1, 0), 13.0 - y, h, [K.finestra(O, u, v, .72, 1.1, M, G, k=i) for i, (u, v) in enumerate(((8.7, 1.0), (8.7, 3.5), (6.6, 3.5), (4.4, 1.0), (4.4, 3.5)))], 'calce')
     K.vaso(M, F, x1 + .15, y - .30, ('boug_a', 'boug_b'), r=.24, h=.40, n=14, s=.52, up=.34, seed=2)
@@ -341,13 +341,14 @@ def panzerotto(M, x, y, z, a):
 
 def est(M, F, C):
     """広場の東のはし。屋根つきの通りの口（西へ向く面だけ。中は港の持ち物）"""
-    x, h = 40.4, 5.8
+    A = plan.load('plan').ARCO
+    x, h = 40.4, A['h']
     O = Wall((x, 8.9, 0), (-1, 0, 0))                  # u=0 が北、右（u が増える方）が南
-    L, q = 8.9 + 1.8, 8.9 - 2.0                        # q より南が、通りの口
+    L, q = 8.9 - A['ys'], 8.9 - A['yn'] + .05                        # q より南が、通りの口
     K.casa(M, G, (x, 8.9), (-1, 0), q, h, [K.finestra(O, 4.2, 3.6, .75, 1.15, M, G, k=2), K.finestra(O, 3.6, 1.0, .75, 1.1, M, G, k=0)], 'calce')
-    B = Wall((x, 2.0, 0), (-1, 0, 0))
-    K.portico(M, G, O, q, L, 3.42, h, [K.finestra(B, 1.8, 3.95, .75, 1.05, M, G, k=1)], jamb=q)
-    K.vaso(M, F, 40.05, 2.55, ('boug_a', 'boug_b'), r=.24, h=.40, n=14, s=.52, up=.34, seed=6)
+    B = Wall((x, A['yn'] - .05, 0), (-1, 0, 0))
+    K.portico(M, G, O, q, L, A['z'], h, [K.finestra(B, u, 4.45, .75, 1.05, M, G, k=k) for k, u in ((1, 1.7), (2, 4.7))], jamb=q)
+    K.vaso(M, F, 40.05, 3.25, ('boug_a', 'boug_b'), r=.24, h=.40, n=14, s=.52, up=.34, seed=6)
 
 
 def build(M, F, C):

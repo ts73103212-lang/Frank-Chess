@@ -52,8 +52,8 @@ def riva(M, F, C):
         K.slab((GAP[0] - .1, Y + i * .55 - .02, -.9), (GAP[1] + .1, Y + (i + 1) * .55, -.012 - .15 * i), M['chianca'], .03)
     for s, x in ((-1, GAP[0] - .1), (1, GAP[1] + .1)):  # 段の両わきの石
         K.slab((x - .30 if s < 0 else x, Y - .1, -.9), (x if s < 0 else x + .30, Y + 2.0, .16), M['chianca'], .05)
-    box((-36, Y - .02, -.9), (GAP[0] - .1, Y + .02, -.01), M['zoc'], G, skip='-y -z')
-    box((GAP[1] + .1, Y - .02, -.9), (12.6, Y + .02, -.01), M['zoc'], G, skip='-y -z')
+    for a, b in ((-36, GAP[0] - .1), (GAP[1] + .1, 12.6)):
+        K.lungo(lambda p, q: box((p, Y - .02, -.9), (q, Y + .02, -.01), M['zoc'], G, skip='-y -z'), a, b)
     for x in (-11.0, -6.2, -1.75, 5.75, 10.3):
         K.lampione(M, G, x, Y - .62)
     r = np.random.default_rng(3)

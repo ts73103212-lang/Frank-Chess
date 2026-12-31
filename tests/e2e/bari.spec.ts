@@ -115,3 +115,35 @@ test('全部すむと、港でルカから赤いルークと切符。駅へ行�
   expect(await p.evaluate(() => fc.save.data.flags.piece_luca)).toBe(1);
   await expect.poll(() => goal(p)).toContain('駅へ行こう');
 });
+
+test('ルカとの一局は、詰めチェスとねこの一局がすむまで、街でも題名画面でも始められない', async ({ game: p }) => {
+  test.setTimeout(150_000);
+  const at = begin(['ball', 'swap', 'pasta'], { place: { x: 34.2, z: 0.8, yaw: 2.6 } });
+  await seed(p, { ...at, flags: { ...at.flags, luca: 1 } });
+  await p.getByRole('button', { name: '対局', exact: true }).tap();
+  await expect(p.locator('.cast [data-id="luca"]')).toBeDisabled();
+  await expect(p.locator('.sheet')).toContainText('ルカとは、その街の詰めチェスとねこの一局がすむと指せます');
+  await p.reload();
+  await p.waitForFunction(() => !document.getElementById('boot') && typeof fc !== 'undefined', null, { timeout: 45_000 });
+  await p.locator('#continue').tap();
+  await walking(p);
+  await p.locator('#action', { hasText: '話す' }).tap({ timeout: 20_000 });
+  await pick(p, '一局やろう');
+  const said: string[] = [];
+  await expect.poll(async () => {
+    said.push(await p.evaluate(() => (document.querySelector('.talk-text')?.textContent ?? '').replace(/[\u200b\u2060]/g, '')));
+    if (await p.evaluate(() => fc.talk.open)) await p.touchscreen.tap(195, 700);
+    return said.some((t) => t.includes('詰めチェスが2つ'));
+  }, { timeout: 40_000 }).toBe(true);
+  await talkOut(p);
+  await expect(p.locator('.sheet')).toHaveCount(0);
+  await expect.poll(() => goal(p)).toContain('教会の前');
+});
+
+test('3つの場所の入口は、広場の南のはしを、まっすぐ歩いて通れる', async ({ game: p }) => {
+  test.setTimeout(150_000);
+  await seed(p, begin(['ball', 'swap', 'pasta', 'chiesa', 'cat'], { place: { x: 8, z: 2.8, yaw: 1.6 } }));
+  await p.locator('#continue').tap();
+  await walking(p);
+  expect(await p.evaluate(() => [[8, 24], [36, 52]].map(([a, b]) => [2.8, 0, -1.6].map((z) => fc.stage.nav.clear({ x: a, z }, { x: b, z }))))).toEqual([[true, true, true], [true, true, true]]);
+});
