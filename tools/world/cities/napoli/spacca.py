@@ -230,7 +230,7 @@ def via(M, F, C):
 
 def cornetti(M, F, C):
     """赤い角のお守りの屋台。西の壁ぎわ"""
-    x0, x1, y0, y1 = -X, -X + .82, 14.9, 16.7
+    x0, x1, y0, y1 = -X, -X + .66, 14.9, 16.7   # せまく。ひさしが出すぎると、歩くカメラの手前をふさぐ
     L = K.Lump()
     L.box((x0, y0, .52), (x1, y1, .60), M['wood'])
     L.box((x1 - .03, y0, .05), (x1, y1, .56), M['rosso']); L.box((x0, y0, .05), (x1, y0 + .03, .56), M['rosso'])
@@ -241,12 +241,12 @@ def cornetti(M, F, C):
     for i in range(6):
         K.corno(M, G, (x1 - .035, y0 + .16 + i * .29, 1.98), .26 + .10 * (i % 2), i)
     for i in range(3):
-        K.corno(M, G, (x0 + .16 + i * .22, y0 + .04, 1.98), .26 + .08 * (i % 2), i + 1)
+        K.corno(M, G, (x0 + .14 + i * .18, y0 + .04, 1.98), .26 + .08 * (i % 2), i + 1)
     r = np.random.default_rng(4)
     for i in range(14):
         a, b = r.uniform(x0 + .12, x1 - .12), r.uniform(y0 + .12, y1 - .12)
         o = tube([(-.09, 0, .02), (-.03, .015, .03), (.04, 0, .025), (.10, -.03, .02)], .022, M['corno'], G, 5, taper=(1.1, .15)); kit.place(o, (a, b, .60), r.uniform(0, 6.28))
-    v = [(x0, y0 - .12, 2.55), (x0, y1 + .12, 2.55), (x1 + .16, y1 + .12, 2.16), (x1 + .16, y0 - .12, 2.16)]
+    v = [(x0, y0 - .12, 2.55), (x0, y1 + .12, 2.55), (x1 + .02, y1 + .12, 2.22), (x1 + .02, y0 - .12, 2.22)]
     mesh('telo', v, [(0, 3, 2, 1)], M['rosso'], G); mesh('telo_s', [(p[0], p[1], p[2] - .012) for p in v], [(0, 1, 2, 3)], M['white'], G)
     rome.cbox((x0, y0), (x1, y1))
     rome.point('cornetti', x1 + .02, (y0 + y1) / 2)
