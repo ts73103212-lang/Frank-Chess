@@ -6,11 +6,13 @@ import { fresh, h, leave, wait } from '../../ui/dom';
 import { phrase } from '../../ui/phrase';
 
 /** 絵を見せる、いちばん短い時間(ミリ秒)。絵がちらっと出て消えるのを防ぐ */
-export const LEAST = 2300;
+export const LEAST = 1600;
 /** たたいた数で、舟の進む速さ（1がふつう）。だんだん落ち着く */
 export const pace = (taps: number): number => 1 + Math.min(taps, 6) * 0.35;
 
 const WORDS = ['こいでいます……', 'ぎーこ、ぎーこ……', '橋の下を、くぐります……', '「頭、さげてにゃ！」'];
+/** 乗ってからの時間(ミリ秒)で、出すことば */
+export const line = (ms: number): string => WORDS[Math.floor(Math.max(0, ms) / 1300) % WORDS.length];
 const art = (n: string): string => `${import.meta.env.BASE_URL}assets/textures/venezia_${n}.webp`;
 
 /** 乗り場に近づいたら呼ぶ。絵を先に読んでおく */
@@ -44,16 +46,20 @@ export async function ride(j: Journey, to: P3): Promise<void> {
   app.audio.sfx('splash', { gain: 0.35, rate: 0.85 });
   const t0 = last, move = (n: number): void => {
     if (!on) return;
-    x += Math.min(0.05, (n - last) / 1000) * pace(taps) * 90;
-    taps *= Math.exp(-(n - last) / 1800);
-    last = n;
+    const dt = Math.max(0, n - last); // 1こまめの時刻は、押した時刻より少し前のことがある
+    x += Math.min(0.05, dt / 1000) * pace(taps) * 90;
+    taps *= Math.exp(-dt / 1800);
+    last = Math.max(last, n);
     banks.style.backgroundPositionX = `${-x}px`;
-    const w = WORDS[Math.floor((n - t0) / 1500) % WORDS.length], s = phrase(w);
+    const s = phrase(line(last - t0));
     if (say.textContent !== s) say.textContent = s;
     requestAnimationFrame(move);
   };
   requestAnimationFrame(move);
   try {
+    // 絵が画面をおおってから、街歩きを止める。動いたままだと、読みこむ間に「いまは駅前」と書きこまれ、行き先が消える
+    await wait(260);
+    j.scene();
     await Promise.all([j.moveTo(to), wait(LEAST)]);
   } finally {
     await leave(el, 420);

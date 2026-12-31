@@ -266,7 +266,7 @@ export const city: CityDef = {
     { id: 'baccala', area: 'calli', at: 'baccala', r: 1.7, h: 1.6, label: 'のぞく', icon: 'search', find: 'venezia_baccala', say: [
       { who: 'frank', face: 'check', text: 'まっ白な、ふわふわのクリーム。\nこれ、お魚なの！？' },
     ] },
-    { id: 'libro', area: 'libreria', at: 'gondola', r: 1.8, h: 1.7, label: '本を選ぶ', icon: 'search', find: 'venezia_libro', say: [], run: book },
+    { id: 'libro', area: 'libreria', at: [36.9, -4.3], r: 1.9, h: 1.7, label: '本を選ぶ', icon: 'search', find: 'venezia_libro', say: [], run: book },
     { id: 'tiramisu', area: 'libreria', at: 'tiramisu', r: 1.9, h: 1.6, label: 'のぞく', icon: 'search', find: 'venezia_tiramisu', say: [
       { who: 'frank', face: 'win', text: '白と茶色の、しましまケーキ！\nココアの粉が、ふわふわだ。' },
     ] },
