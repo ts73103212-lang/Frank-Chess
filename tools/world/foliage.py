@@ -25,6 +25,17 @@ class Foliage:
         self.fruit = []
         self.r = np.random.default_rng(31)
 
+    def mark(self):
+        return len(self.cards), len(self.cores), len(self.fruit)
+
+    def lift(self, m, h):
+        """m より後に足した葉を、h だけ持ち上げる（bl.raised から）"""
+        d = np.array([0, 0, h], float)
+        for q in self.cards[m[0]:]:
+            q['p'], q['ref'] = q['p'] + Vector(d), q['ref'] + Vector(d)
+        self.cores[m[1]:] = [(np.array(c, float) + d, *o) for c, *o in self.cores[m[1]:]]
+        self.fruit[m[2]:] = [(np.array(p, float) + d, *o) for p, *o in self.fruit[m[2]:]]
+
     def card(self, p, n, s, cell, ref=None, sway=0.3, tint=(1, 1, 1), up=None, occ=1.0, roll=None):
         p, n = Vector(p), Vector(n).normalized()
         base_up = cell in ('grass', 'daisy', 'lavender', 'olive_a', 'vine_b', 'grapes')
@@ -250,6 +261,12 @@ class Cloth:
     def __init__(self, light='day'):
         self.sunlit, self.shadow = leaf_light(light)
         self.P, self.C, self.S, self.I = [], [], [], []
+
+    def mark(self):
+        return len(self.P)
+
+    def lift(self, m, h):
+        self.P[m:] = [(x, y, z + h) for x, y, z in self.P[m:]]
 
     def _add(self, v, c, s, f):
         k = len(self.P)

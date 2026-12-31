@@ -13,6 +13,7 @@ import { PUZZLES } from '../../../src/data/puzzles';
 import { FINDS } from '../../../src/data/rome';
 import { LIGHTS } from '../../../src/world/lights';
 import { leftWords, needed } from '../../../src/cities/journey';
+import { bumpy, steep } from '../slopes';
 import { doorway, inZone, inZones, type RawTown, readTown, type TownMap, type Zone } from '../../../src/world/townmap';
 import { filePrefix } from '../../../src/world/world';
 
@@ -74,6 +75,12 @@ describe.each([...CITY.values()].map((c) => [c.id, c] as const))('%s', (id, c: C
       expect(c.foes.find((f) => f.id === k.id)?.venue, k.id).toBe(k.venue);
       expect(isCat(k.id) && !!mobOf(k.id), k.id).toBe(true);
     }
+  });
+
+  it('坂や階段は、なめらかに登れて、カメラが地面にもぐらない。盤とリフティングの場所は平ら', () => {
+    expect(steep(map)).toEqual([]);
+    for (const v of Object.values(map.venues)) expect(bumpy(map, v.x, v.z, v.kind === 'floor' ? 4.5 * v.sq : 2.5), `${v.id} の盤のまわり`).toBeLessThan(0.02);
+    expect(bumpy(map, c.lift.x, c.lift.z, 4), 'リフティングの場所').toBeLessThan(0.02);
   });
 
   it('用事は、上から順にぜんぶたどれる。行き先は13文字まで', () => {

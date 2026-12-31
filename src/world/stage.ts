@@ -59,6 +59,9 @@ export class Stage {
   private motes: THREE.Points | null = null;
   private view = new THREE.Frustum();
   private viewM = new THREE.Matrix4();
+  /** 街の座標のままで置く物を、ここへ入れる（建物・盤・ねこ・道しるべ）。フランクが坂を登ると、これがまるごと下がる */
+  readonly land = new THREE.Group();
+  private eye = new THREE.Vector3();
   private reach = new THREE.Sphere(new THREE.Vector3(), 1.7);
 
   constructor(
@@ -67,7 +70,8 @@ export class Stage {
   ) {
     this.common = new AssetScope('common', lowRes);
     this.shadow = new DropShadow(!lowRes);
-    this.scene.add(this.hemi, this.sun, this.sun.target);
+    this.land.name = 'land';
+    this.scene.add(this.hemi, this.sun, this.sun.target, this.land);
     this.scene.matrixWorldAutoUpdate = true;
   }
 
@@ -101,7 +105,8 @@ export class Stage {
     this.frank = createDog('frank', gf);
     this.daniele = createDog('daniele', gd);
     this.scene.background = this.world.skyColor;
-    this.scene.add(this.world.group, this.frank.root, this.daniele.root);
+    this.land.add(this.world.group);
+    this.scene.add(this.frank.root, this.daniele.root);
     const bm = new THREE.MeshLambertMaterial({ map: ballTexture(this.lowRes ? 256 : 512) });
     bm.onBeforeCompile = (s) => {
       s.uniforms.uSunVis = this.ballVis;
@@ -241,11 +246,33 @@ export class Stage {
 
   setBallSun(dt: number): void {
     const p = this.ball.position;
-    this.ballVis.value += (this.world.sunAt(p.x, p.z, p.y) - this.ballVis.value) * damp(16, dt);
+    this.ballVis.value += (this.world.sunAt(p.x, p.z, p.y - this.rise(p.x, p.z)) - this.ballVis.value) * damp(16, dt);
+  }
+
+  /**
+   * 画面の高さ 0 にあたる、街の高さ(m)。フランクの足もとを、いつも高さ 0 にして、街のほうを上げ下げする。
+   * 対局・リフティング・会話の構図は、どれも足もとが高さ 0 のつもりで作ってあるので、高い広場の上でもそのまま使える
+   */
+  level = 0;
+  /** その場の地面の、画面での高さ。平らな街では、いつも 0 */
+  rise(x: number, z: number): number {
+    return this.world.ground(x, z) - this.level;
+  }
+  private settleGround(dt: number): void {
+    const { world } = this, f = this.shadowFocus ?? this.frank.root.position, to = world.ground(f.x, f.z), gap = to - this.level;
+    // 登り始めと登り終わりで、画面がかくっとしないように、少しだけ遅れて付いていく
+    this.level = Math.abs(gap) < 0.002 || Math.abs(gap) > 1 ? to : this.level + gap * damp(10, dt);
+    this.land.position.y = -this.level;
+    if (!world.town.ground.length) return;
+    for (const d of this.actors) {
+      const { x, z } = d.root.position, y = world.ground(x, z), s = Math.sin(d.yaw) * 0.25, c = Math.cos(d.yaw) * 0.25;
+      d.footing(y - this.level, (world.ground(x + s, z + c) - world.ground(x - s, z - c)) * 2, (world.ground(x + c, z - s) - world.ground(x - c, z + s)) * 2);
+    }
   }
 
   update(dt: number): void {
     this.time += dt;
+    this.settleGround(dt);
     shared.uTime.value = this.time % 3600;
     shared.uShake.value.w *= Math.exp(-3.4 * dt);
     this.relight();
@@ -264,7 +291,7 @@ export class Stage {
     });
     const b = this.ball.position;
     this.setBallSun(dt);
-    const h = Math.max(0, b.y - BALL_R);
+    const h = Math.max(0, b.y - this.rise(b.x, b.z) - BALL_R);
     blobs[2].set(b.x, b.z, BALL_R * (1.05 + h * 0.5), this.ball.visible ? 0.62 * Math.exp(-h * 1.6) : 0);
   }
 
@@ -277,12 +304,12 @@ export class Stage {
     const { gfx, rig } = this;
     rig.update(dt, gfx.width, gfx.height);
     const c = rig.cam.position;
-    this.world.update(this.shadowFocus ?? this.frank.root.position, c);
+    this.world.update(this.shadowFocus ?? this.frank.root.position, this.eye.copy(c).setY(c.y + this.level));
     dogLook.sunView.value.copy(this.world.sun).transformDirection(rig.cam.matrixWorldInverse);
     // 画面に入らない犬は描かない。影が画面へ伸びる分だけ、広めに見る
     this.view.setFromProjectionMatrix(this.viewM.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse));
     for (const d of this.actors) {
-      this.reach.center.copy(d.root.position).setY(d.root.position.y + 0.6);
+      this.reach.center.copy(d.root.position).setY(d.root.position.y + d.ground + 0.6);
       d.setOutside(!this.view.intersectsSphere(this.reach));
       d.setFur(furFor(this.coat, gfx.fineness, this.plain));
       d.fit((gfx.height * gfx.scale) / (2 * Math.tan(THREE.MathUtils.degToRad(rig.cam.fov / 2)) * Math.max(0.5, c.distanceTo(this.reach.center))));

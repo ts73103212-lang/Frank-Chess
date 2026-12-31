@@ -4,6 +4,7 @@
 """
 from __future__ import annotations
 import math
+from contextlib import contextmanager
 import bpy
 import bmesh
 import numpy as np
@@ -23,6 +24,26 @@ def reset():
     GROUPS.clear()
     PARTS.clear()
     _mats.clear()
+
+
+@contextmanager
+def raised(h, *soft):
+    """この中で作った形を、ぜんぶ h だけ持ち上げる。葉と布を使うなら raised(h, F, C)。
+    形は、いつもどおり高さ 0 の地面に置くつもりで書ける（高い広場の卓、街灯、木）。当たり判定と rome.point は、そのまま"""
+    was = {o.name for l in GROUPS.values() for o in l} | {o.name for o in bpy.data.objects if o.type == 'LIGHT'}
+    parts, marks = set(PARTS), [s.mark() for s in soft]
+    yield
+    up = Matrix.Translation((0, 0, h))
+    for o in {o.name: o for l in GROUPS.values() for o in l}.values():
+        if o.name not in was:
+            o.matrix_world = up @ o.matrix_world
+    for o in bpy.data.objects:
+        if o.type == 'LIGHT' and o.name not in was:
+            o.location.z += h
+    for k in set(PARTS) - parts:
+        PARTS[k] = (*PARTS[k][:2], PARTS[k][2] + h)
+    for s, m in zip(soft, marks):
+        s.lift(m, h)
 
 
 def part(objs, name, pivot):

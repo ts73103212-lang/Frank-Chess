@@ -1,6 +1,7 @@
 // 街の見取り図。tools/world の町割り(plan)で決めたことを bake.py が <街>_map.json に書き出し、ここで読む。
 // 見取り図は y が北向き、ゲームは z が南向き。読んだときに一度だけ裏返し、ゲームの中では三次元の座標だけを使う。
 import type { Collider } from './collision';
+import type { Hill } from './ground';
 
 /** 場所・光・指す席の名前。どれも街の見取り図（tools/world/…/plan.py）が決める。場所の名前は、その街の中だけで通じる */
 export type AreaName = string;
@@ -73,6 +74,8 @@ export interface TownMap {
   areas: Record<AreaName, AreaDef>;
   zones: Zone[];
   venues: Record<VenueId, Venue>;
+  /** 坂・アーチ・階段 */
+  ground: Hill[];
 }
 
 /** 石のテーブルの盤の、1マスの長さ */
@@ -97,11 +100,15 @@ export interface RawTown {
   areas: Record<AreaName, RawArea>;
   zones: { id: string; area: AreaName; lift: number; rect?: P4; disc?: [number, number, number]; yaw?: [number, number][] }[];
   venues: Record<VenueId, { area: AreaName; kind: 'table' | 'floor'; at: [number, number]; sq?: number }>;
+  ground?: { rect: P4; axis: 'x' | 'y'; h: [number, number][]; steps?: number }[];
 }
 
 const flipRect = ([x0, x1, y0, y1]: P4): Rect => [x0, x1, -y1, -y0];
 const flipDisc = ([x, y, r]: [number, number, number]): [number, number, number] => [x, -y, r];
 const flipCollider = (c: Collider): Collider => (c.t === 'cyl' ? { ...c, c: [c.c[0], -c.c[1]] } : { ...c, a: [c.a[0], -c.b[1]], b: [c.b[0], -c.a[1]] });
+const flipHill = ({ rect, axis, h, ...o }: NonNullable<RawTown['ground']>[number]): Hill => ({
+  ...o, rect: flipRect(rect), axis: axis === 'x' ? 'x' : 'z', h: axis === 'x' ? h : h.map(([y, v]) => [-y, v] as [number, number]).reverse(),
+});
 const shape = (o: { rect?: P4; disc?: [number, number, number] }) => ({ rect: o.rect && flipRect(o.rect), disc: o.disc && flipDisc(o.disc) });
 
 export function readTown(raw: RawTown): TownMap {
@@ -119,7 +126,7 @@ export function readTown(raw: RawTown): TownMap {
     };
   for (const [k, v] of Object.entries(raw.venues) as [VenueId, RawTown['venues'][VenueId]][])
     venues[k] = { id: k, area: v.area, kind: v.kind, x: v.at[0], z: -v.at[1], sq: v.sq ?? TABLE_SQ };
-  return { ambScale: raw.ambScale, colorScale: raw.colorScale, lights: raw.lights, areas, zones: raw.zones.map((z) => ({ ...z, ...shape(z) })), venues };
+  return { ambScale: raw.ambScale, colorScale: raw.colorScale, lights: raw.lights, areas, zones: raw.zones.map((z) => ({ ...z, ...shape(z) })), venues, ground: (raw.ground ?? []).map(flipHill) };
 }
 
 /** 場所の周りを囲む四角 */

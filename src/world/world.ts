@@ -4,6 +4,7 @@ import { smooth } from '../core/math';
 import { THUMB } from '../core/astc';
 import { restPictures } from '../core/pictures';
 import type { Collider } from './collision';
+import { groundAt, terrain } from './ground';
 import { LIGHTS } from './lights';
 import { type FloorLight, bakedMaterial, detailTexture, floorMaterial, leafMaterial, panoMesh, shared, vertexMaterial, waterMaterial } from './shaders';
 import { type AreaDef, type AreaName, type FloorDef, inZone, type LightName, type RawTown, readTown, type Rect, type TownMap, type Zone } from './townmap';
@@ -371,7 +372,7 @@ export class World {
     for (const { f, tex, gloss } of floors) {
       const r = f.rect, k = f.tile ? 1 / f.tile : 0;
       const map: [number, number, number, number] = r && !f.tile ? [r[0], r[2], 1 / (r[1] - r[0]), 1 / (r[3] - r[2])] : [0, 0, k, k];
-      g.add(this.floor(s, f, floorMaterial({ ...base, albedo: tex, gloss, map, ...(f.glow ? { glow: this.glow, board: [FLOOR_BOARD.x0, FLOOR_BOARD.z0, 1 / 6.8, 1 / 6.8] as [number, number, number, number] } : {}) })));
+      g.add(this.floor(s, f, floorMaterial({ ...base, hill: this.town.ground.length > 0, albedo: tex, gloss, map, ...(f.glow ? { glow: this.glow, board: [FLOOR_BOARD.x0, FLOOR_BOARD.z0, 1 / 6.8, 1 / 6.8] as [number, number, number, number] } : {}) })));
     }
     g.updateMatrixWorld(true);
     await Promise.all([this.send([ta, tb, sun, amb, pano.tex, ...floors.map((q) => q.tex)]), this.places.size ? this.prepare?.(g) : null]);
@@ -418,12 +419,12 @@ export class World {
   private floor(s: AssetScope, f: FloorDef, mat: THREE.Material): THREE.Mesh {
     let geo: THREE.BufferGeometry;
     if (f.disc) {
-      geo = new THREE.CircleGeometry(f.disc[2], 64).rotateX(-Math.PI / 2).translate(f.disc[0], 0, f.disc[1]);
+      geo = new THREE.CircleGeometry(f.disc[2], 64).rotateX(-Math.PI / 2).translate(f.disc[0], this.ground(f.disc[0], f.disc[1]), f.disc[1]);
     } else {
-      const [x0, x1, z0, z1] = f.rect!;
+      const t = terrain(this.town.ground, f.rect!);
       geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute([x0, 0, z0, x1, 0, z0, x1, 0, z1, x0, 0, z1], 3));
-      geo.setIndex([0, 2, 1, 0, 3, 2]);
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(t.position, 3));
+      geo.setIndex(t.index);
     }
     const m = new THREE.Mesh(s.own(geo), s.own(mat));
     m.matrixAutoUpdate = false;
@@ -434,6 +435,10 @@ export class World {
   /** その点を歩ける範囲に含む場所 */
   areaAt(x: number, z: number): AreaName | null {
     return this.zones.find((q) => inZone(q, x, z))?.area ?? null;
+  }
+  /** 歩く所の高さ(m)。平らな街では、いつも 0 */
+  ground(x: number, z: number): number {
+    return this.town.ground.length ? groundAt(this.town.ground, x, z) : 0;
   }
   /** その場所に当たる日ざし 0..1 */
   sunAt(x: number, z: number, h = 0.5): number {
@@ -481,7 +486,7 @@ export class World {
     return [['garden', 1 - k], ['arena', k]];
   }
 
-  /** p は主人公、eye はカメラ */
+  /** p は主人公、eye はカメラ。eye の高さは、街の座標で */
   update(p: THREE.Vector3, eye: THREE.Vector3): void {
     const up = this.resting ? undefined : this.uploads.shift();
     if (up) {
