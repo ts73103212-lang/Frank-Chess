@@ -144,6 +144,8 @@ export class Quadri {
       this.group.position.copy(p);
       this.film.style.setProperty('--film', c.film);
     }
+    // 出たら、絵を GPU から下ろす（1枚 約5 MB）。また入るときは、手もとの絵から送り直される
+    else this.maps.forEach((t) => t?.dispose());
     this.at = n;
     this.group.visible = !!n;
     this.film.classList.toggle('on', !!n);
