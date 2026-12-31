@@ -10,18 +10,23 @@ export interface City {
   shade: string;
   lon: number;
   lat: number;
-  /** 用意に少しかかるときの、幕の上のひとこと */
-  wait: string;
+  /**
+   * 用意に少しかかるときの、幕の上のひとこと（src/ui/trail.ts）。ふりと落ちの3組。来るたびに、つぎの組から始まる。
+   * 1つは18字まで。街の話は、出典のあること（docs/cities/<街>.md）だけを下じきにする
+   */
+  wait: readonly [Quip, Quip, Quip];
 }
+/** ふりと、落ち */
+export type Quip = readonly [string, string];
 export const CITIES: City[] = [
-  { no: 1, id: 'roma', name: 'ローマ', latin: 'Roma', friend: 'ダニエレ', shade: 'daniele', lon: 12.5, lat: 41.9, wait: '石だたみを、みがいています…' },
-  { no: 2, id: 'bari', name: 'バーリ', latin: 'Bari', friend: 'ルカ', shade: 'luca', lon: 16.87, lat: 41.12, wait: '波を、よせたり返したりしています…' },
-  { no: 3, id: 'napoli', name: 'ナポリ', latin: 'Napoli', friend: 'ファビオ', shade: 'fabio', lon: 14.27, lat: 40.85, wait: 'せんたく物を、ほしています…' },
-  { no: 4, id: 'firenze', name: 'フィレンツェ', latin: 'Firenze', friend: 'アーレ', shade: 'ale', lon: 11.25, lat: 43.77, wait: '絵の具を、といています…' },
-  { no: 5, id: 'bologna', name: 'ボローニャ', latin: 'Bologna', friend: 'マルコ', shade: 'marco', lon: 11.34, lat: 44.49, wait: '柱を、かぞえています…' },
-  { no: 6, id: 'venezia', name: 'ヴェネツィア', latin: 'Venezia', friend: 'リーノ', shade: 'rino', lon: 12.33, lat: 45.44, wait: '運河に、水を入れています…' },
-  { no: 7, id: 'torino', name: 'トリノ', latin: 'Torino', friend: 'ジャンルイジ', shade: 'gianluigi', lon: 7.69, lat: 45.07, wait: 'チョコレートを、とかしています…' },
-  { no: 8, id: 'milano', name: 'ミラノ', latin: 'Milano', friend: 'アンドレア', shade: 'andrea', lon: 9.19, lat: 45.46, wait: '街のあかりを、ともしています…' },
+  { no: 1, id: 'roma', name: 'ローマ', latin: 'Roma', friend: 'ダニエレ', shade: 'daniele', lon: 12.5, lat: 41.9, wait: [['石だたみを、みがいています…', 'みがきすぎて、つるんと すべりました。'], ['大きい足あとは、兄ちゃんの。', 'ぼくの三歩で、やっと一歩。'], ['ねこを、日なたに ならべています…', 'ならべても、すぐ どこかへ行きます。']] },
+  { no: 2, id: 'bari', name: 'バーリ', latin: 'Bari', friend: 'ルカ', shade: 'luca', lon: 16.87, lat: 41.12, wait: [['波を、よせたり返したりしています…', 'ときどき、ボールも 返ってきます。'], ['パスタを、指で はじいています…', 'ぜんぶ、小さな耳に なりました。'], ['だれかが、もう ボールを けっています…', 'まだ、幕は あいてませんよー！']] },
+  { no: 3, id: 'napoli', name: 'ナポリ', latin: 'Napoli', friend: 'ファビオ', shade: 'fabio', lon: 14.27, lat: 40.85, wait: [['せんたく物を、ほしています…', 'フランク、くつしたを 返してください。'], ['火山が、ねているので……', 'しーっ。つまさきで、そーっと。'], ['ピザは、九十秒で 焼けるそうです。', 'この幕は、もっと早く あきます。']] },
+  { no: 4, id: 'firenze', name: 'フィレンツェ', latin: 'Firenze', friend: 'アーレ', shade: 'ale', lon: 11.25, lat: 43.77, wait: [['絵の具を、といています…', 'しっぽの先が、青くなりました。'], ['子ぶたの鼻を、みがいています…', 'みんなが なでるので、もう ぴかぴか。'], ['二歩で、兄ちゃんの 一歩。', 'ちょっとだけ、近づいたかな？']] },
+  { no: 5, id: 'bologna', name: 'ボローニャ', latin: 'Bologna', friend: 'マルコ', shade: 'marco', lon: 11.34, lat: 44.49, wait: [['柱を、かぞえています…', '……あれ、どこまで かぞえたっけ。'], ['かたむいた塔を、ささえています…', 'まっすぐにしたら、しかられました。'], ['ソースを、ことこと にています…', 'においだけで、おなかが なりました。']] },
+  { no: 6, id: 'venezia', name: 'ヴェネツィア', latin: 'Venezia', friend: 'リーノ', shade: 'rino', lon: 12.33, lat: 45.44, wait: [['運河に、水を入れています…', '……海と、つながっていました。'], ['本を、舟に つんでいます…', 'ねこも、いっしょに つみました。'], ['道しるべを、立てています…', 'ぜんぶ、ちがう方を さしています。']] },
+  { no: 7, id: 'torino', name: 'トリノ', latin: 'Torino', friend: 'ジャンルイジ', shade: 'gianluigi', lon: 7.69, lat: 45.07, wait: [['チョコレートを、とかしています…', '味見が、なかなか おわりません。'], ['水のみ場の牛を、かぞえています…', '八百こえて、ねむくなりました。'], ['山に、雪を かけています…', 'こなざとうじゃ ありませんよ。']] },
+  { no: 8, id: 'milano', name: 'ミラノ', latin: 'Milano', friend: 'アンドレア', shade: 'andrea', lon: 9.19, lat: 45.46, wait: [['街のあかりを、ともしています…', 'てっぺんの一つに、手が とどきません。'], ['お米を、金色に そめています…', 'お皿まで、金色に なりました。'], ['あれ？ ぼくの足あとが……。', '兄ちゃんのと、ぴったり！']] },
 ];
 const MAIN: [number, number][] = [
   [7.5, 43.8], [8.0, 43.9], [8.5, 44.3], [8.95, 44.4], [9.8, 44.05], [10.25, 43.87], [10.3, 43.5], [10.5, 42.95], [11.05, 42.55], [11.8, 42.1], [12.25, 41.72], [12.65, 41.45], [13.05, 41.24], [13.6, 41.22], [14.1, 40.8], [14.45, 40.62],
