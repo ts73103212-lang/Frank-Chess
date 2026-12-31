@@ -5,9 +5,10 @@ import { CITY } from '../../../src/cities';
 import { lands, sway, TRIES } from '../../../src/cities/firenze/porcellino';
 import { mapUv, TINT } from '../../../src/cities/firenze/quadri';
 import { groundAt } from '../../../src/world/ground';
+import { readTown, type RawTown } from '../../../src/world/townmap';
 
 const city = CITY.get('firenze')!;
-const high = (x: number, z: number) => groundAt((map as unknown as { ground: Parameters<typeof groundAt>[0] }).ground, x, z);
+const { ground } = readTown(map as unknown as RawTown), high = (x: number, z: number) => groundAt(ground, x, z);
 
 describe('絵の中', () => {
   it('まっすぐ前が絵のまん中。右を見れば右、上を見れば上', () => {
