@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../../../src/chess/rules';
 import { CITY } from '../../../src/cities';
 import { CARTE, foretell, REACT } from '../../../src/cities/milano/carte';
-import { AMICI, FUORI, LETTI, surprise } from '../../../src/cities/milano/notte';
+import { FUORI, LETTI, surprise } from '../../../src/cities/milano/notte';
 import { voci } from '../../../src/cities/milano/fine';
 import { LEAST, SAY } from '../../../src/cities/milano/passaggi';
-import { NUMERI, PAROLE } from '../../../src/cities/milano/prologo';
+import { LUNGO, NUMERI, PAROLE, PASSO } from '../../../src/cities/milano/prologo';
 import { FERMATE, NOMI } from '../../../src/cities/milano/titoli';
 import { newSave, secondLap } from '../../../src/core/save';
 import { CITIES } from '../../../src/data/cities';
@@ -34,6 +34,11 @@ describe('止まった時間の、長い話', () => {
     expect(PAROLE.map((p) => p.kanji).join('')).toBe('二人零和有限確定完全情報');
     for (const p of PAROLE) expect(p.kana).toMatch(/^[ぁ-ん]+$/);
   });
+  it('1つのことばは4秒。つなげた長いことばは、それより少し長く', () => {
+    expect(PASSO).toBe(4000);
+    expect(LUNGO).toBeGreaterThan(PASSO);
+    expect(LUNGO).toBeLessThanOrEqual(5000);
+  });
   it('指し方の数は、本当の数。はじめの3つは、この場で数えて同じになる', () => {
     const count = (moves: string[], d: number): number => {
       const list = Game.fromMoves(undefined, moves).legalMoves();
@@ -53,11 +58,10 @@ describe('絵の前の一局', () => {
     expect(surprise('e2e4', null, 20, 90)).toBe(false);
     expect(LETTI).toBeLessThan(6);
   });
-  it('壁のむこうの出来事は、手数の順。食卓には6匹', () => {
+  it('壁のむこうの出来事は、手数の順', () => {
     const n = FUORI.map((f) => f.n);
     expect(n).toEqual([...n].sort((a, b) => a - b));
     expect(new Set(n).size).toBe(n.length);
-    expect(new Set(AMICI).size).toBe(6);
   });
 });
 

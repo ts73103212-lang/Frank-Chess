@@ -14,9 +14,6 @@ import { bind } from './carte';
 export const NX = 120, NORD = -132.4, TAV = { x: 120, z: -128.2 }, SEDIA = TAV.z - 1.06;
 /** 屋上と、夜明けの屋上の、金のクイーン（x, 高さ, z） */
 const REGINA: readonly (readonly [number, number, number])[] = [[80, 15.2, -142], [80, 11.8, -262.6]];
-/** 食卓の左から右へ */
-export const AMICI = ['luca', 'marco', 'ale', 'fabio', 'rino', 'gianluigi'] as const;
-const POSTI = [-3.35, -2.45, -1.55, 1.55, 2.45, 3.35];
 
 /** 壁のむこうの夜。フランクが n 手めを指したときに起こること */
 export const FUORI: readonly { n: number; who?: string; clang?: boolean }[] = [{ n: 5, who: 'andrea' }, { n: 9, who: 'marco' }, { n: 11, clang: true }, { n: 14, who: 'daniele' }, { n: 19, who: 'ale' }];
@@ -105,8 +102,6 @@ export class Notte {
   private filoCut = false;
   private cena: THREE.Mesh | null = null;
   private wasArea = '';
-  private seated = false;
-  private friends: Promise<unknown> | null = null;
 
   constructor(private j: Journey) {
     notte = this;
@@ -168,7 +163,7 @@ export class Notte {
     return x;
   }
 
-  // ---------------------------------------------------------------- 絵と、食卓の友だち
+  // ---------------------------------------------------------------- 絵と、食卓
 
   /** 奥の壁の絵。大聖堂へ入るときに読む */
   async quadro(): Promise<void> {
@@ -177,8 +172,8 @@ export class Notte {
     if (!t || this.cena || notte !== this) return void t?.dispose();
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
-    this.cena = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 5.6), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
-    this.cena.position.set(NX, 4.55, NORD + 0.05);
+    this.cena = new THREE.Mesh(new THREE.PlaneGeometry(11.2, 6.3), new THREE.MeshBasicMaterial({ map: t, toneMapped: false }));
+    this.cena.position.set(NX, 4.3, NORD + 0.05);
     this.group.add(this.cena);
     this.j.app.gfx.renderer.initTexture(t);
   }
@@ -189,36 +184,10 @@ export class Notte {
     this.cena.removeFromParent();
     this.cena = null;
   }
-  /** 6匹に来てもらう。幕やとびらの絵の裏で呼ぶ */
-  invita(): Promise<unknown> {
-    preloadFaces([...AMICI, 'andrea', 'daniele']);
-    return (this.friends ??= Promise.all(AMICI.map((id) => this.j.app.stage.bring(id, true))).catch((e: unknown) => {
-      this.friends = null;
-      throw e;
-    }));
-  }
-  /** 食卓につく。絵とそっくりの並び */
-  siedi(): void {
-    const { stage } = this.j.app;
-    AMICI.forEach((id, i) => {
-      const d = stage.actor(id);
-      if (!d) return;
-      d.stopShot();
-      d.place(TAV.x + POSTI[i], SEDIA, POSTI[i] * -0.05, id === 'gianluigi' || id === 'marco' ? 0.2 : 0.27);
-      d.setPose('sit_idle', 0);
-      d.mood = 'smile';
-      d.lookAt = null;
-      d.setVisible(true);
-    });
-  }
   /** アンドレアが、絵の前のいすにすわる */
   trono(d: Dog): void {
     d.place(TAV.x, SEDIA, 0, 0.2);
     d.setPose('sit_idle', 0);
-  }
-  private congeda(): void {
-    this.friends = null;
-    for (const id of AMICI) this.j.app.stage.dismiss(id);
   }
 
   // ---------------------------------------------------------------- 花火
@@ -238,8 +207,8 @@ export class Notte {
     const { s } = m, moves = s.game.uciMoves(), n = Math.ceil(moves.length / 2);
     if (!this.game) {
       this.game = { ply: moves.length, mine: s.mine, pv: null, read: 0, wow: 0, last: false, fired: FUORI.filter((f) => f.n <= n).length };
-      void this.invita().then(() => this.game && this.siedi(), () => undefined);
       void this.quadro();
+      preloadFaces([...FUORI.flatMap((f) => f.who ?? []), 'frank']);
       s.pace = (r) => this.pace(m, -r.scoreCp);
     }
     const g = this.game;
@@ -322,15 +291,14 @@ export class Notte {
     const g = app.save.data.game;
     if (match?.table && inside && g?.opponent === 'andrea' && match.s.saved === g && match.s.phase !== 'over') this.play(match);
     else if (!match) this.game = null;
+    // アンドレアは、だまって待つ。友だちに共通の「フランク！」と手ふりを出さない
+    if (mode?.name === 'walk') (mode as unknown as { greeted: boolean }).greeted = true;
     // 街歩きの間、絵の前で待っている
     if (inside && mode?.name === 'walk' && !this.staged) {
       const d = stage.actor('andrea');
       if (d) this.trono(d);
-      if (this.j.trip.flags.seen_duel && this.friends) {
-        if (!this.seated) void this.friends.then(() => this.siedi(), () => undefined), (this.seated = true);
-      } else this.candles = this.j.trip.flags.seen_duel ? 12 : 2;
-      if (!this.j.trip.flags.seen_duel) for (const id of AMICI) stage.actor(id)?.setVisible(false);
-    } else this.seated = false;
+      this.candles = this.j.trip.flags.seen_duel ? 12 : 2;
+    }
 
     this.boom *= Math.exp(-1.9 * dt);
     if (this.fire > 0 && Math.random() < dt * 1.5 * this.fire) this.scoppio(['#ff5a3c', '#ffd04a', '#5aa8ff', '#6fe08a', '#ff8ad0'][(Math.random() * 5) | 0], 0.35 + Math.random() * 0.4);
@@ -360,7 +328,7 @@ export class Notte {
   private enter(a: string): void {
     const was = this.wasArea, f = this.j.trip.flags, { app } = this.j;
     this.wasArea = a;
-    if (was === 'navata' && a !== 'navata' && !this.staged) this.congeda(), this.staccaQuadro();
+    if (was === 'navata' && a !== 'navata') this.staccaQuadro();
     if (a === 'navata') void this.quadro();
     // 外の夜の、はじめの音
     if (a === 'navigli' && !f.fuori1 && app.mode?.name === 'walk') {
@@ -384,7 +352,7 @@ export class Notte {
   private lume(t: number, cam: THREE.Camera): void {
     const { world } = this.j.app.stage;
     for (let i = 0; i < 12; i++) {
-      const on = i < 0 || this.lit(i), p = on && world.hasPoint(`candela${i + 1}`) ? world.point(`candela${i + 1}`) : null;
+      const p = this.lit(i) && world.hasPoint(`candela${i + 1}`) ? world.point(`candela${i + 1}`) : null;
       if (!p) {
         this.flames.setMatrixAt(i, HID), this.halos.setMatrixAt(i, HID);
         continue;
@@ -395,6 +363,8 @@ export class Notte {
     }
     this.flames.instanceMatrix.needsUpdate = this.halos.instanceMatrix.needsUpdate = true;
     const b = this.boom;
+    // 絵は、ろうそくがともるほど明るく。花火が上がると、その色に染まる
+    if (this.cena) (this.cena.material as THREE.MeshBasicMaterial).color.setScalar(0.88 + (0.12 * this.candles) / 12 + 0.012 * Math.sin(t * 8.3) * Math.sin(t * 3.1)).lerp(_t.copy(this.boomC).multiplyScalar(1.5), 0.55 * b);
     for (let i = 0; i < 13; i++) {
       this.glass.setColorAt(i, _c.set(VETRI[(i * 5 + (i > 5 ? 2 : 0)) % 4]).multiplyScalar(0.34 + 0.05 * Math.sin(t * 0.6 + i)).add(_s2(this.boomC, b * (0.7 + 0.5 * Math.sin(i * 2.3)))));
       if (i < 12) this.raggi.setColorAt(i, _c.set(VETRI[(i * 5 + (i > 5 ? 2 : 0)) % 4]).lerp(this.boomC, 0.5).multiplyScalar(b * Math.max(0, Math.sin(b * 5 + i * 0.9)) * 0.9));
@@ -414,7 +384,7 @@ export class Notte {
     }
     this.sky.instanceMatrix.needsUpdate = true;
   }
-  /** スクリーンの絵。走る影、球をはじく大きな影。1秒に10回だけ描く */
+  /** スクリーンの絵。走る影、球をはじく大きな影。勝ったあとは、とびはねる影と紙ふぶき。1秒に10回だけ描く */
   private draw(t: number): void {
     const { c, t: tex } = this.screen, W = 160, H = 88, pan = Math.sin(t * 0.31) * 26, big = t % 19 > 14.5;
     this.screen.next = t + 0.1;
@@ -430,7 +400,13 @@ export class Notte {
       c.moveTo(-3, -22), c.lineTo(-4, -28), c.lineTo(0, -24), c.moveTo(2, -24), c.lineTo(5, -28), c.lineTo(5, -21);
       c.fill(), c.restore();
     };
-    if (big) {
+    if (this.staged) {
+      for (let i = 0; i < 8; i++) {
+        c.fillStyle = i % 2 ? '#071536' : '#e9f3ff';
+        cane(12 + i * 20, 84 - Math.abs(Math.sin(t * 5 + i * 1.3)) * 13, 1.25, Math.sin(t * 5 + i) * 0.2);
+      }
+      for (let i = 0; i < 40; i++) c.fillStyle = ['#ffd04a', '#ff8ad0', '#ffffff', '#6fe08a'][i % 4], c.fillRect((i * 47 + Math.sin(t * 2 + i) * 5 + 160) % W, (i * 29 + t * 26) % H, 2, 3);
+    } else if (big) {
       const k = Math.min(1, (t % 19 - 14.5) / 1.6);
       c.strokeStyle = '#d8ecff90', c.lineWidth = 3, c.strokeRect(20, 10, 120, 90);
       c.fillStyle = '#071536', cane(80 - 10 * k, 84 - 18 * k, 2.3, 0.75 * k);

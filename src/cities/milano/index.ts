@@ -9,7 +9,7 @@ import { LIGHTS } from '../../world/lights';
 import { finale } from './fine';
 import { Notte, notte } from './notte';
 import { vai } from './passaggi';
-import { prologo } from './prologo';
+import { PEZZI, PITTURA, QUADRO, prologo } from './prologo';
 import { MILANO_SKETCH } from './sketch';
 import './style.css';
 
@@ -55,6 +55,16 @@ const entra = async (j: Journey): Promise<boolean> => {
   ]);
   await vai(j, 'dentro', PORTONE, () => notte?.quadro() ?? Promise.resolve());
   return first;
+};
+/** 絵のすぐ前まで行って、左はしから右はしまで見ていく。それから食卓へ寄って、おわりに、ぜんぶ */
+const guarda = async (j: Journey): Promise<boolean> => {
+  const { rig } = j.app.stage, { calm } = j.app.save.data.settings;
+  await j.walking.speak([
+    { who: 'frank', face: 'thinking', text: '犬とねこが、13びき。\n立ったり、手をひろげたり。', act: () => rig.to(PITTURA(calm ? 0 : 9), 0) },
+    { who: 'frank', face: 'win', text: 'あっ。お皿のあいだに、\nチェスの駒が、まざってる！', act: () => rig.to(PEZZI, calm ? 0 : 1.8) },
+    { who: 'frank', face: 'smile', text: 'そっくりな絵の本物は、\nべつの建物の、食堂の壁だって。', act: () => rig.to(QUADRO, calm ? 0 : 3) },
+  ]);
+  return false;
 };
 /** 床の牛の上で、くるりと3回 */
 const gira = async (j: Journey): Promise<boolean> => {
@@ -102,7 +112,7 @@ export const city: CityDef = {
     dusk: { ...LIGHTS.dusk, top: '#384a92' },
     night: { ...LIGHTS.night, top: '#15214b' },
     // ろうそくの明かり。盤と駒は、ローマの机と同じくらい明るく
-    candele: { top: '#120d18', sky: '#8f7aa0', ground: '#a5683a', hemi: 1.45, sun: '#ffc27a', power: 2.3, rim: '#ffcf8a', motes: '#ffd08a' },
+    candele: { top: '#120d18', sky: '#a99cb2', ground: '#a5683a', hemi: 1.5, sun: '#ffc27a', power: 2.3, rim: '#ffcf8a', motes: '#ffd08a' },
     // 日がのぼる少し前から、青い空へ
     alba: { top: '#468ee3', sky: '#c3d6f6', ground: '#c79a86', hemi: 1.7, sun: '#ffd0a0', power: 2.2, rim: '#ffd9b0', motes: '#fff0d6' },
   },
@@ -309,10 +319,7 @@ export const city: CityDef = {
       { who: 'frank', face: 'thinking', text: '下の街の窓が、いっせいに、\nまたたいた。……音は、しない。' },
     ] },
     { id: 'finestrella', area: 'tetto', at: 'finestrella', r: 1.7, h: 0.9, label: 'のぞく', icon: 'search', say: [], run: finestrella },
-    { id: 'cena_vera', area: 'navata', at: [116.4, -128.1], r: 1.4, h: 1.6, label: '絵を見る', icon: 'eye', quiet: true, say: [
-      { who: 'frank', face: 'thinking', text: '犬とねこが、13びき。\n長いテーブルに、ならんでる。' },
-      { who: 'frank', face: 'smile', text: 'そっくりな絵の本物は、\nべつの建物の、食堂の壁だって。' },
-    ] },
+    { id: 'cena_vera', area: 'navata', at: [117.5, -128.1], r: 1.55, h: 1.6, label: '絵を見る', icon: 'eye', say: [], run: guarda },
     { id: 'esci', area: 'navata', at: 'uscita', r: 1.4, h: 1.8, label: '外へ', icon: 'next', quiet: true, say: [], run: async (j) => (await vai(j, 'fuori', { ...SAGRATO, yaw: 0 }), false) },
   ],
   radio: {

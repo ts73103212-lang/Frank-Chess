@@ -1,13 +1,26 @@
-// 絵の前。6匹が席につくと、古い絵とそっくりのながめになる。封をした札。そして、時間が止まる。
+// 絵の前。絵の中は、大さわぎの13びき。その下の長い食卓は、席がみんなあいていて、まん中にアンドレアだけ。封をした札。そして、時間が止まる。
 import type { Journey } from '../journey';
-import { shot } from '../../world/camera';
+import { shot, type ShotFn } from '../../world/camera';
 import { fresh, h, leave, wait } from '../../ui/dom';
 import { phrase } from '../../ui/phrase';
 import { faceUrl } from '../../ui/talk';
 import { NX, SEDIA, TAV, notte } from './notte';
 
-/** 絵とそっくりの構図。縦の画面では、柱の間のずっと手前から */
+/** 絵と食卓の、ぜんぶ。縦の画面では、柱の間のずっと手前から */
 export const QUADRO = (tall: boolean) => (tall ? shot(NX, 2.3, -114.4, NX, 3.35, -130, 62) : shot(NX, 2.7, -114.6, NX, 2.85, -130, 40));
+/** 絵の左の3びき。ここから、まん中のひとりへ */
+const DESTRA = (tall: boolean) => (tall ? shot(NX - 2.6, 3.6, -124.6, NX - 3.3, 3.5, -132.3, 46) : shot(NX - 2.0, 3.4, -125.2, NX - 2.4, 3.4, -132.3, 44));
+const CENTRO = (tall: boolean) => (tall ? shot(NX, 3.4, -126, NX, 3.6, -132.3, 42) : shot(NX, 3.2, -125.6, NX, 3.5, -132.3, 40));
+/** 絵を見る。左はしから右はしまで、柱より奥を sec 秒で横へ。0 なら、まん中で止まったまま */
+export const PITTURA = (sec: number): ShotFn => (tall, _, t) => {
+  const u = Math.min(1, t / (sec || 1)), k = sec ? u * u * (3 - 2 * u) * 2 - 1 : 0;
+  return tall ? shot(NX + k * 4, 3.35, -127.9, NX + k * 4.1, 3.25, -132.3, 62) : shot(NX + k * 1.7, 3.2, -127.3, NX + k * 1.9, 2.95, -132.3, 48);
+};
+/** 絵の食卓の、まん中。パンと皿のあいだに、金の駒 */
+export const PEZZI: ShotFn = (tall) => (tall ? shot(NX + 0.1, 2.9, -128.6, NX + 0.1, 2.55, -132.3, 58) : shot(NX + 0.1, 2.9, -129.2, NX + 0.1, 2.35, -132.3, 44));
+/** 席についたフランクの目で見る。絵のまん中のひとりの、まっすぐ下に、アンドレア。左右の席は、あいたまま */
+const SOTTO = (tall: boolean) => (tall ? shot(NX, 1.75, -122.4, NX, 1.85, -130, 60) : shot(NX, 1.5, -124.2, NX, 1.25, -130, 52));
+const VICINO = (tall: boolean) => (tall ? shot(NX + 1.5, 2.15, -124, NX + 0.05, 1.05, SEDIA, 52) : shot(NX + 1.25, 1.55, -125.2, NX - 0.1, 0.72, SEDIA, 44));
 /** アンドレアの顔へ */
 export const VISO = (tall: boolean) => shot(NX, 1.45, TAV.z + (tall ? 1.5 : 1.15), NX, 1.0, SEDIA, tall ? 44 : 36);
 
@@ -19,6 +32,8 @@ export const PAROLE = [
   { kanji: '確定', kana: 'かくてい', pic: 'dado', say: 'さいころは、ない。' },
   { kanji: '完全情報', kana: 'かんぜんじょうほう', pic: 'luce', say: 'かくしごとも、ない。' },
 ] as const;
+/** 1つのことばを見せておく時間（ミリ秒）と、つなげた長いことばの分 */
+export const PASSO = 4000, LUNGO = 4600;
 /** 1手ずつ進めたときの、指し方の数（OEIS A048987） */
 export const NUMERI = ['20', '400', '8,902', '197,281', '4,865,609', '119,060,324'] as const;
 
@@ -93,12 +108,12 @@ export async function gioco(j: Journey): Promise<void> {
       word.replaceChildren(h('div', { class: `pic ${p.pic}`, html: `<svg viewBox="0 0 240 220" aria-hidden="true">${PIC[p.pic]}</svg>` }), h('div', { class: 'kan' }, h('ruby', null, p.kanji, h('rt', null, p.kana))));
       speak(p.say);
       app.audio.sfx('milano_parola');
-      await until(el, 5200);
+      await until(el, PASSO);
       row.append(h('span', null, p.kanji));
     }
     word.replaceChildren(h('p', { class: 'long' }, phrase('二人・零和・有限・\n確定・完全情報\nゲーム')));
     speak('だから、この盤の答えは、\nはじめから、どこかにある。');
-    await until(el, 6000);
+    await until(el, LUNGO);
     // 糸
     word.replaceChildren(), row.replaceChildren(), say.replaceChildren();
     el.classList.add('fili');
@@ -134,36 +149,39 @@ function sit(j: Journey): void {
   };
 }
 
-/** 一局の前の場面。席につく → 絵とそっくり → 封をした札 → 止まった時間 */
+/** 一局の前の場面。大きな絵 → あいた席と、アンドレアだけ → 封をした札 → 止まった時間。幕の裏では何も読まない（すぐ上がるように） */
 export async function prologo(j: Journey): Promise<void> {
-  const { app } = j, { stage } = app, n = notte!, f = stage.frank, a = stage.actor('andrea')!;
+  const { app } = j, { stage } = app, n = notte!, f = stage.frank, a = stage.actor('andrea')!, { calm } = app.save.data.settings;
   n.staged = true;
   try {
     app.audio.bgm(null, 1.2);
-    await app.veil(true, 420, true);
-    await n.invita().catch(() => undefined);
-    n.siedi();
+    await app.veil(true, 260, true);
     n.trono(a);
     n.candles = 2;
     sit(j);
     f.stopShot();
     f.place(TAV.x, TAV.z + 1.06, Math.PI, 0.295);
     f.setPose('sit_idle', 0);
-    f.setVisible(true);
+    f.setVisible(false); // フランクの目で見る。ことばが「ふたつ」になったところで、向かいあう2匹を映す
     f.lookAt = a, a.lookAt = f;
-    stage.rig.to(QUADRO, 0);
-    await app.settle(900);
-    await app.veil(false, 900, true);
+    stage.rig.to(DESTRA, 0);
+    await app.settle(450);
+    stage.rig.to(CENTRO, calm ? 0 : 7);
+    await app.veil(false, 420, true);
     app.audio.sfx('fire', { gain: 0.5 });
-    await wait(2600); // 絵とそっくりのながめ。だれも、しゃべらない
-    stage.rig.to((tall) => (tall ? shot(NX + 1.5, 2.15, -124, NX + 0.05, 1.05, SEDIA, 52) : shot(NX + 1.5, 1.9, -124.1, NX + 0.05, 1.05, SEDIA, 42)), 2.8);
-    await wait(1500);
+    await wait(350);
     const seal = h('div', { class: 'milano-carta seal', 'aria-hidden': 'true' }, h('div', null, h('i')));
     await app.converse([
-      { who: 'frank', face: 'thinking', text: '……みんな、いる。\n絵と、おんなじだ。' },
-      { who: 'andrea', face: 'smile', text: '……来たね。' },
+      { who: 'frank', face: 'in-check', text: '大きな絵……！\nみんな、おどろいてる。' },
+      { who: 'frank', face: 'thinking', text: '……まん中の ひとりだけ、\nとっても、しずかだ。', act: () => stage.rig.to(CENTRO, calm ? 0 : 1.6) },
+    ]);
+    stage.rig.to(SOTTO, calm ? 0 : 2.6);
+    await app.converse([
+      { who: 'andrea', face: 'check', text: '……来たね。' },
+      { who: 'frank', face: 'thinking', text: '席が、こんなにあるのに。\nアンドレア、ひとり？' },
+      { who: 'andrea', face: 'thinking', text: '……一局に、席は\nふたつあればいい。', act: () => (f.setVisible(true), stage.rig.to(VICINO, 0)) },
       { who: 'andrea', face: 'thinking', text: 'この一局の、終わりかたを\n書いておいた。', act: () => (app.ui.append(seal), app.audio.sfx('paper')) },
-      { who: 'andrea', face: 'smile', text: 'すんだら、\n開けてごらん。' },
+      { who: 'andrea', face: 'check', text: 'すんだら、\n開けてごらん。' },
       { who: 'frank', face: 'check', text: '……うん。', act: () => void leave(seal, 240) },
     ]);
     seal.remove();

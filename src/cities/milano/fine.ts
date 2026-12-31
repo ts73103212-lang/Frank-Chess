@@ -1,4 +1,5 @@
-// 旅のおわり。最後のひと蹴り → 花火に染まる色ガラス → まっしろな札 → とびらの外の祭り → 夜明けの屋上 → 朝の列車。
+// 旅のおわり。最後のひと蹴り → 花火に染まる絵と色ガラス、フランクがとびはねる → まっしろな札 → 花火の広場をひとりで走る → 街のラジオ → 夜明けの屋上と星 → 朝の列車。
+// よろこぶのはフランクだけ。友だちは、声も姿も出さない（本人の希望）。
 // とちゅうで閉じても、アンドレアに話しかければ、はじめから見られる。
 import * as THREE from 'three';
 import { CITY, ROUTE } from '../index';
@@ -10,19 +11,15 @@ import { Walker } from '../../world/walker';
 import { button, h, leave, wait } from '../../ui/dom';
 import { phrase } from '../../ui/phrase';
 import { faceUrl, type Line } from '../../ui/talk';
-import { AMICI, NX, TAV, notte } from './notte';
+import { NX, TAV, notte } from './notte';
 import { card } from './carte';
 import { Coriandoli } from './coriandoli';
 import { passa } from './passaggi';
 import { QUADRO, VISO } from './prologo';
 import { titoli } from './titoli';
 
-/** 広場の、とびらの前。食卓のまん中 */
+/** 広場の、とびらの前 */
 const FESTA = { x: 82, z: -15.3 };
-/** みんなの立つ所（FESTA からのずれ）。ファビオは、食卓の上 */
-const PUNTI: Record<string, readonly [number, number, number]> = {
-  fabio: [0, 0, 0.585], frank: [0.05, 1.15, 0], luca: [-1.0, 0.75, 0], ale: [-1.55, -0.35, 0], marco: [1.2, 0.05, 0], rino: [1.05, 1.1, 0], gianluigi: [1.82, -0.6, 0], andrea: [-0.62, -0.95, 0],
-};
 const COLORI = ['#ff5a3c', '#ffd04a', '#5aa8ff', '#6fe08a', '#ff8ad0', '#ffffff'];
 
 /** 旅で聞いたラジオの声を、旅の順に1つずつ。聞いていない街は null（ザー……） */
@@ -67,13 +64,13 @@ export async function finale(j: Journey, seated = false): Promise<void> {
       await s(app.veil(true, 350, true));
       j.scene();
       await s(stage.travel('navata'));
-      await s(Promise.all([n.invita(), stage.bring('andrea'), n.quadro()]));
-      n.siedi(), n.trono(dog('andrea'));
+      await s(Promise.all([stage.bring('andrea'), n.quadro()]));
+      n.trono(dog('andrea'));
       dog('andrea').setVisible(true);
       frank.place(TAV.x, TAV.z + 1.06, Math.PI, 0.295);
       frank.setPose('sit_idle', 0);
       frank.setVisible(true);
-      rig.to((tall) => shot(NX + 1.1, 1.5, TAV.z + 2.73, NX - 0.4, 0.84, TAV.z - 0.25, tall ? 58 : 44), 0);
+      rig.to((tall) => (tall ? shot(NX + 1.15, 1.6, TAV.z + 2.9, NX - 0.05, 1.0, TAV.z - 0.4, 60) : shot(NX + 1.1, 1.5, TAV.z + 2.73, NX - 0.4, 0.84, TAV.z - 0.25, 44)), 0);
       await s(app.settle(700));
       await s(app.veil(false, 500, true));
     }
@@ -98,25 +95,23 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     n.fire = 1;
     n.scoppio('#ffd04a', 1);
     await nap(1500);
-    // 色ガラスが染まる。みんなが席を立つ
+    // 絵も、色ガラスも、花火の色に染まる。あいた席の前で、フランクがとびはねる
     await s(app.veil(true, 260));
     if (app.mode?.name === 'match') j.scene();
     const a = dog('andrea');
-    put(frank, TAV.x + 0.95, TAV.z + 1.7, -0.4);
-    AMICI.forEach((id, i) => put(dog(id), TAV.x + (i < 3 ? -1 : 1) * (1.55 + (i < 3 ? 2 - i : i - 3) * 0.85), TAV.z + 1.5 + (i % 3 === 1 ? 0.75 : 0), i < 3 ? 0.35 : -0.35));
+    put(frank, TAV.x + 0.2, TAV.z + 2.3, -0.05);
     n.trono(a), a.setVisible(true), (a.mood = 'smile');
     rig.to(QUADRO, 0);
     await s(app.veil(false, 300));
     app.audio.sfx('milano_bells', { gain: 0.8 });
-    rig.to((tall) => (tall ? shot(NX, 2.3, -119.6, NX, 2.4, -130, 60) : shot(NX, 2.0, -120.4, NX, 2.0, -130, 44)), calm ? 0.01 : 5);
+    rig.to((tall) => (tall ? shot(NX, 1.5, -119.9, NX, 2.35, -130, 62) : shot(NX, 1.5, -120.4, NX, 2.0, -130, 46)), calm ? 0.01 : 4.6);
     for (const c of ['#ff5a3c', '#5aa8ff', '#ffd04a', '#6fe08a']) {
       n.scoppio(c);
-      [frank, ...AMICI.map(dog)].forEach((d, i) => setTimeout(() => d.play('cheer', { speed: 0.95 + (i % 3) * 0.1 }), i * 70));
-      await nap(1250);
+      frank.play('cheer');
+      await nap(1200);
     }
     n.fire = 0.45;
     // まっしろな札
-    AMICI.forEach((id) => dog(id).setVisible(false));
     put(frank, TAV.x, TAV.z + 1.06, Math.PI, 0.295), frank.setPose('sit_idle', 0);
     frank.setVisible(false);
     rig.to(VISO, 1.4);
@@ -126,9 +121,9 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     await say([
       { who: 'frank', face: 'thinking', text: '札だ。封を、\n開けるよ……。' },
       { who: 'frank', face: 'in-check', text: '……まっしろだ。\nなにも、書いてない。', act: () => (app.ui.append(seal), app.audio.sfx('paper')) },
-      { who: 'andrea', face: 'smile', text: '……ここだけは、\n書けなかった。' },
+      { who: 'andrea', face: 'thinking', text: '……ここだけは、\n書けなかった。' },
       { who: 'andrea', face: 'thinking', text: '限りはある。でも、\n終わりまで読んだものは、\nまだ、だれもいない。', act: () => void leave(seal, 250) },
-      { who: 'andrea', face: 'smile', text: '……わたしもだ。' },
+      { who: 'andrea', face: 'check', text: '……わたしもだ。' },
       { who: 'andrea', face: 'thinking', text: '限りがあるから、\n一局は、終わる。' },
       { who: 'andrea', face: 'smile', text: '……終わるから、\nまた、はじめられる。' },
       { who: 'andrea', face: 'win', text: 'いい一局だった。きみに\nチェスを教えたのは、だれ？' },
@@ -140,32 +135,23 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     await nap(2300);
   };
 
+  /** 花火の広場。だれもいない石だたみを、フランクがひとりで走る */
   const festa = async (): Promise<void> => {
-    const fx = new Sparks(720), props = new THREE.Group(), gold = new THREE.MeshLambertMaterial({ color: '#f2b632', emissive: '#8a5a10' }), paper = new THREE.MeshLambertMaterial({ color: '#f6f1e2', emissive: '#4a4640', side: THREE.DoubleSide }), cloth = new THREE.MeshLambertMaterial({ color: '#e2ecff', emissive: '#5c5a58' });
-    const cup = new THREE.Group(), queen = (await s(app.pieces())).scene.getObjectByName('q') as THREE.Mesh | undefined;
-    const hat = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.17, 4, 1, true).rotateY(Math.PI / 4).scale(1.25, 1, 0.62), paper);
-    if (queen) {
-      const g = queen.geometry.clone(), b = (g.computeBoundingBox(), g.boundingBox!), k = 0.46 / (b.max.y - b.min.y), m = new THREE.Mesh(g, gold);
-      m.scale.setScalar(k);
-      m.position.y = -b.min.y * k;
-      cup.add(m);
-    }
-    hat.position.y = 0.5;
-    hat.visible = false;
-    cup.add(hat);
-    const table = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.585, 0.85).translate(0, 0.2925, 0), cloth);
-    table.position.set(FESTA.x, 0.9, FESTA.z);
-    props.add(table, cup);
-    const carta = new Coriandoli(FESTA.x, FESTA.z, (x, z) => stage.world.ground(x, z), calm, COLORI);
-    stage.land.add(props, fx.points, carta.mesh);
+    const fx = new Sparks(720), carta = new Coriandoli(FESTA.x, FESTA.z, (x, z) => stage.world.ground(x, z), calm, COLORI);
+    stage.land.add(fx.points, carta.mesh);
     const lampo = h('div', { class: 'milano-lampo', 'aria-hidden': 'true' });
     app.ui.prepend(lampo);
     kill.push(() => lampo.remove());
-    let quick = 0, high = 0, party = 0.35, alto = true, runner: Walker | null = null;
-    kill.push(() => (runner?.halt(), props.removeFromParent(), carta.dispose(), fx.dispose(), props.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose()), gold.dispose(), paper.dispose(), cloth.dispose()));
-    const _p = new THREE.Vector3(), base = (): number => stage.world.ground(FESTA.x, FESTA.z);
+    let quick = 0, party = 0.35, alto = true, no = 0, runner: Walker | null = null;
+    kill.push(() => (runner?.halt(), carta.dispose(), fx.dispose()));
+    const _p = new THREE.Vector3(), qua = new THREE.Vector3();
     j.scene((dt) => {
       runner?.update(dt, 0, 0);
+      if (no) {
+        // 首をふりながら走る。信じられない、というように
+        const a = frank.yaw + Math.sin((no += dt) * 11) * 1.3;
+        qua.copy(frank.root.position).add(_p.set(Math.sin(a) * 2, 0.55, Math.cos(a) * 2));
+      }
       quick -= dt;
       if (quick < 0) {
         quick = 0.8 - party * 0.45;
@@ -184,23 +170,18 @@ export async function finale(j: Journey, seated = false): Promise<void> {
       }
       carta.update(dt);
       fx.update(dt, app.gfx.scale * (app.gfx.height / 844) * 900);
-      const f = dog('fabio');
-      if (high > 0.001) {
-        f.headPosition(_p);
-        cup.position.set(_p.x, _p.y + stage.level + 0.1 + 0.2 * high, _p.z + 0.02);
-        cup.rotation.y += dt * 0.6;
-      } else cup.position.set(FESTA.x + 0.36, base() + 0.585, FESTA.z + 0.1);
     }, () => undefined);
-    const to = (id: string, f: ShotFn, sec = 0.7): void => (rig.to(f, calm ? 0 : sec), void id);
-    const near = (id: string, dx = 0, tall_ = 1): ShotFn => (tall) => {
-      const [x, z, y] = PUNTI[id], X = FESTA.x + x, Z = FESTA.z + z;
-      return shot(X + dx, 0.95 * tall_ + y, Z + (tall ? 2.9 : 2.8), X, (tall ? 0.5 : 0.68) * tall_ + y, Z, tall ? 42 : 36);
-    };
     /** 正面のてっぺんと、その上の夜空まで */
     const LARGO: ShotFn = (tall) => (tall ? shot(FESTA.x, 1.5, FESTA.z + 15.5, FESTA.x, 8.4, FESTA.z, 66) : shot(FESTA.x, 1.5, FESTA.z + 15.5, FESTA.x, 7.0, FESTA.z, 58));
-    const all: ShotFn = (tall) => (tall ? shot(FESTA.x + 0.14, 1.35, FESTA.z + 9.4, FESTA.x + 0.14, 2.85, FESTA.z, 51) : shot(FESTA.x + 0.1, 1.2, FESTA.z + 6.6, FESTA.x + 0.1, 1.45, FESTA.z, 38));
-    for (const [id, [x, z, y]] of Object.entries(PUNTI)) put(dog(id), FESTA.x + x, FESTA.z + z, -0.1 * x, y);
-    put(frank, FESTA.x - 3.6, FESTA.z + 2.0, 1.4);
+    /** 走るフランクを、低い所から追う。会話の札より上に、体がぜんぶ入るように */
+    const CORSA: ShotFn = (tall) => {
+      const { x, z } = frank.root.position, y = stage.world.ground(x, z) - stage.level;
+      return tall ? shot(x * 0.8 + FESTA.x * 0.2, y + 0.85, z + 3.4, x, y + 0.52, z, 52) : shot(x * 0.8 + FESTA.x * 0.2, y + 0.8, z + 3.6, x, y + 0.42, z, 42);
+    };
+    /** 広場を、右へ左へ走りつづける */
+    let lato = 1;
+    const corri = (): void => void runner?.goTo(FESTA.x + lato * 4.4, FESTA.z + 3.8, { onArrive: () => ((lato = -lato), corri()) });
+    put(frank, FESTA.x - 4.4, FESTA.z + 3.0, 1.4);
     rig.to(LARGO, 0);
     await s(app.settle(900));
     // とびらの絵が開いてから
@@ -208,7 +189,7 @@ export async function finale(j: Journey, seated = false): Promise<void> {
       await wait(700);
       runner = new Walker(frank, stage.world.colliders, stage.nav);
       runner.dash = 1.4;
-      runner.goTo(FESTA.x + 4.6, FESTA.z + 2.5);
+      corri();
     })();
     ready();
     app.audio.sfx('milano_roar', { gain: 1 });
@@ -217,50 +198,25 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     kill.push(() => app.audio.ambience('crowd_loop_big', 0));
     await nap(2600);
     alto = false;
-    rig.to((tall) => (tall ? shot(FESTA.x + 0.4, 1.3, FESTA.z + 7.4, FESTA.x + 0.4, 1.9, FESTA.z, 54) : shot(FESTA.x, 1.3, FESTA.z + 6.6, FESTA.x, 1.6, FESTA.z, 46)), calm ? 0 : 1.1);
-    runner!.goTo(FESTA.x - 2.6, FESTA.z + 2.6);
-    await nap(500);
-    await say([{ who: 'frank', face: 'win', text: 'うそだ、うそだ、\nうそだ！' }]);
-    runner!.halt(), (runner = null);
-    put(frank, FESTA.x + PUNTI.frank[0], FESTA.z + PUNTI.frank[1], 0);
-    to('luca', near('luca', 0.2));
-    dog('luca').play('wave1', { speed: 1.5 });
-    await say([{ who: 'luca', face: 'win', text: 'ねえ聞こえる！？\nもっと、もっと！', act: () => void 0 }]);
-    dog('luca').play('wave1', { speed: 1.5 });
-    to('ale', near('ale', -0.5));
-    await say([{ who: 'ale', face: 'win', text: 'さいごの一本、ほんとは、\nぼくが蹴りたかったなあ。' }]);
-    to('marco', (tall) => shot(FESTA.x + 0.9, 1.35, FESTA.z + (tall ? 3.1 : 3), FESTA.x + 0.7, tall ? 0.8 : 1, FESTA.z, tall ? 42 : 36));
-    hat.visible = true;
-    app.audio.sfx('paper');
-    await say([{ who: 'marco', face: 'win', text: 'がはは！ 杯にも、\nぼうしを、かぶせてやれ！' }]);
-    to('rino', near('rino', -0.3));
-    dog('rino').play('surprise');
-    await say([{ who: 'rino', face: 'win', text: 'おれ、首ひもも\n脱いじゃおっと！' }, { who: 'marco', face: 'in-check', text: 'まてまて、リーノ！\nそれは、はいてろ！' }]);
-    const g = dog('gianluigi');
-    g.lookAt = new THREE.Vector3(FESTA.x + 3, 9, FESTA.z + 2), (g.mood = 'normal');
-    to('gianluigi', near('gianluigi', 0.2, 1.25));
-    await say([{ who: 'gianluigi', face: 'thinking', text: '…………。' }]);
-    // 杯
-    const f = dog('fabio');
-    to('fabio', near('fabio', 0, 1.1));
-    await say([{ who: 'fabio', face: 'check', text: 'よし。みんな、\nいくぞ……！' }]);
-    rig.to(all, calm ? 0 : 0.8);
-    await nap(900);
-    party = 1;
+    rig.to(CORSA, calm ? 0 : 1);
     carta.fire();
-    const t0 = performance.now(), rise = () => {
-      high = Math.min(1, (performance.now() - t0) / 380);
-      if (high < 1) requestAnimationFrame(rise);
-    };
-    rise();
+    await nap(700);
+    no = 0.001, (frank.lookAt = qua);
+    await say([{ who: 'frank', face: 'win', text: 'うそだ、うそだ、\nうそだ！' }]);
+    runner!.goTo(FESTA.x, FESTA.z + 4.2);
+    for (let i = 0; i < 24 && Math.abs(frank.root.position.x - FESTA.x) > 0.4; i++) await nap(100);
+    no = 0, (frank.lookAt = null);
+    runner!.halt(), (runner = null);
+    // とびはねるフランクから、大聖堂と花火まで引く
+    party = 1, (alto = true);
     app.audio.sfx('milano_roar', { gain: 1 });
     app.audio.sfx('milano_bells', { gain: 0.8 });
     app.vibrate([60, 40, 120]);
-    // 近くで2拍、それから、大聖堂と花火まで引く
+    put(frank, frank.root.position.x, frank.root.position.z, 0);
     for (let k = 0; k < 5; k++) {
-      [f, frank, ...['luca', 'ale', 'marco', 'rino', 'gianluigi', 'andrea'].map(dog)].forEach((d) => d.play('cheer', { speed: 1 }));
-      if (k === 2) (alto = true), rig.to(LARGO, calm ? 0 : 2.6);
-      await nap(1500);
+      frank.play('cheer');
+      if (k === 1) rig.to(LARGO, calm ? 0 : 3.4);
+      await nap(1400);
     }
     await s(app.veil(true, 900, true));
   };
@@ -291,7 +247,6 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     })();
     told.catch(() => undefined);
     j.scene();
-    AMICI.forEach((id) => dog(id).setVisible(false));
     n.stars = 3;
     await s(Promise.all([stage.travel('alba'), told]));
     const a = dog('andrea'), z = -257.4, film = h('div', { class: `milano-alba${calm ? ' calm' : ''}`, 'aria-hidden': 'true' });
@@ -336,9 +291,8 @@ export async function finale(j: Journey, seated = false): Promise<void> {
       // とびらの絵の裏で、広場の用意をする
       let party!: Promise<void>;
       await passa(j, 'aperto', async () => {
-        AMICI.forEach((id) => dog(id).setVisible(false));
         await stage.travel('duomo');
-        await n.invita();
+        dog('andrea').setVisible(false);
         await new Promise<void>((ok, no) => {
           ready = ok;
           party = festa();
@@ -360,7 +314,6 @@ export async function finale(j: Journey, seated = false): Promise<void> {
   await app.veil(true, 300);
   kill.forEach((f) => f());
   j.scene();
-  for (const id of AMICI) stage.dismiss(id);
   rig.cam.layers.mask = 0; // 列車の絵のうしろの街は描かない
   const again = button('スキップ', { class: 'chip nar-skip', icon: 'skip', id: 'titoli-skip', onTap: () => cut.abort() }), late = window.setTimeout(() => app.ui.append(again), 3000);
   try {
