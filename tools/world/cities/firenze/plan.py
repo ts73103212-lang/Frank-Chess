@@ -72,8 +72,8 @@ ZONES = [
     dict(id='porta', area='colle', rect=(38.6, 47.6, -3, 2.2), yaw=[(38.6, 12), (39.8, 13), (43, 0), (46.4, -13), (47.6, -13)], lift=.6),
     dict(id='salita', area='colle', rect=(47, 55.8, -3, 2.4), yaw=[(47, -13), (50, -9), (55.8, 0)], lift=.9),
     dict(id='sosta', area='colle', rect=(55, 65, -3, 2.9), yaw=[(55, 0), (65, 0)], lift=1.1),
-    dict(id='gradini', area='colle', rect=(57.6, 62.4, 2.2, 9.4), yaw=[(57.6, 0)], lift=1.0),
-    dict(id='piazzale', area='colle', rect=(51.4, 69, 8.8, 18.2), yaw=[(51.4, 10), (57, 0), (64, 0), (69, -10)], lift=.75),
+    dict(id='gradini', area='colle', rect=(57.6, 62.4, 2.2, 10.4), yaw=[(57.6, 0)], lift=1.0),
+    dict(id='piazzale', area='colle', rect=(51.4, 69, 9.6, 18.2), yaw=[(51.4, 10), (57, 0), (64, 0), (69, -10)], lift=.75),
 ]
 VENUES = {
     'ponte': dict(area='ponte', kind='table', at=(6.2, 0.9)),

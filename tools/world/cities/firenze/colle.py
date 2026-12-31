@@ -24,7 +24,7 @@ def porta(M, F, C):
     n = 3
     for i in range(n + 1):                         # アーチの骨
         x = x0 + .26 + (L - .52) * i / n
-        box((x - .24, yn - .28, 0), (x + .24, yn, zt - 1.12), M['forte'], G, bevel=.02)
+        box((x - (.26 if i == 0 else .24), yn - .28, 0), (x + (.26 if i == n else .24), yn, zt - 1.12), M['forte'], G)
         Q = [(yn - .14 - (yn - .14 - ys) * t, zt - 1.12 + 1.0 * math.sin(math.pi * min(1, t * 1.6) / 2)) for t in np.linspace(0, 1, 9)]
         v, f = [], []
         for y, z in Q:
@@ -71,8 +71,8 @@ def muro(M, x0, x1, y, giu, su_, mat='forte', cap=True):
 def salita(M, F, C):
     """糸杉とばらの坂。北は、丘をささえる石垣"""
     top = P.COLLE if K.SU else 1.6
-    muro(M, 46.2, 57.4, 8.58, lambda x: K.alto(x), top + .5)
-    muro(M, 62.6, 74.0, 8.58, lambda x: K.alto(65), top + .5)
+    muro(M, 46.2, 57.4, 8.58, lambda x: K.alto(x), top + .16)
+    muro(M, 62.6, 74.0, 8.58, lambda x: K.alto(65), top + .16)
     # 道の北の、低い石垣と、その上の庭
     def basso(a, b):
         mesh('ciglio', [(a, 3.0, K.alto(a) - .05), (b, 3.0, K.alto(b) - .05), (b, 3.0, K.alto(b) + .42), (a, 3.0, K.alto(a) + .42)], [(0, 1, 2, 3)], M['forte'], G)
@@ -80,9 +80,10 @@ def salita(M, F, C):
     K.lungo(basso, 46.8, 57.0, 1.7)
     K.lungo(basso, 63.0, 72.0, 3.0)
     rome.cbox((46.4, 2.9), (57.2, 8.8)); rome.cbox((62.8, 2.9), (74, 8.8))
-    for i, (x, y, h) in enumerate(((48.6, 5.6, 6.4), (50.8, 5.2, 7.0), (53.0, 5.6, 6.2), (55.4, 5.3, 7.2), (65.2, 5.4, 6.8), (67.6, 5.8, 6.2), (70.0, 5.4, 7.0))):
+    # 広場の南のはしに立つと、カメラはこの庭の上（高さ 6.3 m）まで下がる。そこ（x 51.5〜69）の木は、低く
+    for i, (x, y, h, r) in enumerate(((48.2, 5.6, 6.4, .66), (50.3, 5.2, 7.0, .66), (52.9, 5.8, 2.7, .52), (55.3, 5.4, 2.9, .52), (65.2, 5.4, 2.7, .52), (67.8, 5.8, 2.6, .52), (71.4, 5.4, 7.0, .66), (73.4, 5.9, 6.2, .66))):
         with K.su(K.alto(x, y), F, C):
-            kit.cypress(F, x, y, M, G, h=h, r=.66, seed=i + 3, cards=56, collide=False)
+            kit.cypress(F, x, y, M, G, h=h, r=r, seed=i + 3, cards=56 if h > 4 else 34, collide=False)
 
 
 def gradini(M, F, C):
@@ -108,6 +109,11 @@ def piazzale(M, F, C):
     x0, x1, y = 47.0, 74.0, 19.4
     K.lungo(lambda a, b: kit_balaustra(M, a, b, y), x0, x1, 4.5)
     rome.cbox((x0, y - .3), (x1, y + 2))
+    for bx in (48.4, 71.6):                         # 東西のはし
+        for i in range(3):
+            a, b = 9.2 + 3.4 * i, 9.2 + 3.4 * (i + 1)
+            bl.balustrade((bx, a), (bx, b), 0, M['calce2'], G, 9, h=.5, seg=6)
+            box((bx - .24, a - .2, 0), (bx + .24, a + .2, .88), M['calce2'], G, bevel=.03)
     x, y = 63.6, 17.4
     K.R.slab((x - 1.05, y - 1.05, 0), (x + 1.05, y + 1.05, .22), M['chianca'], .04)
     box((x - .62, y - .62, .22), (x + .62, y + .62, 1.75), M['marble'], G, bevel=.03)

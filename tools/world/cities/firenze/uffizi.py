@@ -23,7 +23,7 @@ CAMS = {'u_wide': ((28, -13, 5.0), (28, 6, 2.6), 56, 0)}
 def galleria(M, F, C):
     N = Wall((X0, YB, 0), (0, -1, 0))
     L = X1 - X0
-    K.lungo(lambda a, b: (N.quad((a, b), (.9, ZT), 0, M['velluto2'], G), N.box((a, b), (0, .9), (-.02, .05), M['chianca'], G)), 0, L, L / 3)
+    K.lungo(lambda a, b: (N.quad((a, b), (.9, ZT), 0, M['velluto2'], G), N.box((a, b), (0, .9), (-.02, .05), M['chianca'], G)), 0, L, L + 1)      # 赤い壁は1枚で。分けると、つぎ目が細く光る
     N.box((0, L), (ZT - .3, ZT), (0, .10), M['calce2'], G)
     mesh('soffitto', [(X0, YC - .3, ZT), (X1, YC - .3, ZT), (X1, YB, ZT), (X0, YB, ZT)], [(3, 2, 1, 0)], M['calce2'], G)
     for i, x in enumerate(QUADRI):
