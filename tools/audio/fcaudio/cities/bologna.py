@@ -1,7 +1,7 @@
 """ボローニャの曲。散歩の曲と、マルコとの一局の曲、その上に重なる太鼓の曲。
 
-散歩: 変ロ長調、4/4 の、どっしりした遅い行進。主役はファゴットとアコーディオン。足どりは Do から La まで、6段登る。
-      6段は1小節ずつなので、登りおわると、アコーディオンが「がはは」と2小節で笑って受ける。
+散歩: 変ロ長調、4/4 の、どっしりした遅い行進。太鼓と低い笛の「どん・どん・どどどん」が4小節、そのあとファゴットが歩きだす。
+      足どりは Do から La まで、6段登る。ほかの街の「ターンタ・タン」とちがい、1段ごとに2回、足を踏みならす。登りおわると、アコーディオンが「がはは」と2小節で笑って受ける。
 一局: 同じ足どりを、ト短調に。ファゴットとチェロが低い所から1段ずつ、どしどし登ってくる。
 重ね: 一局の曲とまったく同じ長さ・小節・和音で、低い太鼓と低い弦だけ。勝負がせまると、大きくなる。
 """
@@ -15,7 +15,6 @@ from ..arrange import block, low_line, voicings
 from ..catalog import Track
 from ..core import secs
 from ..mixer import Mix
-from ..motifs import city_hook
 from ..score import Changes, Note, Tempo, melody, midi, perform
 from ..songs import Song
 
@@ -27,11 +26,22 @@ BGM = (
 )
 
 BAR = 4
-RANKS_HERE = 6
+RANKS_HERE = 6  # 足どりが登る段の数
+
+
+
+def march(at: float, vel: float, semis: int = 0, minor: bool = False) -> list[Note]:
+    """足どり（1小節に1段）を、行進で。のっし・のっし、と踏んでから、下の音をけって、もう一度踏む"""
+    up = ("G3", "A3", "Bb3", "C4", "D4", "Eb4") if minor else ("Bb3", "C4", "D4", "Eb4", "F4", "G4")
+    low = ("F#3", "G3", "A3", "Bb3", "C4", "D4") if minor else ("A3", "Bb3", "C4", "D4", "Eb4", "F4")
+    return melody(" | ".join(f"{u}:1' {u}:1' r:.5 {b}:.5_ {u}:1'" for u, b in zip(up, low)), at, vel, BAR, semis)
+
 
 # ================================================================ 散歩
 BPM = 88
-BARS = 24
+BARS = 28
+CH_0 = "Bb | F7 | Bb | F7"
+STAMP = "Bb2:1' Bb2:1' F2:.5' F2:.5' Bb2:1' | A2:1' A2:1' F2:.5' F2:.5' C3:1' | Bb2:1' Bb2:1' F2:.5' F2:.5' Bb2:1' | A2:1' C3:1' Eb3:.5' C3:.5' A2:.5' F2:.5'"
 CH_A = "Bb | F/A | Gm | Eb | Bb/F | Eb/G | Cm7 | F7"
 CH_B = "Gm | Dm | Eb | Bb/D | Cm7 | Gm | Cm7 | F7"
 LAUGH_1 = "r:.5 Eb4:.5' G4:.5' Bb4:.5' G4:.5' Eb4:.5' C4:1' | r:.5 A3:.5' C4:.5' Eb4:.5' F4:1.5 r:.5"
@@ -40,21 +50,21 @@ LAUGH_2 = "r:.5 G4:.5' Bb4:.5' C5:.5' Bb4:.5' G4:.5' Eb4:1' | F4:.5' A4:.5' C5:.
 
 def walk() -> Song:
     tempo = Tempo(BPM, BAR * BARS, swing=0.56)
-    A, B, A2, END = 0, 32, 64, 96
-    ch = Changes.parse(CH_A, BAR, A) + Changes.parse(CH_B, BAR, B) + Changes.parse(CH_A, BAR, A2)
+    A, B, A2, END = 16, 48, 80, 112
+    ch = Changes.parse(CH_0, BAR, 0) + Changes.parse(CH_A, BAR, A) + Changes.parse(CH_B, BAR, B) + Changes.parse(CH_A, BAR, A2)
     sec = lambda a, b: Changes([x for x in ch.items if a <= x[0] < b])
     mix = Mix(tempo.samples, secs(2.2))
     N = mix.n
     parts = {}
 
     # ファゴット: 足どりの主役。6段を、のっしのっしと登る
-    bn = city_hook(RANKS_HERE, A, 0.70, -14) + city_hook(RANKS_HERE, A2, 0.76, -14)
+    bn = melody(STAMP, 0, 0.62, BAR) + march(A, 0.70) + march(A2, 0.76)
     parts["bassoon"] = bn
     mix.add("bassoon", winds.line("bassoon", perform(bn, tempo, "bo.bn", 0.010, 0.05), N), -20.5, at=-0.14, send=-12)
 
     # アコーディオン: 笑い声。2回目は、足どりにも重なる
     ac = melody(LAUGH_1, A + 24, 0.62, BAR) + melody(LAUGH_2, A2 + 24, 0.70, BAR)
-    ac += city_hook(RANKS_HERE, A2, 0.52, -2)
+    ac += march(A2, 0.52, 12)
     parts["accordion"] = ac
     x = winds.accordion(perform(ac, tempo, "bo.ac", 0.010, 0.06), N, reeds=(0.0, 10.0), bright=-0.5, seed="bo.ac")
     mix.add("accordion", x, -22.5, at=0.20, send=-11)
@@ -99,9 +109,11 @@ def walk() -> Song:
 
     dr, br, wd = [], [], []
     for b in range(BARS):
-        t0, q = 4 * b, 8 <= b < 16
+        t0, q = 4 * b, 12 <= b < 20
         dr += [Note(t0, 0.5, 60, 0.42 if q else 0.70)] + ([] if q else [Note(t0 + 2, 0.5, 60, 0.52)])
-        if b % 8 == 7:
+        if b < 4:  # はじめは、足を踏みならす太鼓が主役
+            dr += [Note(t0 + 1, 0.5, 60, 0.62), Note(t0 + 2.5, 0.4, 60, 0.50), Note(t0 + 3, 0.5, 60, 0.62)]
+        if b % 8 == 3 and b > 4:
             dr += [Note(t0 + 3, 0.4, 60, 0.46), Note(t0 + 3.5, 0.4, 60, 0.56)]
         br += [Note(t0 + 1, 0.5, 60, 0.44), Note(t0 + 3, 0.5, 60, 0.50)]
         if not q:
@@ -121,8 +133,6 @@ D_BPM = 104
 D_BARS = 24
 D_A = "Gm | D7/F# | Gm/Bb | Cm | Gm/D | Eb | Cm7 | D7"
 D_B = "Eb | Bb/D | Cm7 | Gm | Eb | F | Gm | D7"
-# 足どりを、短調の段で
-STEPS = "G3:1.5 F#3:.5_ G3:1' r:1 | A3:1.5 G3:.5_ A3:1' r:1 | Bb3:1.5 A3:.5_ Bb3:1' r:1 | C4:1.5 Bb3:.5_ C4:1' r:1 | D4:1.5 C4:.5_ D4:1' r:1 | Eb4:1.5 D4:.5_ Eb4:1' r:1 |"
 DOWN_1 = "G4:.5' Eb4:.5' C4:.5' Bb3:.5' G3:1' Eb3:1' | D3:1' F#3:1' A3:1.5 r:.5"
 DOWN_2 = "G4:.5' Eb4:.5' C4:.5' Eb4:.5' G4:1' Eb4:1' | D4:.5' C4:.5' A3:.5' F#3:.5' D3:1.5 r:.5"
 
@@ -138,11 +148,11 @@ def duel() -> Song:
     mix = Mix(tempo.samples, secs(2.2))
     N = mix.n
     parts = {}
-    bn = melody(STEPS + DOWN_1, 0, 0.74, BAR) + melody(STEPS + DOWN_2, 64, 0.80, BAR)
+    bn = march(0, 0.74, minor=True) + melody(DOWN_1, 24, 0.74, BAR) + march(64, 0.80, minor=True) + melody(DOWN_2, 88, 0.80, BAR)
     parts["bassoon"] = bn
     mix.add("bassoon", winds.line("bassoon", perform(bn, tempo, "bd.bn", 0.008, 0.05), N), -20.0, at=-0.12, send=-13)
     # チェロが、1オクターブ下で足をそろえる
-    vc = [x.moved(semis=-12) for x in melody(STEPS, 0, 0.62, BAR) + melody(STEPS, 64, 0.70, BAR)]
+    vc = march(0, 0.62, -12, minor=True) + march(64, 0.70, -12, minor=True)
     parts["cello"] = vc
     mix.add("cello", winds.line("cello", perform(vc, tempo, "bd.vc", 0.010, 0.05), N), -24.0, at=0.16, send=-13)
     # まん中: ホルンの、大きな歌
