@@ -206,7 +206,9 @@ export class Notte {
   private play(m: MatchMode): void {
     const { s } = m, moves = s.game.uciMoves(), n = Math.ceil(moves.length / 2);
     if (!this.game) {
-      this.game = { ply: moves.length, mine: s.mine, pv: null, read: 0, wow: 0, last: false, fired: FUORI.filter((f) => f.n <= n).length };
+      // 旅のあとの「本気」の一局では、壁のむこうの夜は、もう終わっている
+      const dopo = (s.saved.options.level as string) === 'ex';
+      this.game = { ply: moves.length, mine: s.mine, pv: null, read: 0, wow: 0, last: false, fired: dopo ? FUORI.length : FUORI.filter((f) => f.n <= n).length };
       void this.quadro();
       preloadFaces([...FUORI.flatMap((f) => f.who ?? []), 'frank']);
       s.pace = (r) => this.pace(m, -r.scoreCp);
