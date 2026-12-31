@@ -12,6 +12,7 @@ import { phrase } from '../../ui/phrase';
 import { faceUrl, type Line } from '../../ui/talk';
 import { AMICI, NX, TAV, notte } from './notte';
 import { card } from './carte';
+import { Coriandoli } from './coriandoli';
 import { passa } from './passaggi';
 import { QUADRO, VISO } from './prologo';
 import { titoli } from './titoli';
@@ -20,7 +21,7 @@ import { titoli } from './titoli';
 const FESTA = { x: 82, z: -15.3 };
 /** みんなの立つ所（FESTA からのずれ）。ファビオは、食卓の上 */
 const PUNTI: Record<string, readonly [number, number, number]> = {
-  fabio: [0, 0, 0.585], frank: [0.05, 1.15, 0], luca: [-1.0, 0.75, 0], ale: [-1.55, -0.35, 0], marco: [1.2, 0.05, 0], rino: [1.05, 1.1, 0], gianluigi: [2.05, -0.55, 0], andrea: [-0.62, -0.95, 0],
+  fabio: [0, 0, 0.585], frank: [0.05, 1.15, 0], luca: [-1.0, 0.75, 0], ale: [-1.55, -0.35, 0], marco: [1.2, 0.05, 0], rino: [1.05, 1.1, 0], gianluigi: [1.82, -0.6, 0], andrea: [-0.62, -0.95, 0],
 };
 const COLORI = ['#ff5a3c', '#ffd04a', '#5aa8ff', '#6fe08a', '#ff8ad0', '#ffffff'];
 
@@ -155,12 +156,13 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     const table = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.585, 0.85).translate(0, 0.2925, 0), cloth);
     table.position.set(FESTA.x, 0.9, FESTA.z);
     props.add(table, cup);
-    stage.land.add(props, fx.points);
+    const carta = new Coriandoli(FESTA.x, FESTA.z, (x, z) => stage.world.ground(x, z), calm, COLORI);
+    stage.land.add(props, fx.points, carta.mesh);
     const lampo = h('div', { class: 'milano-lampo', 'aria-hidden': 'true' });
     app.ui.prepend(lampo);
     kill.push(() => lampo.remove());
     let quick = 0, high = 0, party = 0.35, alto = true, runner: Walker | null = null;
-    kill.push(() => (runner?.halt(), props.removeFromParent(), fx.dispose(), props.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose()), gold.dispose(), paper.dispose(), cloth.dispose()));
+    kill.push(() => (runner?.halt(), props.removeFromParent(), carta.dispose(), fx.dispose(), props.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose()), gold.dispose(), paper.dispose(), cloth.dispose()));
     const _p = new THREE.Vector3(), base = (): number => stage.world.ground(FESTA.x, FESTA.z);
     j.scene((dt) => {
       runner?.update(dt, 0, 0);
@@ -180,7 +182,7 @@ export async function finale(j: Journey, seated = false): Promise<void> {
         lampo.style.transition = '';
         lampo.style.opacity = '0';
       }
-      if (party > 0.8 && Math.random() < dt * 22) fx.burst(_p.set(FESTA.x + (Math.random() - 0.5) * 6, 6.4, FESTA.z + 1.6 + Math.random()), 2, ['#ffffff', '#5aa8ff', '#ffd04a', '#6fe08a', '#ff8a7a'], { speed: 0.5, up: -0.4, life: 3.4, size: 0.12, gravity: 0.5 });
+      carta.update(dt);
       fx.update(dt, app.gfx.scale * (app.gfx.height / 844) * 900);
       const f = dog('fabio');
       if (high > 0.001) {
@@ -196,7 +198,7 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     };
     /** 正面のてっぺんと、その上の夜空まで */
     const LARGO: ShotFn = (tall) => (tall ? shot(FESTA.x, 1.5, FESTA.z + 15.5, FESTA.x, 8.4, FESTA.z, 66) : shot(FESTA.x, 1.5, FESTA.z + 15.5, FESTA.x, 7.0, FESTA.z, 58));
-    const all: ShotFn = (tall) => (tall ? shot(FESTA.x + 0.1, 1.35, FESTA.z + 8.6, FESTA.x + 0.1, 2.05, FESTA.z, 46) : shot(FESTA.x + 0.1, 1.2, FESTA.z + 6.6, FESTA.x + 0.1, 1.45, FESTA.z, 38));
+    const all: ShotFn = (tall) => (tall ? shot(FESTA.x + 0.14, 1.35, FESTA.z + 9.4, FESTA.x + 0.14, 2.85, FESTA.z, 51) : shot(FESTA.x + 0.1, 1.2, FESTA.z + 6.6, FESTA.x + 0.1, 1.45, FESTA.z, 38));
     for (const [id, [x, z, y]] of Object.entries(PUNTI)) put(dog(id), FESTA.x + x, FESTA.z + z, -0.1 * x, y);
     put(frank, FESTA.x - 3.6, FESTA.z + 2.0, 1.4);
     rig.to(LARGO, 0);
@@ -245,6 +247,7 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     rig.to(all, calm ? 0 : 0.8);
     await nap(900);
     party = 1;
+    carta.fire();
     const t0 = performance.now(), rise = () => {
       high = Math.min(1, (performance.now() - t0) / 380);
       if (high < 1) requestAnimationFrame(rise);
@@ -253,9 +256,10 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     app.audio.sfx('milano_roar', { gain: 1 });
     app.audio.sfx('milano_bells', { gain: 0.8 });
     app.vibrate([60, 40, 120]);
-    for (let k = 0; k < 4; k++) {
+    // 近くで2拍、それから、大聖堂と花火まで引く
+    for (let k = 0; k < 5; k++) {
       [f, frank, ...['luca', 'ale', 'marco', 'rino', 'gianluigi', 'andrea'].map(dog)].forEach((d) => d.play('cheer', { speed: 1 }));
-      if (k === 1) (alto = true), rig.to(LARGO, calm ? 0 : 2.6);
+      if (k === 2) (alto = true), rig.to(LARGO, calm ? 0 : 2.6);
       await nap(1500);
     }
     await s(app.veil(true, 900, true));
