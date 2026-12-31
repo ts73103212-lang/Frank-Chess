@@ -1,0 +1,43 @@
+{
+  "bgm": {
+    "firenze_walk": {
+      "src": "firenze/firenze_walk.mp3",
+      "loopLength": 60.0,
+      "gain": 0.72,
+      "bpm": 120,
+      "key": "Dm"
+    },
+    "firenze_duel": {
+      "src": "firenze/firenze_duel.mp3",
+      "loopLength": 60.0,
+      "gain": 0.72,
+      "bpm": 144,
+      "key": "Dm"
+    },
+    "firenze_duel_hot": {
+      "src": "firenze/firenze_duel_hot.mp3",
+      "loopLength": 60.0,
+      "gain": 0.72,
+      "bpm": 144,
+      "key": "Dm"
+    },
+    "firenze_colle": {
+      "src": "firenze/firenze_colle.mp3",
+      "loopLength": 36.0,
+      "gain": 0.72,
+      "bpm": 80,
+      "key": "Dm"
+    }
+  },
+  "jingle": {},
+  "sfx": {
+    "firenze_campane": {
+      "src": [
+        "firenze/firenze_campane.mp3"
+      ],
+      "gain": 0.168,
+      "loop": true,
+      "loopLength": 16.0
+    }
+  }
+}
