@@ -49,7 +49,7 @@ GROUND = [
 ]
 
 AREAS = {
-    'ponte': dict(light='day', pano=dict(tex='ponte', at=(6, 2, 4.0), far=500), region=(-20.0, 18.0, -9.0, 7.0), res=(1536, 647), near=['uffizi'], seen=['riva', 'ponte', 'uffizi'], reach=40, water=ARNO, floors=[
+    'ponte': dict(light='day', pano=dict(tex='ponte', at=(6, 2, 4.0), far=500), region=(-20.0, 18.0, -9.0, 7.0), res=(1536, 647), near=['uffizi'], seen=['riva', 'ponte', 'uffizi'], reach=95, water=ARNO, floors=[
         dict(tex='firenze_lastra', tile=3.2, rect=(-32, -5.0, -13.5, 6.4)),
         dict(tex='firenze_lastra', tile=3.2, rect=(-5.0, 17.0, -13.5, 5.2)),
     ]),

@@ -71,7 +71,7 @@ def muro(M, x0, x1, y, giu, su_, mat='forte', cap=True):
 def salita(M, F, C):
     """糸杉とばらの坂。北は、丘をささえる石垣"""
     top = P.COLLE if K.SU else 1.6
-    muro(M, 46.8, 57.4, 8.58, lambda x: K.alto(x), top + .5)
+    muro(M, 46.2, 57.4, 8.58, lambda x: K.alto(x), top + .5)
     muro(M, 62.6, 74.0, 8.58, lambda x: K.alto(65), top + .5)
     # 道の北の、低い石垣と、その上の庭
     def basso(a, b):
@@ -82,11 +82,14 @@ def salita(M, F, C):
     rome.cbox((46.4, 2.9), (57.2, 8.8)); rome.cbox((62.8, 2.9), (74, 8.8))
     for i, (x, y, h) in enumerate(((48.6, 5.6, 6.4), (50.8, 5.2, 7.0), (53.0, 5.6, 6.2), (55.4, 5.3, 7.2), (65.2, 5.4, 6.8), (67.6, 5.8, 6.2), (70.0, 5.4, 7.0))):
         with K.su(K.alto(x, y), F, C):
-            kit.cypress(F, x, y, M, G, h=h, r=.66, seed=i + 3, cards=64, collide=False)
+            kit.cypress(F, x, y, M, G, h=h, r=.66, seed=i + 3, cards=56, collide=False)
 
 
 def gradini(M, F, C):
     """広い石段の、両わきの石の手すり"""
+    if K.SU:
+        kit.steps(M, G, 'marble')
+        box((57.4, 8.52, P.COLLE - .30), (62.6, 8.66, P.COLLE + .012), M['marble'], G, skip='-z')     # いちばん上の段
     n = 5
     for x in (57.2, 62.8):
         for i in range(n):

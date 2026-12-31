@@ -73,8 +73,8 @@ def spalla(M, F, C):
     rome.cbox((-24, 6.1), (XO, 7))
     muretto(M, XO, XA + .1, 6.05, .62)
     stazione(M)
-    lampredotto(M, F, -11.15, 5.05)
-    porcellino(M, -8.75, 5.25)
+    lampredotto(M, F, -11.7, 5.05)
+    porcellino(M, -9.55, 5.25)
 
 
 def stazione(M):

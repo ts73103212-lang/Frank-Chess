@@ -31,7 +31,9 @@ export class Quadri {
   private film = h('div', { class: 'firenze-film', 'aria-hidden': 'true' });
   private maps: (THREE.Texture | null)[] = [null, null, null];
   private skin = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false });
-  private mats = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({ toneMapped: false }));
+  private mats = [0, 1, 2, 3, 4].map(() => new THREE.MeshBasicMaterial({ toneMapped: false }));
+  /** 会話の間だけ見せる、盤の模様。解くときは、本物の盤が同じ所に出る */
+  private board!: THREE.Mesh;
   private at = 0;
   /** 会話のあいだ、絵の中にいる */
   private inside = 0;
@@ -76,8 +78,13 @@ export class Quadri {
     g.add(bowl);
     Object.assign(shade, { transparent: true, opacity: 0.32, depthWrite: false });
     for (const [r, z] of [[0.95, 0], [0.42, 1.06]]) add(new THREE.CircleGeometry(r, 28).rotateX(-Math.PI / 2), shade, 0.012, z).renderOrder = 1;
+    const px = new Uint8Array(64 * 4).map((_, i) => (i % 4 === 3 ? 255 : (((i >> 2) % 8) + (i >> 5)) % 2 ? [232, 208, 160][i % 4] : [150, 90, 58][i % 4])), chk = new THREE.DataTexture(px, 8, 8);
+    chk.colorSpace = THREE.SRGBColorSpace;
+    chk.needsUpdate = true;
+    this.mats[4].map = chk;
     // 机といす。寸法は、街の机（tools/world/kit.py の chess_table）と同じ
     add(new THREE.BoxGeometry(1.2, 0.075, 1.2), table, 0.5375);
+    this.board = add(new THREE.PlaneGeometry(0.88, 0.88).rotateX(-Math.PI / 2), this.mats[4], 0.579);
     add(new THREE.CylinderGeometry(0.13, 0.32, 0.5, 14), leg, 0.25);
     add(new THREE.CylinderGeometry(0.22, 0.17, 0.35, 14), leg, 0.175, 1.06);
     add(new THREE.CylinderGeometry(0.19, 0.205, 0.05, 14), seat, 0.374, 1.06);
@@ -107,9 +114,9 @@ export class Quadri {
       this.inside = n;
       this.show(n);
       const f = stage.frank;
-      f.place(v.x - 1.25, v.z + 0.5, Math.PI - 0.35);
+      f.place(v.x - 1.3, v.z + 0.35, Math.PI - 0.5);
       f.mood = 'surprise';
-      stage.rig.to((tall) => (tall ? shot(v.x - 0.3, 1.75, v.z + 5.2, v.x - 0.25, 1.35, v.z - 3, 54) : shot(v.x - 0.2, 1.6, v.z + 4.9, v.x + 0.3, 1.0, v.z - 3, 46)), 0);
+      stage.rig.to((tall) => (tall ? shot(v.x - 0.55, 1.75, v.z + 6.4, v.x - 0.5, 0.75, v.z - 3, 54) : shot(v.x - 0.2, 1.6, v.z + 4.9, v.x + 0.3, 1.0, v.z - 3, 46)), 0);
       void leave(veil, 700);
     }, 520);
   }
@@ -133,7 +140,7 @@ export class Quadri {
         this.skin.map = t;
         this.skin.needsUpdate = true;
       });
-      this.mats.forEach((m, i) => m.color.set([c.shade, c.table, c.leg, c.seat][i]));
+      [c.shade, c.table, c.leg, c.seat].forEach((v, i) => this.mats[i].color.set(v));
       this.group.position.copy(p);
       this.film.style.setProperty('--film', c.film);
     }
@@ -155,6 +162,7 @@ export class Quadri {
       n = this.inside;
       if (app.mode?.name !== 'walk') n = this.inside = 0;
     }
+    this.board.visible = app.mode?.name !== 'lesson';
     if (n !== this.at) this.show(n);
   }
 
@@ -164,6 +172,7 @@ export class Quadri {
     this.group.removeFromParent();
     this.group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     [this.skin, ...this.mats].forEach((m) => m.dispose());
+    this.mats[4].map?.dispose();
     this.maps.forEach((t) => t?.dispose());
     this.film.remove();
     if (live === this) live = null;
