@@ -58,9 +58,11 @@ function rome(): Milestone[] {
 /** 旅のおわりの街だけにある、大事な場面 */
 function ending(c: CityDef, at: (n: number, met: boolean) => Partial<SaveData>): Milestone[] {
   const { id } = c, all = c.tasks.length, s = c.stand[c.stand.length - 1], foe = c.foes.find((f) => f.id === c.friend)!;
+  // それまでの街のラジオは、ぜんぶ聞いたことにする（旅の終わりに、その声が出てくる）
+  const heard = Object.fromEntries(ROUTE.slice(1, ROUTE.indexOf(id)).map((k) => [k, { ...newTrip(), flags: { met: 1, radio: 1 } }]));
   const near = (n: number, flags: Record<string, number> = {}): Partial<SaveData> => {
     const d = at(n, true), t = d.trips![id];
-    return { ...d, trips: { [id]: { ...t, flags: { ...t.flags, ...flags }, place: { x: s.x - 1.4, z: s.z + 1.2, yaw: 2.4 } } } };
+    return { ...d, trips: { ...heard, [id]: { ...t, flags: { ...t.flags, ...flags }, place: { x: s.x - 1.4, z: s.z + 1.2, yaw: 2.4 } } } };
   };
   return [
     { id: `${id}-card`, name: '封をした札から', about: '絵の前の友だちに話しかける', data: near(all - 1) },
