@@ -111,7 +111,8 @@ def piazzale(M, F, C):
     K.R.slab((x - .74, y - .74, 1.75), (x + .74, y + .74, 1.93), M['marble'], .04, under=True)
     kit.dog_statue((x, y, 1.93), 0, 2.7, M, G, 'bronzo', who='frank', clip='idle', tris=2200, wings=False)
     rome.cbox((x - 1.05, y - 1.05), (x + 1.05, y + 1.05))
-    rome.point('david', x, y - 1.2)
+    rome.point('david', x, y - 1.0)
+    rome.point('veduta', 56.2, 18.2)
     for lx in (53.6, 68.4):
         K.lampione(M, G, lx, 18.6, lit=True); kit.lamp_light((lx, 18.2, 2.7), 50)
 

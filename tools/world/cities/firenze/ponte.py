@@ -20,7 +20,7 @@ YN = 5.2                                           # 橋の北の面
 YF = 3.95                                          # 店の正面
 XO = -12.0                                         # 西の岸の、川へ落ちる面（橋の北がわ）
 CORR = (7.75, 9.75)                                # 上の通路の、下と上
-ARCHI = ((.9, 3.8), (4.2, 7.8), (8.2, 11.1))       # まん中の3つの窓
+ARCHI = ((1.1, 4.0), (4.4, 8.0), (8.4, 11.1))       # まん中の3つの窓
 CAMS = {'p_wide': ((6, -14, 6.0), (6, 6, 3.0), 60, 0), 'p_side': ((-10, 30, 1.5), (6, 5, 1), 60, 0)}
 
 
@@ -66,14 +66,114 @@ def spalla(M, F, C):
     """西の岸。家、欄干、ねこの机"""
     W = K.palazzo(M, G, (-24.0, 6.2), (0, -1), 12.0, 9.2, [
         K.finestra(Wall((-24.0, 6.2, 0), (0, -1, 0)), u, 4.6, .95, 1.5, M, G, k=i) for i, u in enumerate((1.6, 4.6, 7.6, 10.4))] + [
-        K.porta(Wall((-24.0, 6.2, 0), (0, -1, 0)), 7.6, 1.2, 2.5, M, G, 'legno', arch=.5), K.finestra(Wall((-24.0, 6.2, 0), (0, -1, 0)), 4.6, 1.2, .95, 1.5, M, G, k=1)], 'calce')
+        K.porta(Wall((-24.0, 6.2, 0), (0, -1, 0)), 10.4, 1.5, 2.7, M, G, 'verde', arch=.6, steps=1), K.finestra(Wall((-24.0, 6.2, 0), (0, -1, 0)), 7.6, 1.2, .95, 1.5, M, G, k=2), K.finestra(Wall((-24.0, 6.2, 0), (0, -1, 0)), 4.6, 1.2, .95, 1.5, M, G, k=1)], 'calce')
     E = Wall((XO, 6.2, 0), (1, 0, 0))
     for a, b in ((0, 3.3),):
         E.quad((a, b), (-2, 9.2), 0, M['calce'], G)
     rome.cbox((-24, 6.1), (XO, 7))
     muretto(M, XO, XA + .1, 6.05, .62)
-    rome.point('lampredotto', -13.0, 4.3)
-    rome.point('porcellino', -8.6, 5.0)
+    stazione(M)
+    lampredotto(M, F, -11.15, 5.05)
+    porcellino(M, -8.75, 5.25)
+
+
+def stazione(M):
+    """駅の口。戸の上の、列車の看板"""
+    W = Wall((-24.0, 6.2, 0), (0, -1, 0))
+    L = K.Lump()
+    a = lambda u0, u1, v0, v1, d, m: L.box(W.p(u0, v0, .02), W.p(u1, v1, d), M[m])  # noqa: E731
+    a(9.35, 11.45, 3.05, 3.78, .10, 'verde'); a(9.43, 11.37, 3.13, 3.70, .115, 'ivory')
+    a(9.62, 10.42, 3.26, 3.60, .135, 'red'); a(9.72, 9.94, 3.42, 3.54, .145, 'white'); a(10.04, 10.26, 3.42, 3.54, .145, 'white')
+    a(10.62, 11.22, 3.30, 3.36, .135, 'verde'); a(10.62, 11.22, 3.44, 3.50, .135, 'verde')
+    L.done('insegna')
+    for u in (9.80, 10.24):
+        lathe([(.055, 0), (.055, .03), (0, .03)], W.p(u, 3.25, .13), M['iron'], G, 8)
+    rome.lantern(W, 8.95, 2.75, M, G)
+    rome.point('stazione', -13.6, 5.3)
+
+
+def lampredotto(M, F, x, y):
+    """煮こみの屋台。低い車と、大なべと、パン。丸屋根をかくさないように、屋根は付けない"""
+    L = K.Lump()
+    L.box((x - .78, y - .32, .34), (x + .78, y + .34, .84), M['velluto']); L.box((x - .86, y - .40, .84), (x + .86, y + .40, .90), M['plank'])
+    for i in range(3):
+        L.box((x - .70 + i * .50, y - .335, .42), (x - .30 + i * .50, y - .325, .76), M['ivory'])
+    L.box((x + .30, y - .20, .90), (x + .80, y + .26, .95), M['ivory'])
+    L.done('banco')
+    for s in (-1, 1):
+        K.R.ring(Vector((x + s * .50, y - .37, .27)), .25, .030, 14, M['oro'], 'y')
+        for k in range(4):
+            a = math.pi * k / 4
+            tube([(x + s * .50 - .24 * math.cos(a), y - .37, .27 - .24 * math.sin(a)), (x + s * .50 + .24 * math.cos(a), y - .37, .27 + .24 * math.sin(a))], .012, M['oro'], G, 4)
+    lathe([(.24, 0), (.27, .03), (.27, .27), (.29, .29), (.26, .28), (.25, .22), (0, .22)], (x - .36, y + .02, .90), M['iron'], G, 16)
+    for i in range(7):
+        a = i * 2.4
+        sphere((x - .36 + .15 * math.cos(a) * (i % 3) / 2, y + .02 + .15 * math.sin(a) * (i % 3) / 2, 1.125), .07, M['polpo'], G, 6, 4, (1.2, 1, .5))
+    for i, (dx, dy, dz) in enumerate(((.42, -.08, 0), (.62, -.06, 0), (.50, .12, 0), (.70, .12, 0), (.55, .02, .10))):
+        sphere((x + dx, y + dy, 1.0 + dz), .10, M['fritto'], G, 8, 5, (1.15, .95, .62))
+    for i, m in enumerate(('verde', 'red')):                # 緑と赤のソース
+        lathe([(.055, 0), (.07, .02), (.07, .13), (.055, .15), (0, .13)], (x + .02 + i * .16, y - .20, .90), M[m], G, 8)
+    rome.cbox((x - .9, y - .45), (x + .9, y + .5))
+    rome.point('lampredotto', x, y, 0)
+
+
+def porcellino(M, x, y):
+    """子ぶたの像。本当はイノシシ。鼻だけ、なでられて金色"""
+    b, d = M['bronzo2'], M['buio']
+    K.slab((x - .80, y - .44, 0), (x + .80, y + .44, .16), M['chianca'], .03)
+    box((x - .62, y - .34, .16), (x + .62, y + .34, .50), M['calce2'], G, bevel=.02)
+    K.slab((x - .70, y - .40, .50), (x + .70, y + .40, .58), M['chianca'], .02, under=True)
+    z = .58
+    # すわった体。西むきの顔を、手前へ少しひねる
+    sphere((x + .26, y + .04, z + .27), .29, b, G, 14, 10, (1.0, .80, .95)); sphere((x + .02, y + .01, z + .46), .27, b, G, 14, 10, (1.05, .78, 1.15))
+    tube([(x + .28, y + .02, z + .40), (x + .08, y, z + .62), (x - .12, y - .03, z + .74)], .20, b, G, 10, taper=(1.1, .8))
+    sphere((x - .20, y - .06, z + .76), .19, b, G, 14, 10, (1.15, .86, .95))
+    tube([(x - .24, y - .08, z + .74), (x - .42, y - .13, z + .68), (x - .55, y - .17, z + .64)], .115, b, G, 10, taper=(1.15, .72))
+    sphere((x - .57, y - .18, z + .64), .088, M['oro'], G, 10, 8, (.62, 1, 1))
+    for s in (-1, 1):
+        sphere((x - .612, y - .18 + s * .035, z + .65), .018, d, G, 5, 4)
+        sphere((x - .31, y - .085 + s * .135, z + .82), .022, d, G, 6, 4)
+        o = lathe([(.075, 0), (.055, .10), (0, .20)], (0, 0, 0), b, G, 6); o.scale = (1, .45, 1); kit.place(o, (x - .13, y - .05 + s * .13, z + .90), s * .2)
+        tube([(x - .10, y + s * .13, z + .50), (x - .15, y + s * .15, z + .25), (x - .13, y + s * .15, z + .02)], .062, b, G, 7, taper=(1.25, .75)); sphere((x - .16, y + s * .15, z + .03), .065, b, G, 7, 5, (1.4, 1, .7))
+        sphere((x + .30, y + s * .20, z + .17), .18, b, G, 10, 7, (1.15, .55, .95)); sphere((x + .10, y + s * .22, z + .04), .07, b, G, 7, 5, (1.9, 1, .7))
+    for i in range(7):                                      # 首すじの毛
+        t = i / 6
+        sphere((x - .08 + .36 * t, y + .0, z + .95 - .33 * t), .055, b, G, 6, 4, (1.1, .5, 1.1))
+    L = K.Lump()                                            # 口の下の、格子
+    L.box((x - .95, y - .62, 0), (x - .35, y - .30, .03), M['iron'])
+    for i in range(5):
+        L.box((x - .91 + i * .11, y - .59, .03), (x - .87 + i * .11, y - .33, .034), M['buio'], skip='-z')
+    L.done('grata')
+    rome.cbox((x - .85, y - .5), (x + .85, y + .5))
+    rome.point('porcellino', x, y - .1)
+
+
+def gelateria(M, x0, x1, y, z):
+    """ジェラートの山。色ちがいの8つの桶"""
+    L = K.Lump()
+    n = 4
+    for j in range(2):
+        for i in range(n):
+            a = x0 + (x1 - x0) * i / n + .02; b = x0 + (x1 - x0) * (i + 1) / n - .02; c = y - .20 + j * .22
+            L.box((a, c, z + .10 * j), (b, c + .20, z + .06 + .10 * j), M['argento'])
+    L.done('vasche')
+    col = ('ge_verde', 'ge_rosa', 'ge_giallo', 'ge_bruno', 'ge_bianco', 'ge_arancio', 'ge_viola', 'ge_rosso')
+    for i, (m, c) in enumerate(zip(col, ('#A9C97A', '#F2A5B8', '#F7E08A', '#8A5A3C', '#FBF3E2', '#F4A65A', '#A98AC9', '#D9485A'))):
+        M[m] = bl.material('fi_' + m, c, c, 9, stain=.2, grain=.08)
+        x, j = x0 + (x1 - x0) * (i % n + .5) / n, i // n
+        sphere((x, y - .10 + j * .22, z + .09 + .10 * j), .125, M[m], G, 9, 6, (1.05, .74, .95)); sphere((x + .02, y - .09 + j * .22, z + .20 + .10 * j), .065, M[m], G, 7, 5, (1, .8, .9))
+    w = (x0 + x1) / 2                                       # 看板の大きなコーン
+    lathe([(0, 0), (.13, .36), (.15, .37), (0, .37)], (w, YF - .30, z + 2.25), M['fritto'], G, 10)
+    sphere((w, YF - .30, z + 2.72), .17, M['ge_rosa'], G, 12, 8); sphere((w, YF - .30, z + 2.93), .13, M['ge_verde'], G, 12, 8)
+
+
+def spuntino(M, x, y, z):
+    """アーレのおやつ。手すりの上の、かごいっぱいの焼き菓子"""
+    lathe([(.17, 0), (.21, .10), (.215, .12), (.19, .10), (0, .06)], (x, y, z), M['straw'], G, 12)
+    r = np.random.default_rng(3)
+    for i in range(9):
+        a = i * 2.4; q = .13 * math.sqrt((i % 5) / 5)
+        o = sphere((0, 0, 0), .075, M['fritto'], G, 7, 4, (1.25, .55, .42)); kit.place(o, (x + math.cos(a) * q, y + math.sin(a) * q, z + .11 + .018 * i), r.uniform(0, 3))
 
 
 def muretto(M, a, b, y, h, z=0.0):
@@ -97,7 +197,7 @@ def sagoma(M):
     mesh('fianco', v, [(2 * i + 2, 2 * i, 2 * i + 1, 2 * i + 3) for i in range(n)], M['forte'], G)
 
 
-def bottega(M, F, C, x0, x1, h0, mat, k, tenda=('white', 'velluto')):
+def bottega(M, F, C, x0, x1, h0, mat, k, tenda=('white', 'velluto'), merce=None):
     """橋の上の、小さな店。木の戸板の窓と、日よけ"""
     w = x1 - x0
     W = Wall((x0, YF, 0), (0, -1, 0))
@@ -107,7 +207,7 @@ def bottega(M, F, C, x0, x1, h0, mat, k, tenda=('white', 'velluto')):
     W.quad((.28, w - .28), (h0 + .72, h0 + 2.35), -.55, M['legno'], G)
     K.wslab(W, (.12, w - .12), (h0 + .60, h0 + .72), (-.05, .30), M['legno'], .02, under=True)
     K.tenda(M, G, x0 + .15, x1 - .15, YF - .85, YF, h0 + 2.30, h0 + 2.72, *tenda, n=7)
-    gioielli(M, x0 + .4, x1 - .4, YF - .12, h0 + .73, k)
+    (merce or (lambda *a: gioielli(M, *a, k)))(x0 + .4, x1 - .4, YF - .12, h0 + .73)
     return W
 
 
@@ -162,7 +262,7 @@ def ponte(M, F, C):
     corridoio(M, F, C)
     A, B, C_, D = XA + .15, -1.95, 11.5, 14.2
     bottega(M, F, C, A, B, K.alto(-3.0), 'calce3', 0, ('white', 'velluto'))
-    bottega(M, F, C, B, .5, K.alto(-.8), 'ocra', 1, ('white', 'verde'))
+    bottega(M, F, C, B, .5, K.alto(-.8), 'ocra', 1, ('white', 'verde'), lambda a, b, y, z: gelateria(M, a, b, y, z))
     bottega(M, F, C, C_, D, K.alto(12.8), 'calce', 0, ('white', 'verde'))
     bottega(M, F, C, D, XD - .15, K.alto(15.4), 'calce3', 1, ('white', 'velluto'))
     rome.cbox((XA, YF - .35), (.5, YN + 1)); rome.cbox((11.5, YF - .35), (XD, YN + 1))
@@ -176,9 +276,15 @@ def build(M, F, C):
     ponte(M, F, C)
     kit.chess_table(*P.VENUES['negozio']['at'], M, G, top='plank', legs='iron', seats=('stool', None))
     with K.su(P.ALTO, F, C):
-        kit.chess_table(*P.VENUES['ponte']['at'], M, G)
-        K.cavalletto(M, G, 3.9, 3.1, -.35, K.dipinto('tela'))
-    rome.point('ponte', 9.0, 3.4)
+        kit.chess_table(*P.VENUES['ponte']['at'], M, G, seats=('stool', None))
+        K.cavalletto(M, G, 3.75, 3.05, -.45, K.dipinto('tela'))
+        lathe([(.34, 0), (.36, .03), (.34, .095), (0, .10)], (P.VENUES['ponte']['at'][0], P.VENUES['ponte']['at'][1] + 1.06, 0), M['velluto'], G, 18)      # アーレの、低い座ぶとん
+        spuntino(M, 9.75, YN - .48, .70)
+    rome.point('cavalletto', 3.75, 3.05, 1.0)
+    rome.point('cantucci', 9.75, 4.1)
+    rome.point('finestra', 6.4, 4.1)
+    rome.point('gelato', -.7, 3.6)
+    rome.point('orafo', 14.2, 3.6)
 
 
 def far(pan, M, layer):

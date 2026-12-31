@@ -16,7 +16,7 @@ YB, YC = 7.0, 5.35                                 # 奥の壁、柱の列
 ZT = 4.5                                           # 天井
 H = 9.6
 QUADRI = [P.VENUES[f'quadro{i}']['at'][0] for i in (1, 2, 3)]
-COL = [18.0, 24.1, 29.5, 34.9]
+COL = [17.8, 24.1, 29.5, 34.9]
 CAMS = {'u_wide': ((28, -13, 5.0), (28, 6, 2.6), 56, 0)}
 
 
@@ -65,17 +65,38 @@ def bottega(M, F, C):
         lathe([(.10, 0), (.12, .08), (.10, .20), (.07, .24), (0, .22)], (x0 + 2.2 + i * .35, y + .12, .86), M['terra_l'], G, 8)
         lathe([(.072, .235), (0, .27)], (x0 + 2.2 + i * .35, y + .12, .86), M[c], G, 8)
     rome.cbox((x0, y - .1), (x1, y + 3))
-    rome.point('schiacciata', 25.4, 4.9)
+
+
+def forno(M, F, x, y):
+    """平たいパンの、小さな売り場。しまの日よけ"""
+    L = K.Lump()
+    L.box((x - .85, y - .30, 0), (x + .85, y + .30, .80), M['legno']); L.box((x - .92, y - .38, .80), (x + .92, y + .34, .87), M['plank'])
+    L.box((x - .72, y - .31, .14), (x + .72, y - .305, .66), M['verde'])
+    for s in (-1, 1):
+        L.box((x + s * .86 - .03, y + .24, .87), (x + s * .86 + .03, y + .30, 2.05), M['legno'])
+    L.done('forno')
+    K.tenda(M, G, x - 1.0, x + 1.0, y - .50, y + .30, 1.86, 2.10, 'white', 'velluto', n=8)
+    for i, (dx, m) in enumerate(((-.56, 'fritto'), (0, 'fritto'), (.56, 'fritto'))):
+        K.slab((x + dx - .24, y - .30, .87), (x + dx + .24, y + .20, .93), M[m], .03)
+        if i:
+            K.slab((x + dx - .22, y - .29, .93), (x + dx + .22, y + .18, .95), M['polpo' if i == 1 else 'verde'], .01); K.slab((x + dx - .24, y - .30, .95), (x + dx + .24, y + .20, 1.01), M[m], .03)
+        else:
+            for k in range(6):
+                sphere((x + dx - .15 + .15 * (k % 3), y - .15 + .2 * (k // 3), .935), .03, M['pasta'], G, 6, 3, (1, 1, .4))
+    rome.cbox((x - .95, y - .4), (x + .95, y + .4))
+    rome.point('schiacciata', x, y)
 
 
 def build(M, F, C):
     K.begin(M, G)
     M['velluto2'] = bl.material('fi_parete', '#A85A4C', '#94493E', 1.2, stain=.3, grain=.05)
     galleria(M, F, C)
+    forno(M, F, 18.75, 4.55)
+    rome.point('colonne', 29.5, 5.0)
     bottega(M, F, C)
     for i in (1, 2, 3):
-        kit.chess_table(*P.VENUES[f'quadro{i}']['at'], M, G)
-    kit.chess_table(*P.VENUES['bottega']['at'], M, G, top='plank', legs='iron', seats=('stool', 'stool'))
+        kit.chess_table(*P.VENUES[f'quadro{i}']['at'], M, G, seats=('stool', None))
+    kit.chess_table(*P.VENUES['bottega']['at'], M, G, top='plank', legs='iron', seats=('stool', 'drum'))
 
 
 def far(pan, M, layer):
