@@ -82,7 +82,7 @@ button { font: inherit; color: inherit; }
 .choice:active { box-shadow: 0 1px 0 #d3bf98; }
 .choice .lb { display: grid; gap: 1px; text-align: center; }
 /* 幅のない空白を入れた名前は、そこでだけ折り返す */
-.choice .cut { word-break: keep-all; }
+.choice .words { word-break: keep-all; }
 .choice small { font-size: 13px; font-weight: 700; color: var(--sub); }
 .choice.first { background: var(--green); color: #fff; box-shadow: 0 4px 0 var(--green-d), 0 8px 22px #20123a30; }
 .choice.first small { color: #d8f0e2; }
@@ -139,6 +139,7 @@ button { font: inherit; color: inherit; }
 .toast { position: absolute; left: 50%; top: calc(74px + var(--t)); translate: -50% 0; max-width: min(420px, calc(100% - 32px)); width: max-content; padding: 10px 20px; border-radius: 20px; background: #2b2545ea; color: #fff; font-size: 15px; line-height: 1.5; text-align: center; white-space: pre-line; animation: drop 0.25s; pointer-events: none; z-index: 5; }
 .toast.leave { opacity: 0; transition: opacity 0.25s; }
 .toast.gold { background: var(--gold); color: var(--ink); font-weight: 900; }
+.toast.by-map { left: auto; right: calc(112px + var(--r)); translate: 0 0; max-width: calc(100% - 124px); padding-inline: 16px; }
 .bubble { position: absolute; left: 0; top: 0; pointer-events: none; }
 .bubble span { position: absolute; bottom: 10px; left: 0; translate: -50% 0; width: max-content; max-width: 210px; padding: 7px 14px; border-radius: 16px; background: #fffaf0f5; font-size: 14px; line-height: 1.45; box-shadow: 0 3px 10px #20123a30; animation: pop 0.22s; }
 .bubble span::after { content: ""; position: absolute; left: 50%; bottom: -6px; width: 14px; height: 14px; translate: -50% 0; rotate: 45deg; background: inherit; border-radius: 3px; }

@@ -99,9 +99,10 @@ export class Hud {
     this.bubbles.push({ el, at, until: this.time + sec });
   }
 
-  toast(text: string, o: { gold?: boolean; sec?: number } = {}): void {
+  /** byMap は、右上の小さな地図のことを言うとき。地図にかぶせず、その左に出す */
+  toast(text: string, o: { gold?: boolean; sec?: number; byMap?: boolean } = {}): void {
     this.toastEl?.remove();
-    const el = h('div', { class: `toast through ${o.gold ? 'gold' : ''}`, role: 'status' }, phrase(text));
+    const el = h('div', { class: `toast through ${o.gold ? 'gold' : ''}${o.byMap ? 'by-map' : ''}`, role: 'status' }, phrase(text));
     this.toastEl = el;
     this.root.append(el);
     setTimeout(() => void leave(el, 260), (o.sec ?? 2.6) * 1000);

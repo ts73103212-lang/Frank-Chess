@@ -124,7 +124,7 @@ export class App {
     return this.common.model('models/pieces.glb');
   }
 
-  toast(text: string, o?: { gold?: boolean; sec?: number }): void {
+  toast(text: string, o?: { gold?: boolean; sec?: number; byMap?: boolean }): void {
     this.hud.root.hidden = false;
     this.hud.toast(text, o);
   }

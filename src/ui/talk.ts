@@ -174,7 +174,7 @@ export class Talk {
         'div',
         { class: 'talk-choices', data: fresh() },
         options.map((o, i) =>
-          button([h('b', { class: o.label.includes('\u200b') ? 'cut' : '' }, o.label), o.sub ? h('small', null, o.sub) : null], {
+          button([h('b', { class: o.label.includes('\u200b') ? 'words' : '' }, o.label), o.sub ? h('small', null, o.sub) : null], {
             class: i === 0 ? 'choice first' : 'choice',
             onTap: () => {
               void leave(list, 120);

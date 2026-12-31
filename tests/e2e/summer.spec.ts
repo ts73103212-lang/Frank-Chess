@@ -36,6 +36,8 @@ test('駅の地図からルカに会いに行くと、本気の一局ができ�
   await walking(p);
   expect(await goal(p)).toBe('ルカに話しかけよう');
   await talk(p);
+  // ボタンの名前に、ほかの部品の飾りが付いていない（リフティングの色の帯と、同じ名前を使ってしまったことがある）
+  await expect(p.locator('.choice b', { hasText: 'リフティング' })).toHaveCSS('position', 'static');
   await pick(p, '本気の一局');
   await pick(p, '本気で勝負');
   await myTurn(p);

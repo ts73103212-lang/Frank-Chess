@@ -17,6 +17,7 @@ import { LessonMode } from '../match/lesson';
 import type { MatchEnd } from '../match/match';
 import { fresh, h, button, leave, wait } from '../ui/dom';
 import { type Line, NAMES, preloadFaces } from '../ui/talk';
+import { shot } from '../world/camera';
 import { inZone, type AreaName, type TownMap } from '../world/townmap';
 import type { P2 } from '../world/nav';
 import type { PropsSetting } from '../world/props';
@@ -388,6 +389,7 @@ export class Journey {
   /** 旅のあとの友だち。どれだけ強くなったかを、盤とボールで見せてくれる */
   private async summer(s: Summer): Promise<void> {
     const { app, d } = this, me = this.city.friend, key = `sum_${me}`;
+    this.face(s);
     if (!d.flags[key]) {
       await app.converse(s.hello, { close: false });
       d.flags[key] = 1;
@@ -406,6 +408,15 @@ export class Journey {
     if (!go) return game ? this.host.free('walk') : this.host.openLift(me);
     if (!game) return this.host.earnestLift(me);
     await this.host.go(() => this.host.match(this.host.earnestGame(me), false));
+  }
+
+  /** すわったままの子は、いつもの横からの構図だと、柱や机にかくれる。フランクの肩ごしに、正面から */
+  private face(s: Summer): void {
+    if (!s.seated) return;
+    const { stage } = this.app, a = stage.frank.root.position, b = stage.actor(this.city.friend)!.root.position;
+    const l = Math.hypot(b.x - a.x, b.z - a.z), x = (b.x - a.x) / l, z = (b.z - a.z) / l, k = b.x < a.x ? -1 : 1;
+    const from = (back: number, side: number, y: number, low: number, fov: number) => shot(a.x - x * back - z * k * side, y, a.z - z * back + x * k * side, a.x + x * l * 0.46, low, a.z + z * l * 0.46, fov);
+    stage.rig.to((tall) => (tall ? from(2.5, 1.25, 1.6, 0.4, 52) : from(2.2, 1.5, 1.45, 0.7, 38)), 0.8);
   }
 
   private async kickOff(t: Got<'lift'>): Promise<void> {
@@ -456,8 +467,10 @@ export class Journey {
     const had = !t || this.has(t.id), got = !had && (result === 'win' || !!d.flags[`beat_${foe}`] || (d.flags[`tries_${foe}`] ?? 0) >= 3);
     const say = t?.after;
     await this.walking.engage(app.stage.actor(foe), async () => {
-      if (summer) await app.converse(summer.after[result]);
-      else if (say) await app.converse(result !== 'win' && got ? say.give : say[result]);
+      if (summer) {
+        this.face(summer);
+        await app.converse(summer.after[result]);
+      } else if (say) await app.converse(result !== 'win' && got ? say.give : say[result]);
     }, cat ? (this.beside(foe) ?? undefined) : undefined);
     trip.outcome = null;
     app.save.save();

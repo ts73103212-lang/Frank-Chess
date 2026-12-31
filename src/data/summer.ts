@@ -13,6 +13,8 @@ export interface Summer {
   duel: Line;
   ball: Line;
   after: Record<'win' | 'loss' | 'draw', Line[]>;
+  /** 机の向こうにすわったまま話す子。フランクの肩ごしに映す */
+  seated?: true;
 }
 
 export const SUMMER: Record<string, Summer> = {
@@ -240,6 +242,7 @@ export const SUMMER: Record<string, Summer> = {
     ],
   },
   andrea: {
+    seated: true,
     hello: [
       { who: 'andrea', face: 'smile', text: '……足音で、わかった。' },
       { who: 'andrea', face: 'thinking', text: 'まだ、見せていない指し方が\n……ある。' },

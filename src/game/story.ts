@@ -383,7 +383,7 @@ export class Story implements TownHost, JourneyHost {
     void wait(2200).then(() => {
       if (app.mode !== m) return;
       d.flags['tip.top'] = 1;
-      app.toast('右上の地図から、城の上へ すぐに行けます。', { sec: 5 });
+      app.toast('右上の地図から、\n城の上へ すぐに行けます。', { sec: 5, byMap: true });
     });
   }
   notebook(): void {
