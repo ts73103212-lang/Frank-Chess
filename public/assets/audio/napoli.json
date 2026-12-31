@@ -2,9 +2,9 @@
   "bgm": {
     "napoli_walk": {
       "src": "napoli/napoli_walk.mp3",
-      "loopLength": 57.6,
+      "loopLength": 65.45453514739229,
       "gain": 0.72,
-      "bpm": 100,
+      "bpm": 88,
       "key": "F"
     },
     "napoli_ovo": {

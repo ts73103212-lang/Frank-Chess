@@ -1,0 +1,33 @@
+.firenze-film { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; background: radial-gradient(120% 90% at 50% 46%, transparent 55%, color-mix(in srgb, var(--film, #fff) 34%, transparent)); }
+.firenze-film.on { opacity: 1; }
+.firenze-veil { position: absolute; inset: 0; z-index: 30; pointer-events: none; background: #fffdf6; animation: firenze-white 0.5s ease-in both; }
+.firenze-veil.calm { animation-duration: 0.3s; }
+.firenze-veil.leave { opacity: 0; transition: opacity 0.7s ease-out; animation: none; }
+@keyframes firenze-white { from { opacity: 0; } to { opacity: 1; } }
+.firenze-card { position: absolute; left: 50%; bottom: calc(18px + var(--b)); z-index: 11; display: grid; gap: 10px; width: min(440px, calc(100% - 24px)); max-height: calc(100% - 28px - var(--t) - var(--b)); overflow-y: auto; padding: 14px 16px 18px; border-radius: 26px; background: var(--paper); color: var(--ink); box-shadow: 0 10px 40px #1a103059; transform: translateX(-50%); animation: fade 0.16s; }
+.firenze-card.leave { opacity: 0; transition: opacity 0.16s; }
+.firenze-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 19px; }
+.firenze-head b { font-weight: 900; }
+.firenze-say { margin: 0; min-height: 26px; text-align: center; font-size: 18px; font-weight: 900; }
+.firenze-porco { position: relative; height: 262px; overflow: hidden; border-radius: 20px; background: linear-gradient(#f3e2bf 0 72%, #cdb793 72%); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.firenze-pig { position: absolute; left: 50%; top: 4px; width: 232px; margin-left: -148px; pointer-events: none; }
+.firenze-pig svg { display: block; width: 100%; }
+.firenze-pig .naso { filter: saturate(calc(0.35 + 0.65 * var(--shine, 0))) brightness(calc(0.72 + 0.34 * var(--shine, 0))); }
+.firenze-coin { position: absolute; left: 50%; top: 122px; width: 34px; height: 34px; margin-left: 26px; transform: translateX(calc(var(--x, 0) * 62px)); }
+.firenze-coin[hidden] { display: none; }
+.firenze-coin svg { display: block; width: 100%; height: 100%; }
+.firenze-coin.fall { transition: transform 0.4s cubic-bezier(0.5, 0, 0.9, 0.6); transform: translate(calc(var(--x, 0) * 62px), 92px); }
+.firenze-coin.fall.in { transition: transform 0.24s ease-in, opacity 0.24s; transform: translate(calc(var(--x, 0) * 62px), 112px) scale(0.6); opacity: 0; }
+.firenze-coin.fall.out { transition: transform 0.6s ease-out; transform: translate(calc(var(--x, 0) * 62px - 74px), 98px) rotate(-420deg); }
+.firenze-grate { position: absolute; left: 50%; bottom: 14px; width: 176px; height: 26px; margin-left: -45px; border-radius: 8px; background: #6d6a66; }
+.firenze-grate i { position: absolute; left: 50%; top: 5px; width: 62px; height: 16px; margin-left: -31px; border-radius: 5px; background: repeating-linear-gradient(90deg, #17120f 0 8px, #59554f 8px 11px); }
+@media (max-height: 480px) {
+  .firenze-card { left: auto; right: calc(12px + var(--r)); bottom: calc(8px + var(--b)); gap: 6px; width: min(400px, 54%); transform: none; max-height: calc(100% - 16px - var(--b)); padding: 8px 14px 12px; }
+  .firenze-porco { height: 200px; }
+  .firenze-pig { width: 170px; margin-left: -118px; }
+  .firenze-coin { top: 84px; margin-left: 14px; }
+  .firenze-coin.fall { transform: translate(calc(var(--x, 0) * 62px), 70px); }
+  .firenze-coin.fall.in { transform: translate(calc(var(--x, 0) * 62px), 86px) scale(0.6); }
+  .firenze-coin.fall.out { transform: translate(calc(var(--x, 0) * 62px - 74px), 74px) rotate(-420deg); }
+  .firenze-grate { margin-left: -57px; }
+}

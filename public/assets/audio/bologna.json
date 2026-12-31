@@ -1,0 +1,27 @@
+{
+  "bgm": {
+    "bologna_walk": {
+      "src": "bologna/bologna_walk.mp3",
+      "loopLength": 76.36362811791383,
+      "gain": 0.72,
+      "bpm": 88,
+      "key": "Bb"
+    },
+    "bologna_duel": {
+      "src": "bologna/bologna_duel.mp3",
+      "loopLength": 58.18181405895692,
+      "gain": 0.7,
+      "bpm": 132,
+      "key": "Gm"
+    },
+    "bologna_duel_hot": {
+      "src": "bologna/bologna_duel_hot.mp3",
+      "loopLength": 58.18181405895692,
+      "gain": 0.7,
+      "bpm": 132,
+      "key": "Gm"
+    }
+  },
+  "jingle": {},
+  "sfx": {}
+}
