@@ -2,7 +2,7 @@
 .napoli-dark.leave { opacity: 0; transition: opacity 0.42s; }
 .napoli-dark canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .napoli-hint { position: absolute; left: 0; right: 0; bottom: calc(24px + var(--b)); margin: 0; text-align: center; font-size: 19px; font-weight: 900; color: #ffe2aa; pointer-events: none; }
-.napoli-side { position: absolute; top: 58%; font-size: 30px; color: #ffe2aa66; pointer-events: none; }
+.napoli-side { position: absolute; top: 58%; color: #ffe2aa88; pointer-events: none; }
 .napoli-side.l { left: calc(18px + var(--l)); }
 .napoli-side.r { right: calc(18px + var(--r)); }
 .napoli-scope { position: absolute; inset: 0; z-index: 12; display: grid; align-content: center; justify-items: center; gap: 16px; background: #0c0a14; animation: fade 0.2s; }

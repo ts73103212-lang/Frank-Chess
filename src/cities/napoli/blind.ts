@@ -1,7 +1,7 @@
 // 目かくし歩き。まっすぐ歩いているつもりが、少しずつそれていく。鈴の聞こえる側をたたいて直し、2頭の馬の間をぬける。
 // 音が出せなくても、足あとと、鈴の波紋で分かる。
 import type { Journey } from '../journey';
-import { fresh, h, leave, wait } from '../../ui/dom';
+import { fresh, h, icon, leave, wait } from '../../ui/dom';
 import { phrase } from '../../ui/phrase';
 
 /** 歩く長さ(m)、速さ(m/s)、馬の間の半分の幅(m)、1回たたいて向きが変わる角度(rad) */
@@ -29,7 +29,7 @@ const PAW = 'M0-5c-4 0-7 3-7 6s3 5 7 5 7-2 7-5-3-6-7-6zM-8-9a2.500 3.300 0 1 0 .
 export async function blindWalk(j: Journey): Promise<{ ok: boolean; x: number }> {
   const { app } = j, w = start(Math.random() < 0.5 ? 1 : -1), cv = h('canvas', { 'aria-hidden': 'true' }), g = cv.getContext('2d')!;
   const say = h('p', { class: 'napoli-hint', role: 'status' }, phrase('鈴の鳴るほうを、たたこう'));
-  const el = h('div', { class: 'napoli-dark', data: fresh() }, cv, say, h('span', { class: 'napoli-side l', 'aria-hidden': 'true' }, '◀'), h('span', { class: 'napoli-side r', 'aria-hidden': 'true' }, '▶'));
+  const el = h('div', { class: 'napoli-dark', data: fresh() }, cv, say, h('span', { class: 'napoli-side l', 'aria-hidden': 'true' }, icon('back')), h('span', { class: 'napoli-side r', 'aria-hidden': 'true' }, icon('next')));
   let flash = 0, flashSide = 0;
   const turn = (s: 1 | -1) => {
     tap(w, s);
