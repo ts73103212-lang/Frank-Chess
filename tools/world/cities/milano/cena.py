@@ -1,261 +1,256 @@
-"""大聖堂の奥の壁の絵。長い食卓に、犬とねこが13びき。このゲームだけの絵（本物からは、並び方だけを借りる）。
-会話の顔の絵を、毛の色を替えて、古い壁画の筆あとと色にしている。まん中の白い犬は、だれでもない。
-    CITY=milano python cities/milano/cena.py  →  public/assets/textures/milano_cena.webp（2048×1024、350 KB まで）"""
+"""大聖堂の奥の壁の絵。長い食卓に、犬とねこが13びき。このゲームだけの絵（名高い晩餐の絵からは、並びと身ぶりと光を借りる）。
+立体で組んで、左からの光を当て（cena_teste 頭と手 / cena_razze 種と毛 / cena_figure 身ぶりと服）、筆のあとを重ねる（cena_pennello）。
+    tools/world で:   $PY cities/milano/cena_figure.py s1,s2,s3                       服のひだ（ポーズを変えたときだけ。3〜4びきずつ、4つ並べて）
+                      $PY cities/milano/cena.py prova                                 小さい下書き（manichino で、布なし）
+                      $PY cities/milano/cena.py finale && $PY cities/milano/cena_pennello.py   → public/assets/textures/milano_cena.webp"""
 import math
 import os
 import sys
+import time
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
-from scipy import ndimage as nd
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../..'))
-from paint import TEX, fbm, hexc  # noqa: E402
+D = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, D)
+import cena_figure as FG  # noqa: E402
+from cena_teste import LUCIDO, PELLE, PELO, Pezzo, Shape, V, fbm3, hexc, mano, mix, pelo, polygonize, rx, ry, rz, sfera, ss, testa  # noqa: E402,F401
+import bpy  # noqa: E402
 
-W, H = 2048, 1024
-FACE = os.path.join(TEX, '../portraits')
-TAV = 742                                                               # 食卓の、奥のふち
-CX = W // 2
-CIGLIA = [(171, 135, 44, 14), (236, 78, 25, 17), (174, 166, 33, 19), (251, 135, 22, 24), (270, 243, 30, 12)]
-
-
-def pezzo(nome, faccia, col, forza=.8, luce=1.0):
-    """顔の絵を、別の毛の色に。目と口はもとのまま近く"""
-    a = np.asarray(Image.open(f'{FACE}/{nome}_{faccia}.webp').convert('RGBA'), np.float32) / 255
-    c, al = a[..., :3], a[..., 3]; g = c @ np.array([.3, .59, .11], np.float32)
-    lo, hi = np.percentile(g[al > .5], [4, 90]); t = np.clip((g - lo) / (hi - lo), 0, 1.15)[..., None]
-    k = hexc(col); scuro = k * .16; tinta = np.where(t < .55, scuro + (k * .82 - scuro) * (t / .55), k * .82 + (np.minimum(k * 1.25 + .12, 1) - k * .82) * ((t - .55) / .6))
-    y, x = np.mgrid[0:384, 0:384]
-    out = np.clip((c * (1 - forza) + tinta * forza) * luce, 0, 1)
-    al = np.clip((al - .45) / .4, 0, 1)                                 # ふちの光を、けずる
-    al = nd.minimum_filter(al, 3)
-    return Image.fromarray((np.dstack([out, al]) * 255).astype(np.uint8), 'RGBA')
+W, H = 2048, 1152
+OCCHIO, LARGO, SU = V([0, -7.2, 1.50]), .826, .100                       # 目の位置、y=0 での見える幅/距離、画面を上へずらす量（縦の割合）
+B = np.stack([V([1., 0, 0]), V([0, 0, 1.]), V([0, -1., 0])], 1)          # 頭の座標 → 部屋の座標
+T = FG.T
+MX, YF, ZC = 3.9, 12.0, 3.85                                             # 横の壁、奥の壁、天井
+rng = np.random.default_rng(3)
+MAT = {}
 
 
-def onde(h, w, seed, s):
-    """なめらかな、ゆれ。-1..1"""
-    r = np.random.default_rng(seed); g = nd.gaussian_filter(r.normal(size=(h, w)).astype(np.float32), s, mode='reflect')
-    return g / (np.abs(g).max() + 1e-6)
-
-
-def pieghe(mask, col, seed, dirz=0.0, passo=26):
-    """布のひだ。たてに流れる、するどい谷と、まるい山"""
-    h, w = mask.shape; y, x = np.mgrid[0:h, 0:w].astype(np.float32); g = min(38, max(8, min(h, w) / 5))
-    u = (x + dirz * y) / passo + onde(h, w, seed, (g * 2.2, g)) * 1.7 + (y / h) * .5 * np.sin(x / passo * .37 + seed)
-    f = np.abs(np.sin(u * 1.35)) ** .75; f2 = np.abs(np.sin(u * 2.9 + 1.1 + onde(h, w, seed + 9, g) * 2)) ** .9
-    k = hexc(col); lum = .46 + .46 * f + .18 * f2 + .16 * onde(h, w, seed + 50, g * .8)
-    return np.clip(k[None, None] * lum[..., None] + np.clip(lum - .92, 0, 1)[..., None] * .45, 0, 1)
-
-
-class Tela:
-    def __init__(s):
-        s.a = np.zeros((H, W, 3), np.float32)
-
-    def forma(s, pts, col, seed=0, dirz=0., passo=26, molle=1.2, ombra=.35, liscio=False):
-        im = Image.new('L', (W, H)); ImageDraw.Draw(im).polygon([tuple(p) for p in pts], fill=255)
-        s.maschera(im, col, seed, dirz, passo, molle, ombra, liscio)
-
-    def maschera(s, im, col, seed=0, dirz=0., passo=26, molle=1.2, ombra=.35, liscio=False):
-        if not im.getbbox():
-            return
-        x0, y0, x1, y1 = im.getbbox(); p = 24; x0, y0, x1, y1 = max(0, x0 - p), max(0, y0 - p), min(W, x1 + p), min(H, y1 + p)
-        m = np.asarray(im.filter(ImageFilter.GaussianBlur(molle)), np.float32)[y0:y1, x0:x1] / 255
-        v = s.a[y0:y1, x0:x1]
-        o = nd.gaussian_filter(m, 9)                                    # まわりに落ちる影
-        v *= (1 - ombra * o * (1 - m))[..., None]
-        c = np.broadcast_to(hexc(col), v.shape) * (.9 + .2 * fbm(*m.shape, 1.8, seed, 4))[..., None] if liscio else pieghe(m, col, seed, dirz, passo)
-        d = nd.gaussian_filter(m, 14)                                   # ふちを暗くして、まるみを出す
-        c = c * (.52 + .55 * np.clip(d * 1.25, 0, 1))[..., None]
-        v[:] = v * (1 - m[..., None]) + c * m[..., None]
-
-    def braccio(s, pts, r0, r1, col, pelo, seed):
-        """そで。さきに、前足"""
-        im = Image.new('L', (W, H)); d = ImageDraw.Draw(im); q = []
-        (ax, ay), (bx, by), (cx, cy) = pts
-        for i in range(25):
-            t = i / 24; q.append(((1 - t) ** 2 * ax + 2 * t * (1 - t) * bx + t * t * cx, (1 - t) ** 2 * ay + 2 * t * (1 - t) * by + t * t * cy, r0 + (r1 - r0) * t))
-        for x, y, r in q:
-            d.ellipse([x - r, y - r, x + r, y + r], fill=255)
-        dx, dy = q[-1][0] - q[-4][0], q[-1][1] - q[-4][1]; n = math.hypot(dx, dy) or 1; dx, dy = dx / n, dy / n
-        pw = Image.new('L', (W, H)); e = ImageDraw.Draw(pw); r = r1 * .86
-        for k in range(9):
-            t = k / 8 * r * 1.9; e.ellipse([cx + dx * t - r, cy + dy * t - r, cx + dx * t + r, cy + dy * t + r], fill=255)
-        s.maschera(pw, pelo, seed + 3, liscio=True)
-        for o in (-.45, .0, .45):                                       # ゆび
-            x, y = cx + dx * r * 2.4 - dy * o * r * 1.2, cy + dy * r * 2.4 + dx * o * r * 1.2
-            f = Image.new('L', (W, H)); ImageDraw.Draw(f).ellipse([x - r * .36, y - r * .36, x + r * .36, y + r * .36], fill=255); s.maschera(f, pelo, seed + 4, liscio=True, ombra=.5)
-        s.maschera(im, col, seed, .3, 17)
-
-    def testa(s, im, x, y, w, rot=0):
-        im = im.rotate(rot, Image.BICUBIC, expand=True); k = w / 384; im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
-        b = np.asarray(im, np.float32) / 255; h_, w_ = b.shape[:2]; x0, y0 = int(x - w_ / 2), int(y - h_ / 2)
-        v = s.a[y0:y0 + h_, x0:x0 + w_]; al = b[..., 3:]
-        v *= 1 - .45 * nd.gaussian_filter(al[..., 0], 8)[..., None] * (1 - al)
-        v[:] = v * (1 - al) + b[..., :3] * al
-
-
-def stanza(t):
-    """奥へせばまる広間。3つの窓のむこうに、夕ぐれの丘"""
-    a = t.a; y, x = np.mgrid[0:H, 0:W].astype(np.float32)
-    a[:] = hexc('#8d7457') * (.62 + .5 * np.exp(-((x - CX) / 760) ** 2 - ((y - 380) / 420) ** 2))[..., None]
-    vx, vy = CX, 452                                                    # 消える点は、まん中の犬のひたい
-    X0, X1, Y0 = CX - 430, CX + 430, 170                                # 奥の壁
-    p = lambda u, v, k: (vx + (u - vx) * k, vy + (v - vy) * k)  # noqa: E731
-    for i in range(9):                                                  # 天井の格子
-        for j in range(5):
-            k0, k1 = 1 + j * .42 + .04, 1 + (j + 1) * .42 - .05; u0, u1 = X0 + 860 / 9 * i + 7, X0 + 860 / 9 * (i + 1) - 7
-            t.forma([p(u0, Y0, k0), p(u1, Y0, k0), p(u1, Y0, k1), p(u0, Y0, k1)], ('#5d4630', '#6a5036')[(i + j) % 2], i, liscio=True, ombra=.1)
-    for s in (-1, 1):                                                   # 横の壁の、かけ布
-        for j in range(4):
-            k0, k1 = 1.10 + j * .36, 1.10 + j * .36 + .24; u = X1 if s > 0 else X0
-            t.forma([p(u, 250, k0), p(u, 250, k1), p(u, 700, k1), p(u, 700, k0)], ('#5f6b4a', '#7a4434')[j % 2], 20 + j, passo=15)
-    for c, w, h, top in ((CX - 262, 74, 300, 262), (CX, 128, 372, 206), (CX + 262, 74, 300, 262)):
-        im = Image.new('L', (W, H)); d = ImageDraw.Draw(im); d.rectangle([c - w, top + (40 if w > 100 else 0), c + w, top + h], fill=255)
-        if w > 100:
-            d.pieslice([c - w, top - 46, c + w, top + 130], 180, 360, fill=255)
-        big = im.filter(ImageFilter.MaxFilter(25)); t.maschera(big, '#a08a66', 3, liscio=True)
-        m = np.asarray(im.filter(ImageFilter.GaussianBlur(1)), np.float32)[..., None] / 255
-        g = np.clip((y - top) / h, 0, 1)[..., None]; sky = hexc('#86a3b8') * (1 - g) + hexc('#f0d9a4') * g
-        n = fbm(H, W, 2.2, 31, 4); hill = (y > 452 + 40 * np.sin(x / 95) + (n - .5) * 60)[..., None]; hill2 = (y > 500 + 26 * np.sin(x / 60 + 2) + (n - .5) * 50)[..., None]
-        sky = np.where(hill, hexc('#7f9399'), sky); sky = np.where(hill2, hexc('#6c7a58'), sky)
-        a[:] = a * (1 - m) + sky * m
-
-
-ROBE = ['#8c3b2e', '#3f5f7e', '#b98a3a', '#5e6f45', '#a4604a', '#4a6a72', '#c0a068', '#6d4a63']
-# 顔・表情・毛の色・頭の x, y, 大きさ, かたむき・衣・上着・腕（ひじ, さき。頭からのずれ）
-CHI = [
-    ('gianluigi', 'in-check', '#7a5a3c', -905, 560, 176, 4, 1, 2, [((60, 200), (150, 150))]),
-    ('tito', 'thinking', '#b9a184', -790, 600, 158, -6, 3, 4, []),
-    ('marco', 'in-check', '#96643a', -690, 540, 178, -4, 0, 5, [((90, 170), (150, 200))]),
-    ('rino', 'check', '#8d7a66', -545, 600, 172, -10, 6, 1, [((90, 190), (190, 178))]),
-    ('fabio', 'thinking', '#5b4338', -432, 660, 168, 8, 4, 3, [((40, 110), (120, 96))]),
-    ('ale', 'thinking', '#cdbb9c', -318, 560, 176, 14, 5, 0, [((-40, 190), (40, 196))]),
-    ('tito', 'in-check', '#8f8c92', 262, 560, 176, 10, 3, 6, [((-90, 150), (-70, 40))]),
-    ('gianluigi', 'check', '#a98a5e', 375, 500, 168, -2, 4, 1, [((50, 200), (110, 226))]),
-    ('luca', 'in-check', '#a4602f', 470, 602, 180, -8, 2, 0, [((-80, 150), (-150, 110)), ((90, 160), (150, 120))]),
-    ('ale', 'in-check', '#7d6a58', 640, 552, 174, 10, 1, 7, [((90, 160), (190, 130))]),
-    ('tito', 'win', '#8a4f2a', 752, 612, 158, -8, 6, 3, []),
-    ('marco', 'thinking', '#6b5848', 872, 552, 182, -6, 0, 2, [((-60, 190), (-140, 196))]),
-]
-
-
-def figura(t, i, c):
-    nome, fac, pelo, dx, y, w, rot, r1, r2, br = c; x = CX + dx; r = np.random.default_rng(100 + i); k = w / 176; b = TAV + 50
-    nk = y + 52 * k
-    t.forma([(x - 34 * k, nk), (x - 78 * k, nk + 44), (x - 98 * k, b), (x + 98 * k, b), (x + 80 * k, nk + 44), (x + 34 * k, nk)], ROBE[r1], 200 + i, .1)
-    s = 1 if r.random() < .5 else -1                                     # 肩からななめの上着
-    t.forma([(x - s * 40 * k, nk + 6), (x - s * 88 * k, nk + 52), (x - s * 104 * k, b), (x + s * 30 * k, b), (x + s * 2 * k, nk + 90)], ROBE[r2], 300 + i, .5 * s, 20)
-    t.testa(pezzo(nome, fac, pelo), x, y, w, rot)
-    return
-
-
-def braccia(t, i, c):
-    nome, fac, pelo, dx, y, w, rot, r1, r2, br = c; x = CX + dx; k = w / 176; nk = y + 52 * k
-    for q, ((ex, ey), (hx, hy)) in enumerate(br):
-        sx = x + (62 if hx > 0 else -62) * k
-        t.braccio([(sx, nk + 62), (x + ex, y + ey), (x + hx, y + hy)], 31 * k, 19 * k, ROBE[r1], pelo, 400 + i * 7 + q)
-
-
-def sereno():
-    """白い犬の顔。まゆの線をならして、しずかな目に"""
-    im = pezzo('luca', 'thinking', '#f0e6d2', .93, 1.04); a = np.asarray(im, np.float32) / 255; a = a.copy()
-    y, x = np.mgrid[0:384, 0:384]
-    for cx, cy, rx, ry in CIGLIA:
-        m = nd.gaussian_filter((((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1).astype(np.float32), 5)[..., None]
-        a[..., :3] = a[..., :3] * (1 - m) + (hexc('#e6dcc6') * (.94 + .06 * np.sin(x / 7 + y / 11))[..., None]) * m
-    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), 'RGBA'); d = ImageDraw.Draw(im); c = '#2e2018'
-    d.arc([144, 146, 204, 180], 12, 168, fill=c, width=11); d.arc([231, 114, 271, 152], 0, 150, fill=c, width=10)   # ふせた目
-    d.arc([236, 212, 292, 250], 25, 140, fill='#6a5342', width=8)
-    return im
-
-
-def centro(t):
-    """まん中の、白い大きな犬。だれでもない"""
-    x, y = CX, 470; b = TAV + 50
-    t.forma([(x - 46, y + 70), (x - 128, y + 128), (x - 190, b), (x + 190, b), (x + 128, y + 128), (x + 46, y + 70)], '#a5432f', 501, .0, 30)
-    t.forma([(x + 30, y + 76), (x + 132, y + 130), (x + 196, b), (x + 10, b), (x - 20, y + 190)], '#38587c', 502, -.4, 24)
-    for s in (-1, 1):
-        t.braccio([(x + s * 112, y + 168), (x + s * 196, y + 262), (x + s * 232, y + 292)], 44, 24, '#a5432f' if s < 0 else '#38587c', '#e9dfc9', 510 + s)
-    t.testa(sereno(), x + 4, y - 8, 262, 6)
-
-
-def pedone(d, x, y, s, col, tipo='p'):
-    """駒の影絵"""
-    q = [(-.34, 0), (-.34, -.10), (-.16, -.22), (-.10, -.62), (.10, -.62), (.16, -.22), (.34, -.10), (.34, 0)]
-    d.polygon([(x + a * s, y + b * s) for a, b in q], fill=col)
-    if tipo == 'p':
-        d.ellipse([x - .2 * s, y - .98 * s, x + .2 * s, y - .58 * s], fill=col)
-    elif tipo == 'q':
-        d.polygon([(x + a * s, y + b * s) for a, b in ((-.16, -.6), (-.28, -1.1), (-.1, -.9), (0, -1.2), (.1, -.9), (.28, -1.1), (.16, -.6))], fill=col)
-    else:
-        d.rectangle([x - .24 * s, y - 1.0 * s, x + .24 * s, y - .6 * s], fill=col)
-
-
-def mensa(t):
-    r = np.random.default_rng(5); y0, y1, y2 = TAV, TAV + 62, 948
-    t.forma([(70, y0), (W - 70, y0), (W - 20, y1), (20, y1)], '#e6dcc4', 600, liscio=True, ombra=.5)
-    t.forma([(20, y1), (W - 20, y1), (W - 34, y2), (34, y2)], '#d2c6ab', 601, passo=70, ombra=.3)
-    t.a[y1:y2, 34:W - 34] = t.a[y1:y2, 34:W - 34] * .45 + hexc('#bfb298') * .55
-    for x in (260, 760, 1290, 1790):                                    # たたみじわ
-        t.a[y1:y2, x - 1:x + 2] *= .84
-    im = Image.fromarray((np.clip(t.a, 0, 1) * 255).astype(np.uint8)); d = ImageDraw.Draw(im)
-    for i in range(12):
-        x = 150 + i * 160 + r.integers(-24, 24); y = y0 + 20 + r.integers(0, 18)
-        d.ellipse([x - 44, y - 6, x + 44, y + 17], fill='#b7ab93'); d.ellipse([x - 40, y - 8, x + 40, y + 12], fill='#d9d0ba')
-        if i % 2:
-            d.ellipse([x - 30, y - 22, x + 26, y + 6], fill='#a5723c'); d.ellipse([x - 22, y - 21, x + 14, y - 6], fill='#c89656')
-        g = x + 72; d.polygon([(g - 11, y - 34), (g + 11, y - 34), (g + 7, y - 6), (g + 12, y + 2), (g - 12, y + 2), (g - 7, y - 6)], fill='#7a3f36')
-        d.polygon([(g - 10, y - 33), (g - 4, y - 33), (g - 3, y - 6), (g - 7, y - 6)], fill='#c08a78')
-    for x, y, tp, c in ((340, y0 + 48, 'p', '#5a4030'), (610, y0 + 40, 'r', '#efe4c8'), (905, y0 + 50, 'p', '#efe4c8'), (1010, y0 + 46, 'q', '#c89a3c'), (1150, y0 + 50, 'p', '#5a4030'), (1480, y0 + 44, 'r', '#5a4030'), (1745, y0 + 50, 'p', '#efe4c8')):
-        d.ellipse([x - 20, y - 5, x + 26, y + 7], fill='#a89c84'); pedone(d, x, y, 44, c, tp)
-    t.a[:] = np.asarray(im, np.float32) / 255
-    y, x = np.mgrid[0:H, 0:W]
-    t.a[y2:] = hexc('#4f3c2c') * (.8 + .3 * fbm(H - y2, W, 1.6, 8, 5))[..., None]
-
-
-def pennello(a, r=4):
-    """筆あと（となりの、いちばんそろった一角の色でぬる）"""
-    k = 2 * r + 1; best = None; out = np.zeros_like(a)
-    m = nd.uniform_filter(a, (r + 1, r + 1, 1)); q = nd.uniform_filter((a ** 2).sum(-1), r + 1) - (m ** 2).sum(-1)
-    for dy, dx in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-        v = np.roll(q, (dy * r // 2, dx * r // 2), (0, 1)); c = np.roll(m, (dy * r // 2, dx * r // 2), (0, 1))
-        if best is None:
-            best, out = v.copy(), c.copy()
+def mat(nome, col=None, ruv=.85, spec=.2, att=False, emis=None, img=None, alfa=1.):
+    if nome in MAT:
+        return MAT[nome]
+    m = bpy.data.materials.new(nome); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; b.inputs['Roughness'].default_value = ruv; b.inputs['Specular IOR Level'].default_value = spec; b.inputs['Alpha'].default_value = alfa
+    if att:
+        a = t.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Col'; t.links.new(a.outputs[0], b.inputs['Base Color'])
+    elif img is not None:
+        i = bpy.data.images.new(nome, img.shape[1], img.shape[0], float_buffer=True); i.colorspace_settings.name = 'Linear Rec.709'; i.pixels.foreach_set(np.dstack([img[::-1], np.ones(img.shape[:2])]).astype(np.float32).ravel()); a = t.nodes.new('ShaderNodeTexImage'); a.image = i
+        if emis:
+            e = t.nodes.new('ShaderNodeEmission'); t.links.new(a.outputs[0], e.inputs[0]); e.inputs[1].default_value = emis; t.links.new(e.outputs[0], t.nodes['Material Output'].inputs[0])
         else:
-            w = v < best; best[w] = v[w]; out[w] = c[w]
-    return out
+            t.links.new(a.outputs[0], b.inputs['Base Color'])
+    else:
+        b.inputs['Base Color'].default_value = (*hexc(col), 1)
+    MAT[nome] = m; return m
 
 
-def affresco(a):
-    """古い壁の絵に。色があせ、ひびが走り、ところどころ、はがれる"""
-    a = pennello(pennello(a, 4), 3)
-    g = (a @ np.array([.3, .59, .11], np.float32))[..., None]
-    a = g + (a - g) * .78; a = .085 + a * .80; a *= np.array([1.05, .985, .87], np.float32)
-    a *= (.80 + .36 * fbm(H, W, 1.7, 40, 3))[..., None] * (.95 + .10 * fbm(H, W, .7, 41, 1))[..., None]
-    intonaco = hexc('#b9a78a') * (.8 + .35 * fbm(H, W, 1.2, 42, 6))[..., None]
-    y, x = np.mgrid[0:H, 0:W].astype(np.float32)
-    lon = np.clip((np.hypot((x - CX) / 900, (y - 520) / 420) - .55) * 1.2, 0, .6)  # まん中と顔は、きれいにのこす
-    n = fbm(H, W, 1.15, 43, 9); m = np.clip((n - (.86 - .13 * lon)) * 14, 0, 1) * np.clip(lon * 4, .0, 1); m = m[..., None]
-    a = a * (1 - m * .72) + intonaco * m * .72
-    f = fbm(H, W, 1.35, 44, 5); f2 = fbm(H, W, 1.2, 45, 9)                # ひび: 雲の等高線
-    cr = np.exp(-(np.abs(f - .5) / .0022) ** 2) * (f2 > .50) + .6 * np.exp(-(np.abs(f2 - .47) / .0020) ** 2) * (f > .56)
-    a *= (1 - .42 * np.clip(cr, 0, 1))[..., None]
-    v = 1 - .42 * np.clip(np.hypot((x - CX) / (W * .56), (y - H * .5) / (H * .66)) ** 3, 0, 1)
-    return np.clip(a * v[..., None], 0, 1)
+def rete(v, f, m, col=None, n=None, k=None, liscio=True, uv=None):
+    me = bpy.data.meshes.new('o'); me.from_pydata(np.asarray(v).tolist(), [], np.asarray(f).tolist())
+    for q in (m if isinstance(m, list) else [m]):
+        me.materials.append(q)
+    if k is not None:
+        me.polygons.foreach_set('material_index', np.asarray(k, np.int32))
+    me.polygons.foreach_set('use_smooth', np.full(len(f), liscio))
+    if col is not None:
+        a = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); a.data.foreach_set('color', np.c_[np.broadcast_to(col, (len(v), 3)), np.ones(len(v))].ravel().astype(np.float32))
+    if uv is not None:
+        u = me.uv_layers.new(name='uv'); idx = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', idx); u.data.foreach_set('uv', np.asarray(uv)[idx].ravel().astype(np.float32))
+    if n is not None:
+        me.normals_split_custom_set_from_vertices(np.asarray(n).tolist())
+    o = bpy.data.objects.new('o', me); bpy.context.scene.collection.objects.link(o); return o
 
 
-def main():
-    t = Tela(); stanza(t)
-    for i in (1, 7, 10, 0, 2, 3, 5, 4, 6, 8, 9, 11):
-        figura(t, i, CHI[i])
-    centro(t); mensa(t)
-    for i, c in enumerate(CHI):
-        braccia(t, i, c)
-    a = affresco(t.a)
-    im = Image.fromarray((a * 255 + .5).astype(np.uint8)); f = f'{TEX}/milano_cena.webp'
-    for q in range(88, 40, -4):
-        im.save(f, quality=q, method=6)
-        if os.path.getsize(f) <= 350_000:
-            break
-    print(f, os.path.getsize(f) // 1000, 'KB', 'q', q)
+def scatola(a, b, m, col=None):
+    a, b = np.minimum(a, b), np.maximum(a, b); v = [(x, y, z) for z in (a[2], b[2]) for y in (a[1], b[1]) for x in (a[0], b[0])]; f = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
+    return rete(v, f, m, col, liscio=False)
 
 
-main()
+def tornio(prof, c, m, n=28, col=None, R=np.eye(3), g=1.0):
+    p = V([(a, b) for a, b, *_ in prof], float) * g; a = np.linspace(0, 2 * np.pi, n, endpoint=False); v = np.stack([np.outer(p[:, 0], np.cos(a)), np.outer(p[:, 0], np.sin(a)), np.repeat(p[:, 1:2], n, 1)], -1).reshape(-1, 3); f = []
+    for i in range(len(p) - 1):
+        for k in range(n):
+            q, r = i * n + k, i * n + (k + 1) % n; f.append((q, r, r + n, q + n))
+    return rete(v @ R.T + V(c), f, m, col)
+
+
+def piano(p0, du, dv, m, nu=1, nv=1, alza=None, uv=True):
+    u, w = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1)); v = V(p0, float) + u[..., None] * V(du, float) + w[..., None] * V(dv, float)
+    if alza is not None:
+        v = v + alza(u, w)
+    i = np.arange((nu + 1) * (nv + 1)).reshape(nv + 1, nu + 1); f = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+    return rete(v.reshape(-1, 3), f, m, uv=np.stack([u, w], -1).reshape(-1, 2) if uv else None)
+
+
+# ---------------------------------------------------------------- 部屋
+def paese(h=256, w=512):
+    """窓の外。青い山と、川と、木"""
+    y, x = np.mgrid[0:h, 0:w] / V([h, w])[:, None, None]; p = np.stack([x.ravel() * 4, y.ravel() * 2, 0 * x.ravel()], 1).astype(np.float32); q = fbm3(p, 2.2, 5, 1.).reshape(h, w); z = 1 - y; c = mix(hexc('#f3e6c4'), hexc('#4f86c6'), ss(.40, .95, z)); c = mix(c, hexc('#fbf4e2'), ss(.52, .72, q) * ss(.45, .7, z) * .8)
+    for k, (b, a, col, s) in enumerate(((.50, .16, '#8fb0c8', 3.0), (.42, .13, '#6d97a8', 4.2), (.33, .10, '#5f8a6a', 5.5), (.22, .08, '#47703f', 7.0))):
+        r = fbm3(np.stack([x[0] * s, 0 * x[0] + k * 3.1, 0 * x[0]], 1).astype(np.float32), 1.6, 4, 4. + k) - .5; l = b + a * 2 * r; m = ss(.006, -.006, z - l[None]); c = mix(c, hexc(col) * (.80 + .5 * q)[..., None], m)
+    r = np.abs(x - .5 - .10 * np.sin(z * 22)) - .012 - .05 * (.3 - z); c = mix(c, hexc('#cfe0ea'), ss(.004, -.004, r) * ss(.28, .24, z)); return c
+
+
+def arazzo(seed, h=300, w=240):
+    """かけ布。こい地に、花と、金の駒"""
+    r = np.random.default_rng(seed); y, x = np.mgrid[0:h, 0:w].astype(np.float32); base = hexc(('#23402f', '#2a3450', '#4a2320', '#2f3f28')[seed % 4]); c = np.tile(base * .9, (h, w, 1))
+    for _ in range(420):
+        a, b, q = r.uniform(0, w), r.uniform(0, h), r.uniform(2., 5.); col = hexc(r.choice(['#b9533a', '#d9b45a', '#7fa064', '#d8cfae', '#5f82a6'])); d = np.hypot(x - a, y - b); c = mix(c, col * .8, ss(q, q - 1.6, d) * (np.cos(5 * np.arctan2(y - b, x - a)) > -.4))
+    for j in range(4):
+        for i in range(3):
+            a, b = (i + .5 + (j % 2) * .0) * w / 3, (j + .5) * h / 4; u, z = (x - a) / 17, (b - y) / 26; pezzo = (np.hypot(u, (z - .62) * 1.5) < .42) | ((np.abs(u) < .20 + .28 * np.clip(.2 - z, 0, 1) ** 1.3 * 1.6) & (z > -.9) & (z < .5)) | ((np.abs(u) < .85) & (z > -1.05) & (z < -.82)); c = mix(c, hexc('#cfa24a'), pezzo * .85)
+    o = np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)); c = mix(c, hexc('#8c2f28'), ss(17, 15, o)); c = mix(c, hexc('#d2a64e'), ss(2.2, 1.2, np.abs(o - 14))); return c
+
+
+def stanza():
+    muro, trave = mat('muro', '#8d7a64'), mat('trave', '#75614a'); lac = mat('lacunare', '#30281f')
+    for s in (-1, 1):                                                    # 横の壁・かけ布・とびらの口
+        scatola((s * MX, -2.5, 0), (s * (MX + .2), YF, ZC), muro); scatola((s * MX, -2.5, 3.18), (s * (MX - .07), YF, 3.30), trave)
+        for i in range(5):
+            y0 = 1.05 + i * 2.18; piano((s * (MX - .05), y0 if s > 0 else y0 + 1.5, .62), (0, 1.5 * s, 0), (0, 0, 2.42), mat(f'arazzo{i}{s}', img=arazzo(i * 2 + (s > 0))), 60, 6, alza=lambda u, w: np.stack([-.018 * np.sin(u * 38 + w * 2) * (1 - .5 * w), 0 * u, 0 * u], -1))
+            scatola((s * (MX - .02), y0 + 1.60, 0), (s * (MX - .008), y0 + 2.08, 2.30), mat('buio', '#0d0a09')); scatola((s * MX, y0 + 1.56, 2.30), (s * (MX - .05), y0 + 2.12, 2.42), trave)
+    fin = [(-.95, .95, .92, 2.62), (-2.62, -1.52, .92, 2.42), (1.52, 2.62, .92, 2.42)]      # 奥の壁と、3つの窓
+    xs = sorted({-MX, MX, *[a for f in fin for a in f[:2]]}); zs = [0, .92, 2.42, 2.62, ZC + .3]
+    for x0, x1 in zip(xs[:-1], xs[1:]):
+        for z0, z1 in zip(zs[:-1], zs[1:]):
+            c = V([(x0 + x1) / 2, (z0 + z1) / 2])
+            if not any(a < c[0] < b and p < c[1] < q for a, b, p, q in fin):
+                scatola((x0, YF, z0), (x1, YF + .35, z1), muro)
+    for a, b, p, q in fin:
+        for i, (u0, u1, w0, w1) in enumerate(((a - .12, a, p, q), (b, b + .12, p, q), (a - .15, b + .15, q, q + .14), (a - .15, b + .15, p - .14, p))):
+            scatola((u0, YF - .06 - .02 * (i > 1), w0), (u1, YF + .02, w1), trave)
+    n = 18                                                               # まん中の窓の上の、まるい破風
+    for i in range(n):
+        a0, a1 = math.pi * i / n, math.pi * (i + 1) / n; q = lambda a, r: (r * 1.16 * math.cos(a), 2.76 + r * .50 * math.sin(a))  # noqa: E731
+        (x0, z0), (x1, z1), (x2, z2), (x3, z3) = q(a0, 1.0), q(a1, 1.0), q(a1, .84), q(a0, .84); rete([(x0, YF - .10, z0), (x1, YF - .10, z1), (x2, YF - .10, z2), (x3, YF - .10, z3), (x0, YF, z0), (x1, YF, z1), (x2, YF, z2), (x3, YF, z3)], [(0, 1, 2, 3), (0, 4, 5, 1), (2, 6, 7, 3)], trave, liscio=False)
+    piano((-6, YF + 5, -1.2), (12, 0, 0), (0, 0, 6), mat('paese', img=paese(), emis=1.7))
+    scatola((-MX, -2.5, ZC + .22), (MX, YF, ZC + .3), lac)               # ごう天井
+    for i in range(8):
+        x = -MX + i * 2 * MX / 7; scatola((x - .075, -2.5, ZC), (x + .075, YF, ZC + .24), trave)
+    for i in range(13):
+        y = -1.6 + i * 1.13; scatola((-MX, y - .07, ZC + .015), (MX, y + .07, ZC + .24), trave)
+    n = 26; h = .52                                                      # 床の市松
+    for i in range(16):
+        for j in range(n):
+            x, y = -4.16 + i * h, -1.6 + j * h; piano((x, y, 0), (h, 0, 0), (0, h, 0), mat(f'pav{(i + j) % 2}', ('#5a4030', '#a08a68')[(i + j) % 2]), uv=False)
+
+
+# ---------------------------------------------------------------- 食卓
+def tavola():
+    l, y0, y1 = 2.92, .0, .95; p = lambda x, z, s: fbm3(np.stack([x.ravel() * 2.2, z.ravel() * .35, 0 * x.ravel() + s], 1).astype(np.float32), 2.6, 3, s).reshape(x.shape) - .5  # noqa: E731
+    tela = mat('tela', '#d3c8b1', ruv=.9)
+
+    def sopra(u, w):                                                     # 折り目のついた、白い布
+        x, y = u * 2 * l, w * 1.0; piega = sum(.006 * np.exp(-((x - k) / .012) ** 2) for k in np.arange(.36, 5.8, .72)) + .005 * np.exp(-((w - .5) / .02) ** 2)
+        return np.stack([0 * u, 0 * u, piega + .006 * p(x * 1.4, y * 6, 3.)], -1)
+    piano((-l, y0, T), (2 * l, 0, 0), (0, y1 - y0, .035), tela, 420, 40, sopra)
+
+    def davanti(u, w):                                                   # 手前へたれる布。下ほど、ひだが深い
+        x = u * 2 * l; q = p(x, w, 7.); fol = np.sin(x * 9.5 + 5 * q) * (.35 + .65 * ss(-.2, .3, q)); return np.stack([.012 * q * (1 - w), -(.010 + .050 * (1 - w) ** 1.2) * (1 + fol) * .8, .012 * np.sin(x * 4.2) * (1 - w)], -1)
+    piano((-l, y0, T - .40), (2 * l, 0, 0), (0, 0, .40), tela, 520, 26, davanti)
+    for s in (-1, 1):
+        piano((s * l, y0 if s < 0 else y1, T - .40), (0, (y1 - y0) * (1 if s < 0 else -1), 0), (0, 0, .40), tela, 60, 20, lambda u, w: np.stack([s * .03 * (1 - w) * (1 + np.sin(u * 14)), 0 * u, 0 * u], -1))
+    for s in (-1, 1):                                                    # はしの、青い織りもよう
+        for k, d in enumerate((.10, .16, .30, .36)):
+            piano((s * (l - d) - .012, y0 - .001, T + .004), (.024, 0, 0), (0, y1 - y0, .037), mat('blu', '#3b5f94'), 1, 20, uv=False)
+    legno = mat('legno', '#5a3a22')
+    scatola((-l + .05, .08, T - .09), (l - .05, .88, T - .02), legno)
+    for x in (-2.35, -.80, .80, 2.35):
+        for y in (.18, .78):
+            scatola((x - .045, y - .045, 0), (x + .045, y + .045, T - .05), legno)
+        scatola((x - .05, .10, .10), (x + .05, .86, .19), legno)
+    from hard import BISHOP, KING, PAWN, QUEEN, ROOK
+    peltro, vino, vetro, oro = mat('peltro', '#8f8c86', .35, .6), mat('vino', '#4a0f12', .15, .6), mat('vetro', '#f4f0e2', .08, .9, alfa=.34), mat('oro', '#d9a032', .3, .8)
+    PIATTO = [(0, .006), (.075, .006), (.100, .018), (.118, .024), (.118, .020), (.080, .0), (0, 0)]; COPPA = [(.026, 0), (.030, .004), (.032, .085), (.034, .088), (.030, .088), (.028, .010), (0, .008)]; VINO = [(0, .010), (.0275, .012), (.029, .055), (0, .055)]
+    for i, x in enumerate((-2.62, -2.20, -1.86, -1.30, -.86, -.24, .28, .84, 1.22, 1.78, 2.22, 2.64)):
+        y = .30 + .10 * math.sin(i * 2.4); z = T + .012 + .035 * y; tornio(PIATTO, (x, y, z), peltro, 36, g=1.12)
+        if i % 3 == 0:
+            for k in range(3):
+                v, f, _ = sfera((x - .03 + .03 * k, y + .02 * (k - 1), z + .030 + .010 * (k == 1)), V([.050, .036, .026]), n=16, m=9); rete(v[:, [0, 1, 2]], f, mat('arancia', '#d8792a', .6))
+        if i % 3 == 1:
+            v, f, _ = sfera((x, y, z + .030), V([.085, .030, .020]), n=20, m=9); rete(v, f, mat('pesce', '#9c8f7a', .4, .5))
+    for i in range(17):
+        x = -2.75 + i * .343 + rng.uniform(-.05, .05); y = rng.uniform(.10, .62); a = rng.uniform(-.8, .8); R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]); v, f, n = sfera((0, 0, 0), V([.072, .052, .040]), n=20, m=11); v = v * (1 + .10 * (fbm3(v.astype(np.float32), 16., 3, i * 1.) - .5))[:, None]; g = rng.uniform(.80, 1.18); v[:, 2] -= .010 * np.exp(-(v[:, 0] / .012) ** 2) * (v[:, 2] > 0); rete(v @ R.T * g + V([x, y, T + .012 + .036 * g + .035 * y]), f, mat(f'pane{i % 4}', ('#c08a4c', '#b0743a', '#cf9d62', '#a56a38')[i % 4], .85))
+    for i in range(15):
+        x = -2.80 + i * .40 + rng.uniform(-.06, .06); y = rng.uniform(.16, .70); z = T + .012 + .035 * y; tornio(COPPA, (x, y, z), vetro, 20, g=1.15); tornio(VINO, (x, y, z), vino, 20, g=1.15)
+    for x, y, a in ((-2.02, .14, .4), (-.98, .20, -.7), (1.02, .16, .9), (2.42, .15, -.3)):
+        d = V([math.cos(a), math.sin(a), 0]); q = V([-d[1], d[0], 0]); c = V([x, y, T + .022]); rete([c - d * .11 - q * .006, c + d * .02 - q * .009, c + d * .12, c + d * .02 + q * .006, c - d * .11 + q * .006], [(0, 1, 2, 3, 4)], peltro)
+    av, eb = mat('avorio', '#efe4c8', .35, .5), mat('ebano', '#2a1b16', .35, .5); sdraia = lambda a: np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]) @ np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])  # noqa: E731
+    for pr, x, y, m, giu, g in ((KING, -.12, .16, av, None, 1.25), (QUEEN, .14, .22, oro, None, 1.25), (PAWN, -.36, .12, av, None, 1.15), (PAWN, .40, .13, eb, None, 1.15), (KING, -1.14, .22, eb, .5, 1.25), (ROOK, 1.42, .18, av, None, 1.2), (BISHOP, -2.36, .20, av, None, 1.2), (PAWN, 2.02, .12, eb, 2.2, 1.15), (PAWN, 2.86, .16, av, None, 1.15), (PAWN, -1.62, .10, av, None, 1.15)):
+        z = T + .012 + .035 * y; tornio(pr, (x, y, z + (.036 * g if giu is not None else 0)), m, 24, R=np.eye(3) if giu is None else sdraia(giu), g=g)
+
+
+def orlo(v, f, n=14):
+    """布のふち（1枚の面だけが持つ辺）を、となりどうしでならす"""
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 3]], f[:, [3, 0]]]), 1); u, c = np.unique(e, axis=0, return_counts=True); b = u[c == 1]; v = v.copy(); d = np.bincount(b.ravel(), minlength=len(v))[:, None]; i = np.where(d[:, 0] > 0)[0]
+    for _ in range(n):
+        s = np.zeros_like(v); np.add.at(s, b[:, 0], v[b[:, 1]]); np.add.at(s, b[:, 1], v[b[:, 0]]); v[i] = v[i] * .4 + s[i] / d[i] * .6
+    return v
+
+
+def pieghe(v, f, seme, fuori, a=.026):
+    """布に、上から下へ流れる深いひだを足す"""
+    n = np.zeros_like(v); d1, d2 = v[f[:, 2]] - v[f[:, 0]], v[f[:, 3]] - v[f[:, 1]]; c = np.cross(d1, d2)
+    for i in range(4):
+        np.add.at(n, f[:, i], c)
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); p = (v * [1, 1, .17] + [0, 0, seme * 3.7]).astype(np.float32); q = fbm3(p, 9., 3, seme) - .5; r = fbm3(p, 21., 2, seme + 5) - .5; s = np.clip(1 - np.abs(q) * 8, 0, 1) ** 1.5 + .45 * np.clip(1 - np.abs(r) * 7, 0, 1) ** 1.5
+    return v + n * (a * ((1 - s) if fuori else -s))[:, None]              # 上に重なる布は、外へふくらませる（下の布が、つきぬけない）
+
+
+# ---------------------------------------------------------------- 13びき
+def vista(p, R):
+    """見る人の向きを、その物の座標で"""
+    d = OCCHIO - p; return R.T @ (d / np.linalg.norm(d))
+
+
+def figura(k, finto):
+    f = FG.FIGURE[k]; r = FG.razza(k); pel = [mat('pelle', att=True, ruv=.8), mat('pelo', att=True, ruv=.75), mat('lucido', att=True, ruv=.16, spec=.6)]; c, u, ax, br = FG.ossa(f)
+    y, p, q = f['ypr']; R = B @ ry(y) @ rx(p) @ rz(q); t = f['n'] + f['testa'] * V([1, 1, .80]); vs = vista(t, R); P = testa(r, f['guarda'], vista=vs, grav=tuple(R.T @ V([0, 0, -.26])), seed=ord(k[-1]) + len(k), n=11000 if k == 'c' else 8500); v, fa, n, col, m = P.out(R, t, f['g']); rete(v, fa, pel, col, n, m)
+    S = Shape(); a, b = f['n'] - ax * .05, t + R @ V([0, -.02, -.035]) * f['g']; S.cone('c', a, b, .092 * f['g'], .066 * f['g'], 0, up=(0, 1, 0)); nv, nf = polygonize(S, np.minimum(a, b) - .13, np.maximum(a, b) + .13, .008); nn = S.grad(nv); N = Pezzo(); qv = np.broadcast_to(V([[0, -.05, -.04]]), nv.shape); cc = r['pelo'](V(qv, float), {x: np.zeros(len(nv)) for x in ('muso', 'mento', 'orecchio')})[0]    # 首
+    N.add(nv, nf, nn, cc * .7, PELLE); pelo(N, nv, nf, nn, cc, np.full(len(nv), .050 if not r.get('gatto') else .036), np.tile(-ax + V([0, -.2, 0]), (len(nv), 1)), 5200, w=.0024, alza=.30, grav=(0, 0, -.3), vista=(0, -1, .02), seed=5, onda=.12); v, fa, n, col, m = N.out(); rete(v, fa, pel, col, n, m)
+    mc = r['pelo'](V([[0, -.05, .02]]), {x: np.zeros(1) for x in ('muso', 'mento', 'orecchio')})[0][0]
+    for s, (a, (_, e, w)) in enumerate(zip(f['braccia'], br)):
+        y_, z_ = FG.unit(a['dita']), a['dorso']; z_ = FG.unit(z_ - y_ * (z_ @ y_)); Q = np.stack([np.cross(y_, z_), y_, z_], 1); M = mano(mc, -1 if s else 1, a['gesto'], seed=s, vista=vista(w, Q), lungo=.013, su=z_[2] < -.4); v, fa, n, col, m = M.out(Q, w, 1.16 * f['k'] * f['g'] / 1.16); rete(v, fa, pel, col, n, m)
+    rug = dict(ruv=.88, spec=.12)
+    if finto:
+        v, fa = FG.rete(FG.corpo(Shape(), f, 1.10, 1.15), f, .02); rete(v, fa, mat('t_' + k, f['tunica'], **rug)); return
+    d = np.load(f'{FG.CACHE}/{k}.npz')
+    for i, (key, col) in enumerate((('1', f['tunica']), ('2', f['manto']))):
+        if 'v' + key in d:
+            vv, ff = d['v' + key], d['f' + key]; h = (vv - f['n']) @ ax; fuori = np.linalg.norm(vv - f['n'] - np.outer(h, ax), axis=1); ff = ff[~((h > -.035) & (fuori < .100 * f['g'] / 1.38))[ff].any(1)]
+            vv = orlo(vv, ff, 16) if key == '2' else vv; vv = pieghe(vv, ff, (ord(k[0]) + ord(k[-1])) % 17 + 9 * i, key == '2'); o = rete(vv, ff, mat(f'st_{k}{key}', col, **rug)); s = o.modifiers.new('s', 'SUBSURF'); s.levels = s.render_levels = 1
+            if key == '2':
+                s = o.modifiers.new('t', 'SOLIDIFY'); s.thickness = .010
+
+
+def piedi():
+    """食卓の下の、足"""
+    pel = [mat('pelle', att=True), mat('pelo', att=True), mat('lucido', att=True, ruv=.16, spec=.6)]
+    for k, f in FG.FIGURE.items():
+        mc = FG.razza(k)['pelo'](V([[0, -.05, .02]]), {x: np.zeros(1) for x in ('muso', 'mento', 'orecchio')})[0][0]; x = f['b'][0]
+        for s in (-1, 1):
+            p = V([x * .97 + s * .085, .42 + .10 * math.sin(x * 9 + s), .040]); y_ = V([.18 * s, -1, -.06]); y_ /= np.linalg.norm(y_); z_ = V([0, 0, 1.]); z_ = FG.unit(z_ - y_ * (z_ @ y_)); Q = np.stack([np.cross(y_, z_), y_, z_], 1); M = mano(mc, s, 'giu', vista=vista(p, Q)); v, fa, n, col, m = M.out(Q, p, 1.35); rete(v, fa, pel, col, n, m)
+        S = Shape(); S.cone('v', (x * .97, .74, .40), (x * .97, .60, .10), .17, .20, 0, flat=.8, up=(0, 1, 0)); v, fa = polygonize(S, V([x - .45, .2, .02]), V([x + .45, 1.1, .66]), .02); n = S.grad(v); v = v + n * (.016 * np.sin(np.arctan2(v[:, 1] - .7, v[:, 0] - x) * 14))[:, None]; rete(v, fa, mat('t2_' + k, f['tunica']))
+
+
+# ---------------------------------------------------------------- 光と、写すこと
+def luce(p, a, e, s, col):
+    l = bpy.data.objects.new('l', bpy.data.lights.new('l', 'AREA')); l.data.energy = e; l.data.size = s; l.data.color = col; l.location = p; bpy.context.scene.collection.objects.link(l); d = V(a, float) - V(p, float); l.rotation_euler = (math.atan2(math.hypot(d[0], d[1]), -d[2]), 0, math.atan2(d[1], d[0]) - math.pi / 2); l.visible_camera = False; l.visible_glossy = False
+
+
+def scatta(out, w, spp, th=int(os.environ.get('FILI', 4)), zona=None):
+    sc = bpy.context.scene;
+    if zona:                                                             # 一部だけ（左・上・右・下。0..1）
+        r = sc.render; r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_y, r.border_max_x, r.border_min_y = zona[0], 1 - zona[1], zona[2], 1 - zona[3]
+    c = bpy.data.objects.new('c', bpy.data.cameras.new('c')); sc.collection.objects.link(c); c.location = OCCHIO; c.rotation_euler = (math.pi / 2, 0, 0); c.data.sensor_width = 36; c.data.lens = 36 / LARGO; c.data.shift_y = SU * H / W; sc.camera = c
+    luce((-3.7, -6.2, 4.7), (.2, 1.1, 1.1), 820, .5, (1.0, .82, .58)); luce((4.5, -5.5, 2.2), (0, 1.0, 1.1), 26, 3, (.58, .72, 1.0))      # 左上からの光と、右の弱い青
+    luce((0, YF - 1.0, 2.4), (0, 1.0, 1.3), 900, 1.8, (.74, .87, 1.0)); luce((-2.0, 4.0, 2.9), (1.0, 1.2, 1.4), 130, 1.0, (.84, .90, 1.0))                                                                  # 窓からの光
+    luce((-3.0, 3.0, 2.9), (3.9, 7.0, 1.8), 200, 1.2, (1.0, .84, .62)); luce((-.5, 4.0, 2.2), (1.2, YF, 2.6), 70, 1.5, (1.0, .80, .56))                                                                      # 右の壁へ
+    luce((0, -3.0, .5), (0, .4, .2), 14, 3, (1.0, .82, .60))                                                                               # 食卓の下
+    wd = bpy.data.worlds.new('w'); sc.world = wd; wd.use_nodes = True; wd.node_tree.nodes['Background'].inputs[0].default_value = (.034, .030, .030, 1)
+    sc.render.engine = 'CYCLES'; sc.cycles.samples = spp; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 5; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False; sc.cycles.sample_clamp_indirect = 3; sc.render.threads_mode = 'FIXED'; sc.render.threads = th
+    sc.render.resolution_x, sc.render.resolution_y = w, round(w * H / W); sc.view_settings.view_transform = 'Standard'; sc.render.image_settings.file_format = 'PNG'; sc.render.filepath = out; bpy.ops.render.render(write_still=True)
+
+
+if __name__ == '__main__':
+    t = time.time(); modo = sys.argv[1]; out = sys.argv[2] if len(sys.argv) > 2 else f'{FG.CACHE}/tela.png'; os.makedirs(FG.CACHE, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True); stanza(); tavola(); piedi()
+    for k in FG.ORDINE:
+        figura(k, modo == 'manichino')
+    print('形', round(time.time() - t), '秒', flush=True)
+    scatta(out, *dict(manichino=(1024, 24), prova=(1024, 32), zona=(2048, 40), bozza=(2048, 20), finale=(2560, 56))[modo], zona=[float(x) for x in sys.argv[3].split(',')] if modo == 'zona' else None); print('絵', round(time.time() - t), '秒')
