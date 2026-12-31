@@ -1,0 +1,50 @@
+.bologna-card { position: absolute; left: 50%; bottom: calc(18px + var(--b)); z-index: 11; display: grid; gap: 10px; width: min(460px, calc(100% - 24px)); padding: 14px 16px 18px; border-radius: 26px; background: var(--paper); color: var(--ink); box-shadow: 0 10px 40px #1a103059; transform: translateX(-50%); animation: fade 0.16s; }
+.bologna-card.leave { opacity: 0; transition: opacity 0.16s; }
+.bologna-head { display: flex; align-items: center; justify-content: space-between; min-height: 32px; font-size: 19px; }
+.bologna-head b { font-weight: 900; }
+.bologna-say { margin: 0; min-height: 26px; text-align: center; font-size: 18px; font-weight: 900; }
+.bologna-listen { display: grid; grid-template-columns: 132px 1fr; gap: 14px; }
+.bologna-pillar { position: relative; height: 250px; border-radius: 18px; background: linear-gradient(90deg, #b98a5a, #ecd5aa 34%, #e2c592 62%, #a5764a); box-shadow: inset 0 14px 0 #d9bd8a, inset 0 -14px 0 #c5a26d; touch-action: none; user-select: none; -webkit-user-select: none; cursor: ns-resize; }
+.bologna-ear { --k: 0; position: absolute; left: 50%; width: 76px; height: 76px; margin: -38px 0 0 -38px; pointer-events: none; }
+.bologna-ear svg { position: relative; display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 5px #5d432666); }
+.bologna-ear i { position: absolute; inset: -4px; border: 3px solid #a32f2e; border-radius: 50%; opacity: calc(var(--k) * 0.8); transform: scale(calc(1 + var(--k) * 0.28)); }
+.bologna-ear i + i { inset: -14px; opacity: calc(var(--k) * 0.45); }
+.bologna-hear { display: grid; grid-template-rows: 1fr auto; place-items: center; }
+.bologna-word { --k: 0; margin: 0; font-size: 27px; font-weight: 900; color: #8a2526; opacity: calc(0.12 + var(--k) * 0.88); filter: blur(calc((1 - var(--k)) * 9px)); }
+.bologna-word.on { opacity: 1; filter: none; }
+.bologna-dots { display: flex; gap: 12px; }
+.bologna-dots i { width: 18px; height: 18px; border: 3px solid #d3bf98; border-radius: 50%; }
+.bologna-dots i.on { border-color: #a32f2e; background: #a32f2e; }
+@media (max-height: 480px) {
+  .bologna-card { left: auto; right: calc(12px + var(--r)); bottom: calc(8px + var(--b)); gap: 6px; width: min(400px, 52%); transform: none; padding: 8px 14px 12px; }
+  .bologna-pillar { height: 180px; }
+}
+/* 塔の階だんの絵。動きは transform だけ。読みこみで手がふさがっていても、止まらない */
+.bologna-stairs { position: absolute; inset: 0; z-index: 9; overflow: hidden; background: #a9522f; animation: fade 0.24s both; }
+.bologna-stairs.leave { opacity: 0; transition: opacity 0.32s; }
+.bs-wall { position: absolute; left: 0; right: 0; top: -480px; height: calc(100% + 960px); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='80'%3E%3Cpath d='M0 2h96M0 42h96M2 0v40M50 40v40' stroke='%23914327' stroke-width='4'/%3E%3C/svg%3E"); animation: bs-wall 5.2s linear infinite; }
+.bs-wall div { position: absolute; left: 50%; margin-left: -165px; }
+.bs-wall div:nth-child(1) { top: 60px; }
+.bs-wall div:nth-child(2) { top: 540px; }
+.bs-wall div:nth-child(3) { top: 1020px; }
+.bs-wall div:nth-child(4) { top: 1500px; }
+.bs-rail { position: absolute; left: 50%; top: 54%; width: 1800px; height: 1480px; margin: -540px 0 0 -900px; animation: bs-rail 0.42s linear infinite; }
+.bs-frank { position: absolute; left: 50%; top: 54%; width: 190px; height: 190px; margin: -166px 0 0 -95px; animation: bs-hop 0.42s ease-in-out infinite alternate; }
+.bs-frank img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.bs-frank img.on { opacity: 1; }
+.bs-card { position: absolute; left: 50%; bottom: calc(9% + var(--b)); display: grid; gap: 6px; width: min(330px, calc(100% - 40px)); padding: 16px 20px 18px; border-radius: 26px; background: var(--paper); color: var(--ink); text-align: center; box-shadow: 0 10px 40px #1a103059; transform: translateX(-50%); }
+.bs-card p { margin: 0; font-size: 18px; font-weight: 900; word-break: keep-all; }
+.bs-count { font-size: 15px; font-weight: 700; color: var(--sub); }
+.bs-count b { font-size: 32px; font-weight: 900; color: #a32f2e; font-variant-numeric: tabular-nums; }
+.bs-bar { height: 8px; border-radius: 4px; background: #ead9b8; overflow: hidden; }
+.bs-bar i { display: block; height: 100%; border-radius: 4px; background: #d9622f; transform: scaleX(0); transform-origin: left; }
+.bologna-stairs.down .bs-wall, .bologna-stairs.down .bs-rail { animation-direction: reverse; }
+.bologna-stairs.calm .bs-wall, .bologna-stairs.calm .bs-rail, .bologna-stairs.calm .bs-frank { animation: none; }
+@keyframes bs-wall { to { transform: translateY(480px); } }
+@keyframes bs-rail { to { transform: translate(-60px, 36px); } }
+@keyframes bs-hop { from { transform: translateY(8px) rotate(-3deg); } to { transform: translateY(-10px) rotate(3deg); } }
+@media (max-height: 480px) {
+  .bs-card { left: auto; right: calc(20px + var(--r)); bottom: calc(18px + var(--b)); width: 280px; transform: none; padding: 10px 16px 14px; }
+  .bs-frank, .bs-rail { left: 34%; }
+  .bs-wall div { margin-left: -60px; }
+}

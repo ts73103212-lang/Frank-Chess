@@ -2,9 +2,9 @@
   "bgm": {
     "bari_walk": {
       "src": "bari/bari_walk.mp3",
-      "loopLength": 52.363628117913834,
+      "loopLength": 51.42857142857143,
       "gain": 0.72,
-      "bpm": 330,
+      "bpm": 336,
       "key": "Am"
     },
     "bari_porto": {

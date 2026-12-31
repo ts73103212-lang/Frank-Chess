@@ -89,7 +89,7 @@
 
 3か所めの場所（夕方や丘）は、`_walk` の節をゆっくり弾いた物を足してもよい。ローマの曲（`terrace` `castle`）は、最後の一局の曲なので使わない。
 友だちとの一局の前には、顔が向き合う短い幕（「〈街〉の勝負」）が、ひとりでに出る。いまある環境音: `amb_river` `amb_square` `amb_wind` `birds_loop` `bell_far` `crowd_loop_small` `crowd_loop_big` `fire` `splash` `nasone_loop`。
-耳では確かめられないので、`analyze.py` を通し、「聞いて確かめていない」と本人に伝える。
+耳では確かめられないので、`analyze.py` を通し、「聞いて確かめていない」と本人に伝える。曲は、mp3 を3つ送って聞いてもらう（→ handover.md「曲を聞いてもらう」）。
 
 ## 目で確かめる
 
