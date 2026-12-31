@@ -127,12 +127,14 @@ def load(name):
     return m
 
 
+GROUND = []                                          # 坂・アーチ・階段。dict(rect=(x0,x1,y0,y1), axis='x'か'y', h=[(位置, 高さ), …], steps=段の数)。書いていない所は 0
 FLOORS = {}                                          # 街で足す床の、下見と焼き込みに使う色 {絵の名前: (濃淡の2色, 大きさ)}
 if not ROME:
     _c = load('plan')
     AREAS, ZONES, VENUES = _c.AREAS, _c.ZONES, _c.VENUES
     LIGHTS = {**LIGHTS, **getattr(_c, 'LIGHTS', {})}
     FLOORS = getattr(_c, 'FLOORS', {})
+    GROUND = [dict(g, h=sorted((float(a), float(b)) for a, b in g['h'])) for g in getattr(_c, 'GROUND', [])]
     for _z in ZONES:
         assert _z['yaw'], f"{_z['id']}: yaw を書く（まっすぐ北を見るなら [(0, 0)]）"
 
@@ -144,6 +146,72 @@ def pano(place):
 # 街歩きのカメラ: (うしろへの距離, 高さ)。src/world/camera.ts の FollowCamera と同じ
 FOLLOW = [(7.9, 3.35), (6.6, 2.6), (8.6, 3.0), (7.4, 2.4)]
 FOV, LOOK = 52, 1.12
+
+
+def _along(h, t):
+    if t <= h[0][0]:
+        return h[0][1]
+    for (a, p), (b, q) in zip(h[:-1], h[1:]):
+        if t <= b:
+            return p + (q - p) * (t - a) / (b - a)
+    return h[-1][1]
+
+
+def ground(x, y):
+    """歩く所の高さ。src/world/ground.ts の groundAt と同じ"""
+    for g in GROUND:
+        x0, x1, y0, y1 = g['rect']
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            return _along(g['h'], x if g['axis'] == 'x' else y)
+    return 0.0
+
+
+def _treads(g):
+    total, out = sum(abs(q - p) for (_, p), (_, q) in zip(g['h'][:-1], g['h'][1:])), []
+    for (a, p), (b, q) in zip(g['h'][:-1], g['h'][1:]):
+        n = 1 if p == q else max(1, int(g['steps'] * abs(q - p) / total + .5))
+        out += [(a + (b - a) * k / n, a + (b - a) * (k + 1) / n, p + (q - p) * (k + .5) / n) for k in range(n)]
+    return out
+
+
+def terrain(rect, dz=0.0, risers=True):
+    """床の四角を、地面の高さに合わせて折った形 (点, 面)。src/world/ground.ts の terrain と同じ"""
+    x0, x1, y0, y1 = rect
+    near = [g for g in GROUND if g['rect'][0] < x1 and g['rect'][1] > x0 and g['rect'][2] < y1 and g['rect'][3] > y0]
+    steps = [_treads(g) if g.get('steps') else None for g in near]
+
+    def cuts(axis, lo, hi):
+        k, L = (0 if axis == 'x' else 2), [lo, hi]
+        for g, s in zip(near, steps):
+            a, b = g['rect'][k:k + 2]
+            L += [a, b]
+            if g['axis'] == axis:
+                L += [v for v in ([t[0] for t in s] if s else [p[0] for p in g['h']]) if a < v < b]
+        L = sorted(v for v in L if lo <= v <= hi)
+        return [v for i, v in enumerate(L) if not i or v - L[i - 1] > 1e-4]
+
+    def height(cx, cy):
+        for g, s in zip(near, steps):
+            a, b, c, d = g['rect']
+            if a <= cx <= b and c <= cy <= d:
+                u = cx if g['axis'] == 'x' else cy
+                t = next((t for t in s if t[0] <= u <= t[1]), None) if s else None
+                return (lambda x, y, z=t[2]: z) if t else (lambda x, y, g=g: _along(g['h'], x if g['axis'] == 'x' else y))
+        return lambda x, y: 0.0
+    X, Y, V, F = cuts('x', x0, x1), cuts('y', y0, y1), [], []
+    H = [[height((X[i] + X[i + 1]) / 2, (Y[j] + Y[j + 1]) / 2) for j in range(len(Y) - 1)] for i in range(len(X) - 1)]
+
+    def quad(*p):
+        F.append(tuple(range(len(V), len(V) + 4)))
+        V.extend((x, y, z + dz) for x, y, z in p)
+    for i in range(len(X) - 1):
+        for j in range(len(Y) - 1):
+            a, b, c, d, h = X[i], X[i + 1], Y[j], Y[j + 1], H[i][j]
+            quad((a, c, h(a, c)), (b, c, h(b, c)), (b, d, h(b, d)), (a, d, h(a, d)))
+            for q, x, y, u, v in ((H[i + 1][j] if i + 2 < len(X) else None, b, c, b, d), (H[i][j + 1] if j + 2 < len(Y) else None, a, d, b, d)):
+                if risers and q and (abs(q(x, y) - h(x, y)) > 1e-3 or abs(q(u, v) - h(u, v)) > 1e-3):
+                    quad((x, y, h(x, y)), (u, v, h(u, v)), (u, v, q(u, v)), (x, y, q(x, y)))
+    return V, F
 
 
 def zone(i):
@@ -175,8 +243,8 @@ def follow(zid, x, y, d=7.9, h=3.35):
     """フランクが (x,y) にいるときの、街歩きのカメラの (目, 注視点)"""
     z = zone(zid)
     a = math.radians(yaw(z, x))
-    s, c = math.sin(a), math.cos(a)
-    return (x + s * d, y - c * d, h), (x - s * .7, y + c * .7, LOOK + z['lift'])
+    s, c, g = math.sin(a), math.cos(a), ground(x, y)
+    return (x + s * d, y - c * d, g + h), (x - s * .7, y + c * .7, g + LOOK + z['lift'])
 
 
 def _grid(z, step):
@@ -201,12 +269,14 @@ def eyes(area, step=2.2):
         if v['area'] != area:
             continue
         x, y = v['at']
+        b, n = ground(x, y), len(out)
         if v['kind'] == 'table':
             out += [(x, y - 2.4, 2.3), (x, y - 2.05, 3.0), (x - 1, y - 2.25, 1.6), (x + 1, y - 2.25, 1.6), (x + 1.1, y - 2.73, 1.5), (x + 1.55, y - 2.95, 1.45), (x - 1.2, y - .4, 1.5), (x + 1.2, y - .4, 1.5)]
         else:  # 床の盤は、高い所から見下ろす
             k = v['sq'] * 13.6
             for q in (.55, 1.0):
                 out += [(x + e, y - k * q * math.cos(math.radians(p)), k * q * math.sin(math.radians(p))) for p in (64, 58) for e in (-1.5, 0, 1.5)]
+        out[n:] = [(ex, ey, ez + b) for ex, ey, ez in out[n:]]
     return out
 
 
@@ -225,6 +295,7 @@ def flat():
         lights={k: dict(sun=[round(sun(k)[0], 5), round(sun(k)[2], 5), round(-sun(k)[1], 5)], irradiance=[round(c * v['power'] / math.pi, 5) for c in v['color']]) for k, v in LIGHTS.items() if any(a['light'] == k for a in AREAS.values())},
         areas={k: dict(light=a['light'], region=list(a['region']), near=a['near'], seen=a['seen'], pano={k: pano(v) if k == 'tex' else list(v) if isinstance(v, tuple) else v for k, v in a['pano'].items()}, floors=[f_(f) for f in a['floors']], **({'water': list(a['water'])} if 'water' in a else {})) for k, a in AREAS.items()},
         zones=[z_(z) for z in ZONES],
+        **(dict(ground=[dict(g, rect=list(g['rect']), h=[[round(a, 4), round(b, 4)] for a, b in g['h']]) for g in GROUND]) if GROUND else {}),
         venues={k: {q: (list(w) if isinstance(w, tuple) else w) for q, w in v.items()} for k, v in VENUES.items()},
     )
 

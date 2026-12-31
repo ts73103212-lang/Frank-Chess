@@ -8,6 +8,7 @@ import numpy as np
 import bpy
 from mathutils import Vector, Matrix
 import bl
+import plan
 from bl import Wall, box, lathe, tube, sphere, mesh, facade, material
 import rome
 
@@ -401,6 +402,34 @@ def parapet(a, b, M, g, h=.62, t=.32, mat='trav'):
     o1 = box((0, -t / 2, -.05), (L, t / 2, h), M[mat], g, bevel=.02)
     o2 = box((-.03, -t / 2 - .06, h), (L + .03, t / 2 + .06, h + .13), M[mat], g, bevel=.03)
     place([o1, o2], a, yaw)
+
+
+def rail(a, b, M, g, h=.62, t=.32, mat='trav', cap=.13):
+    """parapet と同じ手すり壁を、坂や橋の地面にそって曲げた物。a→b。高さは自分で地面から測るので、bl.raised の中では使わない"""
+    a, b = np.array(a[:2], float), np.array(b[:2], float)
+    L = float(np.linalg.norm(b - a)); d = (b - a) / L; o = np.array([-d[1], d[0]])
+    S = [(a + d * L * i / n, plan.ground(*(a + d * L * i / n))) for n in [max(1, math.ceil(L / .5))] for i in range(n + 1)]
+    for lo, hi, w in ((-.05, h, t / 2), (h, h + cap, t / 2 + .06)):
+        P, F = [], []
+        for p, z in S:
+            P += [(*(p + o * s * w), z + e) for s, e in ((-1, lo), (-1, hi), (1, hi), (1, lo))]
+        for i in range(len(S) - 1):
+            k = i * 4
+            F += [(k, k + 4, k + 5, k + 1), (k + 1, k + 5, k + 6, k + 2), (k + 2, k + 6, k + 7, k + 3)]
+        F += [(0, 1, 2, 3), (len(P) - 1, len(P) - 2, len(P) - 3, len(P) - 4)]
+        mesh('rail', P, F, M[mat], g)
+
+
+def steps(M, g, mat='trav', which=None):
+    """plan.GROUND の階段に、明るい石のふちを付ける。遠くからも段だと分かる。which は GROUND の番号（無ければ、ぜんぶの階段）"""
+    for i, q in enumerate(plan.GROUND):
+        if not q.get('steps') or (which is not None and i not in which):
+            continue
+        x0, x1, y0, y1 = q['rect']
+        for (a, b, z), up in ((s, s[2] > plan._along(q['h'], s[0])) for s in plan._treads(q)):
+            u0, u1 = (a - .03, a + .09) if up else (b - .09, b + .03)
+            p0, p1 = ((u0, y0, z - .06), (u1, y1, z + .012)) if q['axis'] == 'x' else ((x0, u0, z - .06), (x1, u1, z + .012))
+            box(p0, p1, M[mat], g, skip='-z')
 
 
 def bunting(C, a, b, sag=.5, n=14, start=0, h=.33):

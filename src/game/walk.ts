@@ -30,7 +30,7 @@ interface Spot extends Place {
   quiet?: boolean;
   /** 物語の次の行き先。遠くからでも、大きな印が見える */
   goal?: boolean;
-  /** 印を出す所。無ければ、x と z の真上 */
+  /** 印を出す所。高さは、その場の地面から。無ければ、x と z の真上 */
   top?: THREE.Vector3;
   /** 立ったあとに向く先。無ければ、x と z */
   face?: P2;
@@ -108,7 +108,7 @@ export class WalkMode implements Mode {
       on: (w, at) => this.onToy(w, at),
     }, o.city ? (o.city.life ?? {}) : null);
     this.toys.goals = save.data.goals;
-    stage.scene.add(this.toys.group);
+    stage.land.add(this.toys.group);
     frank.onStep = (_s, run) => this.toys.step(frank.root.position.x, frank.root.position.z, run);
     const p = o.at ?? save.data.place ?? { x: -5.6, z: -1.2, yaw: 0.6 };
     const free = this.nav.nearest(p.x, p.z) ?? { x: 0, z: 1 }, same = Math.hypot(free.x - p.x, free.z - p.z) < 0.3;
@@ -147,7 +147,7 @@ export class WalkMode implements Mode {
     this.ring.position.y = 0.02;
     this.ring.visible = false;
     this.ring.renderOrder = 3;
-    stage.scene.add(this.ring);
+    stage.land.add(this.ring);
     this.spots = this.makeSpots();
     app.hud.show(true);
     app.hud.setButtons([
@@ -302,14 +302,14 @@ export class WalkMode implements Mode {
   /** 眠っているねこをなでる。はじめてのときだけ、手帳に書く。しつこいと怒られる */
   private async pet(at: THREE.Vector3): Promise<void> {
     const f = this.app.stage.frank, seen = !!this.app.save.data.found.gatti, cross = seen && ++this.pets % 4 === 0;
-    f.lookAt = this.look.copy(at);
+    f.lookAt = this.look.copy(at).setY(at.y - this.app.stage.level);
     f.mood = cross ? 'surprise' : 'smile';
     this.app.audio.sfx(cross ? 'hiss' : 'purr');
     this.app.vibrate(cross ? 40 : [14, 40, 14, 40, 14]);
     if (seen) {
       this.idleT = -1.6;
       if (cross) f.perk();
-      this.app.hud.bubble(cross ? 'シャーッ！' : 'ごろごろ……', () => at.clone().setY(at.y + 0.55), cross ? 1.5 : 2.4);
+      this.app.hud.bubble(cross ? 'シャーッ！' : 'ごろごろ……', () => at.clone().setY(at.y - this.app.stage.level + 0.55), cross ? 1.5 : 2.4);
       return;
     }
     await this.speak(INSPECT.gatti);
@@ -485,7 +485,8 @@ export class WalkMode implements Mode {
     const f = stage.frank.root.position;
     for (const s of this.spots) {
       if ((s.when && !s.when()) || Math.hypot(s.x - f.x, s.z - f.z) > 24) continue;
-      const a = scr(s.top ? _v.copy(s.top).setY(s.top.y * 0.95) : _v.set(s.x, s.h * 0.95, s.z)), b = scr(_v.set(s.top?.x ?? s.x, s.id === this.palId ? 0.1 : s.h * 0.35, s.top?.z ?? s.z));
+      const bx = s.top?.x ?? s.x, bz = s.top?.z ?? s.z, up = stage.rise(bx, bz), tall = s.top?.y ?? s.h;
+      const a = scr(_v.set(bx, up + tall * 0.95, bz)), b = scr(_v.set(bx, up + (s.id === this.palId ? 0.1 : s.h * 0.35), bz));
       if (a[2] > 1) continue;
       const t = clamp(((px - a[0]) * (b[0] - a[0]) + (py - a[1]) * (b[1] - a[1])) / Math.max(1, (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2), 0, 1);
       const d = Math.hypot(px - a[0] - (b[0] - a[0]) * t, py - a[1] - (b[1] - a[1]) * t);
@@ -516,12 +517,17 @@ export class WalkMode implements Mode {
     }
     _n.set((px / gfx.width) * 2 - 1, 1 - (py / gfx.height) * 2);
     _ray.setFromCamera(_n, cam);
-    const g = _ray.ray.intersectPlane(_pl, _v);
+    // 坂の上をたたいたときは、当たった所の高さで、もう一度さがす
+    let g: THREE.Vector3 | null = null;
+    for (let i = 0, y = 0; i < 4; i++, y = g ? stage.rise(g.x, g.z) : 0) {
+      _pl.constant = -y;
+      g = _ray.ray.intersectPlane(_pl, _v);
+    }
     if (!g || g.distanceTo(cam.position) > 34) return;
     if (this.walker.goTo(g.x, g.z)) this.mark(this.walker.target!);
   }
   private mark(p: { x: number; z: number }): void {
-    this.ring.position.set(p.x, 0.02, p.z);
+    this.ring.position.set(p.x, 0.02 + this.app.stage.world.ground(p.x, p.z), p.z);
     this.ringT = 0;
     this.app.audio.sfx('ui_toggle', { gain: 0.35 });
   }
@@ -575,7 +581,7 @@ export class WalkMode implements Mode {
     for (const q of this.spots) {
       const d = Math.hypot(q.x - p.x, q.z - p.z);
       const show = !this.busy && (!q.when || q.when()) && (q.goal ? d < 14 : q.id !== this.palId && !q.quiet && d < 7 && d > q.r * 0.6);
-      hud.pin(q.id, show ? (q.top ? _v.copy(q.top) : _v.set(q.x, q.h, q.z)) : null, q.icon, !q.goal);
+      hud.pin(q.id, show ? (q.top ? _v.copy(q.top).setY(stage.rise(q.top.x, q.top.z) + q.top.y) : _v.set(q.x, stage.rise(q.x, q.z) + q.h, q.z)) : null, q.icon, !q.goal);
     }
 
     // 目線: 近くの気になるものを見る
@@ -583,9 +589,9 @@ export class WalkMode implements Mode {
     if (!this.busy) {
       const b = this.toys.ball.pos, bd = stage.ball.visible ? Math.hypot(b.x - p.x, b.z - p.z) : 99;
       const dd = this.o.brother ? Math.hypot(daniele.root.position.x - p.x, daniele.root.position.z - p.z) : 99;
-      if (near && near.id !== this.palId) frank.lookAt = near.top ? this.look.copy(near.top).setY(near.top.y * 0.7) : this.look.set(near.x, near.h * 0.6, near.z);
+      if (near && near.id !== this.palId) frank.lookAt = near.top ? this.look.copy(near.top).setY(stage.rise(near.top.x, near.top.z) + near.top.y * 0.7) : this.look.set(near.x, stage.rise(near.x, near.z) + near.h * 0.6, near.z);
       else if (dd < 3.2) frank.lookAt = daniele;
-      else if (bd < 2.6) frank.lookAt = this.look.copy(b);
+      else if (bd < 2.6) frank.lookAt = this.look.copy(stage.ball.position);
       else frank.lookAt = null;
       frank.lookWeight = sp > 0.5 ? 0.45 : 1;
       if (this.idleT > 0) frank.mood = sp > 0.7 ? 'grin' : sp > 0.2 ? 'smile' : 'normal';

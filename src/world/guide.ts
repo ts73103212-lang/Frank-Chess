@@ -68,7 +68,10 @@ export class Guide {
   private q = new THREE.Quaternion();
   private up = new THREE.Vector3(0, 1, 0);
 
-  constructor(private nav: () => NavGrid) {
+  constructor(
+    private nav: () => NavGrid,
+    private ground: (x: number, z: number) => number = () => 0,
+  ) {
     const g = new THREE.PlaneGeometry(0.3, 0.33).rotateX(-Math.PI / 2);
     g.setAttribute('kn', this.kAttr);
     this.mesh = new THREE.InstancedMesh(
@@ -160,7 +163,7 @@ export class Guide {
     for (let i = 0; i < n; i++) {
       const p = this.prints[i], z = 0.75 + 0.25 * p.k;
       // 絵の上（指の側）を、進む向きへ
-      this.mesh.setMatrixAt(i, this.m.compose(v.set(p.x, 0.021, p.z), this.q.setFromAxisAngle(this.up, p.yaw + Math.PI), s.set(z, 1, z)));
+      this.mesh.setMatrixAt(i, this.m.compose(v.set(p.x, 0.021 + this.ground(p.x, p.z), p.z), this.q.setFromAxisAngle(this.up, p.yaw + Math.PI), s.set(z, 1, z)));
       this.kAttr.setXY(i, p.k, p.no);
     }
     this.mesh.count = n;
