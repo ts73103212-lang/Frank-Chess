@@ -47,7 +47,7 @@ const book = async (j: Journey): Promise<boolean> => {
 /** 読書台から、水のむこうの工房を見る */
 const yard = async (j: Journey): Promise<boolean> => {
   await j.walking.engage(null, async () => {
-    j.app.stage.rig.to((tall) => (tall ? shot(45.4, 1.5, -8.4, 45.8, -0.3, -17.5, 50) : shot(45.4, 1.4, -8.8, 46.4, 0.0, -17.5, 44)), 1.1);
+    j.app.stage.rig.to((tall) => (tall ? shot(44.7, 2.3, -7.4, 45.3, -1.1, -17.5, 60) : shot(44.6, 1.9, -7.6, 46.2, -0.7, -17.5, 50)), 1.1);
     await j.app.converse([
       { who: 'frank', face: 'win', text: 'むこう岸に、舟がならんでる！\nひっくり返ってるのもあるよ。' },
       { who: 'frank', face: 'thinking', text: 'ゴンドラを作って、直す所かな。\nよく見ると、左右で形がちがう！' },
@@ -271,7 +271,7 @@ export const city: CityDef = {
       { who: 'frank', face: 'win', text: '白と茶色の、しましまケーキ！\nココアの粉が、ふわふわだ。' },
     ] },
     { id: 'squero', area: 'libreria', at: 'altana', r: 1.8, h: 1.6, label: 'ながめる', icon: 'eye', find: 'venezia_squero', say: [], run: yard },
-    { id: 'sanmarco', area: 'canale', at: 'riva', r: 1.8, h: 1.6, label: 'ながめる', icon: 'eye', find: 'venezia_sanmarco', say: [], run: across(69.2, 65.1, ['四角くて、とんがり屋根。\n町で、いちばん高い塔だ！', 'リーノは、あの広場まで\n毎朝、走ってるんだって。']) },
+    { id: 'sanmarco', area: 'canale', at: 'riva', r: 1.8, h: 1.6, label: 'ながめる', icon: 'eye', find: 'venezia_sanmarco', say: [], run: across(70.1, 66.0, ['四角くて、とんがり屋根。\n町で、いちばん高い塔だ！', 'リーノは、あの広場まで\n毎朝、走ってるんだって。']) },
     { id: 'rialto', area: 'canale', at: 'pontile', r: 1.9, h: 1.6, label: 'ながめる', icon: 'eye', find: 'venezia_rialto', say: [], run: across(82.2, 84.0, ['白い橋に、灯りがならんでる！\n橋の上に、お店があるんだ。', '下を、舟が通っていく。\n大きなアーチが、1つだけだね。']) },
     { id: 'gondole', area: 'canale', at: [85.6, -4.6], r: 1.7, h: 1.5, label: '舟に乗る', icon: 'next', say: [], run: board(QUAY) },
   ],
