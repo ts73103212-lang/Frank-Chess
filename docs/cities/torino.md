@@ -78,13 +78,36 @@
 
 **待つ間の絵**: 歩いてつながらない所へ移る場面を作るなら、丘を登る小さな登山電車の絵と「のぼっています…」のような、この街だけの物を出す。
 
-## 確かめる
+## 作りながら変えたこと
 
-出典あり: 牛の水飲み場トレット（STORY.md）。
-これから: 王宮に住んだ人たち、モーレがはじめ何のために建てられたか（いまは映画の博物館）、丘から見える山の名前、ビチェリンの作り方、ジャンドゥイオットのいわれ、グリッシーニの言い伝え、喫茶店通りのガラス屋根の名前。
+| 変えたこと | わけ |
+|---|---|
+| 場所を4つにした（川岸 `riva` を `monte` から分けた） | 1か所の形と絵の上限におさめるため。丘を登る道は、`riva` の `piede` から切れ目なく続く |
+| 王宮前と川辺を、路面電車でも行き来できるようにした（丘の盤のあとから） | 丘から王宮まで、歩くと約80 m もどることになる。はじめは歩いて登ってもらいたいので、電車はそのあと。待つ間は、窓の外を街と塔とアルプスが流れる、この街だけの絵（`tram.ts`） |
+| 番犬は、行進と `guardia` のあと、一局の机の横へ移る | 門のまん中に立ったままだと、王宮の目玉（門と紋章）をかくす |
+| 行進の見張りは、1往復 6.4 秒のうち約3分の1。一歩 0.56 秒 | はじめの案は、一息で8枚渡りきれてしまった |
+| 喫茶店の盤（クイーンより、ルーク）は、丘より先でも解ける | 道の順に出会うので、もどらなくてよい |
+
+**電車の落とし穴**: `moveTo` で場所を読んでいる間に、歩きの自動の記録（4秒ごと）が、行き先をもとの場所に書きもどすことがある。`tram.ts` は、移る前に `walking.hold()` で止めている。ほかの街の `moveTo` でも、読むのに時間がかかると起こりうる。
+
+## 出典
+
+- **王宮**: サヴォイア家の住まい（1865年まで）。門のさくはパラージョ・パラージの設計（1835〜39年）。1997年から世界遺産「サヴォイア王家の王宮群」。[arte.it](https://www.arte.it/luogo/palazzo-reale-torino-550) [italia.it](https://www.italia.it/it/piemonte/torino/palazzo-reale) [Musei Reali](https://museireali.beniculturali.it/en/royal-palace/)
+- **モーレ**: 1863年に会堂（シナゴーグ）として着工、市が買い取って1889年に完成。167.5 m。いまは国立映画博物館。[museocinema.it](https://www.museocinema.it/en/museum-and-ma-prolo-foundation/mole-antonelliana)
+- **丘の眺め**: モンテ・デイ・カップチーニから、モンヴィーゾ〜モンテ・ローザのアルプス。[telepass](https://moveo.telepass.com/torino-dallalto-10-punti-panoramici/) [immobiliare.it](https://www.immobiliare.it/news/vivere-a/torino/cosa-vedere-al-monte-dei-cappuccini-e-come-salire-244879/)
+- **ビチェリン**: コーヒー・チョコレート・ミルクのクリームの3層。名前は「小さなグラス」。[italia.it](https://www.italia.it/en/piedmont/turin/caffe-al-bicerin)
+- **ジャンドゥイオット**: 1865年のカーニバルでおひろめ。だれが発明したかは、説が分かれるので書かない。[italia.it](https://www.italia.it/it/piemonte/torino/cosa-fare/torino-e-il-cioccolato)
+- **グリッシーニ**: 1679年ごろ、おなかの弱い王子のために宮廷のパン職人が焼いた、という言い伝え（「〜といわれる」と書く）。[guidatorino.com](https://www.guidatorino.com/?p=9744) [meetpiemonte.com](https://meetpiemonte.com/en?p=10935)
+- **アニョロッティ**: 焼いた肉をつめる。`plin` は「つまむ」。[dissapore.com](https://www.dissapore.com/ricette/agnolotti-piemontesi/) [linkiesta.it](https://www.linkiesta.it/2020/12/gli-agnolotti-ai-tre-arrosti/)
+- **ガラス屋根の通り**: ガッレリア・スバルピーナ（1874年、ピエトロ・カッレーラ）を下じきにした。[italia.it](https://www.italia.it/it/piemonte/galleria-subalpina)
+- **トレット**: 「小さな牡牛」。緑の鋳鉄、800こ以上、1862年から。[idealista.it](https://www.idealista.it/news/node/183382) [guidatorino.com](https://www.guidatorino.com/?p=1408)
+- **路面電車**: 絵の下じきは、サッシ＝スペルガ線の古い車両（1934年から）。本物は別の丘を登るので、名前は出していない。[Wikipedia](https://en.wikipedia.org/wiki/Sassi%E2%80%93Superga_tramway)
 
 ## でき具合
 
 | | 状態 |
 |---|---|
-| 町割り / 物語 / 形 / 光（下書き・本番）/ 遠景 / 音 / 試験 / 見本ページ | まだ |
+| 町割り・物語・形 | できた（最後の切符まで通した） |
+| 光・遠景 | 下書き |
+| 音 / 試験 / 見本ページ | まだ |
+| 未検証 | iPhone での速さ、音の聞こえ方、ジャンルイジの強さの手ざわり、行進のむずかしさ |

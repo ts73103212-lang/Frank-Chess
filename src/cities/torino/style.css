@@ -1,0 +1,40 @@
+.torino-march { position: absolute; inset: 0; z-index: 12; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; animation: fade 0.3s; outline: none; }
+.torino-march.leave { opacity: 0; transition: opacity 0.26s; }
+.torino-march::after { content: ''; position: absolute; inset: 0; opacity: 0; box-shadow: inset 0 0 90px 24px #ff6a3c; pointer-events: none; }
+.torino-march.caught::after { animation: torino-caught 0.6s; }
+.torino-hint { position: absolute; left: calc(14px + var(--l)); right: calc(14px + var(--r)); bottom: calc(30px + var(--b)); margin: 0 auto; width: fit-content; min-height: 28px; padding: 10px 20px; border-radius: 22px; background: #fffaf0ee; box-shadow: 0 4px 0 #0002; text-align: center; font-size: 18px; font-weight: 900; color: #4a3418; pointer-events: none; }
+.torino-hint:empty { opacity: 0; }
+.torino-dots { position: absolute; top: calc(16px + var(--t)); left: 50%; display: flex; gap: 6px; padding: 9px 12px; border-radius: 14px; background: #fffaf0e6; transform: translateX(-50%); pointer-events: none; }
+.torino-dots i { width: 22px; height: 22px; border-radius: 5px; background: #d8d2c4; }
+.torino-dots i:nth-child(even) { background: #b9bdc6; }
+.torino-dots i.on { background: #f0b429; box-shadow: inset 0 0 0 3px #ffe08a; }
+@keyframes torino-caught { 0% { opacity: 0; } 25% { opacity: 0.6; } 100% { opacity: 0; } }
+
+.torino-tram { position: absolute; inset: 0; z-index: 12; overflow: hidden; background: linear-gradient(#6aa7ea, #d7e8f4 58%, #cfd8c4 58%); animation: fade 0.25s; }
+.torino-tram.leave { opacity: 0; transition: opacity 0.32s; }
+.tt-strip { position: absolute; left: 0; display: flex; width: max-content; animation: torino-pass linear infinite; will-change: transform; }
+.tt-strip svg { display: block; height: 100%; width: 100%; }
+.tt-strip.far { bottom: 40%; height: 34%; animation-duration: 26s; }
+.tt-strip.far > div { height: 100%; width: max(110vw, 760px); }
+.tt-strip.city { bottom: 33%; height: 48%; animation-duration: 9s; }
+.tt-strip.city > div { height: 100%; width: max(120vw, 900px); }
+.torino-tram.back .tt-strip { animation-direction: reverse; }
+.tt-road { position: absolute; left: 0; right: 0; bottom: 0; height: 33.5%; background: linear-gradient(#8f8a86 0 7%, #c9c3b8 7% 24%, #6f6b6a 24% 28%, #c9c3b8 28% 40%, #6f6b6a 40% 44%, #b9b3a8 44%); }
+.tt-car { position: absolute; left: 50%; bottom: 22%; width: min(86vw, 88vh, 460px); transform: translateX(-50%); }
+.tt-body { animation: torino-sway 0.52s ease-in-out infinite alternate; }
+.torino-tram.back .tt-body svg { transform: scaleX(-1); }
+.tt-face { position: absolute; left: 31%; top: 25.5%; width: 17.5%; height: 26%; overflow: hidden; border-radius: 9%; animation: torino-sway 0.52s ease-in-out infinite alternate; }
+.torino-tram.back .tt-face { left: 51.5%; }
+.tt-face img { display: block; width: 118%; margin: 2% 0 0 -9%; }
+.tt-car .wheel { animation: torino-roll 0.9s linear infinite; }
+.torino-tram.back .wheel { animation-direction: reverse; }
+.tt-say { position: absolute; left: 0; right: 0; bottom: calc(26px + var(--b)); display: grid; justify-items: center; }
+.tt-say p { margin: 0; padding: 12px 24px; border-radius: 24px; background: #fffaf0; box-shadow: 0 4px 0 #0002; font-size: 19px; font-weight: 900; color: #2e5c48; }
+.torino-tram.calm .tt-body, .torino-tram.calm .tt-face, .torino-tram.calm .wheel { animation: none; }
+@keyframes torino-pass { to { transform: translateX(-50%); } }
+@keyframes torino-sway { from { transform: translateY(0) rotate(-0.35deg); } to { transform: translateY(-3px) rotate(0.35deg); } }
+@keyframes torino-roll { to { transform: rotate(360deg); } }
+@media (max-height: 480px) {
+  .tt-car { bottom: 20%; width: 78vh; }
+  .torino-hint { top: calc(66px + var(--t)); bottom: auto; min-height: 0; font-size: 16px; }
+}
