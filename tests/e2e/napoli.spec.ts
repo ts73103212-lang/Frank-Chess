@@ -156,3 +156,20 @@ test('駅前から卵城まで、道の手前のはしも通って歩ける', as
     await expect.poll(() => p.evaluate(([x, z]) => { fc.mode.walker.goTo(x, z); const f = fc.stage.frank.root.position; return [fc.stage.world.area, Math.hypot(f.x - x, f.z - z) < 0.6]; }, [x, z] as const), { message: `${x},${z}`, timeout: 60_000, intervals: [700] }).toEqual([area, true]);
   }
 });
+
+test('つづきから、幕が上がりきる前に「駅へ」を押しても、列車は1本。着いてから、ファビオのあいさつ', async ({ game: p }) => {
+  test.setTimeout(120_000);
+  const DONE = ['ball', 'swap', 'pasta', 'chiesa', 'cat', 'barca', 'duel'];
+  await seed(p, { ...begin([]), city: 'bari', visited: ['roma', 'bari'], trips: { bari: { done: Object.fromEntries(DONE.map((k) => [k, 1])), flags: { met: 1, ticket: 1 }, place: { x: -14.2, z: -2.4, yaw: 3.5 }, outcome: null } } });
+  // 幕が上がり始めた、そのこまで押す
+  await p.evaluate(() => {
+    const look = (): unknown => {
+      const b = document.getElementById('action');
+      return b?.offsetParent && b.textContent!.includes('駅へ') && !document.querySelector('.veil.on') ? b.click() : requestAnimationFrame(look);
+    };
+    look();
+  });
+  await p.locator('#continue').tap();
+  await p.waitForFunction(() => fc.save.data.city === 'napoli' && fc.mode?.name === 'walk' && fc.talk.open, null, { timeout: 60_000 });
+  expect(await p.evaluate(() => [fc.save.data.visited, fc.save.data.trips.napoli.flags.met ?? 0])).toEqual([['roma', 'bari', 'napoli'], 0]);
+});
