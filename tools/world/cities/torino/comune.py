@@ -67,10 +67,10 @@ def insegna(M, g, W, u, v, w, h, nome, d=.05, frame='oro'):
 
 
 # ================================================================ 家
-def vetro(W, L, M, g, u, v, w, h, k=0, depth=.16, tondo=0.0, cornice='chianca', cappello=0, stipite=.10):
-    """軽い窓。ガラスの絵、十字のわく、石のふち。cappello は上のかざり（1=ひさし、2=三角）。戻り値は、壁にあける口"""
+def vetro(W, L, M, g, u, v, w, h, k=0, depth=.16, tondo=0.0, cornice='chianca', cappello=0, stipite=.10, largo=0.0):
+    """軽い窓。ガラスの絵、十字のわく、石のふち。cappello は上のかざり（1=ひさし、2=三角）。largo はガラスを壁のうしろまで広げる長さ。戻り値は、壁にあける口"""
     u0, u1, d = u - w / 2, u + w / 2, -depth + .01
-    mesh('glass', [W.p(u0, v, d), W.p(u1, v, d), W.p(u1, v + h, d), W.p(u0, v + h, d)], [(0, 1, 2, 3)], M[f'glass{k % 3}'], g, uvs=rome.UVQ)
+    mesh('glass', [W.p(u0 - largo, v, d), W.p(u1 + largo, v, d), W.p(u1 + largo, v + h, d), W.p(u0 - largo, v + h, d)], [(0, 1, 2, 3)], M[f'glass{k % 3}'], g, uvs=rome.UVQ)
     q = lambda a, b, c, e, t, m: L.quad([W.p(a, c, t), W.p(b, c, t), W.p(b, e, t), W.p(a, e, t)], M[m])  # noqa: E731
     q(u - .025, u + .025, v, v + h, d + .02, 'frame'); q(u0, u1, v + h * .62, v + h * .62 + .045, d + .02, 'frame')
     s = stipite

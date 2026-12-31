@@ -63,7 +63,10 @@ def bottega(M, W, L, u0, u1, h, mat, nome, porta_u, colonne, base='noce'):
     for i in range(n):
         for z0, z1 in zip(zs, zs[1:]):
             W.quad((u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n), (z0, z1), -.55, M['buio'], G)
-    L.box(W.p(u0, h - .62, -.30), W.p(u1, h, .16), m); L.box(W.p(u0 - .06, h, -.30), W.p(u1 + .06, h + .09, .26), M['oro'])
+    s0, s1 = (u0 + u1) / 2 - min(3.6, u1 - u0 - .5) / 2 + .06, (u0 + u1) / 2 + min(3.6, u1 - u0 - .5) / 2 - .06
+    for a, b, z0, z1 in ((u0, s0, h - .62, h), (s1, u1, h - .62, h), (s0, s1, h - .62, h - .50), (s0, s1, h - .12, h)):
+        L.box(W.p(a, z0, -.30), W.p(b, z1, .16), m)   # 看板のうしろの板。1枚だと看板にかくれて捨てられるので、見える所で分ける
+    L.box(W.p(u0 - .06, h, -.30), W.p(u1 + .06, h + .09, .26), M['oro'])
     for a, b in colonne:                           # 柱のあいだが、窓か戸口
         L.box(W.p(a, 0, -.30), W.p(b, h - .62, .12), m); L.box(W.p(a - .02, 0, -.3), W.p(b + .02, .18, .16), M[base]); L.box(W.p(a - .02, h - .74, -.3), W.p(b + .02, h - .62, .17), M['oro'])
     K.insegna(M, G, W, (u0 + u1) / 2, h - .55, min(3.6, u1 - u0 - .5), .48, nome, .19)
@@ -124,7 +127,7 @@ def negozi(M, F, C):
     # 2階。回廊の床と手すり、窓
     K.fascia(M, G, W, 0, w, h1 + .09, .18, .55)
     K.ringhiera(M, G, W, 0, w, h1 + .27, .74, .50, .20, 'ferro_v')
-    ho = [K.vetro(W, L, M, G, .95 + i * 1.94, h1 + .35, .95, 1.55, i, tondo=.42, stipite=.10) for i in range(10)]
+    ho = [K.vetro(W, L, M, G, .95 + i * 1.94, h1 + .35, .95, 1.55, i, tondo=.42, stipite=.10, largo=.14) for i in range(10)]
     L.done('negozi')
     K.muro(M, G, W, w, zt + .5, ho, 'calce3', zoc=0, base=h1 + .09, cima=False)
     K.fascia(M, G, W, 0, w, zt - .02, .20, .26)

@@ -74,6 +74,7 @@ test('路面電車は、丘の盤のあとから。王宮前へ着き、記録�
   await pick(p, '電車に乗る');
   await expect(p.locator('#tram')).toContainText('ガタン');
   await expect(p.locator('#tram')).toHaveCount(0, { timeout: 60_000 });
+  expect(await p.evaluate(() => fc.stage.world.isOpen('galleria'))).toBe(true);
   await walking(p);
   expect(await p.evaluate(() => [fc.stage.world.area, Math.round(fc.stage.frank.root.position.x)])).toEqual(['palazzo', -6]);
   await p.evaluate(() => fc.save.save());

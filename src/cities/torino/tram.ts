@@ -14,6 +14,11 @@ export const STOPS: Record<Stop, { x: number; z: number; yaw: number }> = {
 /** 乗っている時間で変わることば */
 export const cry = (ms: number, to: Stop): string => (ms < 1100 ? 'ガタン、ゴトン……' : ms < 4200 ? (to === 'riva' ? '川のにおいが、してきたよ' : '白い王宮が、見えてきた') : 'つぎは、いよいよ終点だ');
 
+/** 着いた所から見える、となりの場所。開かないうちに絵を閉じると、丘や通りが欠けて見える */
+const BESIDE: Record<Stop, string> = { reale: 'galleria', riva: 'monte' };
+/** となりの場所を待つ、いちばん長い時間(ms) */
+const PATIENCE = 6000;
+
 const alps = 'M0 150L40 92 62 112 104 52 140 98 170 78 206 116 250 60 292 104 330 82 366 120 402 74 440 108 480 66 520 112 560 88 600 150z', snow = 'M104 52L84 80 98 78 106 90 116 74 126 84zM250 60L232 82 246 80 256 92 264 78 274 88zM40 92L30 106 42 104 50 110zM402 74L388 92 400 90 410 100 420 92zM480 66L464 86 478 82 488 96 500 88zM330 82L318 98 332 94 342 102z';
 const mole = '<path d="M-26 0V-34H26V0zM-20-34V-52H20V-34z" fill="#e2c99c"/><path d="M-19-52C-19-80-8-96-5-104H5C8-96 19-80 19-52z" fill="#8a949b"/><path d="M-10-53C-10-80-4-94-2-103M10-53C10-80 4-94 2-103M0-53V-104" stroke="#fdf6e6" stroke-width="2" fill="none"/><path d="M-6-104V-116H6V-104zM-3.500-116V-128H3.500V-116zM-2-128L0-160 2-128z" fill="#fdf6e6"/>';
 const homes = (n: number, step: number, hue: string[]): string => Array.from({ length: n }, (_, i) => {
@@ -43,6 +48,7 @@ export async function tram(j: Journey, to: Stop): Promise<void> {
   try {
     await wait(300); // 絵が出きってから、うしろを替える
     await Promise.all([j.moveTo(STOPS[to]), wait(LEAST)]);
+    for (const end = performance.now() + PATIENCE; performance.now() < end && !app.stage.world.isOpen(BESIDE[to]);) await wait(100);
   } finally {
     clearInterval(run);
   }
