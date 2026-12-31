@@ -15,7 +15,6 @@ const PIER: P3 = { area: 'canale', x: 78.8, z: -2.6, yaw: 0.4 }, QUAY: P3 = { ar
 
 /** 舟に乗る。2つ目の橋の盤を解くと、レモが送ってくれるようになる */
 const board = (to: P3) => async (j: Journey): Promise<boolean> => {
-  void warm();
   if (!j.has('ponte2')) {
     await j.walking.speak([
       { who: 'frank', face: 'smile', text: '黒くて細い舟、ゴンドラだ！\nぎーこ、ぎーこ、乗ってみたいな。' },
@@ -376,13 +375,14 @@ export const city: CityDef = {
   },
   parts: (j) => {
     const w = water(j);
-    let near = false;
+    let near = '';
     return {
       update: (dt) => {
         w.update(dt);
-        const p = j.app.stage.frank.root.position;
-        // 乗り場が近づいたら、舟の旅の絵を先に読んでおく
-        if (!near && j.has('ponte2') && (p.x > 72 || p.x < -4)) (near = true), void warm();
+        if (!j.has('ponte2') || j.app.mode?.name !== 'walk') return;
+        // 乗り場の前まで来たら、行き先を先に読んでおく（はなれたら、また読めるように忘れる）
+        const p = j.app.stage.frank.root.position, at = Math.hypot(p.x + 9.6, p.z + 3.9) < 5 ? 'canale' : Math.hypot(p.x - 85.6, p.z + 4.6) < 5 ? 'calli' : '';
+        if (at !== near && (near = at)) warm(j, at === 'canale' ? PIER : QUAY);
       },
       dispose: () => w.dispose(),
     };

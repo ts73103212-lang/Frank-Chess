@@ -1,8 +1,9 @@
 // ヴェネツィアだけのしかけの決まり。どの街にも同じ試験は all.test.ts。
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CITY } from '../../../src/cities';
 import { BOOKS, MOODS } from '../../../src/cities/venezia/books';
-import { LEAST, line, pace } from '../../../src/cities/venezia/ride';
+import { arrived, LEAST, SAY } from '../../../src/cities/venezia/ride';
 import { bob, bounced, FORGET, onWood, WAVE } from '../../../src/cities/venezia/water';
 
 const city = CITY.get('venezia')!;
@@ -28,13 +29,18 @@ describe('水の上の物', () => {
   it('リーノが手をふるのは、近づいたとき1回。はなれてから、また', () => expect(FORGET).toBeGreaterThan(WAVE + 2));
 });
 
-it('ゴンドラの旅は短く、たたくほど速い。いくらたたいても、速すぎない', () => {
+it('ゴンドラの旅は短い。ことばは時間の順に変わり、着く前には、行き先を言う', () => {
   expect(LEAST).toBeLessThanOrEqual(2000);
-  expect(pace(0)).toBe(1);
-  expect(pace(3)).toBeGreaterThan(pace(1));
-  expect(pace(100)).toBe(pace(6));
-  for (const ms of [-8, 0, 1299, 1300, 60_000]) expect(line(ms), String(ms)).toBeTruthy();
-  expect(line(-8)).toBe(line(0));
+  expect(SAY[0].at).toBe(0);
+  for (let i = 1; i < SAY.length; i++) expect(SAY[i].at - SAY[i - 1].at).toBeGreaterThan(1200);
+  expect([arrived(true).text, arrived(false).text]).toEqual(['もうすぐ、大運河！', 'もうすぐ、駅前！']);
+});
+
+it('ゴンドラの旅の絵は、読みこみ中も止まらない動かし方（transform と opacity）だけで動く', () => {
+  const css = readFileSync('src/cities/venezia/style.css', 'utf8');
+  const frames = [...css.matchAll(/@keyframes [\w-]+ \{((?:[^{}]*\{[^{}]*\})+)/g)].flatMap((m) => [...m[1].matchAll(/([\w-]+):/g)].map((q) => q[1]));
+  expect(frames.length).toBeGreaterThan(4);
+  expect([...new Set(frames)].filter((k) => k !== 'transform' && k !== 'opacity')).toEqual([]);
 });
 
 it('ねこの選ぶ本は、3つの気分に1冊ずつ。だれの話か、名前は言わない', () => {

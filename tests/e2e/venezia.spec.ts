@@ -64,7 +64,7 @@ test('レモの舟で、駅前から大運河まで一気に移れる。待つ�
   await walking(p);
   await p.locator('#action', { hasText: '舟に乗る' }).tap({ timeout: 20_000 });
   await pick(p, '乗る');
-  await expect(p.locator('.venezia-ride')).toContainText('たたくと', { timeout: 20_000 });
+  await expect(p.locator('.venezia-ride')).toContainText('駅前', { timeout: 20_000 });
   await p.evaluate(() => fc.persist(true)); // 読みこむ間の自動保存が、行き先を消さない
   await expect(p.locator('.venezia-ride')).toHaveCount(0, { timeout: 60_000 });
   await walking(p);

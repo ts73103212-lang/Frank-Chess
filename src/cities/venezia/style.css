@@ -1,20 +1,45 @@
-.venezia-ride { position: absolute; inset: 0; z-index: 12; overflow: hidden; background: linear-gradient(#a9d3ea 0 34%, #2b7f78 60%, #0f4a4a); color: #fff; animation: venezia-in 0.3s both; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-.venezia-ride.leave { opacity: 0; transition: opacity 0.4s; }
-@keyframes venezia-in { from { opacity: 0; } }
-.venezia-banks { position: absolute; left: 0; right: 0; bottom: 40%; height: min(62vh, 560px); background-repeat: repeat-x; background-position: 0 100%; background-size: auto 100%; }
-.venezia-waves { position: absolute; left: -10%; right: -10%; bottom: 0; height: 40.5%; background: repeating-radial-gradient(ellipse 130px 7px at 50% 0, #ffffff2e 0 40%, #fff0 60%) 0 0 / 190px 34px, linear-gradient(#3d9a90, #0f4a4a); animation: venezia-flow 5s linear infinite; }
-@keyframes venezia-flow { to { background-position: -190px 0, 0 0; } }
-.venezia-boat { position: absolute; left: 50%; bottom: 21%; width: min(640px, 138vw); transform: translateX(-50%); transform-origin: 50% 80%; }
-.venezia-boat img { -webkit-mask: linear-gradient(#000 84%, #0000 95%); mask: linear-gradient(#000 84%, #0000 95%); display: block; width: 100%; animation: venezia-bob 2.6s ease-in-out infinite; transform-origin: 50% 85%; pointer-events: none; }
-@keyframes venezia-bob { 0%, 100% { transform: rotate(-1.6deg) translateY(0); } 50% { transform: rotate(1.6deg) translateY(7px); } }
-.venezia-boat.row { animation: venezia-row 0.5s ease-out; }
-@keyframes venezia-row { 40% { transform: translateX(-44%); } }
-.venezia-ride.calm * { animation: none !important; }
-.venezia-words { position: absolute; left: 12px; right: 12px; bottom: calc(11% + var(--b)); margin: 0; text-align: center; font-size: 22px; font-weight: 900; text-shadow: 0 2px 8px #062a2ccc; }
-.venezia-ride small { position: absolute; left: 0; right: 0; bottom: calc(6.5% + var(--b)); text-align: center; font-size: 15px; font-weight: 700; text-shadow: 0 1px 6px #062a2ccc; }
+/* ゴンドラの旅の絵。動きは transform だけ。読みこみで手がふさがっていても、止まらない。
+   動く面は、画面の幅＋くり返し1つ分だけにする。大きな面は、スマホの記憶を食って、かくつく */
+.venezia-ride { --y: 57%; position: absolute; inset: 0; z-index: 9; overflow: hidden; background: linear-gradient(#bfe3f2, #fdeccb 57%); animation: fade 0.24s both; }
+.venezia-ride.leave { opacity: 0; transition: opacity 0.32s; }
+.venezia-ride svg { display: block; }
+.vr-land { position: absolute; left: 0; bottom: calc(100% - var(--y)); width: 100%; height: 420px; transform-origin: 0 100%; }
+.vr-town, .vr-poles { position: absolute; left: 0; bottom: 0; height: 420px; overflow: hidden; will-change: transform; }
+.vr-town { width: calc(100% + 900px); animation: venezia-go 15s linear infinite; }
+.vr-poles { bottom: -34px; width: calc(100% + 600px); height: 216px; animation: venezia-pass 7s linear infinite; }
+@keyframes venezia-go { to { transform: translateX(-900px); } }
+@keyframes venezia-pass { to { transform: translateX(-600px); } }
+.vr-sea { position: absolute; left: 0; right: 0; top: calc(var(--y) + 12px); bottom: 0; background: #3f9c92; }
+.vr-sea.front { top: calc(var(--y) + 84px); background: #2b7f78; }
+.vr-sea i { position: absolute; left: 0; top: -19px; width: calc(100% + 120px); height: 20px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='20'%3E%3Cpath d='M0 10q30-16 60 0t60 0V20H0z' fill='%233f9c92'/%3E%3C/svg%3E"); will-change: transform; animation: venezia-sea 4.2s linear infinite; }
+.vr-sea.front i { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='20'%3E%3Cpath d='M0 10q30-16 60 0t60 0V20H0z' fill='%232b7f78'/%3E%3C/svg%3E"); animation-duration: 2.6s; }
+@keyframes venezia-sea { to { transform: translateX(-120px); } }
+.vr-boat { position: absolute; left: 50%; top: var(--y); width: 420px; height: 183px; margin: -86px 0 0 -210px; }
+.vr-bob { position: absolute; inset: 0; transform-origin: 50% 80%; will-change: transform; animation: venezia-bob 1.5s ease-in-out infinite alternate; }
+.vr-bob > div { position: absolute; inset: 0; }
+@keyframes venezia-bob { from { transform: translateY(5px) rotate(-2.2deg); } to { transform: translateY(-4px) rotate(2.2deg); } }
+.vr-bob .vr-frank { inset: auto; left: 164px; top: -48px; width: 176px; height: 176px; }
+.vr-frank img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.vr-frank img.on { opacity: 1; }
+.vr-remo { position: absolute; left: 40px; top: -6px; width: 118px; height: 118px; }
+.vr-bob .vr-oar { inset: auto; left: 92px; top: 48px; width: 98px; height: 188px; transform-origin: 40% 45%; will-change: transform; animation: venezia-oar 1.5s ease-in-out infinite alternate; }
+@keyframes venezia-oar { from { transform: rotate(14deg); } to { transform: rotate(-16deg); } }
+.vr-card { position: absolute; left: 50%; bottom: calc(8% + var(--b)); display: grid; gap: 10px; width: min(330px, calc(100% - 40px)); padding: 16px 20px 18px; border-radius: 26px; background: var(--paper); color: var(--ink); text-align: center; box-shadow: 0 10px 40px #0a2f3359; transform: translateX(-50%); }
+.vr-card p { margin: 0; font-size: 19px; font-weight: 900; word-break: keep-all; }
+.vr-way { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--sub); }
+.vr-way small { font-size: 15px; }
+.vr-bar { height: 10px; border-radius: 5px; background: #cfe6e2; overflow: hidden; }
+/* 用意に何秒かかるかは、前もって分からない。だんだんゆっくりになって、終わりの手前で待つ */
+.vr-bar i { display: block; height: 100%; border-radius: 5px; background: #2b8a80; transform-origin: left; animation: venezia-way 9s cubic-bezier(0.1, 0.75, 0.3, 1) both; }
+@keyframes venezia-way { from { transform: scaleX(0.02); } to { transform: scaleX(0.92); } }
+.there .vr-bar i { transform: scaleX(1); animation: none; }
+.venezia-ride.calm .vr-town, .venezia-ride.calm .vr-poles, .venezia-ride.calm .vr-sea i, .venezia-ride.calm .vr-bob, .venezia-ride.calm .vr-oar { animation: none; }
+@media (max-width: 430px) {
+  .vr-boat { transform: scale(0.87); }
+}
 @media (max-height: 480px) {
-  .venezia-banks { bottom: 36%; height: 72vh; }
-  .venezia-boat { width: 400px; bottom: 20%; }
-  .venezia-words { bottom: calc(9% + var(--b)); }
-  .venezia-ride small { bottom: calc(2% + var(--b)); }
+  .venezia-ride { --y: 66%; }
+  .vr-land { width: 167%; transform: scale(0.6); }
+  .vr-boat { left: 36%; }
+  .vr-card { left: auto; right: calc(20px + var(--r)); bottom: calc(18px + var(--b)); width: 270px; transform: none; padding: 12px 16px 14px; }
 }
