@@ -627,7 +627,7 @@ export class Story implements TownHost, JourneyHost {
   /** 2匹が向かい合って立つ */
   private async pair(area: AreaName, b: { x: number; z: number }): Promise<void> {
     const { app } = this, { stage } = app, { frank, daniele } = stage;
-    await stage.travel(area);
+    await stage.go('roma', area); // ほかの街から帰ってきたときは、街ごと入れ替える
     app.setMode(() => new SceneMode(undefined, () => (frank.lookAt = daniele.lookAt = null)));
     daniele.place(b.x, b.z, -1.3);
     frank.place(b.x - 1.05, b.z + 0.18, 1.45);
