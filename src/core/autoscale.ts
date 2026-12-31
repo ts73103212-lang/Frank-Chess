@@ -157,7 +157,8 @@ export class Tuners {
   private make(s: Scene): AutoScale {
     const walk = this.all.get('walk')?.level ?? 0;
     if (s === 'walk') return new AutoScale();
-    if (s === 'lift') return new AutoScale(Math.max(walk, this.memo.get(KEYS.lift) ?? 0));
+    // はじめてなら、会話で軽くした段も目安にする。リフティングは、いちばんこまを落としたくない
+    if (s === 'lift') return new AutoScale(Math.max(walk, this.memo.get(KEYS.lift) ?? this.all.get('talk')?.level ?? 0));
     return new AutoScale(this.memo.get(KEYS.talk) ?? Math.max(walk, this.touch ? TALK : 0), TALK_WAIT);
   }
   /** いまの段を、次に開いたときのために覚える */

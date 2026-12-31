@@ -194,6 +194,14 @@ describe('場面ごとの細かさ', () => {
     expect(new Tuners(m, true).of('lift').level).toBe(at);
   });
 
+  it('はじめてのリフティングは、会話で軽くした段から始まる。一度覚えたら、その段から', () => {
+    const m = memo(), a = new Tuners(m, true);
+    play(a, 'talk', (k) => (k > 0.55 ? 59 : 16.7), 20);
+    expect(a.of('lift').scale).toBe(0.5);
+    m.set('frank-chess-fine60', 1);
+    expect(new Tuners(m, true).of('lift').level).toBe(1);
+  });
+
   it('画質を選び直したら、覚えた段を忘れる', () => {
     const m = memo(), t = new Tuners(m, true);
     play(t, 'lift', (k) => 40 * k * k + 4, 20, 60);
