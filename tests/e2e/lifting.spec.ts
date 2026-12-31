@@ -180,8 +180,8 @@ test('強さは「ふつう」と「本気」の2つ。本気は、二周目に�
   await expect(p.locator('.result .opened')).toHaveCount(0);
   expect(await p.evaluate(() => fc.save.data.lift.daniele.ex ?? null)).toBeNull();
 
-  // 二周目: 一度遊ぶと開き、そのまま挑める
-  await seed(p, { step: 'done' });
+  // 二周目（旅の終わりの朝をむかえたあと）: 一度遊ぶと開き、そのまま挑める
+  await seed(p, { step: 'done', flags: { ticket: 1, lifted: 1, summer: 1 } });
   await start(p);
   await lose(p);
   await expect(p.locator('.result .opened')).toContainText('本気');

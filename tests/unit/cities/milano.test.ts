@@ -8,6 +8,7 @@ import { voci } from '../../../src/cities/milano/fine';
 import { LEAST, SAY } from '../../../src/cities/milano/passaggi';
 import { NUMERI, PAROLE } from '../../../src/cities/milano/prologo';
 import { FERMATE, NOMI } from '../../../src/cities/milano/titoli';
+import { newSave, secondLap } from '../../../src/core/save';
 import { CITIES } from '../../../src/data/cities';
 import { PUZZLES } from '../../../src/data/puzzles';
 
@@ -78,6 +79,10 @@ describe('旅のおわり', () => {
     all.forEach((v, i) => expect(CITY.get(way[i])!.radio.voice).toContain(v));
     expect(all).toHaveLength(way.length);
     expect(voci({ napoli: on }).findIndex(Boolean)).toBe(way.indexOf('napoli'));
+  });
+  it('二周目は、旅の終わりの朝をむかえてから。エンドロールを見ただけでは、まだ', () => {
+    const lap = (step: 'after' | 'final' | 'done', summer = 0) => secondLap({ ...newSave(), step, flags: summer ? { summer } : {} });
+    expect([lap('after'), lap('final'), lap('done'), lap('done', 1)]).toEqual([false, false, false, true]);
   });
   it('いちばん長い移動の絵でも、ことばは待ち時間の中に1つは出る', () => {
     for (const [k, list] of Object.entries(SAY)) expect(list.filter((s) => s.at < LEAST).length, k).toBeGreaterThan(0);
