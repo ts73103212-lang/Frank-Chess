@@ -342,6 +342,7 @@ export class WalkMode implements Mode {
   async speak(lines: Line[], cam = false): Promise<void> {
     this.hold();
     this.app.hud.show(false);
+    this.app.closeUp();
     // 2匹が離れているときは、間の何もない所を映さず、歩くカメラのままにする
     const a = this.app.stage.frank.root.position, b = this.pal.root.position;
     if (cam && Math.hypot(a.x - b.x, a.z - b.z) < 2.6) this.app.stage.rig.to(this.app.talkShot(a, b, this.tall(this.pal)), 0.8);
@@ -358,9 +359,10 @@ export class WalkMode implements Mode {
         rig.to(app.talkShot(new THREE.Vector3(at.x, 0, at.z), who.root.position, high), 1.1);
         frank.lookAt = who;
         // 机を回りこむ長い道もある。待ちくたびれない長さで切り上げる
-        for (const t0 = performance.now(); this.walker.walking && performance.now() - t0 < 4500; ) await wait(30);
+        for (const t0 = performance.now(); this.walker.walking && performance.now() - t0 < 4500; await wait(30)) app.closeUp();
         this.walker.halt();
       }
+      app.closeUp();
       // ねこは席を立たない。フランクのほうが、向きなおる
       await Promise.all([app.face(frank, who), who === daniele ? app.face(daniele, frank) : null]);
       rig.to(app.talkShot(frank.root.position, who.root.position, high), 0.8);

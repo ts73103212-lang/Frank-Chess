@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AutoScale } from '../../../src/core/autoscale';
+import { AutoScale, Tuners } from '../../../src/core/autoscale';
 import { calm } from '../../../src/core/gfx';
 import { defaultSettings, furOf } from '../../../src/core/save';
 import { furFor } from '../../../src/world/stage';
@@ -131,6 +131,76 @@ describe('画質「自動」の細かさ', () => {
       for (let k = 0; k < 40; k++) a.feed(16.7, 60);
     }
     expect(a.scale).toBe(1);
+  });
+});
+
+describe('場面ごとの細かさ', () => {
+  /** 端末に置く覚え書きのまね */
+  const memo = (m = new Map<string, number>()) => ({ m, get: (k: string) => m.get(k) ?? null, set: (k: string, v: number | null) => void (v === null ? m.delete(k) : m.set(k, v)) });
+  /** 1こまずつ渡して sec 秒。重い（30fps に届かない）こまの合計(秒)を返す */
+  const play = (t: Tuners, s: 'walk' | 'talk' | 'lift', d: (k: number) => number, sec: number, fps = 45): number => {
+    let heavy = 0;
+    for (let now = 0; now < sec; ) {
+      const a = t.of(s), ms = d(a.scale);
+      if (a.feed(ms, fps)) t.keep(s);
+      if (ms > 34) heavy += ms / 1000;
+      now += ms / 1000;
+    }
+    return heavy;
+  };
+  /** 本人の iPhone のまね。会話は、細かさ 0.74 で 17fps、0.5 で 60fps。歩くのは、いちばん細かくても 60fps */
+  const talk = (k: number): number => (k > 0.7 ? 59 : k > 0.55 ? 25 : 16.7), stroll = (): number => 16.7;
+
+  it('スマホの会話は、はじめから軽い段で始まる。歩く細かさは、会話をはさんでも変わらない', () => {
+    const t = new Tuners(memo(), true);
+    play(t, 'walk', stroll, 20);
+    expect(play(t, 'talk', talk, 20)).toBe(0);
+    expect(t.of('walk').scale).toBe(1);
+  });
+
+  it('会話でちょうどよかった段は、次に開いたときの、1行目から使う', () => {
+    const m = memo(), slow = (k: number): number => (k > 0.55 ? 59 : 16.7), a = new Tuners(m, true);
+    expect(play(a, 'talk', slow, 20)).toBeLessThan(2);
+    expect(a.of('talk').scale).toBe(0.5);
+    const b = new Tuners(m, true);
+    expect(b.of('talk').scale).toBe(0.5);
+    expect(play(b, 'talk', slow, 40)).toBe(0);
+    expect(b.of('walk').scale).toBe(1);
+  });
+
+  it('余裕のある端末では、会話も少しずつ細かくなり、それも覚えている', () => {
+    const m = memo(), a = new Tuners(m, true);
+    play(a, 'talk', stroll, 120);
+    expect(a.of('talk').scale).toBe(1);
+    expect(new Tuners(m, true).of('talk').scale).toBe(1);
+  });
+
+  it('会話を細かくしてみて重かったら、すぐもどし、長いあいだ試さない', () => {
+    const t = new Tuners(memo(), true);
+    // 会話だけで10分
+    expect(play(t, 'talk', talk, 600)).toBeLessThan(8);
+    expect(t.of('talk').scale).toBeLessThan(0.7);
+  });
+
+  it('PC の会話は、歩いているときの細かさから始まる', () => {
+    expect(new Tuners(memo(), false).of('talk').scale).toBe(1);
+  });
+
+  it('リフティングは、歩いているときの段か、覚えている段の、軽いほうから始まる', () => {
+    const m = memo(), a = new Tuners(m, true);
+    play(a, 'lift', (k) => 40 * k * k + 4, 20, 60);
+    const at = a.of('lift').level;
+    expect(at).toBeGreaterThan(0);
+    expect(new Tuners(m, true).of('lift').level).toBe(at);
+  });
+
+  it('画質を選び直したら、覚えた段を忘れる', () => {
+    const m = memo(), t = new Tuners(m, true);
+    play(t, 'lift', (k) => 40 * k * k + 4, 20, 60);
+    play(t, 'talk', () => 59, 10);
+    t.clear();
+    expect(m.m.size).toBe(0);
+    expect(t.of('lift').level).toBe(0);
   });
 });
 
