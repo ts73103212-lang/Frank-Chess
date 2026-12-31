@@ -66,7 +66,7 @@ export class TitleMode implements Mode {
     this.ui = h(
       'div',
       { class: 'title' },
-      h('h1', { class: 'logo' }, h('span', null, 'フランク'), h('br'), h('span', { class: 'c' }, 'チェス')),
+      h('div', { class: 'logo-box' }, h('h1', { class: 'logo' }, h('span', null, 'フランク'), h('br'), h('span', { class: 'c' }, 'チェス')), h('p', { class: 'logo-sub' }, 'あの夏のイタリア')),
       h(
         'div',
         { class: 'title-menu' },
@@ -88,7 +88,7 @@ export class TitleMode implements Mode {
     if (width === this.size[0] && height === this.size[1]) return;
     this.size = [width, height];
     const at = (css: string) => this.ui.querySelector(css)!.getBoundingClientRect(), H = Math.max(1, height);
-    const menu = at('.title-menu').top / H, logo = at('.logo').bottom / H;
+    const menu = at('.title-menu').top / H, logo = at('.logo-box').bottom / H;
     // 0.3 は、足もとから耳の先まで。前に置いた球も見せたいが、せまければ顔を優先する
     this.feet = clamp(Math.max(menu - 0.055, logo + 0.3), 0.3, menu - 0.01);
   }

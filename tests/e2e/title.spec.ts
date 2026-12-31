@@ -15,7 +15,7 @@ for (const [w, h] of [[320, 568], [360, 600], [390, 844], [360, 780], [820, 1180
       const box = (e: Element) => e.getBoundingClientRect();
       const inside = (a: DOMRect, x0: number, y0: number, x1: number, y1: number) => a.left >= x0 - 0.6 && a.top >= y0 - 0.6 && a.right <= x1 + 0.6 && a.bottom <= y1 + 0.6;
       const out: string[] = [];
-      for (const e of document.querySelectorAll('.title-menu button, .title-foot, .logo')) if (!inside(box(e), 0, 0, innerWidth, innerHeight)) out.push(`画面の外: ${e.textContent}`);
+      for (const e of document.querySelectorAll('.title-menu button, .title-foot, .logo, .logo-sub')) if (!inside(box(e), 0, 0, innerWidth, innerHeight)) out.push(`画面の外: ${e.textContent}`);
       for (const e of document.querySelectorAll('.tile, #continue')) {
         // 箱ではなく、文字そのものの幅を測る
         const text = document.createRange();
@@ -35,13 +35,13 @@ for (const [w, h] of [[320, 568], [360, 600], [390, 844], [360, 780], [820, 1180
       // 2匹の足もとと耳の先が、画面の上から何pxにあるか
       const y = (dog: typeof frank, bone: string) => ((1 - dog.bone(bone).getWorldPosition(body.position.clone()).project(rig.cam).y) / 2) * innerHeight;
       const dogs = [frank, fc.stage.daniele], feet = Math.max(...dogs.map((d) => y(d, 'foot_L'))), ears = Math.min(...dogs.map((d) => y(d, 'ear2_L')));
-      return { out, menu, left, feet, ears, top: Math.min(...[...document.querySelectorAll('.title-menu button')].map((e) => box(e).top)), logo: box(document.querySelector('.logo')!).bottom };
+      return { out, menu, left, feet, ears, top: Math.min(...[...document.querySelectorAll('.title-menu button')].map((e) => box(e).top)), logo: Math.max(box(document.querySelector('.logo')!).bottom, box(document.querySelector('.logo-sub')!).bottom) };
     });
     expect(r.out).toEqual([]);
     if (w > h) expect(r.left, 'フランクがメニューに隠れない').toBeGreaterThan(r.menu);
     else {
       expect(r.feet, '足もとまで見えている').toBeLessThan(r.top + 4);
-      expect(r.ears, '題名の文字に顔が重ならない').toBeGreaterThan(r.logo - 12);
+      expect(r.ears, '題名と副題の文字に顔が重ならない').toBeGreaterThan(r.logo - 12);
     }
   });
 }
