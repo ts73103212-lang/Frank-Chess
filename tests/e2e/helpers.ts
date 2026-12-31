@@ -73,11 +73,11 @@ export async function tapUntil(p: Page, name: string, limit = 60): Promise<void>
   }
   expect(await mode(p)).toBe(name);
 }
-/** 会話を送りながら、その選択肢が出たら選ぶ */
+/** 会話を送りながら、その選択肢が出たら選ぶ。押すのは、選択肢より下（重いとき、出たばかりの別の選択肢に当たらないように） */
 export async function pick(p: Page, label: string, limit = 60): Promise<void> {
   const c = p.locator('.choice', { hasText: label });
   for (let i = 0; i < limit && !(await p.locator('.choice').count()); i++) {
-    await p.touchscreen.tap(195, 600);
+    await p.touchscreen.tap(195, 700);
     await p.waitForTimeout(230);
   }
   await c.waitFor();
