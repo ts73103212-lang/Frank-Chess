@@ -1,0 +1,28 @@
+{
+  "bgm": {
+    "napoli_walk": {
+      "src": "napoli/napoli_walk.mp3",
+      "loopLength": 56.94916099773243,
+      "gain": 0.72,
+      "bpm": 118,
+      "key": "C"
+    }
+  },
+  "jingle": {},
+  "sfx": {
+    "napoli_sea": {
+      "src": [
+        "napoli/napoli_sea.mp3"
+      ],
+      "gain": 0.204,
+      "loop": true,
+      "loopLength": 14.0
+    },
+    "napoli_bell": {
+      "src": [
+        "napoli/napoli_bell.mp3"
+      ],
+      "gain": 0.144
+    }
+  }
+}

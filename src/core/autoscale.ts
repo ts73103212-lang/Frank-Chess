@@ -36,9 +36,13 @@ export class AutoScale {
   private count = 0;
   private dragging = false;
 
-  /** start: はじめの段。前にちょうどよかった所から始める */
-  constructor(start = 0) {
+  /**
+   * start: はじめの段。前にちょうどよかった所から始める。
+   * wait: はじめの段から上げてみるまでと、上げて重かったあとに待つ長さ（約0.9秒が1）。省くと、余裕があればすぐ上げる
+   */
+  constructor(start = 0, wait = 0) {
     this.i = Math.max(0, Math.min(LEVELS.length - 1, Math.round(start) || 0));
+    if (wait) this.hold = this.patience = wait;
   }
   get level(): number {
     return this.i;
@@ -117,5 +121,53 @@ export class AutoScale {
     this.i = i;
     this.slow = this.calm = 0;
     this.settle = 1;
+  }
+}
+
+/** ちょうどよい細かさが違う場面。歩く（対局も）・犬に寄って話す・蹴る */
+export type Scene = 'walk' | 'talk' | 'lift';
+/** 端末に置く覚え書き。旅の記録とは別 */
+export interface Memo {
+  get(key: string): number | null;
+  set(key: string, v: number | null): void;
+}
+const KEYS = { talk: 'frank-chess-fine-talk', lift: 'frank-chess-fine60' } as const;
+/** スマホの会話の、はじめの段。重いと分かってから下げると、話しかけるたびに出だしの2秒ほどがカクつく */
+const TALK = 3;
+/** 会話の細かさを上げてみるまでの長さ。約1分 */
+const TALK_WAIT = 60;
+
+/**
+ * 場面ごとの調整係。会話では犬が大きく映り、歩いているときと同じ細かさでは重い端末がある。
+ * 別々に持てば、会話は軽く始まり、終わればすぐ、歩いていたときの細かさへもどる
+ */
+export class Tuners {
+  private all = new Map<Scene, AutoScale>();
+  /** touch: スマホやタブレットか */
+  constructor(
+    private memo: Memo,
+    private touch: boolean,
+  ) {}
+
+  of(s: Scene): AutoScale {
+    let a = this.all.get(s);
+    if (!a) this.all.set(s, (a = this.make(s)));
+    return a;
+  }
+  private make(s: Scene): AutoScale {
+    const walk = this.all.get('walk')?.level ?? 0;
+    if (s === 'walk') return new AutoScale();
+    // はじめてなら、会話で軽くした段も目安にする。リフティングは、いちばんこまを落としたくない
+    if (s === 'lift') return new AutoScale(Math.max(walk, this.memo.get(KEYS.lift) ?? this.all.get('talk')?.level ?? 0));
+    return new AutoScale(this.memo.get(KEYS.talk) ?? Math.max(walk, this.touch ? TALK : 0), TALK_WAIT);
+  }
+  /** いまの段を、次に開いたときのために覚える */
+  keep(s: Scene): void {
+    if (s !== 'walk') this.memo.set(KEYS[s], this.of(s).level);
+  }
+  clear(): void {
+    this.all.clear();
+    this.memo.set(KEYS.talk, null);
+    this.memo.set(KEYS.lift, null);
   }
 }
