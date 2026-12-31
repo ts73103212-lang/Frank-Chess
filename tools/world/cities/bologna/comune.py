@@ -170,8 +170,11 @@ def finestra(W, u, v, w, h, M, g, mat='verde', k=0, arch=0.0, open_=(4, 12), sil
     """窓。戻り値は、壁にあける口"""
     u0, u1 = u - w / 2, u + w / 2
     d = -depth + .02
-    P = [W.p(u0, v, d), W.p(u1, v, d), W.p(u1, v + h, d), W.p(u0, v + h, d)]
-    mesh('glass', P, [(0, 1, 2, 3)], M[f'glass{k % 3}'], g, uvs=rome.UVQ)
+    # 回廊では、ガラスを4枚に分ける。1枚だと、見えるかを試す点が桟やはりに重なり、焼くときに消されて穴があく
+    n = 2 if g == 'portici' else 1
+    P = [W.p(u0 + w * i / n, v + h * j / n, d) for j in range(n + 1) for i in range(n + 1)]
+    mesh('glass', P, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(n) for i in range(n)], M[f'glass{k % 3}'], g,
+         uvs=[(i / n, j / n) for j in range(n + 1) for i in range(n + 1)])
     L = Lump()
     for a, b, c, e in ((u0, u0 + .05, v, v + h), (u - .025, u + .025, v, v + h), (u1 - .05, u1, v, v + h), (u0, u1, v + h * .5, v + h * .5 + .045)):
         p, q = W.p(a, c, d), W.p(b, e, d + .05)
