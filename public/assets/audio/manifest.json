@@ -65,23 +65,23 @@
     },
     "finale_low": {
       "src": "bgm/finale_low.mp3",
-      "loopLength": 50.526326530612245,
-      "gain": 0.52,
-      "bpm": 76,
+      "loopLength": 64.0,
+      "gain": 0.57,
+      "bpm": 120,
       "key": "Am"
     },
     "finale_mid": {
       "src": "bgm/finale_mid.mp3",
-      "loopLength": 50.526326530612245,
-      "gain": 0.46,
-      "bpm": 76,
+      "loopLength": 64.0,
+      "gain": 0.51,
+      "bpm": 120,
       "key": "Am"
     },
     "finale_theme": {
       "src": "bgm/finale_theme.mp3",
-      "loopLength": 50.526326530612245,
-      "gain": 0.54,
-      "bpm": 76,
+      "loopLength": 64.0,
+      "gain": 0.59,
+      "bpm": 120,
       "key": "Am"
     }
   },

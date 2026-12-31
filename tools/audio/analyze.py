@@ -31,7 +31,7 @@ from fcaudio.core import SR, db, eq, hz, loud_max, lufs, peak, rms, secs, todb, 
 from fcaudio.export import CITY, OUT, decode, load_manifest  # noqa: E402
 from fcaudio.score import NAMES, clashes, name as pitch_name  # noqa: E402
 
-BUDGET = 2_200_000 if os.environ.get("FC_CITY") else 9_300_000  # さいごの一局の3曲（1.1 MB。城の上でだけ読む）を足した。街1つの分は 2.2 MB まで。FC_CITY=<街> を付けて調べる
+BUDGET = 2_200_000 if os.environ.get("FC_CITY") else 9_500_000  # さいごの一局の3曲（1.3 MB。城の上でだけ読む）を足した。街1つの分は 2.2 MB まで。FC_CITY=<街> を付けて調べる
 bad: list[str] = []
 
 

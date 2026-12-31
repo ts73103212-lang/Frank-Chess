@@ -15,6 +15,7 @@ import { LessonMode } from '../match/lesson';
 import type { MatchEnd } from '../match/match';
 import { wait } from '../ui/dom';
 import type { Line } from '../ui/talk';
+import type { Jump } from '../ui/streetmap';
 import { shot, type ShotFn } from '../world/camera';
 import type { P2 } from '../world/nav';
 import { CATS, type CatName } from '../world/props';
@@ -25,7 +26,7 @@ import { SceneMode } from './scene';
 import { WalkMode, type Errand, type WalkOptions } from './walk';
 
 export type At = P2 & { yaw: number };
-export type Plan = Pick<WalkOptions, 'goal' | 'lead' | 'errands' | 'brother' | 'onDaniele' | 'onStation'>;
+export type Plan = Pick<WalkOptions, 'goal' | 'lead' | 'errands' | 'brother' | 'onDaniele' | 'onStation' | 'jumps'>;
 
 /** 物語の側に頼むこと */
 export interface TownHost {
@@ -48,6 +49,8 @@ const AT = Object.fromEntries(STOPS.map((s, i) => [s.id, i])) as Record<StopId, 
 export const TO_GATE: ShotFn = (portrait) => (portrait ? shot(-8.9, 2.7, -43.0, -11.85, 1.95, -51.2, 45) : shot(-9.3, 2.5, -44.4, -12, 2.1, -51.2, 38));
 /** 門をおりた所と、ぬけ道の両はしに立つ所 */
 const GATE_FRONT: At = { x: -10.3, z: -50.2, yaw: 0.3 };
+/** 城の上の、兄の話しかけられる所 */
+const NEAR_HIM: At = { x: -0.6, z: -203.7, yaw: 3.5 };
 const PASSAGE: Record<'garden' | 'castle', At> = { garden: { x: -6.7, z: -1.3, yaw: 1.5 }, castle: { x: -21.2, z: -47.9, yaw: 1.5 } };
 /** 街の中の話が始まっているか。兄が城へ向かうまでは、盤もねこも、ただの景色 */
 const begun = (s: StoryStep): boolean => s !== 'opening' && s !== 'meet' && s !== 'lesson' && s !== 'ball';
@@ -326,6 +329,11 @@ export class Town {
     d.flags.top = 1;
     app.save.save();
     await this.walking.speak(TERRACE_FIRST);
+  }
+
+  /** 兄とのさいごの一局を一度でも始めたら、大きな地図から、城の上へすぐに行ける */
+  jumps(): Jump[] {
+    return this.d.flags.met ? [{ id: 'top', who: 'daniele', label: '城の上へ', x: -12, z: -65, run: () => void this.pass('terrace', NEAR_HIM) }] : [];
   }
 
   /** 幕をはさんで、離れた場所へ移る。読みこめなければ、もとの場所に立っている */

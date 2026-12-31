@@ -57,8 +57,8 @@ export const YES: Line[] = [
   { who: 'daniele', face: 'check', text: '城の上で待ってる。\n鍵は、もう、ぜんぶ持ってるはずだ。' },
 ];
 export const KEYS: Line[] = [{ who: 'frank', face: 'thinking', text: '鍵……？' }];
-/** 友だちにもらった七つの駒が光る幕と、終章の題 */
-export const TITLE = ['昇格', 'Promozione'] as const;
+/** 友だちにもらった七つの駒が光る幕。鍵は、これだった */
+export const TITLE = ['七つ、そろった', 'Tutti e sette'] as const;
 export const ANSWER_GOAL = '兄に、返事をしよう';
 
 // ---------------------------------------------------------------- 静かな町と、門

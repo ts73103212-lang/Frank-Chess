@@ -359,7 +359,14 @@ export class Story implements TownHost, JourneyHost {
     if (at) app.stage.frank.place(at.x, at.z, at.yaw);
     this.finale.dress();
     await app.stage.gather();
-    app.setMode(() => new WalkMode(app, { ...this.plan(), at, tutorial, hushed: this.finale.hushed, onMenu: () => this.menu(), onNotebook: () => this.notebook() }));
+    const m = app.setMode(() => new WalkMode(app, { ...this.plan(), at, tutorial, hushed: this.finale.hushed, onMenu: () => this.menu(), onNotebook: () => this.notebook() }));
+    // さいごの一局のあと、はじめて歩くときに、一度だけ
+    if (d.step !== 'done' || !d.settings.map || d.flags['tip.top'] || !this.town.jumps().length) return;
+    void wait(2200).then(() => {
+      if (app.mode !== m) return;
+      d.flags['tip.top'] = 1;
+      app.toast('右上の地図から、城の上へ すぐに行けます。', { sec: 5 });
+    });
   }
   notebook(): void {
     openNotebook(this.app, 'trip', ROME_ONLY ? undefined : (to) => void this.fly(to));
@@ -393,6 +400,7 @@ export class Story implements TownHost, JourneyHost {
       brother: up ? this.lookout : study ? UNDER_PERGOLA : walk ? BY_GATE : asked ? BESIDE_TREE : final ? null : BY_BOARD,
       onDaniele: up ? () => this.summit() : asked ? () => this.answer() : study ? () => this.meet() : ball ? () => this.ball([], BALL_WARM) : walk ? () => this.atGate() : () => this.hub(),
       onStation: ticket ? () => this.station() : undefined,
+      jumps: town.jumps(),
     };
   }
   /** 城の上で、兄が街をながめている所 */

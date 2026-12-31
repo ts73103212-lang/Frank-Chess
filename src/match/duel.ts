@@ -1,7 +1,7 @@
 // 城の上の、さいごの一局だけの演出。いつもの幕も、題字も、声も、曲も無い所から始まり、
 // 盤の上で起きたことだけが、音・目・モノクル・空を動かす。対局の進み方と強さには、いっさい触れない。
 import * as THREE from 'three';
-import type { ThinkResult } from '../chess/types';
+import type { Move, ThinkResult } from '../chess/types';
 import type { Dog } from '../characters/dog';
 import { parseUci } from '../chess/rules';
 import { clamp } from '../core/math';
@@ -15,35 +15,29 @@ import { SQ } from './board3d';
 import { bit, heard, MEMORIES, type Memory, remember } from './memories';
 import type { MatchSession } from './session';
 import { watchBoard } from './seat';
+import { Swell } from './swell';
+import { VALUES } from './ui';
 
 const STEMS = ['finale_low', 'finale_mid', 'finale_theme'];
-/** 形勢がこれより動いたら、音が重なる。これより良ければ、モノクルを外す（センチポーン） */
+/** 形勢がこれより動いたら、兄がモノクルにふれる。これより良ければ、外す（センチポーン） */
 const STIR = 80, LOSING = 350;
 /** 空が変わりはじめる手と、変わりおわる手（両方の手を数えて） */
 const DUSK_FROM = 14, DUSK_TO = 76;
 
-/**
- * 何段めまで音を重ねるか。0 = 時計と風だけ。
- * book: まだ定跡の中か。swing: いままでで、いちばん大きく動いた形勢。men: 王とポーンのほかの駒の数
- */
-export function depthOf(o: { book: boolean; ply: number; swing: number; men: number; all: boolean }): number {
-  if (o.all || o.ply >= 64 || o.swing >= 400 || o.men <= 6) return 3;
-  if (o.ply >= 30 || o.swing >= STIR) return 2;
-  return o.book ? 0 : 1;
-}
 /** 空の進みぐあい 0..1 */
 export const duskAt = (ply: number): number => clamp((ply - DUSK_FROM) / (DUSK_TO - DUSK_FROM), 0, 1);
 
 export class Duel {
   private evals = new Map<number, number>();
-  private book = true;
-  private swing = 0;
   private last = 0;
+  private swell = new Swell();
   private nudged = -9;
   private losing = 0;
   private off = false;
+  /** 時計。さいごに鳴らした番号と、そこからの秒。曲がまだ無くて、自分で数えているか */
+  private beat = -1;
   private sec = 0;
-  private tock = false;
+  private alone = true;
   private live = true;
   private dusk: number;
   /** 兄が、つぎに動かすつもりの駒 */
@@ -59,18 +53,28 @@ export class Duel {
   ) {
     host.append(this.faces);
     app.audio.stems(STEMS);
-    this.book = s.game.ply === 0;
     this.dusk = duskAt(s.game.ply);
     app.stage.evening(this.dusk);
+    this.swell.rest(this.count());
     this.stack();
   }
 
   private get mask(): number {
     return this.app.save.data.flags.notes ?? 0;
   }
-  private stack(): void {
+  private count(): { ply: number; men: number } {
     const m = this.s.game.material(), n = (x: Record<string, number>) => x.n + x.b + x.r + x.q;
-    this.app.audio.depth(depthOf({ book: this.book, ply: this.s.game.ply, swing: this.swing, men: n(m.w) + n(m.b), all: heard(this.mask).length === MEMORIES.length }));
+    return { ply: this.s.game.ply, men: n(m.w) + n(m.b) };
+  }
+  /** 七つの音がそろったら、さいごまで全部 */
+  private stack(): void {
+    this.app.audio.depth(heard(this.mask).length === MEMORIES.length ? 3 : this.swell.depth);
+  }
+  /** どちらかの駒が、盤に下りた。音が重なるのは、この瞬間 */
+  landed(m: Move): void {
+    if (!this.live) return;
+    this.swell.move({ ...this.count(), taken: m.captured && VALUES[m.captured], check: m.check, promoted: !!m.promotion });
+    this.stack();
   }
 
   /** 兄が読みおわって、指すまで。ねらいの駒、行き先、その先の駒へと、目と耳が動く */
@@ -87,14 +91,12 @@ export class Duel {
   answered(think: ThinkResult | undefined, mine: number): void {
     const { s } = this, ply = s.game.ply;
     this.next = think?.pv[2] ? parseUci(think.pv[2]).from : null;
-    if (!think?.fromBook) this.book = false;
     if (think && !think.fromBook) {
       this.evals.set(ply, mine);
-      this.swing = Math.max(this.swing, Math.abs(mine));
       this.lens(mine, ply);
+      this.swell.judge(mine);
       this.last = mine;
     }
-    this.stack();
     const found = remember(s.saved.startFen, s.game.uciMoves(), s.me, this.evals).filter((m) => !(this.mask & bit(m)));
     if (found.length) void this.ring(found);
   }
@@ -125,10 +127,16 @@ export class Duel {
     }
   }
 
-  /** 門で鳴った、あの音と、その友だちの顔 */
+  /** 曲の、つぎの区切り（秒）まで待つ。曲が無ければ、待たない */
+  private async until(step: number): Promise<void> {
+    const t = this.app.audio.stemTime;
+    if (t !== null) await wait((Math.ceil(t / step) * step - t) * 1000);
+  }
+  /** 門で鳴った、あの音と、その友だちの顔。曲の拍に乗せる */
   private async ring(found: Memory[]): Promise<void> {
     await wait(1000);
     for (const m of found) {
+      await this.until(0.5);
       if (!this.live) return;
       const i = MEMORIES.indexOf(m);
       this.app.save.data.flags.notes = this.mask | bit(m);
@@ -139,24 +147,50 @@ export class Duel {
       setTimeout(() => el.remove(), 1500);
       await wait(1100);
     }
-    if (!this.live || heard(this.mask).length < MEMORIES.length) return;
-    // 七つそろうと、旅の8段が、ひとつながりになる
-    for (let i = 0; i < 8; i++) this.app.audio.sfx('floor_note', { index: i, gain: 0.9, delay: 0.2 * i });
-    this.stack();
+    if (heard(this.mask).length < MEMORIES.length) return;
+    // 七つそろうと、旅の8段が1小節でひとつながりになり、つぎの小節から、全部の音が重なる
+    await this.until(2);
+    if (!this.live) return;
+    for (let i = 0; i < 8; i++) this.app.audio.sfx('floor_note', { index: i, gain: 0.9, delay: 0.25 * i });
+    await wait(300);
+    if (this.live) this.stack();
   }
 
   update(dt: number): void {
     if (!this.live) return;
     const { app } = this;
     app.audio.ambience('amb_wind', 0.85);
-    this.sec += dt;
-    if (this.sec >= 1) {
-      this.sec %= 1;
-      this.tock = !this.tock;
-      app.audio.sfx('clock_tick', { gain: this.tock ? 0.9 : 0.65, rate: this.tock ? 1 : 0.9 });
-    }
+    this.tick(dt);
     const to = duskAt(this.s.game.ply);
     if (Math.abs(to - this.dusk) > 0.0005) app.stage.evening((this.dusk += (to - this.dusk) * Math.min(1, dt * 0.5)));
+  }
+
+  /** 時計。曲が用意できたら、曲の秒にぴったり合わせる（1秒 = 2拍）。それまでは、自分で数える */
+  private tick(dt: number): void {
+    const { audio } = this.app, t = audio.stemTime;
+    this.sec += dt;
+    if (t === null) {
+      if (this.sec >= 1) this.strike(this.beat + 1);
+      this.alone = true;
+      return;
+    }
+    // 少し先まで予約しておくと、こまがゆれても、拍はゆれない
+    const n = Math.floor(t + 0.3);
+    if (this.alone) {
+      this.alone = false;
+      this.beat = this.sec < 0.55 ? n : n - 1; // 鳴らしたばかりなら、ひとつ待つ
+    }
+    if (n <= this.beat) return;
+    // 大きく止まっていて、拍を過ぎてしまったら、鳴らさない
+    if (t - n > 0.06) this.beat = n;
+    else this.strike(n, Math.max(0, n - t));
+  }
+  /** 偶数がチク、奇数がタク */
+  private strike(n: number, delay = 0): void {
+    this.beat = n;
+    this.sec = 0;
+    const hi = n % 2 === 0;
+    this.app.audio.sfx('clock_tick', { gain: hi ? 0.9 : 0.65, rate: hi ? 1 : 0.9, delay });
   }
 
   /** 決着。勝ったときは、音がぜんぶ止まり、倒れたキングの横に、モノクルを置く */

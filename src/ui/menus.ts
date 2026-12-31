@@ -17,7 +17,7 @@ import { type LiftLevel, TARGET } from '../lifting/core';
 import { button, fresh, h, icon, type IconName, leave, note, uiSound } from './dom';
 import { modelOf } from '../characters/coat';
 import type { Find } from '../cities/types';
-import type { StreetMap } from './streetmap';
+import type { Jump, StreetMap } from './streetmap';
 import { phrase } from './phrase';
 import { faceUrl, NAMES } from './talk';
 
@@ -261,10 +261,15 @@ export function openCheck(app: App, l: Chapter[], go: (m: Milestone) => void): v
 
 // ---------------------------------------------------------------- 街の地図
 
-export function openStreets(app: App, city: string, map: StreetMap): void {
+export function openStreets(app: App, city: string, map: StreetMap, jumps: readonly Jump[] = []): void {
   const sh = sheet(app, `${cityName(city)}の街`, { full: true });
   sh.foot.remove();
-  sh.body.append(map.el, note('オレンジの三角がフランク、赤い肉球がつぎの行き先です。地面に光る足あとをたどっても、たどり着けます。', { marginTop: '12px' }));
+  for (const j of jumps) map.jump(j, () => (uiSound('ui_ok'), sh.close(), j.run()));
+  sh.body.append(
+    map.el,
+    jumps.length ? note('顔のしるしを押すと、そこへすぐに行けます。', { marginTop: '12px' }) : '',
+    note('オレンジの三角がフランク、赤い肉球がつぎの行き先です。地面に光る足あとをたどっても、たどり着けます。', { marginTop: jumps.length ? '8px' : '12px' }),
+  );
 }
 
 // ---------------------------------------------------------------- 手帳

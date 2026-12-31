@@ -36,9 +36,9 @@ BGM = (
     Track("terrace", "terrace", gain=0.74, quality=8.0, out_sr=24000),
     Track("cats", "cats", gain=0.68, quality=8.0, out_sr=24000),
     # さいごの一局。3つ同時に鳴らして、形勢で重ねる。重なると大きくなるので、1つずつは小さめ
-    Track("finale_low", "finale", "low", 0.52, 8.6, 24000),
-    Track("finale_mid", "finale", "mid", 0.46, 8.6, 24000),
-    Track("finale_theme", "finale", "theme", 0.54, 8.6, 24000),
+    Track("finale_low", "finale", "low", 0.57, 9.2, 24000),
+    Track("finale_mid", "finale", "mid", 0.51, 9.2, 24000),
+    Track("finale_theme", "finale", "theme", 0.59, 9.2, 24000),
 )
 
 JINGLE_GAIN = {

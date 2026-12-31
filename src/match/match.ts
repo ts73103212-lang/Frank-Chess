@@ -357,6 +357,7 @@ export class MatchMode implements Mode {
       if (VALUES[m.captured] >= 3) this.app.stage.rig.shake(0.012);
     }
     const now = this.material(), mine = m.color === this.s.me, { d, foe } = this;
+    this.duel?.landed(m);
     if (m.check && !m.mate) {
       this.checks++;
       a.sfx('check');

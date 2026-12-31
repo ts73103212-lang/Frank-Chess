@@ -7,7 +7,6 @@ import {
 } from '../data/finale';
 import { FRIENDS } from '../data/friends';
 import { FINDS } from '../data/rome';
-import { ROME_PLACES } from '../data/places';
 import type { SaveData } from '../core/save';
 import { pieceIcon } from '../match/board2d';
 import { button, fresh, h, leave, wait } from '../ui/dom';
@@ -21,6 +20,8 @@ import { SceneMode } from './scene';
 /** はじまりの朝と同じ、2匹の立つ所と、遠くからの構図 */
 export const FIRST = { frank: { x: -5.7, z: -1.15, yaw: 1.35 }, daniele: { x: -4.75, z: -1.0, yaw: -1.75 } } as const;
 export const FAR = () => shot(-4.9, 2.4, 6.2, -4.6, 2.3, -2.2, 46);
+/** 庭から路地へ出る口。城へは、ここから町を通っていく */
+const WAY_OUT = { x: 10.2, z: 1.2 };
 
 /** モノクルをかけたあとの、兄の向き。フランクと、見ている人の間 */
 export const TOWARD = -0.62;
@@ -187,11 +188,22 @@ export class Finale {
     await this.app.converse(lines);
   }
 
-  /** 兄は、先に行く。七つの駒が光って、終章の題が出る */
+  /** 兄は、先に行く。町のほうへ遠ざかる背中を、フランクが見送る。手帳を開くと、七つの駒が光る */
   async accept(): Promise<void> {
-    const { app, d } = this, { stage } = app, { frank, daniele, world } = stage;
+    const { app, d } = this;
     await app.converse(YES);
-    const walker = new Walker(daniele, world.colliders, stage.nav), door = ROME_PLACES.house;
+    this.goAhead();
+    d.flags.sworn = 1;
+    app.save.save();
+    await wait(2700);
+    await app.converse(KEYS);
+    await this.title();
+  }
+
+  /** 兄が、庭の右の口へ歩いていく。フランクが道をふさいでいたら、わきを通る。つぎの幕が下りるまで、止まらない */
+  private goAhead(): void {
+    const { app } = this, { frank, daniele, world, nav, rig } = app.stage, f = frank.root.position, p = daniele.root.position;
+    const walker = new Walker(daniele, [...world.colliders, { t: 'cyl', c: [f.x, f.z], r: 0.3 }], nav);
     app.setMode(() => new SceneMode((dt) => walker.update(dt, 0, 0), () => {
       walker.halt();
       frank.lookAt = null;
@@ -200,22 +212,17 @@ export class Finale {
     daniele.mood = 'bold';
     daniele.setPose('idle');
     frank.lookAt = daniele;
-    // 家の戸の中に、城へのぬけ道がある
-    walker.goTo(door.x + 0.55, door.z);
-    const end = performance.now() + 5000;
-    await wait(300);
-    while (walker.walking && performance.now() < end) await wait(80);
-    app.audio.sfx('stone', { gain: 0.3 });
-    daniele.setVisible(false);
-    d.flags.sworn = 1;
-    app.save.save();
-    await wait(700);
-    frank.lookAt = null;
-    await app.converse(KEYS);
-    await this.title();
+    const pace = 0.6, out = () => void walker.goTo(WAY_OUT.x, WAY_OUT.z, { pace });
+    const shut = f.x > p.x && f.x < p.x + 3 && Math.abs(f.z - p.z) < 0.9;
+    if (shut) walker.goTo(f.x, f.z + (f.z < p.z ? 1 : -1), { stop: 0.3, pace, onArrive: out });
+    else out();
+    // フランクも、そちらへ向き直る。弟の肩ごしに。縦の画面では、まうしろの少し上から
+    void app.turn(frank, Math.atan2(WAY_OUT.x - f.x, WAY_OUT.z - f.z), 0.9);
+    const x = Math.max(-7.5, f.x - 1.9);
+    rig.to((portrait) => (portrait ? shot(x, 1.75, f.z + 0.22, f.x + 2.2, 0.55, f.z + 0.3, 56) : shot(x, 1.3, f.z + 1.05, f.x + 3, 0.72, f.z + 0.1, 40)), 1.2);
   }
 
-  /** 手帳の頁。くぼみと同じ順に七つの駒がともり、いちばん下に、終章の題 */
+  /** 手帳の頁。くぼみと同じ順に七つの駒がともり、いちばん下に「七つ、そろった」 */
   private async title(): Promise<void> {
     const { app } = this, towns = CITIES.slice(1);
     const men = PIECES.map(([type, color], i) => h('li', { style: { '--c': color, '--i': String(i) } }, pieceIcon(type as 'p', 'w'), h('small', null, (towns[i] as City).name)));

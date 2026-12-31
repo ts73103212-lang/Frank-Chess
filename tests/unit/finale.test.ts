@@ -3,7 +3,8 @@ import * as F from '../../src/data/finale';
 import { newSave } from '../../src/core/save';
 import { chapters } from '../../src/game/milestones';
 import { souvenirOf } from '../../src/game/finale';
-import { depthOf, duskAt } from '../../src/match/duel';
+import { duskAt } from '../../src/match/duel';
+import { Swell } from '../../src/match/swell';
 import { withoutFlags } from '../../src/world/flags';
 import type { Line } from '../../src/ui/talk';
 
@@ -15,14 +16,29 @@ describe('終章', () => {
     d.tally = { luca: { win: 1, loss: 0, draw: 0, best: 31 }, fabio: { win: 1, loss: 0, draw: 0, best: 24 }, tito: { win: 1, loss: 0, draw: 0, best: 4 } };
     expect(souvenirOf(d).best).toEqual({ name: 'ファビオ', moves: 24 });
   });
-  it('音は、時計と風だけから、1段ずつ。定跡の中では重ならない', () => {
-    const o = { book: true, ply: 6, swing: 0, men: 14, all: false };
-    expect(depthOf(o)).toBe(0);
-    expect(depthOf({ ...o, book: false })).toBe(1);
-    expect(depthOf({ ...o, book: false, swing: 90 })).toBe(2);
-    expect(depthOf({ ...o, book: false, ply: 64 })).toBe(3);
-    expect(depthOf({ ...o, book: false, men: 6 })).toBe(3);
-    expect(depthOf({ ...o, book: false, all: true })).toBe(3);
+  it('音は、はじめの2手ずつは時計と風だけ。静かなあいだは1段、駒がぶつかると重なり、静まると遠のく', () => {
+    const w = new Swell(), play = (n: number, from: number, men = 14) => Array.from({ length: n }, (_, i) => w.move({ ply: from + i, men }));
+    expect(play(3, 1)).toEqual([0, 0, 0]);
+    expect(play(12, 4).every((x) => x === 1)).toBe(true);
+    // 小駒の取り合いで2段めが重なり、静まると、もどる
+    expect([w.move({ ply: 16, men: 13, taken: 3 }), w.move({ ply: 17, men: 12, taken: 3 })]).toEqual([2, 2]);
+    const calm = play(10, 18, 12);
+    expect([calm[0], calm.at(-1)]).toEqual([2, 1]);
+    expect(calm.every((x, i) => !i || x <= calm[i - 1])).toBe(true);
+    // クイーンの取り合いで、全部。手が進むと、静かでも2段めまで
+    expect([w.move({ ply: 28, men: 11, taken: 9 }), w.move({ ply: 29, men: 10, taken: 9 })]).toEqual([2, 3]);
+    expect(play(16, 30, 10).at(-1)).toBe(2);
+  });
+  it('形勢がひと息に動いたときと、終わり近くは、熱くなる', () => {
+    const w = new Swell();
+    w.judge(-20);
+    expect(w.move({ ply: 24, men: 14 })).toBe(1);
+    w.judge(-140);
+    expect(w.move({ ply: 26, men: 14 })).toBe(2);
+    const end = new Swell();
+    expect(end.rest({ ply: 66, men: 5 })).toBe(2);
+    end.judge(-250);
+    expect(end.move({ ply: 67, men: 5, check: true })).toBe(3);
   });
   it('空は、夕焼けから始まって、行きすぎない', () => {
     expect([duskAt(0), duskAt(14), duskAt(76), duskAt(300)]).toEqual([0, 0, 1, 1]);

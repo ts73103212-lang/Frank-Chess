@@ -11,7 +11,7 @@ import { ROME_SKETCH } from '../data/romeMap';
 import { AREA_BGM, AREA_NAMES } from '../data/town';
 import { type IconName, wait } from '../ui/dom';
 import { openStreets } from '../ui/menus';
-import { plainMarks, type Sketch, StreetMap } from '../ui/streetmap';
+import { type Jump, plainMarks, type Sketch, StreetMap } from '../ui/streetmap';
 import type { Line } from '../ui/talk';
 import { WalkInput } from '../world/input';
 import type { NavGrid, P2 } from '../world/nav';
@@ -63,6 +63,8 @@ export interface WalkOptions {
   errands?: Errand[];
   /** 金の足あとで案内する行き先 */
   lead?: (P2 & { area: AreaName }) | null;
+  /** 大きな地図から、すぐに行ける所 */
+  jumps?: Jump[];
   /** 操作の案内を出す */
   tutorial?: boolean;
 }
@@ -288,7 +290,7 @@ export class WalkMode implements Mode {
     const sketch = o.city ? (o.city.map ?? { marks: plainMarks(zones, (a) => o.city!.areas[a]?.name[0]) }) : ROME_SKETCH;
     this.map = new StreetMap(zones, sketch);
     this.map.lead(o.lead ?? null);
-    app.hud.setMap(this.map, () => this.free(() => openStreets(app, o.city?.id ?? 'roma', this.bigMap(sketch))));
+    app.hud.setMap(this.map, () => this.free(() => openStreets(app, o.city?.id ?? 'roma', this.bigMap(sketch), this.o.jumps)));
     this.showMap();
   }
   private bigMap(sketch: Sketch): StreetMap {
