@@ -82,7 +82,7 @@ export const city: CityDef = {
   areas: {
     spacca: { name: ['下町の一本道', 'Spaccanapoli'], bgm: 'napoli_walk' },
     plebiscito: { name: ['馬の広場', 'Piazza del Plebiscito'], bgm: 'napoli_walk' },
-    ovo: { name: ['卵城', "Castel dell'Ovo"], bgm: 'terrace' },
+    ovo: { name: ['卵城', "Castel dell'Ovo"], bgm: 'napoli_ovo' },
   },
   map: NAPOLI_SKETCH,
   audio: true,
@@ -357,7 +357,7 @@ export const city: CityDef = {
   ],
   foes: [
     {
-      id: 'fabio', name: 'ファビオ', color: '#2f6fb0', venue: 'torre', seatY: 0.2, headY: 1.12,
+      id: 'fabio', name: 'ファビオ', color: '#2f6fb0', venue: 'torre', bgm: 'napoli_duel', seatY: 0.2, headY: 1.12,
       say: {
         start: ['よし、来い！', 'てかげんは、しねえぞ。'],
         capture: ['もらうぜ！', 'すきありだ！'],
