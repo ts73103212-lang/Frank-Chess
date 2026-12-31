@@ -58,7 +58,11 @@ def volta(M, F, C):
 def bottega(M, W, L, u0, u1, h, mat, nome, porta_u, colonne, base='noce'):
     """木の店がまえ1つぶん。看板、わく、下の羽目板、ガラス"""
     m = M[mat]
-    W.quad((u0, u1), (0, h), -.55, M['buio'], G)
+    # 店の奥の暗がり。1枚の面だと、すき間からしか見えないので、焼くときに捨てられる。細く分けて、見える所だけ残す
+    n, zs = round((u1 - u0) / .12), (0, .75, 1.5, 2.25, h - .55)
+    for i in range(n):
+        for z0, z1 in zip(zs, zs[1:]):
+            W.quad((u0 + (u1 - u0) * i / n, u0 + (u1 - u0) * (i + 1) / n), (z0, z1), -.55, M['buio'], G)
     L.box(W.p(u0, h - .62, -.30), W.p(u1, h, .16), m); L.box(W.p(u0 - .06, h, -.30), W.p(u1 + .06, h + .09, .26), M['oro'])
     for a, b in colonne:                           # 柱のあいだが、窓か戸口
         L.box(W.p(a, 0, -.30), W.p(b, h - .62, .12), m); L.box(W.p(a - .02, 0, -.3), W.p(b + .02, .18, .16), M[base]); L.box(W.p(a - .02, h - .74, -.3), W.p(b + .02, h - .62, .17), M['oro'])
@@ -71,7 +75,7 @@ def vetrina(M, W, L, a, b, h, mat, k=0, pannello=.62):
     L.box(W.p(a, 0, -.20), W.p(b, pannello, .06), m)
     L.box(W.p(a + .10, .10, .06), W.p(b - .10, pannello - .10, .085), M['noce_c'])
     L.box(W.p(a, pannello, -.52), W.p(b, pannello + .05, .10), M['oro'])
-    W.quad((a, b), (pannello, h), -.50, M['crema'], G)
+    W.quad((a - .14, b + .14), (pannello, h + .16), -.50, M['crema'], G)
     L.box(W.p(a, h - .06, -.1), W.p(b, h, .06), M['oro'])
 
 
