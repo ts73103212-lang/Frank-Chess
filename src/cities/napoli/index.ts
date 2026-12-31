@@ -422,7 +422,7 @@ export const city: CityDef = {
     fires: [{ area: 'spacca', at: 'fuoco' }],
     sounds: [
       { name: 'amb_square', level: 0.28, at: [0, -4], near: 8, far: 26, light: 'day' },
-      { name: 'napoli_radio', level: 0.42, at: [1.4, -12], near: 3, far: 13, light: 'day' },
+      { name: 'radio_murmur', level: 0.42, at: [1.4, -12], near: 3, far: 13, light: 'day' },
       { name: 'crowd_loop_small', level: 0.2, at: [0, -34], near: 5, far: 16, light: 'day' },
       { name: 'napoli_sea', level: 0.5, at: [33, -39], near: 9, far: 22, light: 'sunset' },
     ],
