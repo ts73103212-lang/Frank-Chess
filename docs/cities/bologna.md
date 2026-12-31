@@ -72,13 +72,46 @@
 
 曲: 低い木管とアコーディオンの、どっしりした足どり（`RANKS_HERE = 6`）。マルコとの一局には `bologna_duel` と `bologna_duel_hot`（game.md「音」）。環境音: `amb_square`。丸天井の声は、いつもの声を小さく、響かせて（新しい効果音でも、`gain` を下げるだけでもよい）。
 
-## 確かめる
+## 出発点から変えたこと
 
-出典あり: 声の届く丸天井（STORY.md）。
-これから: 二本の塔の名前と高さ・かたむき（いまの塔のようすも）、回廊の長さと世界遺産のこと、ラグーとタリアテッレの正しい組み合わせ、トルテッリーニの形の言い伝え、運河と小窓のある通り、噴水を作った人。
+- **用事の順**: `voce` → `voltone`（盤）→ `ball`・`salumi`・`cat` → `torre`（`ball` のあと）→ `duel`。声の主がだれか分からないまま盤をひとつ解き、ふり向くと姿がある、という出会いにした
+- **聞き耳の遊び**（`voce`）: 柱に耳を当て、上下に動かして、声のよく通る高さをさがす。3つのことばが聞きとれたら、おしまい。負けは無い。もう一度行くと、ないしょ話が3つ
+- **登る所は4つ**: 丘へ登る石段（14段、2.2 m。上が丸天井）、運河のまるい橋（1.15 m）、マルコの食卓の台（0.6 m）、塔のてっぺんの見はらし台（0.45 m）
+- **塔のてっぺん**（`cima`）: `torre` がすむと、塔の赤いとびらから、幕をはさんで登れる。寄り道なので、用事には入れない
+- 運河の小窓は `portici` ではなく、`mercato` の橋の上。戸が本当に開いて、奥に水と家が見える
+- 緑のラザニアは、塔の広場の食卓。食卓の台の西のはしは段差なので、歩ける所を `piede` と `palco` に分けた
+
+## 出典
+
+| 書いたこと | 出典 |
+|---|---|
+| 塔の高さ約97 m・約48 m、14世紀に低くした、約4度のかたむき。1109〜1119年ごろの塔なので「九百年」 | [Wikipedia](https://en.wikipedia.org/wiki/Two_Towers,_Bologna)、[Smithsonian](https://www.smithsonianmag.com/smart-news/donations-help-save-bolognas-12th-century-leaning-tower-180983502/)、[CBS News](https://www.cbsnews.com/news/italian-city-bologna-possible-collapse-leaning-tower-garisenda) |
+| 回廊は約62 km、2021年に世界遺産。サン・ルカの回廊のアーチは666（664と書く所もあるので「といわれる」） | [Bologna Welcome](https://www.bolognawelcome.com/en/blog/top-6-facts-about-bolognas-unesco-porticoes)、[italia.it](https://www.italia.it/en/emilia-romagna/bologna/things-to-do/porticoes-of-bologna)、[Wikipedia](https://en.wikipedia.org/wiki/Porticoes_of_Bologna) |
+| 声の届く丸天井 | [Bologna Welcome](https://www.bolognawelcome.com/en/places/towers-historic-buildings/voltone-del-podesta-en) |
+| ピエッラ通りの小窓と運河 | [Bologna Welcome](https://www.bolognawelcome.com/en/places/road-and-paths/finestrella-di-via-piella-en)、[Atlas Obscura](https://atlasobscura.com/places/finestrella-di-via-piella) |
+| ネプチューンの噴水（1566年ごろ、銅像はジャンボローニャ、あだ名は巨人） | [Wikipedia](https://en.wikipedia.org/wiki/Fountain_of_Neptune,_Bologna)、[Bologna Welcome](https://www.bolognawelcome.com/en/places/squares-streets-monuments/fontana-del-nettuno-2) |
+| タリアテッレの幅8 mm（ゆでたあと。1972年に届け出）とラグー | [ボローニャ商工会議所の記事](https://www.bo.camcom.gov.it/sites/default/files/comunicazione/comunicati/Rassegna/68-70_Bologna.pdf)、[Tagliatelle Errata](https://thepastabbatical.substack.com/p/tagliatelle-errata) |
+| トルテッリーニと女神のおへそ（言い伝え） | [NPR](https://www.npr.org/sections/thesalt/2013/08/27/210555719/tortellini-the-dumpling-inspired-by-venus-navel)、[Travel Emilia Romagna](https://www.travelemiliaromagna.it/en/history-recipe-tortellino) |
+| モルタデッラ | [Mortadella Bologna](https://mortadellabologna.com/en/mortadella-bologna/)、[italia.it](https://italia.it/en/emilia-romagna/bologna/things-to-do/mortadella-bologna) |
+| 緑のラザニア（ほうれん草の生地、ラグー、白いソース） | [Bologna Welcome](https://www.bolognawelcome.com/it/altro/ricette-e-prodotti-tipici/lasagne-verdi-alla-bolognese) |
+| ティジェ（丸くてひらたいパン。ボローニャでもこの名でよぶ） | [Wikipedia](https://en.wikipedia.org/wiki/Crescentina_modenese) |
+
+塔は2023年の秋から囲いがされ、中へは入れない。2026年のようすは確かめていない。ゲームの塔は、お話の中の塔として登れる。
+
+## つぎの街へ
+
+- `floors` の四角は、階段の上下の床と**ひと続き**にする。階段の所だけを別の四角に分けると、いちばん下と上の段の縦の面が作られず、床に光の筋が見える（段の面は、同じ四角の中どうしにしか付かない）
+- 高い台の横のはしは、`ZONES` を分けて歩けなくする。`all.test.ts` が「急すぎる」で見つけてくれる
+- 机の盤は、まわり 3 m が平らでないといけない。台の上に置くなら、上がりきってから 3 m 以上の奥行きがいる
+- 橋は、横切る石のすじ（`mercato.py` の `costola`）を付けると、足もとだけで丸い山だと分かる
+- 高い所にいるときの `shot()` の高さは、街の高さではなく `stage.rise(x, z)` から数える
+- `rome.py look` の、フランクのかわりの人形は、高い所では床にうまる（下見だけ。ゲームでは正しい）
+- 街を見おろす窓は、ふだんのカメラが上から見るので、空も塔も写らない。`run` で低いカメラへ寄せる
 
 ## でき具合
 
 | | 状態 |
 |---|---|
-| 町割り / 物語 / 形 / 光（下書き・本番）/ 遠景 / 音 / 試験 / 見本ページ | まだ |
+| 町割り・物語・形 | できた |
+| 光・遠景 | **下書き** |
+| 音（曲3） | できた。検査は通った。**耳では聞いていない**。`bologna_duel_hot` を重ねるしくみは、主のチャットの部品を待っている |

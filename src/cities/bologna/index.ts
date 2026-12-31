@@ -67,6 +67,19 @@ const window_ = async (j: Journey): Promise<boolean> => {
   return true;
 };
 
+/** 丘の窓から、街を見おろす。ふだんのカメラは窓の上から見るので、塔が見える低さまで下ろす */
+const gaze = async (j: Journey): Promise<boolean> => {
+  await j.walking.engage(null, async () => {
+    const y = j.app.stage.rise(-0.5, -16.9);
+    j.app.stage.rig.to((tall) => (tall ? shot(-0.95, y + 1.6, -15.0, -0.5, y + 1.95, -18.5, 58) : shot(-0.8, y + 1.6, -14.8, -0.45, y + 2.0, -18.5, 46)), 1.1);
+    await j.app.converse([
+      { who: 'frank', face: 'win', text: 'まっ赤な屋根が、いっぱい！\nあっ、高い塔が見える！' },
+      { who: 'frank', face: 'smile', text: '丘の上の、まるい屋根まで、\n回廊が、ずっと登ってるんだ。' },
+    ]);
+  });
+  return false;
+};
+
 const climb = async (j: Journey): Promise<boolean> => {
   if (!j.has('torre')) {
     await j.walking.speak([
@@ -260,10 +273,7 @@ export const city: CityDef = {
     { id: 'pane', area: 'portici', at: 'forno', r: 1.7, h: 1.7, label: 'のぞく', icon: 'search', quiet: true, say: [
       { who: 'frank', face: 'smile', text: '焼きたてのパンだ。\nもうひとつ、買っちゃおうかな。' },
     ] },
-    { id: 'veduta', area: 'portici', at: 'veduta', r: 1.7, h: 1.9, label: 'ながめる', icon: 'eye', quiet: true, say: [
-      { who: 'frank', face: 'win', text: 'まっ赤な屋根が、いっぱい！\nあっ、高い塔が見える！' },
-      { who: 'frank', face: 'smile', text: '丘の上の、まるい屋根まで、\n回廊が、ずっと登ってるんだ。' },
-    ] },
+    { id: 'veduta', area: 'portici', at: 'veduta', r: 1.7, h: 1.9, label: 'ながめる', icon: 'eye', quiet: true, say: [], run: gaze },
     { id: 'finestrella', area: 'mercato', at: 'finestrella', r: 1.7, h: 2.2, label: 'あける', icon: 'hand', find: 'bologna_finestrella', say: [], run: window_ },
     { id: 'mortadella', area: 'mercato', at: 'mortadella', r: 1.8, h: 1.7, label: 'のぞく', icon: 'search', find: 'bologna_mortadella', say: [
       { who: 'frank', face: 'in-check', text: 'まるたみたいに、\nでっかいハムだ！' },
@@ -289,7 +299,7 @@ export const city: CityDef = {
       { who: 'frank', face: 'in-check', text: 'ぼくがかたむいてるの？\n塔がかたむいてるの？' },
       { who: 'frank', face: 'smile', text: '九百年も、このかっこうで\nがんばってるんだって！' },
     ] },
-    { id: 'porta_torre', area: 'torri', at: 'porta_torre', r: 1.8, h: 2.1, label: 'のぼる', icon: 'eye', say: [], run: climb },
+    { id: 'porta_torre', area: 'torri', at: 'porta_torre', r: 2.4, h: 2.1, label: 'のぼる', icon: 'eye', say: [], run: climb },
     { id: 'lasagne', area: 'torri', at: 'tavolata', r: 1.8, h: 1.7, label: 'のぞく', icon: 'search', find: 'bologna_lasagne', say: [
       { who: 'frank', face: 'thinking', text: 'みどり色のパスタが、\n何枚もかさなってる。' },
       { who: 'frank', face: 'win', text: 'ほうれん草を、\n練りこんであるんだって！' },

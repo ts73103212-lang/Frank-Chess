@@ -38,7 +38,7 @@ test('着いたときは声だけ。石段を登って耳をすますと、こ�
   await p.locator('.talk-text').waitFor({ timeout: 40_000 });
   await talkOut(p);
   await expect.poll(() => goal(p)).toContain('声のするほうへ');
-  expect(await p.evaluate(() => fc.stage.actor('marco')?.shown ?? false)).toBe(false);
+  expect(await p.evaluate(() => fc.stage.actor('marco').root.position.z)).toBeLessThan(-25); // 歩いて行けず、見えない所
   expect(await height(p)).toBe(0);
   await go(p, -4.2, -16.4, '耳をすます');
   await until(p, '.bologna-pillar');
@@ -96,6 +96,7 @@ test('塔のとびらは、盤がすむまで開かない。すむと、てっ�
   await walking(p);
   await go(p, 51.9, -6.2, 'のぼる');
   await expect.poll(async () => { if (await p.evaluate(() => fc.talk.open)) await p.touchscreen.tap(195, 700); return p.evaluate(() => fc.stage.world.area); }, { timeout: 40_000 }).toBe('cima');
+  await p.waitForFunction(() => fc.talk.open, null, { timeout: 20_000 }); // 幕が上がってから話しだす
   await talkOut(p);
   await walking(p);
   await go(p, 45.4, -118.4, 'おりる');

@@ -77,6 +77,14 @@ def ponte(M, F, C):
     rome.cbox((XA - .2, YN), (XB + .2, YN + 4)); rome.point('finestrella', FX, YN - .2)
     for i in range(3):
         F.card((FX - .38 + i * .38, YN - .14, zc + .90), Vector((0, -1, .5)), .30, 'geranium', ref=(FX, YN + .3, zc + .6), sway=.2)
+    r, k = np.random.default_rng(7), 0                 # 壁をのぼるつた。右はしの下から、上ほど細く
+    while k < 52:
+        t, h = r.uniform(), r.uniform()
+        if r.uniform() > (1.15 - h) * (1 - t * (.35 + h)):
+            continue
+        q = N.p(L - .12 - 1.35 * t, .15 + 4.3 * h, .06 + .06 * r.uniform())
+        F.card(q, Vector((r.normal(0, .25), -1, .3)), .46 * r.uniform(.8, 1.2), ('vine_a', 'vine_b', 'vine_a')[k % 3], ref=(q[0], q[1] + .5, q[2] - .3), sway=.15)
+        k += 1
     canale(M, F, C)
     rome.lantern(N, L - 2.55, 2.75, M, G)
 
