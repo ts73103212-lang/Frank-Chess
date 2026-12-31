@@ -124,6 +124,16 @@ export async function gioco(j: Journey): Promise<void> {
   }
 }
 
+/** 席についている間は、歩く係に、いすから押し出させない。歩きにもどったら、ひとりでに元どおり */
+function sit(j: Journey): void {
+  const on = j.walking, w = on.walker, up = w.update;
+  w.update = (dt, x, z) => {
+    if (on.busy) return;
+    w.update = up;
+    w.update(dt, x, z);
+  };
+}
+
 /** 一局の前の場面。席につく → 絵とそっくり → 封をした札 → 止まった時間 */
 export async function prologo(j: Journey): Promise<void> {
   const { app } = j, { stage } = app, n = notte!, f = stage.frank, a = stage.actor('andrea')!;
@@ -135,6 +145,7 @@ export async function prologo(j: Journey): Promise<void> {
     n.siedi();
     n.trono(a);
     n.candles = 2;
+    sit(j);
     f.stopShot();
     f.place(TAV.x, TAV.z + 1.06, Math.PI, 0.295);
     f.setPose('sit_idle', 0);
@@ -145,7 +156,7 @@ export async function prologo(j: Journey): Promise<void> {
     await app.veil(false, 900, true);
     app.audio.sfx('fire', { gain: 0.5 });
     await wait(2600); // 絵とそっくりのながめ。だれも、しゃべらない
-    stage.rig.to((tall) => (tall ? shot(NX + 0.3, 2.1, -123.6, NX, 1.05, SEDIA, 52) : shot(NX + 0.3, 1.9, -123.9, NX, 1.05, SEDIA, 42)), 2.8);
+    stage.rig.to((tall) => (tall ? shot(NX + 1.5, 2.15, -124, NX + 0.05, 1.05, SEDIA, 52) : shot(NX + 1.5, 1.9, -124.1, NX + 0.05, 1.05, SEDIA, 42)), 2.8);
     await wait(1500);
     const seal = h('div', { class: 'milano-carta seal', 'aria-hidden': 'true' }, h('div', null, h('i')));
     await app.converse([
@@ -157,6 +168,7 @@ export async function prologo(j: Journey): Promise<void> {
     ]);
     seal.remove();
     stage.rig.to(VISO, 1.8);
+    setTimeout(() => n.staged && f.setVisible(false), 900); // 顔に寄る。フランクの後ろ頭が、手前をふさがないように
     await wait(1700);
     n.frozen = true;
     app.timeScale = 0;
@@ -171,5 +183,6 @@ export async function prologo(j: Journey): Promise<void> {
     app.timeScale = 1;
     n.frozen = n.staged = false;
     f.lookAt = a.lookAt = null;
+    f.setVisible(true);
   }
 }

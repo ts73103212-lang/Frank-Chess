@@ -132,6 +132,7 @@
 
 @media (max-height: 480px) {
   .milano-carta { top: calc(6% + var(--t)); }
+  .milano-carta.bianca, .milano-carta.seal { left: 24%; top: calc(13% + var(--t)); }
   .mp-card { left: auto; right: calc(20px + var(--r)); bottom: calc(18px + var(--b)); width: 290px; transform: none; padding: 10px 16px; }
   .mp-frank { left: 34%; }
   .mg-word { top: 5%; }

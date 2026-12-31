@@ -109,6 +109,7 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     // まっしろな札
     AMICI.forEach((id) => dog(id).setVisible(false));
     put(frank, TAV.x, TAV.z + 1.06, Math.PI, 0.295), frank.setPose('sit_idle', 0);
+    frank.setVisible(false);
     rig.to(VISO, 1.4);
     const seal = card('　');
     seal.classList.add('bianca');
@@ -123,6 +124,7 @@ export async function finale(j: Journey, seated = false): Promise<void> {
       { who: 'andrea', face: 'smile', text: '……終わるから、\nまた、はじめられる。' },
       { who: 'andrea', face: 'win', text: 'いい一局だった。きみに\nチェスを教えたのは、だれ？' },
     ]);
+    frank.setVisible(true);
     frank.mood = 'grin';
     rig.to((tall) => shot(NX + 0.15, 1.05, TAV.z - 0.75, NX, 0.92, TAV.z + 1.06, tall ? 40 : 30), 0);
     frank.lookAt = rig.cam.position;
@@ -182,7 +184,7 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     const to = (id: string, f: ShotFn, sec = 0.7): void => (rig.to(f, calm ? 0 : sec), void id);
     const near = (id: string, dx = 0, tall_ = 1): ShotFn => (tall) => {
       const [x, z, y] = PUNTI[id], X = FESTA.x + x, Z = FESTA.z + z;
-      return shot(X + dx, 0.95 * tall_ + y, Z + (tall ? 2.9 : 2.5), X, 0.5 * tall_ + y, Z, tall ? 42 : 34);
+      return shot(X + dx, 0.95 * tall_ + y, Z + (tall ? 2.9 : 2.8), X, (tall ? 0.5 : 0.68) * tall_ + y, Z, tall ? 42 : 36);
     };
     /** 正面のてっぺんと、その上の夜空まで */
     const LARGO: ShotFn = (tall) => (tall ? shot(FESTA.x, 1.5, FESTA.z + 15.5, FESTA.x, 8.4, FESTA.z, 66) : shot(FESTA.x, 1.5, FESTA.z + 15.5, FESTA.x, 7.0, FESTA.z, 58));
@@ -215,9 +217,9 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     dog('luca').play('wave1', { speed: 1.5 });
     await say([{ who: 'luca', face: 'win', text: 'ねえ聞こえる！？\nもっと、もっと！', act: () => void 0 }]);
     dog('luca').play('wave1', { speed: 1.5 });
-    to('ale', near('ale', 0.3));
+    to('ale', near('ale', -0.5));
     await say([{ who: 'ale', face: 'win', text: 'さいごの一本、ほんとは、\nぼくが蹴りたかったなあ。' }]);
-    to('marco', (tall) => shot(FESTA.x + 0.9, 1.35, FESTA.z + (tall ? 3.1 : 2.6), FESTA.x + 0.7, 0.8, FESTA.z, tall ? 42 : 34));
+    to('marco', (tall) => shot(FESTA.x + 0.9, 1.35, FESTA.z + (tall ? 3.1 : 3), FESTA.x + 0.7, tall ? 0.8 : 1, FESTA.z, tall ? 42 : 36));
     hat.visible = true;
     app.audio.sfx('paper');
     await say([{ who: 'marco', face: 'win', text: 'がはは！ 杯にも、\nぼうしを、かぶせてやれ！' }]);
