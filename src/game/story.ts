@@ -217,14 +217,19 @@ export class Story implements TownHost, JourneyHost {
     void this.opening();
   }
 
+  /** 幕が上がったら、その街のあいさつ。上がりきる前に「駅へ」を押して、もう列車に乗っていたら、しない（着いたときに、列車の側がする） */
+  private async hello(city: string): Promise<void> {
+    if (this.abroad && this.d.city === city) await this.trip.greet();
+  }
+
   /** 保存した場面の続きへ。対局の途中なら、同じ手番から */
   resume(): void {
-    const { d } = this, free = this.unfinished;
+    const { d } = this, free = this.unfinished, city = d.city;
     if (free) return void this.go(() => this.match(free, true));
     if (d.game) return void this.go(() => this.match(d.game!, true));
     if (this.abroad) {
       const o = this.trip.trip.outcome;
-      return void (o ? this.trip.afterMatch(o.foe, o.result) : this.go(() => this.trip.walk()).then((ok) => (ok ? this.trip.greet() : undefined)));
+      return void (o ? this.trip.afterMatch(o.foe, o.result) : this.go(() => this.trip.walk()).then((ok) => (ok ? this.hello(city) : undefined)));
     }
     if (d.flags.outcome) return void this.afterMatch(FOE_NO[Math.floor(d.flags.outcome / 10)] ?? 'daniele', OUTCOME[(d.flags.outcome % 10) - 1] ?? 'draw');
     if (d.step === 'opening') return void this.opening(); // 幕は opening が自分で引く
@@ -339,7 +344,7 @@ export class Story implements TownHost, JourneyHost {
     this.d.city = to;
     this.app.audio.sfx('train_whistle', { gain: 0.6 });
     await this.must(() => this.walk());
-    if (this.abroad) await this.trip.greet();
+    await this.hello(to);
   }
 
   /** いまの行き先と、そこでの用事 */
@@ -814,7 +819,7 @@ export class Story implements TownHost, JourneyHost {
     skip.remove();
     if (first) d.visited.push(to);
     app.save.save();
-    if (c) await this.trip.greet();
+    await this.hello(to);
   }
 
   /** ミラノの一局と花火のあと。翌朝のローマの庭へ帰ると、城の門の前で、兄との最後の一局が待っている */
