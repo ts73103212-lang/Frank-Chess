@@ -1,0 +1,146 @@
+/* 先読みの札 */
+.milano-carta { position: absolute; left: 50%; top: calc(15% + var(--t)); z-index: 12; width: 190px; height: 124px; margin-left: -95px; perspective: 700px; pointer-events: none; animation: mc-in 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.milano-carta.leave { opacity: 0; transform: translateY(-14px); transition: opacity 0.2s, transform 0.2s; }
+.milano-carta > div { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.milano-carta.turn > div { animation: mc-turn 0.8s 0.35s ease-in-out both; }
+.milano-carta p, .milano-carta i { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; border: 3px solid #d9a52e; border-radius: 12px; outline: 1.5px solid #d9a52e; outline-offset: -10px; background: #fffaf0; color: #3a2a18; text-align: center; font-size: 21px; font-weight: 900; line-height: 1.45; box-shadow: 0 8px 26px #0007; backface-visibility: hidden; }
+.milano-carta small { position: absolute; left: 0; right: 0; top: 13px; color: #b5821a; font-size: 12px; }
+.milano-carta .back { transform: rotateY(180deg); background: #241a30; color: #ffdf8c; }
+.milano-carta.seal i { background: #fffaf0 linear-gradient(146deg, #0000 49.4%, #d9a52e 49.6% 50.4%, #0000 50.6%); }
+.milano-carta.seal i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px; border-radius: 50%; background: radial-gradient(circle at 38% 34%, #f7cf6a, #b5821a); }
+.milano-carta.bianca { width: 230px; height: 150px; margin-left: -115px; }
+@keyframes mc-in { from { opacity: 0; transform: translateY(60px) rotate(-7deg) scale(0.7); } }
+@keyframes mc-turn { to { transform: rotateY(180deg); } }
+
+/* 屋上への階段と、大きなとびら。動きは transform だけ。読みこみで手がふさがっていても、止まらない */
+.milano-passa { position: absolute; inset: 0; z-index: 9; overflow: hidden; background: #1a2148; animation: fade 0.24s both; }
+.milano-passa.leave { opacity: 0; transition: opacity 0.42s; }
+.milano-passa svg { display: block; }
+.mp-sky { position: absolute; inset: 0; background: linear-gradient(#0d1230, #39417c 70%, #7a6a92); }
+.mp-sky svg { position: absolute; left: -10%; width: 120%; height: 100%; }
+.mp-sky .far { animation: mp-down 14s linear both; }
+.mp-sky .mid { animation: mp-down2 14s linear both; }
+.mp-stair { position: absolute; left: 50%; top: -200px; width: 420px; height: calc(100% + 400px); margin-left: -210px; overflow: hidden; }
+.mp-stair svg { width: 420px; height: 1050px; animation: mp-step 0.9s linear infinite; }
+.mp-frank { position: absolute; left: 50%; top: 46%; width: 180px; height: 180px; margin: -110px 0 0 -90px; animation: mp-hop 0.3s ease-in-out infinite alternate; }
+.mp-frank img { width: 100%; height: 100%; }
+.giu .mp-stair svg, .giu .mp-sky .far, .giu .mp-sky .mid { animation-direction: reverse; }
+.mp-card { position: absolute; left: 50%; bottom: calc(9% + var(--b)); width: min(340px, calc(100% - 40px)); padding: 16px 20px; border-radius: 26px; background: var(--paper); color: var(--ink); text-align: center; box-shadow: 0 10px 40px #0007; transform: translateX(-50%); }
+.mp-card p { margin: 0; font-size: 18px; font-weight: 900; word-break: keep-all; }
+.mp-door { position: absolute; inset: 0; background: #0b0810; }
+.mp-glow { position: absolute; left: 50%; top: 50%; width: 1200px; height: 1200px; margin: -600px; background: radial-gradient(circle, #ffd98a, #ff9a3c80 26%, #0000 62%); }
+.fuori .mp-glow { background: radial-gradient(circle, #9fb4ff, #4a5cc080 30%, #0000 64%); }
+.aperto .mp-glow { background: radial-gradient(circle, #fff, #ffd04a 18%, #ff6a4a80 38%, #0000 66%); animation: mp-boom 0.8s 0.7s ease-in-out infinite alternate; }
+.mp-leaf { position: absolute; top: -2%; width: 50.5%; height: 104%; }
+.mp-leaf svg { width: 100%; height: 100%; }
+.mp-leaf.l { left: 0; transform-origin: left; animation: mp-open 2.6s 0.3s cubic-bezier(0.5, 0, 0.3, 1) both; }
+.mp-leaf.r { right: 0; transform-origin: right; animation: mp-open 2.6s 0.3s cubic-bezier(0.5, 0, 0.3, 1) both; }
+.milano-passa.calm * { animation: none; }
+.milano-passa.calm .mp-leaf { transform: scaleX(0.4); }
+@keyframes mp-open { to { transform: scaleX(0.16); } }
+@keyframes mp-boom { from { transform: scale(0.8); } to { transform: scale(1.25); } }
+@keyframes mp-down { to { transform: translateY(8%); } }
+@keyframes mp-down2 { to { transform: translateY(26%); } }
+@keyframes mp-step { to { transform: translateY(105px); } }
+@keyframes mp-hop { from { transform: translateY(7px) rotate(-3deg); } to { transform: translateY(-9px) rotate(3deg); } }
+
+/* 一局の間に、一瞬だけ映る顔 */
+.milano-volto { position: absolute; left: calc(12px + var(--l, 0px)); top: calc(86px + var(--t)); z-index: 7; display: flex; align-items: center; gap: 8px; pointer-events: none; animation: mv-in 0.3s ease-out both; }
+.milano-volto.leave { opacity: 0; transition: opacity 0.3s; }
+.milano-volto img { width: 74px; height: 74px; border: 3px solid #ffd77a; border-radius: 50%; background: #2a2140; box-shadow: 0 0 26px #ffcf5a90; }
+.milano-volto p { margin: 0; padding: 8px 14px; border-radius: 16px; background: var(--paper); color: var(--ink); font-size: 15px; font-weight: 800; }
+@keyframes mv-in { from { opacity: 0; transform: scale(0.7); } }
+
+/* 止まった時間の中の、5つのことば */
+.milano-gioco { position: absolute; inset: 0; z-index: 12; overflow: hidden; background: #0a0712cc; color: #ffdf8c; text-align: center; cursor: pointer; animation: fade 0.5s both; }
+.milano-gioco.leave { opacity: 0; transition: opacity 0.42s; }
+.milano-gioco canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s; }
+.milano-gioco.fili canvas { opacity: 1; }
+.mg-word { position: absolute; left: 0; right: 0; top: 14%; }
+.mg-word > * { animation: mg-lit 0.9s ease-out both; }
+.mg-word .pic svg { width: min(62vw, 260px); }
+.mg-word ruby { display: block; margin-top: 14px; font-size: 50px; font-weight: 900; letter-spacing: 0.08em; text-shadow: 0 0 26px #ffb84a; }
+.mg-word rt { font-size: 15px; font-weight: 700; letter-spacing: 0.1em; color: #ffe9bd; }
+.mg-word .long { margin: 14% 0 0; font-size: 36px; font-weight: 900; line-height: 1.5; text-shadow: 0 0 26px #ffb84a; }
+.mg-say { position: absolute; left: 0; right: 0; bottom: calc(17% + var(--b)); margin: 0; min-height: 60px; font-size: 21px; font-weight: 800; line-height: 1.55; color: #fff6e2; text-shadow: 0 2px 10px #000; }
+.mg-row { position: absolute; left: 0; right: 0; bottom: calc(6% + var(--b)); display: flex; justify-content: center; gap: 12px; font-size: 15px; font-weight: 800; color: #ffcf5a; }
+.mg-num { position: absolute; left: 0; right: 0; top: calc(7% + var(--t)); }
+.mg-num small { display: block; font-size: 15px; font-weight: 700; color: #ffe9bd; }
+.mg-num b { display: block; font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; text-shadow: 0 0 20px #ffb84a, 0 2px 8px #000; }
+.mg-face { position: absolute; left: 50%; top: 30%; width: 240px; height: 240px; margin-left: -120px; opacity: 0; transition: opacity 0.7s; }
+.milano-gioco.occhi .mg-face { opacity: 1; }
+.milano-gioco.occhi canvas { opacity: 0.5; }
+.mg-word .f { transform-origin: 120px 200px; animation: mg-fire 0.5s ease-in-out infinite alternate; }
+.mg-word .b { transform-origin: 120px 80px; animation: mg-tilt 2.4s 0.6s ease-in-out both; }
+.mg-word .l { stroke-dasharray: 160; animation: mg-line 1.5s 0.3s ease-out both; }
+.mg-word .e { transform-origin: 216px 126px; animation: mg-pop 0.6s 1.6s both; }
+.mg-word .d { animation: mg-gone 1.2s 1s ease-in both; }
+.mg-word .p { transform-origin: 120px 120px; animation: mg-dust 1.6s 1.2s ease-out both; }
+.mg-word .s { transform-origin: 120px 208px; animation: mg-open 1.6s 0.4s ease-in-out both; }
+.milano-gioco.calm .mg-word * { animation-duration: 0.01s; animation-delay: 0s; animation-iteration-count: 1; }
+@keyframes mg-lit { from { opacity: 0; transform: scale(0.94); } }
+@keyframes mg-fire { from { transform: scaleY(0.97); } to { transform: scaleY(1.03); } }
+@keyframes mg-tilt { from { transform: rotate(0); } to { transform: rotate(-13deg); } }
+@keyframes mg-line { from { stroke-dashoffset: 160; } }
+@keyframes mg-pop { from { opacity: 0; transform: scale(3); } }
+@keyframes mg-gone { to { opacity: 0; transform: translateY(-10px); } }
+@keyframes mg-dust { from { opacity: 0; transform: scale(0.6); } 30% { opacity: 1; } to { opacity: 0; transform: scale(1.9) translateY(-14px); } }
+@keyframes mg-open { to { transform: scaleY(0); } }
+
+/* 語りと、夜明けの空 */
+.milano-nar { position: absolute; left: 0; right: 0; bottom: calc(14% + var(--b)); z-index: 10; pointer-events: none; animation: fade 0.5s both; }
+.milano-nar.leave { opacity: 0; transition: opacity 0.3s; }
+.milano-nar p { margin: 0; color: #fff8ea; text-align: center; font-size: 22px; font-weight: 800; line-height: 1.7; text-shadow: 0 0 14px #000, 0 2px 6px #000; }
+.milano-alba { position: absolute; inset: 0; background: linear-gradient(#070b24f2, #141a48d9 45%, #6a4a72a8 78%, #d98a5a66); pointer-events: none; }
+.milano-alba.go { opacity: 0; transition: opacity 5.4s ease-in-out; }
+
+/* 朝の列車 */
+.milano-titoli { position: absolute; inset: 0; z-index: 10; overflow: hidden; background: #2c1f1a; color: #fff6e2; animation: fade 0.6s both; }
+.milano-titoli.leave { opacity: 0; transition: opacity 0.9s; }
+.mt-win { position: absolute; left: 0; right: 0; top: 0; height: 46%; overflow: hidden; background: #9cc3e8; }
+.mt-scene { position: absolute; inset: 0; transform: translateX(100%); transition: transform 1.6s cubic-bezier(0.4, 0, 0.2, 1); }
+.mt-scene.on { transform: none; }
+.mt-scene.off { transform: translateX(-100%); }
+.mt-scene > div:first-child { position: absolute; left: -6%; right: -6%; bottom: 0; height: 82%; animation: mt-pan 11s linear both; }
+.mt-scene svg { display: block; width: 100%; height: 100%; }
+.mt-scene > b { position: absolute; left: calc(26px + var(--l, 0px)); top: calc(24px + var(--t)); padding: 4px 14px; border-radius: 12px; background: #fffaf0e6; color: #3a2a18; font-size: 17px; font-weight: 900; }
+.mt-pal { position: absolute; left: 50%; bottom: 5%; width: 300px; margin-left: -140px; }
+.mt-pal img { display: block; width: 138px; height: 138px; animation: mt-wave 0.5s ease-in-out infinite alternate; }
+.mt-pal p { position: absolute; left: 128px; top: 8px; margin: 0; padding: 9px 14px; width: max-content; max-width: 170px; border-radius: 18px; background: #fffaf0; color: #3a2a18; font-size: 15px; font-weight: 800; line-height: 1.45; }
+.mt-ball { position: absolute; left: 0; top: 52%; width: 34px; height: 34px; opacity: 0; }
+.mt-ball.go { animation: mt-ball 2.6s linear both; }
+.mt-ball.go.b { animation-name: mt-ballb; }
+.mt-frame { position: absolute; inset: 0; border: 16px solid #6b3f2a; border-top-width: calc(12px + var(--t)); border-radius: 26px; box-shadow: inset 0 0 0 4px #c99a52, 0 0 0 40px #6b3f2a; pointer-events: none; }
+.mt-frank { position: absolute; right: 18px; bottom: 0; width: 104px; height: 104px; }
+.mt-names { position: absolute; left: 0; right: 0; top: 48%; bottom: 0; overflow: hidden; -webkit-mask: linear-gradient(#0000, #000 14%, #000 86%, #0000); mask: linear-gradient(#0000, #000 14%, #000 86%, #0000); }
+.mt-roll { position: absolute; left: 0; right: 0; top: 100%; text-align: center; animation: mt-roll var(--sec) linear both; }
+.mt-roll section { padding-bottom: 54px; }
+.mt-roll h2 { margin: 0; font-size: 34px; font-weight: 900; }
+.mt-roll small { display: block; margin-bottom: 10px; color: #e0b36a; font-size: 14px; font-weight: 700; }
+.mt-roll p { margin: 0 0 7px; font-size: 20px; font-weight: 800; }
+.mt-muro { position: absolute; inset: 0; background: #4c9fe6; animation: fade 1.4s both; }
+.mt-muro svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mt-muro p { position: absolute; left: 0; right: 0; top: calc(9% + var(--t)); margin: 0; color: #fff; text-align: center; font-size: 23px; font-weight: 800; line-height: 1.8; animation: fade 2s 1.8s both; }
+.milano-titoli.calm .mt-scene > div:first-child, .milano-titoli.calm .mt-pal img { animation: none; }
+@keyframes mt-pan { from { transform: translateX(3%); } to { transform: translateX(-3%); } }
+@keyframes mt-wave { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+@keyframes mt-roll { to { transform: translateY(calc(-100% - 54vh)); } }
+@keyframes mt-ball { 0% { opacity: 1; transform: translate(50vw, 40px) rotate(0); } 45% { transform: translate(74vw, -90px) rotate(400deg); } 100% { opacity: 1; transform: translate(106vw, 30px) rotate(900deg); } }
+@keyframes mt-ballb { 0% { opacity: 1; transform: translate(50vw, 40px) rotate(0); } 45% { transform: translate(74vw, -120px) rotate(-400deg); } 100% { opacity: 1; transform: translate(106vw, 10px) rotate(-900deg); } }
+
+@media (max-height: 480px) {
+  .milano-carta { top: calc(6% + var(--t)); }
+  .mp-card { left: auto; right: calc(20px + var(--r)); bottom: calc(18px + var(--b)); width: 290px; transform: none; padding: 10px 16px; }
+  .mp-frank { left: 34%; }
+  .mg-word { top: 5%; }
+  .mg-word .pic svg { height: 130px; width: auto; }
+  .mg-word ruby { margin-top: 2px; font-size: 38px; }
+  .mg-word .long { margin-top: 5%; font-size: 30px; }
+  .mg-say { bottom: calc(15% + var(--b)); font-size: 18px; min-height: 0; }
+  .mg-row { bottom: calc(4% + var(--b)); }
+  .mg-face { top: 14%; width: 170px; height: 170px; margin-left: -85px; }
+  .milano-nar { bottom: calc(7% + var(--b)); }
+  .mt-win { right: 42%; height: 100%; }
+  .mt-names { left: 58%; top: 0; }
+  .mt-muro p { font-size: 19px; top: 4%; }
+}
