@@ -142,6 +142,8 @@ export const floorShared = {
   tShadow: { value: null as THREE.Texture | null },
   /** 影の絵が覆う範囲: x0, z0, 1/幅, 1/奥行 */
   uShadowRegion: { value: new THREE.Vector4(0, 0, 0, 0) },
+  /** 高さ 1m あたり、影が伸びる向きと長さ */
+  uShadowLean: { value: new THREE.Vector2() },
   /** x, z, 半径, 濃さ */
   uBlob: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, 0.3, 0)) },
 };
@@ -160,6 +162,8 @@ export interface FloorOptions {
   /** 盤の範囲: x0, z0(北端), 1/幅, 1/奥行 */
   board?: [number, number, number, number];
   tone?: number;
+  /** 坂や階段がある街。段の立ち上がりを、横を向いた面として描く */
+  hill?: boolean;
 }
 
 /** 床に当たる光を受けとるための uniform の組。FLOOR_LIGHT と一緒に使う */
@@ -181,6 +185,7 @@ export function floorMaterial(o: FloorOptions): THREE.ShaderMaterial {
   const defines: Record<string, string> = {};
   if (o.gloss) defines.GLOSS = '';
   if (o.glow) defines.GLOW = '';
+  if (o.hill) defines.HILL = '';
   return new THREE.ShaderMaterial({
     defines,
     uniforms: {
@@ -204,16 +209,25 @@ export function floorMaterial(o: FloorOptions): THREE.ShaderMaterial {
       void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
       uniform sampler2D tAlbedo, tGloss, tSun, tAmb, tShadow, tGlow;
-      uniform vec4 uMap, uRegion, uShadowRegion, uBoard; uniform vec4 uBlob[ 4 ];
+      uniform vec4 uMap, uRegion, uShadowRegion, uBoard; uniform vec4 uBlob[ 4 ]; uniform vec2 uShadowLean;
       uniform vec3 uSunE, uTint; uniform float uAmbScale, uTime, uTone;
       varying vec3 vW; ${GRADE}
       void main() {
         vec2 uv = ( vW.xz - uMap.xy ) * uMap.zw;
-        vec3 albedo = texture2D( tAlbedo, uv ).rgb * uTone;
+        #ifdef HILL
+          // 段の立ち上がり: 絵を縦に貼り、空からの光が少ない分だけ暗くする。これで、下から見上げても段が読める
+          vec3 up = cross( dFdx( vW ), dFdy( vW ) );
+          float wall = step( abs( up.y ), 0.3 * length( up ) );
+          uv = mix( uv, vec2( abs( up.x ) > abs( up.z ) ? vW.z : vW.x, vW.y ) * uMap.zw, wall );
+          float tone = uTone * mix( 1.0, 0.62, wall );
+        #else
+          float tone = uTone;
+        #endif
+        vec3 albedo = texture2D( tAlbedo, uv ).rgb * tone;
         vec2 r = clamp( ( vW.xz - uRegion.xy ) * uRegion.zw, 0.002, 0.998 );
         float s = texture2D( tSun, r ).r;
         vec3 amb = texture2D( tAmb, r ).rgb; amb *= amb * uAmbScale;
-        vec2 q = ( vW.xz - uShadowRegion.xy ) * uShadowRegion.zw;
+        vec2 q = ( vW.xz - uShadowLean * vW.y - uShadowRegion.xy ) * uShadowRegion.zw;
         vec2 e = smoothstep( vec2( 0.0 ), vec2( 0.03 ), q ) * smoothstep( vec2( 1.0 ), vec2( 0.97 ), q );
         float dyn = texture2D( tShadow, q ).r * e.x * e.y;
         float ao = 1.0;

@@ -696,7 +696,7 @@ export class Cat extends Dog {
   /** 世界の点を、猫の座標へ（その場で書きかえる） */
   private toCat(p: THREE.Vector3): THREE.Vector3 {
     const r = this.root.position, s = sin(this.yaw), c = cos(this.yaw), x = p.x - r.x, z = p.z - r.z;
-    return p.set(x * c - z * s, p.y - r.y, x * s + z * c - this.taste.seat);
+    return p.set(x * c - z * s, p.y - r.y - this.ground, x * s + z * c - this.taste.seat);
   }
 
   /** 手先を決めた所へ置き、ひじの曲がりを解く。何もしていない手は、床から動かない */

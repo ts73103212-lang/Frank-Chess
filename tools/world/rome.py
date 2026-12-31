@@ -740,8 +740,14 @@ def grounds(M, names, paint=False):
             else:
                 a, b, c = {**FLOOR_STAND_IN, **plan.FLOORS}[f['tex']]
                 m = material('fs_' + f['tex'], a, b, c, stain=.3, grain=.2)
+            if 'rect' in f and plan.GROUND:
+                P, Fc = plan.terrain(f['rect'], z)
+                t = f.get('tile', 1)
+                mesh('floor_' + n, P, Fc, m, 'floor', uvs=[(x / t, y / t) for x, y, _ in P])
+                continue
             if 'disc' in f:
                 cx, cy, r = f['disc']
+                z += plan.ground(cx, cy)
                 P = [(cx + math.cos(2 * math.pi * i / 64) * r, cy + math.sin(2 * math.pi * i / 64) * r) for i in range(64)]
             else:
                 x0, x1, y0, y1 = f['rect']

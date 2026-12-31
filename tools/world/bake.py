@@ -393,10 +393,12 @@ def floor_light(chunk, spp, k=1.0):
     x0, x1, y0, y1 = plan.AREAS[chunk]['region']
     rx, ry = (int(v * k) for v in plan.AREAS[chunk]['res'])
     m = bl.material('white_floor', '#ffffff', stain=0, grain=0)
-    me = bpy.data.meshes.new('fl'); me.from_pydata([(x0, y0, .002), (x1, y0, .002), (x1, y1, .002), (x0, y1, .002)], [], [(0, 1, 2, 3)])
+    V, Fc = plan.terrain((x0, x1, y0, y1), .002, risers=False)
+    me = bpy.data.meshes.new('fl'); me.from_pydata(V, [], Fc)
     ul = me.uv_layers.new(name='atlas')
-    for i, uv in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
-        ul.data[i].uv = uv
+    for i, l in enumerate(me.loops):
+        x, y, _ = V[l.vertex_index]
+        ul.data[i].uv = ((x - x0) / (x1 - x0), (y - y0) / (y1 - y0))
     me.materials.append(m)
     ob = bpy.data.objects.new('fl', me); bpy.context.scene.collection.objects.link(ob)
     lights(True, False)
@@ -523,6 +525,12 @@ def compose_floor(chunk):
     log('床', chunk, 'sun', s.mean().round(3), 'amb', amb.mean((0, 1)).round(3))
 
 
+def raise_point(p):
+    """点の高さは、その場の地面から測って書く。ゲームへは、街の高さで渡す"""
+    h = plan.ground(p[0], p[1])
+    return p if not h else [*p[:2], round((p[2] if len(p) > 2 else 0) + h, 3), *p[3:]]
+
+
 def meta(names):
     """当たり判定と立ち位置を、作り直した場所の分だけ書きかえる。町割り（plan.py）の分は毎回そっくり入れ直す。"""
     p = os.path.join(PUB, 'models', f'{plan.CITY}_map.json')
@@ -534,7 +542,7 @@ def meta(names):
         for k, a in j['areas'].items():
             fresh = k in names
             a['colliders'] = rome.COLLIDERS[k] if fresh else old.get(k, {}).get('colliders', [])
-            a['points'] = rome.POINTS[k] if fresh else old.get(k, {}).get('points', {})
+            a['points'] = {n: raise_point(p) for n, p in rome.POINTS[k].items()} if fresh else old.get(k, {}).get('points', {})
             a['ready'] = os.path.exists(os.path.join(PUB, 'models', f'{plan.CITY}_{k}.glb'))
         json.dump(j, open(p + '.tmp', 'w'), ensure_ascii=False, separators=(',', ':'))
         os.replace(p + '.tmp', p)

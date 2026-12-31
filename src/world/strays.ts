@@ -31,7 +31,7 @@ export class Strays {
   constructor(private stage: Stage, private set: StraySetting | null) {}
 
   sync(): void {
-    const { world, scene, gfx, rig } = this.stage, { set } = this;
+    const { world, scene, land, gfx, rig } = this.stage, { set } = this;
     if (!set) return;
     const open = world.isOpen(set.area) && set.cats.every((s) => world.hasPoint(s.at));
     if (open === !!this.scope) return;
@@ -45,7 +45,7 @@ export class Strays {
       await gfx.renderer.compileAsync(c.root, rig.cam, scene).catch(() => undefined);
       if (this.scope !== mine) return c.dispose();
       this.cats = c;
-      scene.add(c.root);
+      land.add(c.root);
     }, () => this.scope === mine && (this.scope = null));
   }
 
@@ -57,10 +57,10 @@ export class Strays {
     const n = plain ? 0 : coat === 'low' ? 3 : FUR, k = damp(9, dt);
     if (n !== this.fur) c.setFur((this.fur = n));
     const p = frank.root.position;
-    c.lookAt = frank.root.visible ? this.eye.set(p.x, p.y + 0.6, p.z) : null;
+    c.lookAt = frank.root.visible ? this.eye.set(p.x, p.y + world.ground(p.x, p.z) + 0.6, p.z) : null;
     for (const x of c.cats) {
       const q = x.root.position;
-      x.sunVis.value += (0.12 + 0.88 * world.sunAt(q.x, q.z, q.y + 0.2) - x.sunVis.value) * k;
+      x.sunVis.value += (0.12 + 0.88 * world.sunAt(q.x, q.z, q.y - world.ground(q.x, q.z) + 0.2) - x.sunVis.value) * k;
     }
     c.update(dt);
   }

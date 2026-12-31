@@ -337,7 +337,7 @@ export class FurDog extends Dog {
   /** 世界の点を、犬の座標へ（その場で書きかえる） */
   private toDog(p: THREE.Vector3): THREE.Vector3 {
     const r = this.root.position, s = Math.sin(this.yaw), c = Math.cos(this.yaw), x = p.x - r.x, z = p.z - r.z;
-    return p.set(x * c - z * s, p.y - r.y, x * s + z * c);
+    return p.set(x * c - z * s, p.y - r.y - this.ground, x * s + z * c);
   }
 
   /** 足先を決めた所へ置き、ひざとひじの曲がりを解く */

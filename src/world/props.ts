@@ -139,9 +139,9 @@ export class Props {
     this.group.name = 'props';
     this.strays = new Strays(stage, this.set.strays);
     this.cats = Object.fromEntries(Object.keys(this.set.cats).map((id) => [id, { open: false, box: [] }]));
-    this.guide = new Guide(() => stage.nav);
+    this.guide = new Guide(() => stage.nav, (x, z) => stage.world.ground(x, z));
     this.group.add(this.guide.mesh, this.fires.mesh, this.pads.group, this.hollows.group);
-    stage.scene.add(this.group);
+    stage.land.add(this.group);
     this.sets = this.set.boards.map((b) => ({ v: stage.venue(b.venue), puzzle: PUZZLES.find((p) => p.id === b.puzzle) ?? null, done: b.done, open: false, solved: false, board: null, note: null, men: [] }));
     this.read();
     stage.onTown = () => this.sync();
@@ -280,7 +280,8 @@ export class Props {
     const { app } = this, { stage } = app;
     void app.pieces().then(async (men) => {
       if (!s.open || s.board) return;
-      const floor = s.v.kind === 'floor', at = boardAt(s.v), k = floor ? s.v.sq : SQ;
+      const floor = s.v.kind === 'floor', base = stage.world.ground(s.v.x, s.v.z), at = boardAt(s.v), k = floor ? s.v.sq : SQ;
+      at.y += base;
       const b = new Board3D(men, at, { skin: floor ? 'piazza' : app.save.data.cosmetics.board, low: true, px: floor ? 1024 : 512, sun: stage.world.sun.clone(), sq: k, floor: floor ? stage.world.floorLight(s.v.area) : null, upright: true });
       b.set(this.pose(s));
       b.update(0);
@@ -293,8 +294,8 @@ export class Props {
       if (!s.puzzle) return;
       // テーブルでは盤のすみにはさみ、床では手前のふちに置く
       const n = new THREE.Mesh(this.paper.geometry, this.paper.material);
-      if (floor) n.position.set(s.v.x + 2.6 * k, 0.03, s.v.z + 4.95 * k);
-      else n.position.set(s.v.x + 0.53, 0.588, s.v.z + 0.36);
+      if (floor) n.position.set(s.v.x + 2.6 * k, base + 0.03, s.v.z + 4.95 * k);
+      else n.position.set(s.v.x + 0.53, base + 0.588, s.v.z + 0.36);
       n.scale.setScalar(floor ? 0.62 : 0.24);
       n.rotation.y = floor ? 0.24 : -0.35;
       n.renderOrder = 1.2;
@@ -380,7 +381,7 @@ export class Props {
     for (const s of this.sets) {
       if (!s.board) continue;
       const floor = s.v.kind === 'floor', at = s.board.group.position, far = at.distanceTo(rig.cam.position);
-      this.ball.center.copy(at);
+      this.ball.center.copy(at).setY(at.y - stage.level);
       this.ball.radius = floor ? 6.6 * s.v.sq : 0.95;
       const on = s.v.id !== this.using && far < (floor ? 60 : 20) && world.shown(s.v.area) && this.view.intersectsSphere(this.ball);
       s.board.group.visible = on;
