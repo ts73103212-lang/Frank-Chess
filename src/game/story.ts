@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { secondLap, type MatchOptions, type OpponentId, type SavedGame, type Tally } from '../core/save';
 import { CITY, cityName, nextStop } from '../cities';
 import { Journey, type JourneyHost, propsOf } from '../cities/journey';
+import { CITIES } from '../data/cities';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
 import { BASIC } from '../data/lessons';
@@ -21,6 +22,7 @@ import { ReviewMode } from '../match/review';
 import { seatDogs, seatedShot } from '../match/seat';
 import { DRAW_TEXT, newGame } from '../match/session';
 import { button, fresh, h, icon, leave, note, wait } from '../ui/dom';
+import { duelCard } from '../ui/duel';
 import { type ClassPick, confirmBox, keptNote, openCheck, openClass, openFree, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl, type Line, preloadFaces } from '../ui/talk';
@@ -104,7 +106,7 @@ export class Story implements TownHost, JourneyHost {
     await this.app.veil(true, ms);
     // 語りが出ている間は、待たせているうちに入らない
     const slow = h('div', { class: 'nar slow', role: 'status' }, h('p', null, '街を用意しています…'));
-    const look = () => (this.app.ui.querySelector('.nar:not(.slow)') ? void (t = setTimeout(look, 900)) : this.app.ui.append(slow));
+    const look = () => (this.app.ui.querySelector('.nar:not(.slow), .duel') ? void (t = setTimeout(look, 900)) : this.app.ui.append(slow));
     let t = setTimeout(look, 1500);
     let ok = true;
     try {
@@ -490,24 +492,36 @@ export class Story implements TownHost, JourneyHost {
 
   /** from は、終わった後や中断した後に戻る所 */
   async match(saved: SavedGame, resumed: boolean, from: Place = saved.mode === 'story' ? 'walk' : 'title'): Promise<void> {
-    const { stage } = this.app;
-    // 場所は最後に。先に移ると、相手を待つ間に、まだ歩いている場面が元の場所を選びなおし、移った先が片づけられることがある
-    const home = FOES[saved.opponent].city ?? 'roma';
-    if (stage.world.city !== home) await stage.go(home, (t) => t.venues[saved.venue ?? FOES[saved.opponent].venue].area);
-    await stage.bring(saved.opponent);
-    await stage.travel(stage.venue(saved.venue ?? FOES[saved.opponent].venue).area);
-    this.d.last = saved.mode;
-    const m = this.app.setMode(() => new MatchMode(this.app, {
-      saved,
-      resumed,
-      onOver: (r) => this.record(r, saved),
-      onEnd: (r) => void this.result(saved, r, from),
-      onQuit: () => {
-        this.d.last = 'story';
-        this.back(from);
-      },
-    }));
-    void m.begin();
+    const { app } = this, { stage } = app, foe = FOES[saved.opponent], home = foe.city ?? 'roma', city = CITY.get(home), venue = saved.venue ?? foe.venue;
+    if (city?.audio) void app.audio.town(home);
+    // 街の友だちとの一局は、「〈街〉の勝負」の幕から。ねことの一局、指しかけの続き、ローマの兄とは、すぐ始める
+    const card = city?.friend === foe.id && !resumed ? duelCard(app.ui, foe, cityName(home), CITIES.find((c) => c.id === home)?.latin ?? '', app.save.data.settings.calm) : null;
+    if (card) app.audio.jingle('duel', { duck: 0.12 });
+    let raise!: () => void;
+    try {
+      // 場所は最後に。先に移ると、相手を待つ間に、まだ歩いている場面が元の場所を選びなおし、移った先が片づけられることがある
+      if (stage.world.city !== home) await stage.go(home, (t) => t.venues[venue].area);
+      await stage.bring(saved.opponent);
+      await stage.travel(stage.venue(venue).area);
+      this.d.last = saved.mode;
+      const m = app.setMode(() => new MatchMode(app, {
+        saved,
+        resumed,
+        curtain: card ? new Promise((r) => (raise = r)) : undefined,
+        onOver: (r) => this.record(r, saved),
+        onEnd: (r) => void this.result(saved, r, from),
+        onQuit: () => {
+          this.d.last = 'story';
+          this.back(from);
+        },
+      }));
+      void m.begin();
+      // 盤と相手の用意は、幕の裏で済ませる
+      if (card) await Promise.all([card.shown, app.settle()]);
+    } finally {
+      await card?.close();
+    }
+    if (card) raise();
   }
   private back(to: Place): void {
     void this.must(() => (to === 'walk' ? this.walk() : this.title()));

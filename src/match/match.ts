@@ -36,6 +36,8 @@ export interface MatchOptionsUi {
   onQuit: () => void;
   /** 再開した局か */
   resumed?: boolean;
+  /** 前の幕が上がるまで、始まりの動きを待つ */
+  curtain?: Promise<void>;
 }
 
 const pickOne = <T>(l: readonly T[]): T => l[(Math.random() * l.length) | 0];
@@ -117,9 +119,7 @@ export class MatchMode implements Mode {
     this.d = seatDogs(app, v, this.foe)!;
     app.stage.rig.to(seatedShot(v), 0);
     const own = v.id === 'terrace' ? 'terrace' : (this.foe.bgm ?? (isCat(this.foe.id) ? 'cats' : null));
-    if (own) app.audio.bgm(own as BgmName);
-    else app.audio.matchBgm();
-    app.audio.setTension(0);
+    app.audio.matchBgm((own ?? undefined) as BgmName | undefined);
     app.gfx.onResize = () => this.layout();
   }
 
@@ -153,6 +153,7 @@ export class MatchMode implements Mode {
     this.lead = this.material();
     this.checks = hist.filter((m) => m.check).length;
     this.refresh();
+    await this.o.curtain;
     await wait(this.o.resumed ? 700 : 1500);
     if (this.closed) return;
     this.ui.hidden = false;

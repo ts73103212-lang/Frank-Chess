@@ -357,7 +357,7 @@ export const city: CityDef = {
   ],
   foes: [
     {
-      id: 'marco', name: 'マルコ', color: '#a32f2e', venue: 'tavolone', seatY: 0.2, headY: 1.25,
+      id: 'marco', name: 'マルコ', color: '#a32f2e', venue: 'tavolone', bgm: 'bologna_duel', seatY: 0.2, headY: 1.25,
       say: {
         start: ['さあ、めしの前の一局だ！', 'えんりょは、いらんぞ！'],
         capture: ['いただくぞ！', 'うまい！'],

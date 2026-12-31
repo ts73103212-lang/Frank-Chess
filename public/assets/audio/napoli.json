@@ -1,0 +1,49 @@
+{
+  "bgm": {
+    "napoli_walk": {
+      "src": "napoli/napoli_walk.mp3",
+      "loopLength": 57.6,
+      "gain": 0.72,
+      "bpm": 100,
+      "key": "F"
+    },
+    "napoli_ovo": {
+      "src": "napoli/napoli_ovo.mp3",
+      "loopLength": 46.15385487528345,
+      "gain": 0.72,
+      "bpm": 156,
+      "key": "F"
+    },
+    "napoli_duel": {
+      "src": "napoli/napoli_duel.mp3",
+      "loopLength": 45.714285714285715,
+      "gain": 0.64,
+      "bpm": 126,
+      "key": "Dm"
+    },
+    "napoli_duel_hot": {
+      "src": "napoli/napoli_duel_hot.mp3",
+      "loopLength": 45.714285714285715,
+      "gain": 0.6,
+      "bpm": 126,
+      "key": "Dm"
+    }
+  },
+  "jingle": {},
+  "sfx": {
+    "napoli_sea": {
+      "src": [
+        "napoli/napoli_sea.mp3"
+      ],
+      "gain": 0.204,
+      "loop": true,
+      "loopLength": 14.0
+    },
+    "napoli_bell": {
+      "src": [
+        "napoli/napoli_bell.mp3"
+      ],
+      "gain": 0.144
+    }
+  }
+}

@@ -3,7 +3,7 @@ import { GameAudio, type JingleName } from '../audio/audio';
 import { EngineClient } from '../chess/engine/client';
 import { calm, Gfx } from '../core/gfx';
 import { angDiff, clamp, damp } from '../core/math';
-import { furOf, SaveManager, type SavedGame } from '../core/save';
+import { furOf, SaveManager, type SavedGame, touchFirst } from '../core/save';
 import { button, guardTaps, h, leave, setUiSound, wait } from '../ui/dom';
 import { Hud } from '../ui/hud';
 import { phrase } from '../ui/phrase';
@@ -49,20 +49,24 @@ export class App {
   private last = 0;
   private hidden = false;
   private sinceFps = 0;
+  /** 表示の合間で、いちばん長かったこま(ms)。ずっと重いのか、一度つまずいただけかを見分ける */
+  private longest = 0;
   private frames = 0;
   private lost = false;
   /** 描画が切れた回数（端末の記憶が足りないとき） */
   losses = 0;
   private stuck = 0;
-  /** 会話が閉じてから、毛をいつもの細かさへ戻すまでの残り(秒)。続けて話すときに、ちらつかせない */
+  /** 毛をいつもの細かさへ戻すまでの残り(秒)。続けて話すときに、ちらつかせない */
   private plainFor = 0;
+  /** 犬に寄って話す間と、その前後のカメラの寄り引きの残り(秒)。この間は、会話用の軽い描き方にする */
+  private closeFor = 0;
   paused = false;
   /** 開発・計測用の口 */
   timeScale = 1;
 
   constructor(readonly host: HTMLElement) {
     const s = this.save.data.settings;
-    this.gfx = new Gfx(host, s.quality);
+    this.gfx = new Gfx(host, s.quality, touchFirst());
     this.stage = new Stage(this.gfx, s.quality === 'low');
     host.append(this.ui);
     this.hud = new Hud(this.ui);
@@ -218,9 +222,12 @@ export class App {
     this.gfx.begin(raw);
     const dt = clamp(raw / 1000, 0, 0.1) * this.timeScale;
     const c0 = performance.now();
-    if (this.talk.open || this.mode?.plain) this.plainFor = 0.4;
+    if (this.mode?.plain) this.plainFor = 0.4;
     else this.plainFor -= dt;
-    this.stage.plain = this.plainFor > 0;
+    this.closeFor -= dt;
+    if (this.talk.open) this.closeUp(0.8);
+    this.gfx.closeUp = this.closeFor > 0;
+    this.stage.plain = this.plainFor > 0 || this.closeFor > 0;
     if (!this.paused) {
       this.mode?.update(dt);
       this.props.update(dt);
@@ -237,10 +244,11 @@ export class App {
     if (!this.fpsEl.hidden) {
       this.frames++;
       this.sinceFps += raw;
+      this.longest = Math.max(this.longest, raw);
       if (this.sinceFps > 500) {
-        this.fpsEl.textContent = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB${this.losses ? ` 切${this.losses}` : ''}`;
+        this.fpsEl.textContent = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB 最長${this.longest.toFixed(0)}ms${this.losses ? ` 切${this.losses}` : ''}`;
         this.frames = 0;
-        this.sinceFps = 0;
+        this.sinceFps = this.longest = 0;
       }
     }
   };
@@ -331,6 +339,11 @@ export class App {
       const d = portrait ? d0 : d0 - 0.7;
       return shot(m.x + sx * d, (portrait ? 1.5 : 1.3) + up * 0.4, m.z + sz * d, m.x, (portrait ? 0.36 : 0.42) + up * 0.45, m.z, portrait ? 39 : 33);
     };
+  }
+
+  /** これから犬に寄って話す。カメラが寄り始める前に、会話用の軽い描き方へ切りかえる */
+  closeUp(sec = 2): void {
+    this.closeFor = Math.max(this.closeFor, sec);
   }
 
   /** 会話の間、話し手どうしが見つめ合い、行ごとに表情を合わせる */

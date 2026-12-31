@@ -69,19 +69,55 @@
 | `napoli_azzurra` | story | 青の洞窟 | 望遠鏡（右）。岩かげの入口から、青い光がもれる絵 |
 | `napoli_corno` | play | 赤い角のお守り | 屋台・窓・ねこの首など、道の3か所にかくれた角を見つける |
 
-望遠鏡は、丸い窓の中に横長の絵1枚（`napoli_golfo.webp`、2048×512、200 KB まで。プログラムで描く）を左右に動かす。はじで、山と洞窟が光る。
+望遠鏡は、丸い窓の中の横長の絵1枚（`napoli_golfo.webp`、2048×512、72 KB。`tools/world/cities/napoli/golfo.py` で描く）を左右に動かす。左のはしに山とポンペイ、右のはしに青く光る洞窟。
 
 ## 音
 
-曲: マンドリンのかけ合い（`RANKS_HERE = 4`）。環境音: `amb_square`、窓のラジオ `radio_murmur`、海は小さく。
+曲（取り込みのときに作り直した。はじめの曲は、ローマとバーリに似て聞こえたため）: 歩く曲 `napoli_walk` はヘ長調の揺れる歌（`RANKS_HERE = 4`）、卵城は夕方の舟歌 `napoli_ovo`、ファビオとの一局は `napoli_duel` と、重ねる `napoli_duel_hot`。環境音: `amb_square`、窓のラジオ `radio_murmur`、しずかな湾 `napoli_sea`。目かくし歩きの鈴 `napoli_bell`。
 
-## 確かめる
+## 変えたこと（わけ）
 
-出典あり: 目かくし歩き、青の洞窟はカプリ島（STORY.md）。
-これから: ナポリの岸からカプリ島が見えるか、卵城の名前のいわれ（卵の言い伝え）、マルゲリータの名前のいわれ（「〜といわれる」で書く）、ババがどこから来たか、赤い角のお守りの意味、広場の柱の列と教会の名前。
+| はじめの案 | いま | わけ |
+|---|---|---|
+| 手帳の「ヴェスヴィオ山」は望遠鏡だけ | 見晴らし台からながめても書ける | 山は遠景にも大きく見えるので、見えた所で書きたい |
+| 赤い角は、屋台・窓・ねこの首 | 屋台・バルコニーから下りたカゴ・中庭の門の柱 | ねこの見た目は変えない決まり。カゴは、ナポリらしい見せ場にもなる |
+| 見物はねこ3匹と鳩 | 町のねこもまじった5匹 | 輪に見える数。盤の3匹は、用事がすむと盤のそばに残る |
+| 目かくし歩きは音だけ | 足あとと、鈴の波紋も見える | 音を出さずに遊ぶ人にも分かる |
+| 光の絵は6枚とも 2048 | 細かい4枚は 1536（焼いた元の絵から縮めた） | 馬の広場で、絵の持ち分が 93 MB になり、上限 90 MB をこえた。いまは 83 MB |
+| お守りの屋台は奥行き 0.8 m | 0.66 m、ひさしも短く | 歩くカメラが上を通るとき、赤い屋根がフランクをかくした |
+
+## 出典（手帳と小話）
+
+| 書いたこと | 出典 |
+|---|---|
+| 目かくしで2頭の馬の間をぬける遊び | [Napoli Sotterranea](https://www.napolisotterranea.org/en/the-well-known-legend-of-piazza-del-plebiscito/)、[napolike](https://www.napolike.it/piazza-del-plebiscito-napoli) |
+| 広場と、柱の列の教会（サン・フランチェスコ・ディ・パオラ聖堂）、19世紀のはじめ | [Wikipedia](https://en.wikipedia.org/wiki/San_Francesco_di_Paola,_Naples)、[italia.it](https://www.italia.it/en/campania/naples/piazza-del-plebiscito) |
+| 卵城の名前と、卵の言い伝え | [ナポリ市](https://www.comune.napoli.it/flex/cm/pages/ServeBLOB.php/L/EN/IDPagina/4867)、[Wikipedia](https://en.wikipedia.org/wiki/Castel_dell%27Ovo)、[Lonely Planet](https://www.lonelyplanet.com/points-of-interest/castel-dellovo/422523) |
+| ナポリの岸からカプリ島が見える | [SkylineWebcams](https://www.skylinewebcams.com/webcam/italia/campania/napoli/napoli-penisola-sorrentina.html) |
+| 青の洞窟（カプリ島。水の下からの光、入口は高さ約1 m） | [Wikipedia](https://en.wikipedia.org/wiki/Blue_Grotto_(Capri))、[Lonely Planet](https://www.lonelyplanet.com/points-of-interest/grotta-azzurra/1015465) |
+| 79年の噴火とポンペイ | [UNESCO](https://whc.unesco.org/en/list/829)、[HISTORY](https://www.history.com/articles/pompeii) |
+| マルゲリータの名前（うたがう説もあるので「〜といわれる」） | [National Geographic](https://www.nationalgeographic.com/history/history-magazine/article/pizza-margherita-may-be-fit-for-a-queen-but-was-it-named-after-one) |
+| ババ、もとはポーランドの王さま | [Gambero Rosso](https://www.gamberorossointernational.com/?p=363278)、[カンパニア州](https://agricoltura.regione.campania.it/Tipici/tradizionali/baba.htm) |
+| スフォリアテッラ、修道院で生まれた | [Atlas Obscura](https://www.atlasobscura.com/foods/sfogliatella)、[カンパニア州](https://agricoltura.regione.campania.it/tipici/tradizionali/sfogliatella.htm) |
+| タラッリ、あまったパン生地にラードとこしょう | [Gambero Rosso](https://www.gamberorosso.it/notizie/storie/taralli-pugliesi-e-napoletani-storia-caratteristiche-e-differenze/) |
+| 赤い角、もらうほうがよい | [greenMe](https://www.greenme.it/lifestyle/costume-e-societa/cornetto-napoletano-origini-simbologia-e-storia-del-famoso-amuleto-portafortuna/)、[Geopop](https://www.geopop.it/perche-il-cornetto-napoletano-porta-fortuna-ed-e-a-forma-di-peperoncino-il-significato-del-simbolo-storia/) |
+| スパッカナポリ（町をまっすぐ割る道） | [Wikipedia](https://en.wikipedia.org/wiki/Spaccanapoli_(street)) |
+
+ピザを8つに切る話、ラジオの話は、ねことファビオの軽口。手帳には書いていない。
+
+## つぎの街へ
+
+- 3か所が一度に読まれる所（まん中の広場）で、絵の持ち分が一番多くなる。焼く前に、記録の「平均 px/m」が 50 をこえる絵は 1536 で足りる。焼いたあとでも、`tools/world/.cache/<街>/` の PNG から縮められる（焼き直しはいらない）。
+- 本番の光は、いまの作業場では1か所 7〜9分だった。
 
 ## でき具合
 
 | | 状態 |
 |---|---|
-| 町割り / 物語 / 形 / 光（下書き・本番）/ 遠景 / 音 / 試験 / 見本ページ | まだ |
+| 町割り・物語・形 | できた |
+| 光（本番）・遠景（本番） | できた。歩きの描画は 22〜64回・5万〜18万三角、絵の持ち分は作業場ではかって、いちばん多い馬の広場で 83 MB。旗と布は下町で 1,509三角（目安 1,200 を少しこえる）。街のファイルの合計 4.8 MB |
+| 音（曲4、海、鈴） | できた。検査は通った。**耳では聞いていない** |
+| 試験 | 会話と走る速さを直した版で、単体の全部（715）と e2e の全部（105。うちナポリ9）が通った。そのあと「高さのある地図」を取り込み、tsc と単体（724）が通った。**取り込んだあとの e2e の全部は、まだ**（本体で通す） |
+| 見本ページ | [ナポリの見本](https://claude.ai/artifact/L1S13yn23Pe5iBRGiPifkj)（本人だけが開ける）。会話と走る速さを直した版 |
+| 本人の iPhone での速さ | 街歩きは「快適に歩ける」。馬の広場の会話は 60〜62fps・33回・12.6万三角・83 MB。ただし出だしは 17fps（「10fps になる時があった」）。共通の部品を直した。**直したあとの会話の速さは未検証** |
+| 本人の感想（2026-12-31） | 「街は快適に歩ける」「目隠し歩きは楽しいね、難しくないよ」「走った速度は1.4倍が最適。これで速さの調整は完了」 |

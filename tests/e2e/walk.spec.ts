@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, mode, seed, test } from './helpers';
+import { expect, mode, pick, seed, test } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -83,6 +83,33 @@ test('会話を早く送りすぎて余ったタップでは、歩き出さず�
   // 少したてば、いつもどおり話しかけられる
   await p.locator('#action').tap();
   await expect(p.locator('.talk-text')).toBeVisible({ timeout: 10_000 });
+});
+
+test('会話は、窓が開く前から軽い描き方になり、終わると、歩くときの描き方にもどる', async ({ game: p }) => {
+  await enter(p, { x: -0.15, z: -0.72, yaw: 1.45 });
+  // この環境はいつも重いので、本当の間隔のかわりに 60fps を渡し、自動の段が動かないようにする
+  await p.evaluate(() => {
+    fc.save.data.settings.fur = 'high';
+    fc.gfx.setQuality('auto');
+    fc.applySettings();
+    const begin = fc.gfx.begin.bind(fc.gfx);
+    fc.gfx.begin = () => begin(16.7);
+  });
+  const now = (): Promise<{ scale: number; plain: boolean }> => p.evaluate(() => ({ scale: fc.gfx.fineness, plain: fc.stage.plain }));
+  await expect.poll(now).toEqual({ scale: 1, plain: false });
+  const seen = await p.evaluate(async () => {
+    document.getElementById('action')!.click();
+    while (!fc.talk.open) await new Promise(requestAnimationFrame);
+    return { scale: fc.gfx.fineness, plain: fc.stage.plain };
+  });
+  expect(seen, '会話の窓が開いたとき').toEqual({ scale: 0.62, plain: true });
+  await pick(p, 'またあとで');
+  await expect.poll(now, { timeout: 15_000 }).toEqual({ scale: 1, plain: false });
+  // 画質を自分で選んだ人には、選んだ細かさのまま話す
+  await p.evaluate(() => fc.gfx.setQuality('high'));
+  await p.evaluate(() => fc.closeUp());
+  await expect.poll(() => p.evaluate(() => fc.stage.plain)).toBe(true);
+  expect((await now()).scale).toBe(1);
 });
 
 test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける', async ({ game: p }) => {

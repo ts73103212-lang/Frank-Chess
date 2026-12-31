@@ -25,7 +25,7 @@ interface Manifest {
 
 /** 曲の名前。街だけの曲は、その街の audio/<街>.json が足す */
 export type BgmName = string;
-export type JingleName = 'win' | 'lose' | 'draw' | 'lesson_clear' | 'ticket' | 'chapter' | 'lift_win' | 'lift_lose' | 'paw' | 'gate';
+export type JingleName = 'win' | 'lose' | 'draw' | 'lesson_clear' | 'ticket' | 'chapter' | 'lift_win' | 'lift_lose' | 'paw' | 'gate' | 'duel';
 
 export interface SfxOptions {
   gain?: number;
@@ -94,13 +94,17 @@ export class GameAudio {
       if (this.ctx) this.startWanted();
     })());
   }
-  private towns = new Set<string>();
+  private towns = new Map<string, Promise<void>>();
   /** 街だけの曲と効果音を足す。audio/<街>.json は、目録(manifest.json)と同じ形 */
-  async town(id: string): Promise<void> {
+  town(id: string): Promise<void> {
+    let p = this.towns.get(id);
+    if (!p) this.towns.set(id, (p = this.addTown(id)));
+    return p;
+  }
+  private async addTown(id: string): Promise<void> {
     await this.init();
-    if (!this.man || this.towns.has(id)) return;
-    this.towns.add(id);
     try {
+      if (!this.man) throw new Error('目録が無い');
       const m = (await (await fetch(`${ASSET_BASE}audio/${id}.json`)).json()) as Partial<Manifest>;
       Object.assign(this.man.bgm, m.bgm);
       Object.assign(this.man.sfx, m.sfx);
@@ -203,10 +207,17 @@ export class GameAudio {
   bgm(name: BgmName | null, fade = 1.2): void {
     this.setBgm(name ? [name] : [], fade);
   }
-  /** 対局用: 同じ長さの2曲を重ね、緊張の度合いで混ぜる */
-  matchBgm(fade = 1.2): void {
+  /** 対局用。緊張の度合いで変わる曲。名前を渡さなければ、いつもの対局の曲 */
+  matchBgm(name: BgmName = 'match_calm', fade = 1.2): void {
     this.tension = 0;
-    this.setBgm(['match_calm', 'match_tense'], fade);
+    this.setBgm([name], fade);
+  }
+  /**
+   * いっしょに鳴らす層。match_calm と match_tense は、緊張で入れ替わる。
+   * <曲>_hot のある曲は、もとの曲を鳴らしたまま、緊張するほど _hot を重ねる（長さ・小節・和音は、もとの曲と同じ）
+   */
+  private layers(names: readonly string[]): string[] {
+    return names.flatMap((n) => (n === 'match_calm' ? [n, 'match_tense'] : this.man?.bgm[`${n}_hot`] ? [n, `${n}_hot`] : [n]));
   }
   setTension(k: number): void {
     this.tension = clamp(k, 0, 1);
@@ -232,24 +243,26 @@ export class GameAudio {
   private levelOf(name: string): number {
     const g = this.man?.bgm[name]?.gain ?? 0.5;
     if (name === 'match_calm') return g * Math.cos((this.tension * Math.PI) / 2);
-    if (name === 'match_tense') return g * Math.sin((this.tension * Math.PI) / 2);
+    if (name === 'match_tense' || name.endsWith('_hot')) return g * Math.sin((this.tension * Math.PI) / 2);
     return g;
   }
 
   private startBgm(names: string[], fade: number): void {
     const c = this.ctx;
     if (!c || !this.man) return;
-    const live = this.tracks.filter((t) => !t.stopped).map((t) => t.name);
-    if (names.length === live.length && names.every((n) => live.includes(n))) return;
+    const live = this.tracks.filter((t) => !t.stopped).map((t) => t.name), want = this.layers(names);
+    if (want.length === live.length && want.every((n) => live.includes(n))) return;
     this.bgmToken++;
     const token = this.bgmToken;
     for (const t of this.tracks) this.stopTrack(t, fade);
     if (!names.length) return;
-    void Promise.all(names.map((n) => this.bgmBuffer(n)))
-      .then((bufs) => {
+    // 街の目録がまだ届いていなければ、届いてから
+    void Promise.all(this.towns.values())
+      .then(async () => {
+        const all = this.layers(names), bufs = await Promise.all(all.map((n) => this.bgmBuffer(n)));
         if (token !== this.bgmToken) return;
         const at = c.currentTime + 0.08;
-        names.forEach((n, i) => {
+        all.forEach((n, i) => {
           const g = c.createGain();
           g.gain.setValueAtTime(0, at);
           g.gain.linearRampToValueAtTime(this.levelOf(n), at + Math.max(0.05, fade * 0.7));
@@ -257,7 +270,7 @@ export class GameAudio {
           this.runTrack({ name: n, gain: g, next: at, loop: this.man!.bgm[n].loopLength, timer: 0, buffer: bufs[i], stopped: false });
         });
         // 使わなくなった曲の展開データを手放す（1曲で20MBを超えるため）
-        for (const k of [...this.bgmBuf.keys()]) if (!names.includes(k)) this.bgmBuf.delete(k);
+        for (const k of [...this.bgmBuf.keys()]) if (!all.includes(k)) this.bgmBuf.delete(k);
       })
       .catch(() => undefined);
   }
@@ -284,7 +297,7 @@ export class GameAudio {
 
   /** すぐ使う曲を、先に開いておく。幕の裏で済ませ、始まったあとに重ねない */
   prime(...names: BgmName[]): void {
-    if (this.ctx && this.man) for (const n of names) void this.bgmBuffer(n).catch(() => undefined);
+    if (this.ctx && this.man) void Promise.all(this.towns.values()).then(() => this.layers(names).forEach((n) => void this.bgmBuffer(n).catch(() => undefined)));
     else this.prefetch(...names);
   }
 

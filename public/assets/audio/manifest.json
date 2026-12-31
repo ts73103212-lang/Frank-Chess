@@ -114,6 +114,11 @@
       "src": "jingle/gate.mp3",
       "gain": 0.62,
       "duration": 5.75
+    },
+    "duel": {
+      "src": "jingle/duel.mp3",
+      "gain": 0.6,
+      "duration": 2.229
     }
   },
   "sfx": {

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, pick, seed, talkOut, test, walking } from './helpers';
+import { expect, moves, myTurn, pick, play, seed, talkOut, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -150,4 +150,20 @@ test('3つの場所の入口は、広場の南のはしも、まっすぐ歩い�
   // 港まで、手前のはしを実際に歩く
   await p.evaluate(() => fc.mode.walker.goTo(52, 2.8));
   await expect.poll(() => p.evaluate(() => [fc.stage.world.area, Math.round(fc.stage.frank.root.position.x)]), { timeout: 60_000 }).toEqual(['porto', 52]);
+});
+
+test('ルカとの一局は「バーリの勝負」の幕から。街だけの曲が2つ重なって鳴り、幕が上がると指せる', async ({ game: p }) => {
+  test.setTimeout(120_000);
+  const at = begin(ALL);
+  await seed(p, { ...at, flags: { ...at.flags, luca: 1 } });
+  await p.getByRole('button', { name: '対局', exact: true }).tap();
+  await p.locator('.cast [data-id="luca"]').tap();
+  await p.getByRole('button', { name: '対局をはじめる' }).tap();
+  await expect(p.locator('#duel')).toContainText('バーリの勝負');
+  await p.locator('#duel').tap(); // 押すと、用意ができしだい次へ
+  await expect(p.locator('#duel')).toHaveCount(0, { timeout: 40_000 });
+  await myTurn(p);
+  expect(await p.evaluate(() => fc.audio.tracks.map((t: { name: string }) => t.name).sort())).toEqual(['bari_duel', 'bari_duel_hot']);
+  await play(p, 'e2', 'e4');
+  await expect.poll(() => moves(p)).toMatch(/^e2e4/);
 });
