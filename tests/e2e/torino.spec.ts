@@ -48,6 +48,9 @@ test('着くと、番犬と8つの敷石。見つかると1つもどり、途中
   await p.locator('#continue').tap();
   await walking(p);
   expect((await trip(p)).done.marcia).toBeUndefined();
+  // 敷石の上から再開するので、列のはじめまで歩いてもどる
+  await p.evaluate(() => fc.mode.walker.goTo(0, 2.9));
+  await p.waitForFunction(() => !fc.mode.walker.walking, null, { timeout: 30_000 });
   await p.locator('#action', { hasText: 'ならぶ' }).tap({ timeout: 20_000 });
   await until(p, '.torino-march');
   await expect.poll(async () => { await step(p, false); return slab(p); }, { timeout: 60_000, intervals: [150] }).toMatch(/8/);
