@@ -76,7 +76,16 @@
 
 ## 音
 
-曲と環境音は、`tools/audio/README.md` の「次の街の曲を足す」。街の曲は1つで十分（ほかはいまある曲から `areas.<場所>.bgm` で選ぶ）。いまある環境音: `amb_river` `amb_square` `amb_wind` `birds_loop` `bell_far` `crowd_loop_small` `crowd_loop_big` `fire` `splash` `nasone_loop`。
+曲と環境音は、`tools/audio/README.md` の「次の街の曲を足す」。街ごとに3つ作る。
+
+| 曲 | 中身 |
+|---|---|
+| `<街>_walk` | 散歩の曲。**拍子・調・速さ・主役の楽器を、ほかの街と変える**（README の「街ごとの色」の表）。はじめの3つの街は、どれも同じ調・同じ組み立てで作ったので、本人に「同じように聞こえた」と言われた |
+| `<街>_duel` | 友だちとの一局の曲。散歩の曲と同じ節を、短調か速い拍で、友だちの楽器で。`foes` に `bgm: '<街>_duel'` と書く |
+| `<街>_duel_hot` | 上に重ねる、打楽器と低い音だけの曲。`_duel` と**同じ長さ・同じ小節・同じ `gain`**。書き出しておけば、勝負がせまるほど、ひとりでに大きくなる |
+
+3か所めの場所（夕方や丘）は、`_walk` の節をゆっくり弾いた物を足してもよい。ローマの曲（`terrace` `castle`）は、最後の一局の曲なので使わない。
+友だちとの一局の前には、顔が向き合う短い幕（「〈街〉の勝負」）が、ひとりでに出る。いまある環境音: `amb_river` `amb_square` `amb_wind` `birds_loop` `bell_far` `crowd_loop_small` `crowd_loop_big` `fire` `splash` `nasone_loop`。
 耳では確かめられないので、`analyze.py` を通し、「聞いて確かめていない」と本人に伝える。
 
 ## 目で確かめる

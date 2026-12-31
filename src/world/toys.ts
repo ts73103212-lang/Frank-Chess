@@ -367,7 +367,7 @@ export class Toys {
         b.z = b.hz - 5;
       }
       const hide = b.mode === 'away';
-      setPigeon(this.bodyI, this.wingI, i++, b.x, b.y, b.z, b.yaw, pitch, flap, hide ? 0 : 1);
+      setPigeon(this.bodyI, this.wingI, i++, b.x, b.y + this.stage.world.ground(b.x, b.z), b.z, b.yaw, pitch, flap, hide ? 0 : 1);
     }
     this.bodyI.count = i;
     this.wingI.count = i * 2;
@@ -386,7 +386,7 @@ export class Toys {
     if (awake) {
       this.ball.update(dt);
       const p = this.ball.pos;
-      this.stage.ball.position.copy(p);
+      this.stage.ball.position.copy(p).setY(p.y + this.stage.rise(p.x, p.z));
       this.stage.ball.quaternion.copy(this.ball.rot);
       const s = Math.hypot(this.ball.vel.x, this.ball.vel.z);
       if (p.y < 0.4 && s > 0.3) this.step2(p.x, p.z);

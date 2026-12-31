@@ -93,7 +93,8 @@ export abstract class Dog {
     this.gait = ex.gait;
     this.contact = ex.contact;
     this.root.name = id;
-    this.root.add(this.model);
+    this.root.add(this.stand);
+    this.stand.add(this.model);
     this.model.traverse((o) => {
       if ((o as THREE.Bone).isBone) {
         this.bones[o.name] = o;
@@ -118,6 +119,19 @@ export abstract class Dog {
     }
     const mk = () => ({ p: new Spring(earStiff, 11), r: new Spring(earStiff, 11) });
     this.ear = { L: mk(), R: mk() };
+  }
+
+  /** 坂の上の足場。root の高さは、いつでも足もとの地面から測り、地面の高さと傾きはここに足す */
+  private stand = new THREE.Group();
+  /** 地面の高さ(m)と、体の前・左へ 1m 進んだときの登り(m)。4本足のときだけ、体を坂に合わせて傾ける */
+  footing(y: number, ahead = 0, side = 0): void {
+    const k = this.fours;
+    this.stand.position.y = y;
+    this.stand.rotation.set(-Math.atan(ahead) * k, 0, Math.atan(side) * k);
+  }
+  /** 足もとの地面の高さ(m)。平らな所では 0 */
+  get ground(): number {
+    return this.stand.position.y;
   }
 
   /** 4本足になっている割合(0..1)。立っていれば 0 */
