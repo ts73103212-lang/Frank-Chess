@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, mode, pick, seed, test } from './helpers';
+import { expect, mode, pick, seed, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -7,8 +7,8 @@ const here = (p: Page): Promise<number[]> => p.evaluate(() => [fc.stage.frank.ro
 async function enter(p: Page, place: { x: number; z: number; yaw: number }): Promise<void> {
   await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place });
   await p.locator('#continue').tap();
-  await p.waitForFunction(() => fc.mode?.name === 'walk', null, { timeout: 15_000 });
-  await p.waitForTimeout(800);
+  // 場面が替わってから幕が上がるまで、1秒ほどある。その間に押しても、幕に当たるだけ
+  await walking(p);
 }
 async function goTo(p: Page, x: number, z: number): Promise<void> {
   await p.evaluate(([a, b]) => fc.mode.walker.goTo(a, b), [x, z]);
