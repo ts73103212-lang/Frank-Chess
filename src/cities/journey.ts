@@ -18,7 +18,7 @@ import type { MatchEnd } from '../match/match';
 import { fresh, h, button, leave, wait } from '../ui/dom';
 import { type Line, NAMES, preloadFaces } from '../ui/talk';
 import { shot } from '../world/camera';
-import { inZone, type AreaName, type TownMap } from '../world/townmap';
+import { inZone, islands, type AreaName, type TownMap } from '../world/townmap';
 import type { P2 } from '../world/nav';
 import type { PropsSetting } from '../world/props';
 import { CITY, cityName, nextStop } from './index';
@@ -154,7 +154,7 @@ export class Journey {
 
   private plan(): Pick<WalkOptions, 'goal' | 'lead' | 'errands' | 'brother' | 'who' | 'onDaniele'> {
     const { city, next, leaving } = this, s = this.stand;
-    const own = next && this.isFriend(next), lead = leaving ? this.target(city.station) : !next || own ? s : this.target(next);
+    const own = next && this.isFriend(next), to = leaving ? this.target(city.station) : !next || own ? s : this.target(next), lead = this.back ? this.toward(to) : to;
     return {
       goal: next ? next.goal : leaving ? (this.back ? '駅から、つぎの街へ' : '駅へ行こう') : `${this.friend}に話しかけよう`,
       lead,
@@ -175,6 +175,16 @@ export class Journey {
   /** あとは、駅へ行くだけか。もうひとつの夏では、友だちと一度話してから */
   private get leaving(): boolean {
     return !this.next && !!this.trip.flags.ticket && (!this.back || !!this.d.flags[`sum_${this.city.friend}`]);
+  }
+
+  /** もうひとつの夏の案内。歩いてつながっていない所へは、まず、そこへ入る口か、いまいる所の出口まで */
+  private toward(to: WalkOptions['lead']): WalkOptions['lead'] {
+    const { world, frank } = this.app.stage, { x, z } = frank.root.position, here = world.areaAt(x, z) ?? world.area;
+    const on = islands(world.town.zones).find((i) => i.areas.has(here))?.areas;
+    if (!to || !on || on.has(to.area)) return to;
+    const way = this.city.tasks.filter((t): t is Got<'play'> => t.kind === 'play' && on.has(t.area)).pop() ?? this.city.places.find((p) => p.icon === 'next' && on.has(p.area));
+    const p = way && this.spot(way.at);
+    return p ? { ...p, area: way.area } : to;
   }
 
   /** 友だちとの一局が始められるまでに、のこっている用事。物語の一局がすんでいれば、空 */

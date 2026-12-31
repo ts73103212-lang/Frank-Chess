@@ -118,6 +118,30 @@ test('本気のリフティングも、話しかけてすぐに挑める。す�
   await expect(level(p, '本気')).not.toHaveAttribute('aria-disabled', 'true');
 });
 
+test('ミラノでは、まず大聖堂の扉へ案内する。中で話したあとは、出口へ', async ({ game: p }) => {
+  test.setTimeout(150_000);
+  const all = ['ball', 'luca', 'fabio', 'ale', 'cat', 'marco', 'rino', 'gigi', 'tetto', 'cena', 'duel'];
+  const lead = (): Promise<unknown> => p.evaluate(() => (({ area, x, z }) => [area, Math.round(x), Math.round(z)])(fc.mode.o.lead));
+  const go = async (x: number, z: number): Promise<void> => {
+    await expect.poll(() => p.evaluate(([a, b]) => fc.mode.walker.goTo(a, b), [x, z]), { timeout: 40_000 }).toBe(true);
+    await p.waitForFunction(() => !fc.mode.walker.walking, null, { timeout: 60_000 });
+  };
+  await seed(p, begin({ city: 'milano', visited: ['roma', 'milano'], trips: { milano: { done: Object.fromEntries(all.map((k) => [k, 1])), flags: { met: 1, ticket: 1 }, place: { x: 82, z: -12.6, yaw: 3.1 }, outcome: null } } }));
+  await p.locator('#continue').tap();
+  await walking(p);
+  expect([await goal(p), await lead()]).toEqual(['アンドレアに話しかけよう', ['duomo', 82, -17]]);
+  await go(82, -15.2);
+  await p.locator('#action', { hasText: '入る' }).tap({ timeout: 20_000 });
+  await p.waitForFunction(() => fc.stage.world.area === 'navata', null, { timeout: 40_000 });
+  await walking(p);
+  expect(await lead()).toEqual(['navata', 120, -127]);
+  await go(119, -126.2);
+  await talk(p);
+  await pick(p, 'またあとで');
+  await walking(p);
+  expect([await goal(p), await lead()]).toEqual(['駅から、つぎの街へ', ['navata', 118, -113]]);
+});
+
 test('旅のとちゅうの「対局」に、「本気」は出ない。旅のあとも、まだ挑んでいない友だちには鍵。押しても、開け方は言わない', async ({ game: p }) => {
   test.setTimeout(120_000);
   await seed(p, begin({ step: 'after', prefs: { match: { level: 'ex', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 }, lift: 'normal' } }, { summer: 0 }));

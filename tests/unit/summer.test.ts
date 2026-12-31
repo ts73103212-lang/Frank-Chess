@@ -8,9 +8,10 @@ import { BROTHER, HOW_BALL, HOW_DUEL, SUMMER } from '../../src/data/summer';
 import { chapters } from '../../src/game/milestones';
 import { newGame, strengthOf } from '../../src/match/session';
 import type { Line } from '../../src/ui/talk';
-import { inZones, type RawTown, readTown } from '../../src/world/townmap';
+import { inZones, islands, type RawTown, readTown, type TownMap } from '../../src/world/townmap';
 
 const towns = ROUTE.filter((c) => CITIES.some((x) => x.id === c) && c !== 'roma').map((id) => CITY.get(id)!), friends = towns.map((c) => c.friend);
+const mapOf = (city: string): TownMap => readTown(JSON.parse(readFileSync(new URL(`../../public/assets/models/${city}_map.json`, import.meta.url), 'utf8')) as RawTown);
 const at = (o: Partial<SaveData> = {}): SaveData => ({ ...newSave(), step: 'done', ...o, flags: { summer: 1, ...o.flags } });
 
 describe('もうひとつの夏', () => {
@@ -33,7 +34,7 @@ describe('もうひとつの夏', () => {
       const rows = l.text.split('\n');
       expect(rows.length, l.text).toBeLessThanOrEqual(3);
       for (const r of rows) expect([...r.replace(/ /g, '')].length, r).toBeLessThanOrEqual(18);
-      expect(l.text).not.toMatch(/ワールドカップ|W杯|Ｗ杯|2006|FIFA|優勝|決勝|二周目|クリア|レベル/);
+      expect(l.text).not.toMatch(/カップ|[A-ZＡ-Ｚ]杯|[0-9０-９]{3,}|優勝|決勝|二周目|クリア|レベル/);
       expect(existsSync(new URL(`../../public/assets/portraits/${l.who}_${l.face}.webp`, import.meta.url)), `${l.who} ${l.face}`).toBe(true);
     }
   });
@@ -68,11 +69,28 @@ describe('もうひとつの夏', () => {
   it('場面の一覧から、どの友だちのそばへも飛べる。立つ所は、その街の歩ける範囲の中', () => {
     const list = chapters().find((c) => c.title === 'もうひとつの夏')!.list;
     for (const c of towns) {
-      const m = list.find((x) => x.id === `summer-${c.id}`)!, map = readTown(JSON.parse(readFileSync(new URL(`../../public/assets/models/${c.id}_map.json`, import.meta.url), 'utf8')) as RawTown);
+      const m = list.find((x) => x.id === `summer-${c.id}`)!, map = mapOf(c.id);
       const p = m.data.trips![c.id].place!, s = c.stand[c.stand.length - 1];
       expect(inZones(map.zones, p.x, p.z), c.id).toBe(true);
       expect(Math.hypot(p.x - s.x, p.z - s.z), c.id).toBeLessThan(1.6);
       expect(c.tasks.every((t) => m.data.trips![c.id].done[t.id]), c.id).toBe(true);
     }
+  });
+  it('終章のどの節目から始めても、七つの街は旅を終えている。会いに行くと、はじめての話にもどる、ということがない', () => {
+    const l = chapters()[0].list, late = l.slice(l.findIndex((m) => m.id === 'dawn'));
+    expect(late.map((m) => m.id)).toEqual(['dawn', 'final', 'top', 'duel', 'duel-last', 'lost']);
+    for (const { id, data } of late) for (const c of towns) {
+      expect(data.visited, `${id} ${c.id}`).toContain(c.id);
+      expect([data.trips![c.id].flags.ticket, c.tasks.filter((t) => !data.trips![c.id].done[t.id]).length], `${id} ${c.id}`).toEqual([1, 0]);
+    }
+  });
+  it('どの街でも、着いた所から友だちの所まで歩いて行ける。つながっていない街には、入る口がある', () => {
+    const cut = towns.filter((c) => {
+      const on = islands(mapOf(c.id).zones).find((i) => i.areas.has(c.arrive.area))!.areas;
+      if (on.has(c.stand[c.stand.length - 1].area)) return false;
+      expect(c.tasks.some((t) => t.kind === 'play' && on.has(t.area)), c.id).toBe(true);
+      return true;
+    });
+    expect(cut.map((c) => c.id)).toEqual(['milano']);
   });
 });

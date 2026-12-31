@@ -29,12 +29,18 @@ const DAY = 1;
 /** しるしを n 個集めたところ */
 const paws = (n: number) => (1 << n) - 1;
 const base = (o: Partial<SaveData>): Partial<SaveData> => ({ started: true, exp: 'rules', ...o, flags: { lifted: 1, ...o.flags } });
+/** ローマのほかの、旅の街 */
+const abroads = (): string[] => ROUTE.filter((c) => c !== 'roma');
+/** 旅を終えた街の記録。用事も、ラジオも、切符も、ぜんぶ済んでいる */
+export const toured = (ids: readonly string[]): SaveData['trips'] =>
+  Object.fromEntries(ids.map((id) => [id, { ...newTrip(), done: Object.fromEntries(CITY.get(id)!.tasks.map((t) => [t.id, DAY])), flags: { met: 1, ticket: 1, radio: 1 } }]));
 const town = (n: number, place: SaveData['place'], flags: Record<string, number> = {}): Partial<SaveData> => base({ step: 'town', place, flags: { marks: paws(n), ...flags } });
 /** 白の次の一手（クイーンで f7 をとる）で、チェックメイトになる盤 */
 const almost = (foe = 'tito', venue = 'tito'): SavedGame => ({ ...newGame(foe, 'story', { level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 }, 1), venue, moves: 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6'.split(' ') });
 
 function rome(): Milestone[] {
   const n = STOPS.length, all = Object.fromEntries(Object.keys(FRIENDS).filter((k) => k !== 'daniele').map((k) => [`piece_${k}`, 1])), end = { ticket: 1, marks: paws(n), tito: 1, adriano: 1, beat_tito: 1, beat_adriano: 1, home: 1, sworn: 1, ...all };
+  const last = (o: Partial<SaveData>): Partial<SaveData> => base({ step: 'final', visited: [...ROUTE], trips: toured(abroads()), ...o });
   const top = { ...end, gate: 1, top: 1 }, duel = (moves: string): SavedGame => ({ ...newGame('daniele', 'story', { level: 'normal', side: 'w', handicap: 'none', teacher: false, hints: false, undo: false, base: 0, inc: 0 }, 7), venue: 'terrace', moves: moves.split(' ') });
   return [
     { id: 'opening', name: 'はじまりの朝', about: '幕開けの語りと、兄との出会い', data: { started: true, exp: null, step: 'opening' } },
@@ -49,22 +55,22 @@ function rome(): Milestone[] {
     { id: 'paws', name: '足あとが、五つそろう', about: '門番に勝ったところ。門の肉球が光る', data: town(4, { x: -10.6, z: -47.4, yaw: 3.5 }, { adriano: 1, tries_adriano: 1, beat_adriano: 1, outcome: 21 }) },
     { id: 'ticket', name: '兄から、切符をもらう', about: '門の前の兄に話しかける', data: town(n, { x: -10.4, z: -49.2, yaw: 2.4 }) },
     { id: 'station', name: '駅で、ローマ編のおわり', about: '「駅へ」を押す', data: base({ step: 'after', place: { x: 29.6, z: 1.4, yaw: 1.5 }, flags: { ticket: 1, marks: paws(n) } }) },
-    { id: 'dawn', name: '旅を終えた、つぎの朝', about: 'エンドロールのあと。「つづきから」と同じ', data: base({ step: 'final', visited: [...ROUTE], tally: { luca: { win: 1, loss: 1, draw: 0, best: 23 } }, found: { napoli_baba: DAY }, flags: { ...end, home: 0, sworn: 0 } }) },
-    { id: 'final', name: '城の門に、七つの駒をはめる', about: '門の前で「駒をはめる」', data: base({ step: 'final', place: { x: -11.6, z: -48.8, yaw: 3.1 }, flags: end }) },
-    { id: 'top', name: '夕焼けの、城の上', about: '兄が待っている', data: base({ step: 'final', place: { x: 0.6, z: -195.6, yaw: 3.1 }, flags: top }) },
-    { id: 'duel', name: '兄との一局', about: 'はじめから指す', data: base({ step: 'final', flags: { ...top, met: 1 } }), act: 'duel' },
-    { id: 'duel-last', name: '兄との一局、あと一手', about: 'h5 のクイーンで f7 をとると、勝ち', data: base({ step: 'final', flags: { ...top, met: 1 }, game: duel('e2e4 e7e5 d1h5 b8c6 f1c4 g8f6') }) },
-    { id: 'lost', name: '兄に、負けたあと', about: '城の上の話から、つぎの朝へ', data: base({ step: 'final', flags: { ...top, met: 1, notes: 0b0100011, outcome: 2 } }) },
+    { id: 'dawn', name: '旅を終えた、つぎの朝', about: 'エンドロールのあと。「つづきから」と同じ', data: last({ tally: { luca: { win: 1, loss: 1, draw: 0, best: 23 } }, found: { napoli_baba: DAY }, flags: { ...end, home: 0, sworn: 0 } }) },
+    { id: 'final', name: '城の門に、七つの駒をはめる', about: '門の前で「駒をはめる」', data: last({ place: { x: -11.6, z: -48.8, yaw: 3.1 }, flags: end }) },
+    { id: 'top', name: '夕焼けの、城の上', about: '兄が待っている', data: last({ place: { x: 0.6, z: -195.6, yaw: 3.1 }, flags: top }) },
+    { id: 'duel', name: '兄との一局', about: 'はじめから指す', data: last({ flags: { ...top, met: 1 } }), act: 'duel' },
+    { id: 'duel-last', name: '兄との一局、あと一手', about: 'h5 のクイーンで f7 をとると、勝ち', data: last({ flags: { ...top, met: 1 }, game: duel('e2e4 e7e5 d1h5 b8c6 f1c4 g8f6') }) },
+    { id: 'lost', name: '兄に、負けたあと', about: '城の上の話から、つぎの朝へ', data: last({ flags: { ...top, met: 1, notes: 0b0100011, outcome: 2 } }) },
   ];
 }
 
 /** 旅のあと。友だちが、強くなって待っている */
 function summer(): Milestone[] {
-  const towns = ROUTE.filter((c) => c !== 'roma').map((id) => CITY.get(id)!), pieces = Object.fromEntries(towns.map((c) => [`piece_${c.friend}`, 1]));
-  const trips = Object.fromEntries(towns.map((c) => {
+  const towns = abroads().map((id) => CITY.get(id)!), pieces = Object.fromEntries(towns.map((c) => [`piece_${c.friend}`, 1])), trips = toured(abroads());
+  for (const c of towns) {
     const s = c.stand[c.stand.length - 1];
-    return [c.id, { ...newTrip(), done: Object.fromEntries(c.tasks.map((t) => [t.id, DAY])), flags: { met: 1, ticket: 1, radio: 1 }, place: { x: s.x - 1.2, z: s.z + 0.8, yaw: 2.2 } }];
-  }));
+    trips[c.id].place = { x: s.x - 1.2, z: s.z + 0.8, yaw: 2.2 };
+  }
   const at = (city: string, o: Partial<SaveData> = {}): Partial<SaveData> =>
     base({ step: 'done', city, visited: [...ROUTE], trips, ...o, flags: { ticket: 1, marks: paws(STOPS.length), home: 1, sworn: 1, gate: 1, top: 1, met: 1, summer: 1, ...pieces, ...o.flags } });
   const first = towns[0], { venue } = first.foes.find((f) => f.id === first.friend)!, last = almost(first.friend, venue);
@@ -78,11 +84,9 @@ function summer(): Milestone[] {
 /** 旅のおわりの街だけにある、大事な場面 */
 function ending(c: CityDef, at: (n: number, met: boolean) => Partial<SaveData>): Milestone[] {
   const { id } = c, all = c.tasks.length, s = c.stand[c.stand.length - 1], foe = c.foes.find((f) => f.id === c.friend)!;
-  // それまでの街のラジオは、ぜんぶ聞いたことにする（旅の終わりに、その声が出てくる）
-  const heard = Object.fromEntries(ROUTE.slice(1, ROUTE.indexOf(id)).map((k) => [k, { ...newTrip(), flags: { met: 1, radio: 1 } }]));
   const near = (n: number, flags: Record<string, number> = {}): Partial<SaveData> => {
     const d = at(n, true), t = d.trips![id];
-    return { ...d, trips: { ...heard, [id]: { ...t, flags: { ...t.flags, ...flags }, place: { x: s.x - 1.4, z: s.z + 1.2, yaw: 2.4 } } } };
+    return { ...d, trips: { ...d.trips, [id]: { ...t, flags: { ...t.flags, ...flags }, place: { x: s.x - 1.4, z: s.z + 1.2, yaw: 2.4 } } } };
   };
   return [
     { id: `${id}-card`, name: '封をした札から', about: '絵の前の友だちに話しかける', data: near(all - 1) },
@@ -92,10 +96,10 @@ function ending(c: CityDef, at: (n: number, met: boolean) => Partial<SaveData>):
   ];
 }
 
-/** ローマのほかの街は、街の用事（tasks）の順に、自動で並ぶ */
+/** ローマのほかの街は、街の用事（tasks）の順に、自動で並ぶ。それまでの街は、ラジオも聞いて、通ってきたことにする（旅の終わりに、その声が出てくる） */
 function abroad(id: string): Milestone[] {
   const c = CITY.get(id)!, visited = ROUTE.slice(0, ROUTE.indexOf(id) + 1), at = (n: number, met: boolean): Partial<SaveData> =>
-    base({ step: 'after', city: id, visited, flags: { ticket: 1, marks: paws(STOPS.length) }, trips: { [id]: { ...newTrip(), done: Object.fromEntries(c.tasks.slice(0, n).map((t) => [t.id, DAY])), flags: met ? { met: 1 } : {} } } });
+    base({ step: 'after', city: id, visited, flags: { ticket: 1, marks: paws(STOPS.length) }, trips: { ...toured(visited.slice(1, -1)), [id]: { ...newTrip(), done: Object.fromEntries(c.tasks.slice(0, n).map((t) => [t.id, DAY])), flags: met ? { met: 1 } : {} } } });
   return [
     { id: `${id}-0`, name: '列車で着いたところ', about: '友だちとの出会い', data: at(0, false) },
     ...c.tasks.map((t, i) => ({ id: `${id}-${t.id}`, name: t.goal, about: `金の足あと ${i} / ${c.tasks.length} から`, data: at(i, true) })),
@@ -108,7 +112,7 @@ export function chapters(): Chapter[] {
   const lift = Object.fromEntries(Object.keys(FRIENDS).map((k) => [k, { win: 0, loss: 0, rally: 0, perfect: 0, ex: { win: 0, loss: 0 } }]));
   return [
     { title: 'ローマ', list: rome() },
-    ...ROUTE.filter((c) => c !== 'roma').map((c) => ({ title: cityName(c), list: abroad(c) })),
+    ...abroads().map((c) => ({ title: cityName(c), list: abroad(c) })),
     { title: 'もうひとつの夏', list: summer() },
     {
       title: 'メインキャラみんな', list: [
