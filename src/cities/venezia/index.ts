@@ -85,7 +85,7 @@ export const city: CityDef = {
     { area: 'calli', x: -8.65, z: -1.95, yaw: -1.0 },
     { after: 'ladro', area: 'calli', x: 1.7, z: -1.6, yaw: -0.9 },
     { after: 'ponte1', area: 'calli', x: 22.4, z: -1.6, yaw: -0.9 },
-    { after: 'ponte2', area: 'libreria', x: 45.9, z: -9.2, yaw: 0 },
+    { after: 'ponte2', area: 'libreria', x: 43.7, z: -8.9, yaw: 0.35 },
     { after: 'scala', area: 'canale', x: 74.0, z: -1.4, yaw: -0.8 },
   ],
 
@@ -271,8 +271,8 @@ export const city: CityDef = {
       { who: 'frank', face: 'win', text: '白と茶色の、しましまケーキ！\nココアの粉が、ふわふわだ。' },
     ] },
     { id: 'squero', area: 'libreria', at: 'altana', r: 1.8, h: 1.6, label: 'ながめる', icon: 'eye', find: 'venezia_squero', say: [], run: yard },
-    { id: 'sanmarco', area: 'canale', at: 'riva', r: 1.8, h: 1.6, label: 'ながめる', icon: 'eye', find: 'venezia_sanmarco', say: [], run: across(69.2, 65.6, ['四角くて、とんがり屋根。\n町で、いちばん高い塔だ！', 'リーノは、あの広場まで\n毎朝、走ってるんだって。']) },
-    { id: 'rialto', area: 'canale', at: 'pontile', r: 1.9, h: 1.6, label: 'ながめる', icon: 'eye', find: 'venezia_rialto', say: [], run: across(82.2, 86.2, ['白い橋に、灯りがならんでる！\n橋の上に、お店があるんだ。', '下を、舟が通っていく。\n大きなアーチが、1つだけだね。']) },
+    { id: 'sanmarco', area: 'canale', at: 'riva', r: 1.8, h: 1.6, label: 'ながめる', icon: 'eye', find: 'venezia_sanmarco', say: [], run: across(69.2, 65.1, ['四角くて、とんがり屋根。\n町で、いちばん高い塔だ！', 'リーノは、あの広場まで\n毎朝、走ってるんだって。']) },
+    { id: 'rialto', area: 'canale', at: 'pontile', r: 1.9, h: 1.6, label: 'ながめる', icon: 'eye', find: 'venezia_rialto', say: [], run: across(82.2, 84.0, ['白い橋に、灯りがならんでる！\n橋の上に、お店があるんだ。', '下を、舟が通っていく。\n大きなアーチが、1つだけだね。']) },
     { id: 'gondole', area: 'canale', at: [85.6, -4.6], r: 1.7, h: 1.5, label: '舟に乗る', icon: 'next', say: [], run: board(QUAY) },
   ],
   finds: [

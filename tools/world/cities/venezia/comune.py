@@ -221,6 +221,17 @@ def riva_ew(M, g, x0, x1, y, h=.10):
     lungo(lambda a, b: slab((a, y - .30, -.05), (b, y + .05, h), M['istria'], .025), x0, x1, 3.0)
 
 
+def gradini(M, g, p):
+    """段の、白い石のふちとけこみ。床は上の面だけなので、けこみが無いと、すき間から下の水が見える。
+    角を落として、上と前を1枚につなぐ（別々の細い面だと、焼いた光のつぎ目が点線に見える）"""
+    T = plan._treads(P.arco(p)); z = [0.0, *[t[2] for t in T], 0.0]; xs = [T[0][0], *[t[1] for t in T]]
+    for x, lo, hi in zip(xs, z[:-1], z[1:]):
+        k = 1 if hi > lo else -1; lo, hi = min(lo, hi), max(lo, hi)
+        pr = [(x - .03 * k, lo - .03), (x - .03 * k, hi + .006), (x - .008 * k, hi + .028), (x + .095 * k, hi + .028)]
+        v = [(u, y, w) for y in (P.YS + .01, P.YN - .01) for u, w in pr]
+        mesh('gradino', v, [(i, i + 1, i + 5, i + 4) if k > 0 else (i + 4, i + 5, i + 1, i) for i in range(3)], M['istria'], g)
+
+
 def ponte(M, g, p):
     """太鼓橋。れんがのアーチ、白い石のふち、南は低い石のへり、北は手すり壁"""
     a, d, w, e, YS, YN = p['a'], p['d'], p['w'], p['e'], P.YS, P.YN
@@ -228,17 +239,18 @@ def ponte(M, g, p):
     c, r = (w + e) / 2, (e - w) / 2 - .35
     giu = lambda x: Z + (p['h'] - .42 - Z) * math.sqrt(max(0, 1 - ((x - c) / r) ** 2)) if abs(x - c) < r else Z - .1  # noqa: E731
     xs = sorted({*np.linspace(w, e, 17), p['b'], p['c'], c - r + .01, c + r - .01})
-    for y, s in ((YS, 1), (YN, 0)):
+    gradini(M, g, p)
+    for y, s in ((YS - .035, 1), (YN + .035, 0)):      # 段のふちの切り口と、同じ面に重ねない
         v = []
         for x in xs:
-            v += [(x, y, giu(x)), (x, y, min(giu(x) + .30, alto(x) - .02)), (x, y, alto(x) + .02)]
+            v += [(x, y, giu(x)), (x, y, min(giu(x) + .30, alto(x) - .02)), (x, y, alto(x) + .09)]
         n = len(xs)
         q = lambda i, k: (3 * i + k, 3 * i + 3 + k, 3 * i + 4 + k, 3 * i + 1 + k) if s else (3 * i + 1 + k, 3 * i + 4 + k, 3 * i + 3 + k, 3 * i + k)  # noqa: E731
         mesh('ghiera', v, [q(i, 0) for i in range(n - 1)], M['istria'], g)
         mesh('fianco', v, [q(i, 1) for i in range(n - 1)], M['mattone'], g)
     for a0, b0 in ((a, w), (e, d)):                    # 陸の上の、段の横
         xs2 = [a0, *[t for t in (p['b'], p['c']) if a0 < t < b0], b0]
-        v = [q for x in xs2 for q in ((x, YS, -.02), (x, YS, alto(x) + .02))]
+        v = [q for x in xs2 for q in ((x, YS - .035, -.02), (x, YS - .035, alto(x) + .09))]
         mesh('fianco2', v, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(len(xs2) - 1)], M['mattone'], g)
     kit.rail((a + .1, YS + .13), (d - .1, YS + .13), M, g, h=.13, t=.26, mat='istria', cap=.09)       # 南。足もとをかくさない、低いへり
     kit.rail((w - .02, YN - .13), (e + .02, YN - .13), M, g, h=.52, t=.24, mat='mattone', cap=.01)

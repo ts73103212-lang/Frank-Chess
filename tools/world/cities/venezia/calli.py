@@ -83,6 +83,11 @@ def angolo(M, F, x0, x1, h, mat, k, shut='verde'):
     zc = K.quota(x0 + w / 2, 0)
     a = [K.finestra(W, w / 2, 3.35 + .15 * (k % 2), .82, 1.35, M, G, mat=shut, k=k)]
     K.casa(M, G, (x0, YN), (0, -1), w, h, a, mat)
+    L = K.Lump()                                       # 広場の側の、横の壁（うすい板。水路の側は rio_ が持つ）
+    x, k = (x1, -1) if x0 in (A['e'], B_['e']) else (x0, 1)
+    for z0, z1, m in ((0, .62, 'zoc'), (.62, h, mat)):
+        L.box((min(x, x + .05 * k), YN + .012, z0), (max(x, x + .05 * k), Y0 + .10, z1), M[m])
+    L.done('fianco_casa')
     rome.cbox((x0, YN), (x1, YN + 4))
     return W
 
@@ -309,7 +314,7 @@ def corte(M, F, C):
 
 def segni(M):
     """はげたしっくい"""
-    for o, u, v, r, k in (((-20.4, Y0), 5.2, 1.0, .30, 1), ((6.4, Y0), 1.9, 1.25, .34, 2), ((6.4, Y0), 4.1, 3.0, .42, 3), ((10.9, Y0), 2.2, 1.0, .36, 4), ((10.9, Y0), 2.3, 4.6, .34, 5),
+    for o, u, v, r, k in (((-20.4, Y0), 5.2, 1.0, .30, 1), ((6.4, Y0), 2.02, 2.62, .20, 2), ((6.4, Y0), 4.1, 3.0, .42, 3), ((10.9, Y0), 2.3, 1.0, .18, 4), ((10.9, Y0), 2.3, 4.6, .34, 5),
                           ((29.2, Y0), 3.6, 1.05, .32, 6), ((29.2, Y0), 5.2, 3.2, .46, 7), ((26.8, Y0), 2.1, 3.0, .26, 8)):
         K.scrostato(Wall((*o, 0), (0, -1, 0)), u, v, r, M, G, k)
     for x0, u, v, r, k in ((-5.4, .5, 2.0, .36, 9), (A['e'], 2.2, 1.9, .42, 10)):
@@ -320,7 +325,6 @@ def build(M, F, C):
     K.begin(M, G)
     stazione(M, F, C); rio0(M, F, C); campo(M, F, C)
     rio1(M, F, C); campiello(M, F, C); rio2(M, F, C); corte(M, F, C); segni(M)
-    kit.steps(M, G, mat='istria', which=(0, 1))
 
 
 def far(pan, M, layer):

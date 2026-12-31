@@ -48,7 +48,7 @@ S = -13.5                                            # 床の南のはし（カ�
 M_ = dict(tex='venezia_masegni', tile=3.2)
 _G = dict(tex='calli', at=(12, 2, 3.0), far=500)
 AREAS = {
-    'calli': dict(light='day', pano=_G, region=(-21.0, 36.0, -9.0, 7.0), res=(2048, 575), near=['libreria'], seen=['campo', 'ponte1', 'campiello', 'ponte2', 'corte'], reach=44, water=CANAL, floors=[
+    'calli': dict(light='day', pano=_G, region=(-21.0, 36.0, -9.0, 7.0), res=(2048, 575), near=['libreria'], seen=['campo', 'ponte1', 'campiello', 'ponte2', 'corte', 'fondamenta'], reach=44, water=CANAL, floors=[
         dict(M_, rect=(-30, PONTE1['a'], S, Y0)),
         dict(M_, rect=(PONTE1['a'], PONTE1['d'], YS, YN)),
         dict(M_, rect=(PONTE1['a'], PONTE1['w'], S, YS)), dict(M_, rect=(PONTE1['e'], PONTE1['d'], S, YS)),
