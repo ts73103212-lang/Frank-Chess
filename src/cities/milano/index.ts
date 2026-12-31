@@ -317,7 +317,7 @@ export const city: CityDef = {
   ],
   radio: {
     area: 'navigli',
-    at: [48, -5.4],
+    at: [47.2, -5.45],
     voice: [
       ['——バーの下を、たたいて……\n線の内がわに、ぽとり。', 'aww'],
       ['——角から 高い球。頭で……入ったあ！\nまた、あの ひかえの選手！', 'goal'],

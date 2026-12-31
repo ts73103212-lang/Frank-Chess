@@ -123,3 +123,10 @@ test('旅のおわりのとちゅうで閉じても、つづきは絵の前か�
   await p.locator('#action', { hasText: '話す' }).tap({ timeout: 30_000 });
   await poll(p, async () => (await p.locator('#fine-skip').count()) > 0);
 });
+
+test('運河の夏のラジオは、盤のそばでも聞ける。聞くと手帳に書かれる', async ({ game: p }) => {
+  test.setTimeout(120_000);
+  await open(p, begin(['ball'], { place: { x: 47.2, z: -4.3, yaw: 3.1 } }));
+  await p.locator('#action', { hasText: '聞く' }).tap({ timeout: 20_000 });
+  await poll(p, () => p.evaluate(() => !!fc.save.data.trips.milano.flags.radio));
+});
