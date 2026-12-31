@@ -60,6 +60,28 @@ describe('ローマの金の足あと', () => {
     }
   });
 
+  it('場所と場所の境目は、広く通りぬけられる', () => {
+    const raw = JSON.parse(readFileSync(new URL('../../public/assets/models/rome_map.json', import.meta.url), 'utf8')) as RawTown;
+    const solid = Object.values(raw.areas).flatMap((a) => a.colliders), body = 0.28;
+    // フランクの体の中心が、そこに立てるか（x=東、y=北）
+    const free = (x: number, y: number): boolean => inZones(MAP.zones, x, -y) && solid.every((c) => {
+      if (c.t !== 'box') return Math.hypot(x - c.c[0], y - c.c[1]) >= c.r + body;
+      const gap = (v: number, a: number, b: number): number => Math.max(Math.min(a, b) - v, 0, v - Math.max(a, b));
+      return Math.hypot(gap(x, c.a[0], c.b[0]), gap(y, c.a[1], c.b[1])) >= body;
+    });
+    const widest = (at: (v: number) => [number, number], from: number, to: number): number => {
+      let run = 0, best = 0;
+      for (let v = from; v <= to; v += 0.05) best = Math.max(best, (run = free(...at(v)) ? run + 0.05 : 0));
+      return best;
+    };
+    expect(widest((y) => [8.17, y], -6, 8), '庭と路地').toBeGreaterThan(3.5);
+    expect(widest((x) => [x, 6.7], 20, 32), '路地と凱旋門').toBeGreaterThan(4.5);
+    expect(widest((x) => [x, 10.5], 20, 32), '凱旋門の下').toBeGreaterThan(4.5);
+    expect(widest((y) => [10, y], 14, 30), 'コロッセオ前と川辺').toBeGreaterThan(5);
+    expect(widest((x) => [x, 22.8], -20, 0), '川辺と橋').toBeGreaterThan(5);
+    expect(widest((x) => [x, 43.6], -20, 0), '橋と城の前').toBeGreaterThan(5);
+  });
+
   it('床どうしは重ならない（重なると、歩くたびにちらつく）', () => {
     for (const [name, a] of Object.entries(MAP.areas))
       for (const [i, f] of a.floors.entries())

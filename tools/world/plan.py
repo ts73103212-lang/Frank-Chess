@@ -58,12 +58,13 @@ AREAS = {
         dict(tex='grass', tile=2.2, rect=(-24, 8.36, -20, -5)),
     ]),
     'alley': dict(light='day', pano=dict(tex='arena', at=(28, 20, 2.5), far=500), region=(8.0, 33.0, -12.0, 7.0), res=(1024, 1024), near=['garden', 'arena'], seen=['garden', 'alley', 'arco'], reach=26, floors=[
-        dict(tex='cobble', tile=2.6, rect=(8, 24.69, -20, 7)), dict(tex='cobble', tile=2.6, rect=(27.91, 40, -20, 7)),
-        dict(tex='cobble', tile=2.6, rect=(24.69, 27.91, -20, 6.3)), dict(tex='travertine', tile=3.2, rect=(24.69, 27.91, 6.3, 7)),
+        dict(tex='cobble', tile=2.6, rect=(8, 23.7, -20, 7)), dict(tex='cobble', tile=2.6, rect=(28.9, 40, -20, 7)),
+        dict(tex='cobble', tile=2.6, rect=(23.7, 28.9, -20, 6.3)), dict(tex='travertine', tile=3.2, rect=(23.7, 28.9, 6.3, 7)),
     ]),
     'arena': dict(light='day', pano=dict(tex='arena', at=(28, 20, 2.5), far=500), region=(8.0, 52.0, 7.0, 40.0), res=(2048, 1536), near=['alley', 'river'], seen=['alley', 'arco', 'square', 'link'], reach=62, floors=[
-        dict(tex='grass', tile=2.2, rect=(8, 24.4, 7, 19.0)), dict(tex='grass', tile=2.2, rect=(28.2, 62, 7, 19.0)),
-        dict(tex='travertine', tile=3.2, rect=(24.4, 28.2, 7, 19.0)),
+        dict(tex='grass', tile=2.2, rect=(8, 14.6, 7, 16.4)), dict(tex='cobble', tile=2.6, rect=(8, 14.6, 16.4, 19.0)),   # 川辺へつながる角は、南まで石だたみ
+        dict(tex='grass', tile=2.2, rect=(14.6, 23.7, 7, 19.0)), dict(tex='grass', tile=2.2, rect=(28.9, 62, 7, 19.0)),
+        dict(tex='travertine', tile=3.2, rect=(23.7, 28.9, 7, 19.0)),
         # 床どうしは重ねない（ちらつく）。まん中は、門から闘技場の正面口の奥まで、まっすぐ続く石の道
         dict(tex='cobble', tile=2.6, rect=(8, 24.9, 19.0, 43.2)), dict(tex='travertine', tile=3.2, rect=(24.9, 27.7, 19.0, 50)), dict(tex='cobble', tile=2.6, rect=(27.7, 47.9, 19.0, 50)),
         dict(tex='grass', tile=2.2, rect=(47.9, 62, 19.0, 50)),
@@ -93,9 +94,9 @@ AREAS = {
 ZONES = [
     dict(id='garden', area='garden', rect=(-7.75, 8.2, -4.7, 7.75), yaw=None, lift=0.0),
     dict(id='alley', area='alley', rect=(8.0, 31.65, -4.7, 6.35), yaw=None, lift=0.0),
-    dict(id='arco', area='arena', rect=(24.95, 27.65, 6.0, 20.0), yaw=[(26, 0)], lift=0.9),
+    dict(id='arco', area='arena', rect=(23.9, 28.7, 6.0, 20.0), yaw=[(26, 0)], lift=0.9),
     dict(id='square', area='arena', rect=(11.6, 46.6, 19.6, 31.2), yaw=[(11.6, 13), (13.4, 5), (15.4, -5), (19, -13), (23.5, -1), (29, 0), (34, 4), (38.5, 9), (42.5, 2), (46.6, -9)], lift=1.7),
-    dict(id='link', area='river', rect=(7.4, 12.2, 19.8, 22.6), yaw=[(8.6, 20), (12, 14)], lift=1.5),
+    dict(id='link', area='river', rect=(7.4, 14.2, 16.8, 24.0), yaw=[(8.6, 20), (11.6, 13), (14.2, 1)], lift=1.5),
     dict(id='promenade', area='river', rect=(-22.6, 8.0, 16.8, 22.6), yaw=[(-22.6, 27), (-19.5, 7), (-17, 4), (-12, 0), (-6, 7), (1, 15), (9, 20)], lift=1.6),
     dict(id='bridge', area='river', rect=(-14.85, -9.15, 22.0, 43.9), yaw=[(-12, 0)], lift=1.3),
     dict(id='forecourt', area='castle', rect=(-22.6, 6.6, 43.4, 51.9), yaw=[(-22.6, 26), (-18, 12), (-13, 0), (-11, 0), (6.6, 11)], lift=1.2),

@@ -376,46 +376,26 @@ def garden(M, F: Foliage, C: Cloth):
     # ---- 東の塀と門
     Wt = Wall((8, 8.0, 0), (-1, 0, 0))  # u = 南へ
     V = lambda y: 8.0 - y  # noqa: E731
-    gate = dict(u0=V(-0.75), u1=V(-2.45), v0=0, v1=2.18, arch=.55, depth=.36)
-    ye = -2.98  # 門の南は低い塀。カメラが南にいるので、通り抜ける犬を隠さない
-    facade(Wt, V(ye), 2.62, [gate], M['garden_wall'], g, base=0, reveal=M['stone'])
+    # 路地への口は、幅 4.2m。塀は石の柱で終わり、南は低い門柱だけ（カメラが南にいるので、通り抜ける犬を隠さない）
+    ye, yp = -.10, -.46
+    facade(Wt, V(ye), 2.62, [], M['garden_wall'], g, base=0, reveal=M['stone'])
     Wb = Wall((8.36, ye, 0), (1, 0, 0))
-    facade(Wb, .45 - ye, 2.62, [dict(u0=-2.45 - ye, u1=-.75 - ye, v0=0, v1=2.18, arch=.55, depth=.02)], M['garden_wall'], g, base=0, reveal=M['stone'])
-    mesh('wend', [(8, ye, 0), (8.36, ye, 0), (8.36, ye, 2.62), (8, ye, 2.62)], [(0, 1, 2, 3)], M['garden_wall'], g)
-    box((8.0, -5.0, 0), (8.36, ye, .50), M['garden_wall'], g)
-    box((7.95, -5.05, .50), (8.41, ye, .60), M['stone'], g, bevel=.015)
+    facade(Wb, .45 - ye, 2.62, [], M['garden_wall'], g, base=0, reveal=M['stone'])
+    box((7.92, yp, 0), (8.44, ye, 2.86), M['stone'], g, bevel=.02)
+    for z, e in ((.0, .05), (2.86, .08)):
+        box((7.92 - e, yp - e, z), (8.44 + e, ye + e, z + (.34 if z < 1 else .12)), M['stone'], g, bevel=.02)
+    lathe(URN, (8.18, (yp + ye) / 2, 2.98), M['stone'], g, 16)
+    F.bush((8.18, (yp + ye) / 2, 3.60), (.38, .36, .28), ['geranium', 'white_a', 'geranium'], 18, .42, core=.6)
+    box((7.96, -5.36, 0), (8.40, -4.96, .74), M['stone'], g, bevel=.02)
+    box((7.90, -5.42, .74), (8.46, -4.90, .84), M['stone'], g, bevel=.02)
+    sphere((8.18, -5.16, 1.00), .17, M['stone'], g, 14, 10)
     for a, b in ((0, V(ye)),):
         Wt.box((a, b), (2.62, 2.72), (-.42, .07), M['stone'], g, bevel=.015)
         coppi(Wt, a, b, 2.74, .16, M['roof'], g, pitch=.19, length=.34, slope=.55, rows=1)
         coppi(Wall((8.36, ye, 0), (1, 0, 0)), 0, 8 - ye, 2.74, .16, M['roof'], g, pitch=.19, length=.34, slope=.55, rows=1)
-    s = .17
-    pi, po = bl.arch_pts(gate['u0'], gate['u1'], 1.63, .55, 12), bl.arch_pts(gate['u0'] - s, gate['u1'] + s, 1.63, .55 + s, 12)
-    pi, po = [(gate['u0'], 0)] + pi + [(gate['u1'], 0)], [(gate['u0'] - s, 0)] + po + [(gate['u1'] + s, 0)]
-    for sgn, d in ((1, .05), (-1, -.41)):
-        v, f = [], []
-        for q, w in zip(pi, po):
-            v += [Wt.p(*q, d), Wt.p(*w, d), Wt.p(*w, d - .05 * sgn)]
-        for i in range(len(pi) - 1):
-            a, b = i * 3, i * 3 + 3
-            q = [(a, a + 1, b + 1, b), (a + 1, a + 2, b + 2, b + 1)]
-            f += q if sgn > 0 else [z[::-1] for z in q]
-        mesh('gatearch', v, f, M['stone'], g)
-    Wt.box((V(-1.6) - .09, V(-1.6) + .09), (2.14, 2.46), (0, .10), M['stone'], g, bevel=.014)
-    lantern(Wt, V(-.36), 1.98, M, g)
-    picture(Wt, V(.02), 1.42, .56, .32, M['i_via0'], g, .024)
-    picture(Wb, .02 - ye, 1.62, .56, .32, M['i_via0'], g, .024)
-    for sd, a0 in ((0, -62), (1, 58)):  # 開いた木の門扉
-        hy = -0.79 if sd == 0 else -2.41
-        ang = math.radians(90 + (18 if sd == 0 else -18))
-        for k in range(4):
-            c0, c1 = .20 * k + .01, .20 * k + .195
-            q = [(8.36 + math.sin(ang) * c0, hy + math.cos(ang) * c0 * (1 if sd == 0 else 1)), (8.36 + math.sin(ang) * c1, hy + math.cos(ang) * c1)]
-            n = Vector((math.cos(ang), -math.sin(ang), 0)) * .02
-            zt = 1.62 + .30 * math.sin(min(1, (k + .5) / 4) * math.pi / 2)
-            vs = [(q[0][0] + e * n.x, q[0][1] + e * n.y, z) for z in (.04, zt) for e in (-1, 1)] + [(q[1][0] + e * n.x, q[1][1] + e * n.y, z) for z in (.04, zt) for e in (-1, 1)]
-            mesh('leaf', vs, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 2, 6, 4), (1, 5, 7, 3), (2, 3, 7, 6)], M['door'], g)
-    cbox((7.98, -.60), (8.36, 8.4)); cbox((7.98, -5.2), (8.36, -2.60))
-    ccyl((8.9, -.78), .10); ccyl((8.9, -2.42), .10)
+    lantern(Wt, V(.24), 1.98, M, g)
+    picture(Wt, V(.50), 1.42, .56, .32, M['i_via0'], g, .024)
+    cbox((7.98, ye), (8.36, 8.4)); cbox((7.90, yp - .03), (8.46, ye)); cbox((7.94, -5.4), (8.42, -4.94))
     # チョークのゴール（兄弟の練習場）
     G0, G1 = V(2.35), V(0.55)
     stroke(Wt, [(G0, .04), (G0, 1.18), (G1, 1.22), (G1, .04)], .050, M['chalk'], g, seed=1)
@@ -428,7 +408,7 @@ def garden(M, F: Foliage, C: Cloth):
     stroke(Wt, [(G0 + .72 + .11 * math.cos(a), 1.62 + .11 * math.sin(a)) for a in np.linspace(0, 6.4, 14)], .020, M['chalk'], g, seed=31)
     stroke(Wt, [(G0 + 1.05, 1.52), (G0 + 1.12, 1.74)], .022, M['chalk'], g, seed=32)
     stroke(Wt, [(G0 + 1.22, 1.56), (G0 + 1.36, 1.72), (G0 + 1.30, 1.50), (G0 + 1.48, 1.66)], .022, M['chalk'], g, seed=33)
-    for x, y, rr, h, kind in ((7.45, 2.45, .27, .42, 'white'), (7.45, -3.55, .30, .46, 'olive'), (7.45, 7.15, .30, .44, 'bush'), (3.30, 7.35, .24, .36, 'geranium'),
+    for x, y, rr, h, kind in ((7.45, 2.45, .27, .42, 'white'), (7.50, .02, .28, .46, 'olive'), (7.45, 7.15, .30, .44, 'bush'), (3.30, 7.35, .24, .36, 'geranium'),
                               (-2.75, 7.35, .22, .34, 'lavender'), (0.0, 7.45, .26, .30, 'bush')):
         tubpot(x, y, rr, h, M, g)
         ccyl((x, y), rr + .04)
@@ -601,7 +581,7 @@ def alley(M, F: Foliage, C: Cloth):
     point('nasone', px, py)
     # 北: 遺跡を見晴らす低い手すり。まん中は開いていて、凱旋門の道へ出られる
     yn = 6.6
-    pd = (xe + .45, 24.4, 28.2, 31.6)
+    pd = (xe + .45, 23.3, 29.3, 31.6)
     for i, (a, b) in enumerate(zip(pd[:-1], pd[1:])):
         if i != 1:
             balustrade((a + .24, yn), (b - .24, yn), 0, M['stone'], g, int(round((b - a - .48) / .34)), seg=8)
@@ -627,7 +607,7 @@ def alley(M, F: Foliage, C: Cloth):
     for y, k in ((2.0, 0), (3.6, 2)):
         picture(We2, V(y), 1.0, .46, .63, M[f'i_poster{k}'], g, .012, tilt=.02 * (k - 1))
     # かさ松と長いす
-    tx, ty = 28.6, 4.2
+    tx, ty = 30.2, 4.35
     lathe([(.95, 0), (.95, .30), (.88, .36), (.74, .36), (.74, .28), (0, .30)], (tx, ty, 0), M['stone'], g, 22)
     mesh('soilp', [(tx + .74 * math.cos(a), ty + .74 * math.sin(a), .30) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)], [tuple(range(16))], M['soil'], g)
     tube([(tx, ty, .2), (tx + .06, ty, 1.4), (tx - .10, ty + .04, 2.9), (tx + .06, ty, 4.1)], .19, M['wood_d'], g, 9, taper=(1.2, .7))
@@ -635,7 +615,7 @@ def alley(M, F: Foliage, C: Cloth):
         tube([(tx + .02, ty, 3.75), (tx + math.cos(a) * .7, ty + math.sin(a) * .7, 4.45), (tx + math.cos(a) * 1.6, ty + math.sin(a) * 1.6, 4.95)], .075, M['wood_d'], g, 6, taper=(1, .4))
     F.crown((tx, ty, 5.15), (2.7, 2.6, .80), ['bush_a', 'bush_b', 'olive_a'], 200, 1.05, seed=8, core=.70, tint=(.80, .92, .78), lobes=9)
     F.tuft((tx, ty, .30), .55, .35, 'grass', 9); ccyl((tx, ty), 1.0)
-    for x, y, a in ((29.9, 5.75, 0), (30.7, 2.9, math.pi / 2)):
+    for x, y, a in ((30.5, 5.85, 0), (31.25, 1.45, math.pi / 2)):
         c, s = math.cos(a), math.sin(a)
         box((x - .8, y - .2, .30), (x + .8, y + .2, .37), M['stone'], g, bevel=.02, rz=a)
         for k in (-.55, .55):
