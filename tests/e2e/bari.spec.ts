@@ -140,10 +140,14 @@ test('ルカとの一局は、詰めチェスとねこの一局がすむまで�
   await expect.poll(() => goal(p)).toContain('教会の前');
 });
 
-test('3つの場所の入口は、広場の南のはしを、まっすぐ歩いて通れる', async ({ game: p }) => {
+test('3つの場所の入口は、広場の南のはしも、まっすぐ歩いて通れる', async ({ game: p }) => {
   test.setTimeout(150_000);
-  await seed(p, begin(['ball', 'swap', 'pasta', 'chiesa', 'cat'], { place: { x: 8, z: 2.8, yaw: 1.6 } }));
+  // まん中の広場にいると、両どなりが読みこまれて、道が開く
+  await seed(p, begin(['ball', 'swap', 'pasta', 'chiesa', 'cat'], { place: { x: 30, z: 1.5, yaw: 1.6 } }));
   await p.locator('#continue').tap();
   await walking(p);
-  expect(await p.evaluate(() => [[8, 24], [36, 52]].map(([a, b]) => [2.8, 0, -1.6].map((z) => fc.stage.nav.clear({ x: a, z }, { x: b, z }))))).toEqual([[true, true, true], [true, true, true]]);
+  for (const [a, b] of [[8, 24], [36, 52]]) for (const z of [2.8, 0, -1.6]) await expect.poll(() => p.evaluate(([a, b, z]) => fc.stage.nav.clear({ x: a, z }, { x: b, z }), [a, b, z]), { message: `x ${a}→${b}, z ${z}`, timeout: 40_000 }).toBe(true);
+  // 港まで、手前のはしを実際に歩く
+  await p.evaluate(() => fc.mode.walker.goTo(52, 2.8));
+  await expect.poll(() => p.evaluate(() => [fc.stage.world.area, Math.round(fc.stage.frank.root.position.x)]), { timeout: 60_000 }).toEqual(['porto', 52]);
 });
