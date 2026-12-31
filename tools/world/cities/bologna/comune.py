@@ -13,7 +13,7 @@ from bl import Wall, box, lathe, tube, sphere, mesh, facade, material
 from areas import river as R
 from mathutils import Matrix, Vector
 
-Lump, put, slab, wslab, bench = R.Lump, R.put, R.slab, R.wslab, R.bench
+Lump, put, slab, wslab, bench, rowboat = R.Lump, R.put, R.slab, R.wslab, R.bench, R.rowboat
 CLOTH = ('#FBF6EA', '#F4E3A6', '#D9584A', '#FBF6EA', '#E9A05A', '#8CB39A')
 P = plan.load('plan')
 HIGH = hasattr(bl, 'raised')                          # 高さのしくみが入っているか。無いうちは、どこも平らに作る
