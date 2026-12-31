@@ -399,10 +399,13 @@ export class App {
   }
 
   /** 2匹をなめらかに向き合わせる */
-  async face(a: Dog, b: Dog, sec = 0.35): Promise<void> {
-    const ya = Math.atan2(b.root.position.x - a.root.position.x, b.root.position.z - a.root.position.z);
-    const t0 = performance.now(), left = (): number => angDiff(a.yaw, ya);
+  face(a: Dog, b: Dog, sec = 0.35): Promise<void> {
     a.lookAt = b;
+    return this.turn(a, Math.atan2(b.root.position.x - a.root.position.x, b.root.position.z - a.root.position.z), sec);
+  }
+  /** その向きへ、なめらかに回す */
+  async turn(a: Dog, to: number, sec = 0.35): Promise<void> {
+    const t0 = performance.now(), left = (): number => angDiff(a.yaw, to);
     // 真後ろからでも一瞬で回らないよう、回る速さに限度を置く。向き終わるまで、sec の倍までは待つ
     for (let last = t0; last - t0 < sec * 1000 || (Math.abs(left()) > 0.03 && last - t0 < sec * 2000); ) {
       await wait(16);
@@ -410,6 +413,6 @@ export class App {
       last = now;
       a.yaw += clamp(left() * damp(14, dt), -9 * dt, 9 * dt);
     }
-    a.yaw = ya;
+    a.yaw = to;
   }
 }

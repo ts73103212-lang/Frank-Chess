@@ -82,6 +82,37 @@ test('橋の小窓をあけると、手帳に書かれる', async ({ game: p }) 
   await walking(p);
 });
 
+test('窓の下のラジオ。声のあとに、フランクが同じ名前に気づく。手帳のラジオの頁は、開き直しても残る', async ({ game: p }) => {
+  test.setTimeout(150_000);
+  await seed(p, begin(['voce'], { place: { x: -13.4, z: -1.2, yaw: 3.1 } }));
+  await p.locator('#continue').tap();
+  await walking(p);
+  await go(p, -14.9, -2.6, '聞く');
+  const said: string[] = [];
+  await expect.poll(async () => {
+    const t = await p.evaluate(() => (fc.talk.open ? `${document.querySelector<HTMLElement>('.talk')!.dataset.who} ${document.querySelector('.talk-text')!.textContent!.replace(/[\u200b\u2060]/g, '')}` : ''));
+    if (t && said.at(-1) !== t) said.push(t);
+    if (t) await p.touchscreen.tap(195, 700);
+    return (await trip(p)).flags.radio ?? 0;
+  }, { timeout: 40_000 }).toBe(1);
+  // 声が先。フランクのひとことは、いちばんあとに1つだけ
+  expect(said.map((t) => t.split(' ')[0])).toEqual(['radio', 'radio', 'frank']);
+  expect(said[2]).toContain('ぼくと同じ名前の選手だ');
+  const page = async (): Promise<string> => {
+    await p.locator('.tabs button', { hasText: 'ラジオ' }).tap();
+    return p.evaluate(() => document.querySelector('[data-radio="bologna"]')!.textContent!.replace(/[\u200b\u2060]/g, ''));
+  };
+  await walking(p);
+  await p.locator('[aria-label="旅の手帳"]').tap();
+  expect(await page()).toContain('ぼくと同じ名前の選手だ');
+  await p.reload();
+  await p.waitForFunction(() => !document.getElementById('boot') && typeof fc !== 'undefined', null, { timeout: 45_000 });
+  await p.locator('.tile', { hasText: '手帳' }).tap();
+  expect(await page()).toContain('ぼくと同じ名前の選手だ');
+  // 行ったことのない街は、名前も声もふせてある
+  await expect(p.locator('[data-radio="torino"]')).toContainText('？？？');
+});
+
 test('塔のとびらは、盤がすむまで開かない。すむと、てっぺんへ登って、また下りられる', async ({ game: p }) => {
   test.setTimeout(180_000);
   const at = { place: { x: 51.9, z: -5, yaw: 3.1 } };

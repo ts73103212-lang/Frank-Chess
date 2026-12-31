@@ -276,6 +276,16 @@ export const city: CityDef = {
     { id: 'bari_porto', kind: 'story', name: '古い港', hint: '夕方の港の、舟のそば。', text: '朝になると、漁師がとれたての魚を売る岸がある。\n「舟の下の地面で」という意味の、方言の名前でよばれる。' },
     { id: 'bari_pasta', kind: 'play', name: 'おばあちゃんのパスタ', hint: 'パスタの家の、木の台。', text: '指ではらって、くるん。\n耳の形のパスタを、3つ作った。' },
   ],
+  radio: {
+    area: 'vecchia',
+    at: [26.2, -8.35],
+    voice: [
+      ['——だれも見ていない所に、\n静かな司令塔が、ひとり……。'],
+      ['——すみへ、入ったあ！\nこの夏の、はじめの一点！', 'goal'],
+    ],
+    frank: { who: 'frank', face: 'thinking', text: 'しずかに立ってるだけで、みんなが\n動きだすの？ ……牧羊犬みたい。' },
+    hint: '白い迷路の、教会の手前。',
+  },
 
   cats: [
     {

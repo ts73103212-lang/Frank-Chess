@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { clamp, lerp, smooth } from '../core/math';
+import { clamp, smooth } from '../core/math';
+import { fuse, paint } from './paint';
 import { shared } from './shaders';
 
 /** 川の水面の高さ(m)。tools/world/areas/river.py の水と同じ */
@@ -21,21 +21,12 @@ export class Fish {
   private yaw = 0;
 
   constructor(private splash: (gain: number, pan: number) => void) {
-    const paint = (g: THREE.BufferGeometry, top: string, low: string): THREE.BufferGeometry => {
-      const n = g.getAttribute('position').count, c = new Float32Array(n * 3), a = new THREE.Color(top), b = new THREE.Color(low), nm = g.getAttribute('normal');
-      for (let i = 0; i < n; i++) {
-        const k = smooth(-0.35, 0.55, nm.getY(i));
-        c.set([lerp(b.r, a.r, k), lerp(b.g, a.g, k), lerp(b.b, a.b, k)], i * 3);
-      }
-      g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-      g.deleteAttribute('uv');
-      return g.index ? g.toNonIndexed() : g;
-    };
-    const fish = mergeGeometries([
-      paint(new THREE.SphereGeometry(1, 10, 8).scale(0.055, 0.085, 0.24), '#8fa9b8', '#ffffff'),
-      paint(new THREE.ConeGeometry(0.1, 0.15, 5).scale(0.18, 1, 1).rotateX(Math.PI / 2).translate(0, 0, -0.27), '#7d95a4', '#c9d6da'),
-      paint(new THREE.ConeGeometry(0.06, 0.09, 4).scale(0.16, 1, 1).translate(0, 0.1, -0.01), '#7d95a4', '#c9d6da'),
-    ])!;
+    const skin = (g: THREE.BufferGeometry, top: string, low: string) => paint(g, top, low, -0.35, 0.55);
+    const fish = fuse([
+      skin(new THREE.SphereGeometry(1, 10, 8).scale(0.055, 0.085, 0.24), '#8fa9b8', '#ffffff'),
+      skin(new THREE.ConeGeometry(0.1, 0.15, 5).scale(0.18, 1, 1).rotateX(Math.PI / 2).translate(0, 0, -0.27), '#7d95a4', '#c9d6da'),
+      skin(new THREE.ConeGeometry(0.06, 0.09, 4).scale(0.16, 1, 1).translate(0, 0.1, -0.01), '#7d95a4', '#c9d6da'),
+    ]);
     this.body = new THREE.Mesh(fish, new THREE.MeshLambertMaterial({ vertexColors: true }));
     this.body.scale.setScalar(1.5); // 遠くからでも、魚だとわかる大きさ
     this.body.visible = false;

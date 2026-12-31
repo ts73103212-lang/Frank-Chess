@@ -73,6 +73,7 @@ export function propsOf(app: App, c: CityDef): PropsSetting {
     cats: Object.fromEntries(c.cats.map((k) => [k.id, { venue: k.venue, y: FOES[k.id].seatY, r: FOES[k.id].seatY > 0 ? 0 : 0.42 }])),
     fires: c.life?.fires ?? [],
     strays: c.life?.strays ?? null,
+    radio: c.radio,
   };
 }
 

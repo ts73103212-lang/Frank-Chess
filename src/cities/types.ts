@@ -52,6 +52,27 @@ export interface CityPlace {
   run?: (j: Journey) => Promise<boolean> | boolean;
 }
 
+/**
+ * 夏のラジオ。どの街でも、窓辺か店先で、同じ赤いラジオが鳴っている。
+ * 声は中継の切れはしだけで、だれのことかも、何の大会かも言わない。フランクも答えは言わず、ほんの少しだけ、においをかぎつける。
+ * 七つの街の声が、旅の終わりに1つにつながる
+ */
+export interface Radio {
+  area: AreaName;
+  /** 置く所。歩ける範囲の、すぐ外 */
+  at: readonly [number, number];
+  /** 向き。0 が手前（南） */
+  yaw?: number;
+  /** もとからある台（たる、店の台）の上に置くときの、台の高さ(m)。省くと、丸いすを置く */
+  on?: number;
+  /** ラジオの声。1〜3枚。数字と名字は出さない。うしろに書いた歓声やため息が、その1枚といっしょに鳴る */
+  voice: readonly (readonly [text: string, crowd?: 'goal' | 'aww'])[];
+  /** そのあとの、フランクのひとこと */
+  frank: Line;
+  /** まだ聞いていないときに、手帳に出る手がかり */
+  hint: string;
+}
+
 interface TaskBase {
   id: string;
   /** 画面の上に出る行き先。13文字まで */
@@ -108,6 +129,7 @@ export interface CityDef {
   stand: readonly (P3 & { after?: string })[];
   places: readonly CityPlace[];
   finds: readonly Find[];
+  radio: Radio;
   cats: readonly CityCat[];
   /** 盤の向こうにすわる相手（友だちと、ねこ）のことばと席 */
   foes: readonly Omit<Foe, 'city'>[];

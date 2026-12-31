@@ -67,6 +67,7 @@ button { font: inherit; color: inherit; }
 .talk:not([data-who="frank"]) .talk-face { left: auto; right: 4px; }
 .talk[data-who="tito"] .talk-name { background: #c8571b; }
 .talk[data-who="adriano"] .talk-name { background: #465a78; }
+.talk[data-who="radio"] .talk-name { background: #c23a27; }
 /* 選ぶ間は、顔を小さくして、選択肢の字にかからないようにする */
 .talk-face { transform-origin: 50% 100%; transition: scale 0.18s; }
 .talk:has(.talk-choices) .talk-face { scale: 0.68; }
@@ -209,7 +210,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 
 /* 手帳 */
 .tabs { display: flex; gap: 6px; padding: 0 22px 6px; }
-.tabs button { flex: 1; min-height: 46px; border: 0; border-radius: 14px; background: #f3e4c6; color: var(--sub); font-size: 14px; font-weight: 900; cursor: pointer; }
+.tabs button { flex: 1 1 auto; min-height: 46px; padding: 0 6px; border: 0; border-radius: 14px; background: #f3e4c6; color: var(--sub); font-size: 14px; font-weight: 900; cursor: pointer; }
 .tabs button[aria-selected="true"] { background: var(--green); color: #fff; }
 .city { display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1.5px solid #f0e2c6; }
 .city .no { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #f3e4c6; font-weight: 900; font-size: 15px; }
@@ -228,6 +229,9 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .find.off .pic { color: #cdb88f; }
 .find b { font-size: 16px; }
 .find p { margin: 2px 0 0; font-size: 14px; line-height: 1.65; }
+.find .pic img { width: 48px; height: 48px; object-fit: contain; }
+.heard p { word-break: keep-all; overflow-wrap: anywhere; }
+.find .mine { margin-top: 5px; color: #b5520a; font-weight: 700; }
 .map { display: block; width: 100%; height: auto; border-radius: 20px; background: #cfe6f3; }
 
 /* ---------------------------------------------------------------- 対局 */

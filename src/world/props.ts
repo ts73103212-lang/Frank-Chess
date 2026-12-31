@@ -16,6 +16,7 @@ import type { Collider } from './collision';
 import { Fires } from './fire';
 import { Hollows, Pads } from './gate';
 import { Guide } from './guide';
+import { RadioSet } from './radio';
 import type { P2 } from './nav';
 import { ROME_STRAYS, Strays, type StraySetting } from './strays';
 import { type AreaName, doorway, type Venue, type VenueId } from './townmap';
@@ -35,6 +36,8 @@ export interface PropsSetting {
   cats: Readonly<Record<string, { venue: VenueId; y: number; r: number }>>;
   fires: readonly { at: string; area: AreaName }[];
   strays: StraySetting | null;
+  /** 夏のラジオ。ローマの分は、街の形にはじめから入っている */
+  radio?: { area: AreaName; at: readonly [number, number]; yaw?: number; on?: number } | null;
 }
 const ROME = (app: App): PropsSetting => ({
   boards: BOARDS.map((venue) => {
@@ -113,6 +116,7 @@ export class Props {
   private pads = new Pads();
   private hollows = new Hollows();
   private strays: Strays;
+  private radio: RadioSet | null = null;
   private paper = notePaper();
   /** 1こまに1つずつ片づける、重い支度 */
   private jobs: (() => void)[] = [];
@@ -141,6 +145,13 @@ export class Props {
     this.cats = Object.fromEntries(Object.keys(this.set.cats).map((id) => [id, { open: false, box: [] }]));
     this.guide = new Guide(() => stage.nav, (x, z) => stage.world.ground(x, z));
     this.group.add(this.guide.mesh, this.fires.mesh, this.pads.group, this.hollows.group);
+    const r = this.set.radio;
+    if (r) {
+      this.radio = new RadioSet(r.on);
+      this.radio.group.position.set(r.at[0], stage.world.ground(...r.at), r.at[1]);
+      this.radio.group.rotation.y = r.yaw ?? 0;
+      this.group.add(this.radio.group);
+    }
     stage.land.add(this.group);
     this.sets = this.set.boards.map((b) => ({ v: stage.venue(b.venue), puzzle: PUZZLES.find((p) => p.id === b.puzzle) ?? null, done: b.done, open: false, solved: false, board: null, note: null, men: [] }));
     this.read();
@@ -236,6 +247,7 @@ export class Props {
       }
     }
     this.strays.sync();
+    if (this.radio && world.isOpen(this.set.radio!.area)) this.radio.light(world.sunAt(...this.set.radio!.at));
     const at = this.set.fires.filter((f) => world.hasPoint(f.at) && world.isOpen(f.area)).map((f) => world.point(f.at));
     this.fires.at(at);
     this.burning = at;
@@ -402,6 +414,11 @@ export class Props {
       if (!d.talking) d.lookAt = this.awake[id] !== false && far < 7 ? frank : null;
     }
     this.strays.update(dt);
+    if (this.radio) {
+      const { area, at } = this.set.radio!;
+      this.radio.group.visible = world.shown(area);
+      this.radio.update(dt, smooth(8, 1.5, Math.hypot(at[0] - p.x, at[1] - p.z)));
+    }
     this.gate(dt);
     this.pads.update(dt, this.count, this.nearGate && world.shown('castle') && this.sunk < 0.999);
     this.hollows.update(dt);
@@ -461,6 +478,7 @@ export class Props {
     this.guide.dispose();
     this.fires.dispose();
     this.strays.dispose();
+    this.radio?.dispose();
     this.hollows.dispose();
     this.pads.dispose();
     this.paper.geometry.dispose();

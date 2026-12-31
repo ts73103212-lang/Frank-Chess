@@ -5,14 +5,15 @@ from __future__ import annotations
 import numpy as np
 
 from .. import mallets
-from ..core import SR, TAU, db, eq, fades, loud_max, pan, place, rng, rms, secs, shaped_noise, smoothstep, wander
+from ..core import SR, TAU, colored, db, eq, fades, loud_max, pan, place, rng, rms, secs, shaped_noise, smoothstep, wander
 from ..motifs import RANKS
 from ..room import reverb
 from ..score import midi
 from . import air, sfx, wrap_place
 from .chess import _bars, _pluck, shimmer
 from .hits import grains, puff, strike, sweep_noise
-from .vocal import babble
+from .vocal import babble, person, shout
+from .voices import _blip
 
 
 @sfx("floor_note", -21, count=8)
@@ -180,6 +181,59 @@ def radio_murmur(k):
     x = eq(x, ("hp", 380, 0.9), ("lp", 3000, 0.8), ("pk", 1150, 4, 1.3), ("pk", 2100, -3, 1.0))
     y = pan(x, -0.15) * 0.7 + reverb(x, "small") * 0.55 + reverb(x, "courtyard") * 0.35
     return y[n:]
+
+
+def _speaker(x):
+    """小さなラジオの箱を通した音。低い音も高い音も出ず、大きな声では、びりびり割れる。"""
+    x = np.tanh(eq(x, ("hp", 420, 0.9), ("lp", 2900, 0.9)) * 0.9)
+    return eq(x, ("hp", 380, 0.9), ("lp", 3000, 0.8), ("pk", 1150, 4, 1.3), ("pk", 2100, -3, 1.0))
+
+
+def _unit(x):
+    return x / (rms(x) + 1e-9)
+
+
+@sfx("blip_radio", -28)
+def blip_radio(k):
+    """ラジオの声が、ひと言ずつ「だ・だ・だ」。早口の実況に聞こえる。"""
+    return _speaker(_blip("blip_radio", 232, 0.95, 0.052, "e", 0.10, 0.08) * 1.6)
+
+
+@sfx("radio_goal", -20, kbps=64)
+def radio_goal(k):
+    """ラジオの向こうで、ゴール。実況が声をはり上げ、うしろで大観衆がどっとわく。"""
+    n = secs(3.5)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    # 実況: 短く2回、それから長くのばす
+    for i, (at, d, up) in enumerate(((0.0, 0.27, 0), (0.35, 0.27, 1), (0.72, 1.9, 2.5))):
+        x = shout(d, rng("radio.goal", i), 236 * 2 ** (up / 12), "O", 1.0, contour=((0, -3), (0.12, 1.5), (0.7, 1), (1, -3)), attack=0.022, release=min(0.6, d * 0.4), breath=0.1)
+        place(out, _unit(x), secs(at))
+    for i in range(16):
+        q = rng("radio.goal.c", i)
+        p, s = person(q)
+        d = q.uniform(1.5, 2.6)
+        x = shout(d, q, p * q.uniform(1.3, 1.7), q.choice(["a", "A", "O", "e"]), s, contour=((0, -4), (0.2, 1.5), (0.6, 1), (1, -4)), attack=q.uniform(0.05, 0.2), release=d * 0.6, breath=0.35)
+        place(out, _unit(x) * q.uniform(0.16, 0.34), secs(0.1 + abs(q.normal(0, 0.12))))
+    roar = eq(colored(n, rng("radio.goal.r"), -3.5, 300, 3800), ("pk", 850, 5, 0.8))
+    out += 0.62 * roar * smoothstep((t - 0.04) / 0.35) * np.exp(-np.maximum(t - 1.6, 0) / 0.75)
+    return air(_speaker(out) * smoothstep((3.5 - t) / 0.5), -13, "small", 0.3)
+
+
+@sfx("radio_aww", -23, kbps=64)
+def radio_aww(k):
+    """ラジオの向こうで、ため息。大観衆の「ああ……」が、尾を引いて下がる。"""
+    n = secs(2.3)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for i in range(18):
+        q = rng("radio.aww", i)
+        p, s = person(q)
+        d = q.uniform(1.2, 1.7)
+        x = shout(d, q, p * q.uniform(0.95, 1.12), "O", s, contour=((0, 0), (0.12, 2.0), (0.45, 0), (1, -6)), attack=0.05, release=d * 0.55, breath=0.25, to="o")
+        place(out, _unit(x) * q.uniform(0.3, 0.7), secs(q.uniform(0, 0.14)))
+    out += 0.4 * eq(colored(n, rng("radio.aww.r"), -4.5, 250, 2600), ("pk", 600, 4, 0.8)) * smoothstep(t / 0.12) * np.exp(-t / 0.7)
+    return air(_speaker(out * 0.6) * smoothstep((2.3 - t) / 0.4), -13, "small", 0.3)
 
 
 def _chirp_bird(r, kind):

@@ -15,6 +15,7 @@ import { button, fresh, h, icon, type IconName, leave, note, uiSound } from './d
 import { modelOf } from '../characters/coat';
 import type { Find } from '../cities/types';
 import type { StreetMap } from './streetmap';
+import { phrase } from './phrase';
 import { faceUrl } from './talk';
 
 export interface Sheet {
@@ -267,10 +268,11 @@ export function openStreets(app: App, city: string, map: StreetMap): void {
 const FIND_ICON: Record<'gourmet' | 'story' | 'play', IconName> = { gourmet: 'paw', story: 'eye', play: 'ball' };
 
 /** onTravel があれば、行ったことのある街へ、地図から移れる */
-export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip', onTravel?: (city: string) => void): void {
+export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' = 'trip', onTravel?: (city: string) => void): void {
   const d = app.save.data;
   const sh = sheet(app, '旅の手帳', { full: true });
-  const names = { trip: '旅', score: '戦績', find: '見つけた物' } as const;
+  // ラジオの頁は、ラジオのある街に着いてから
+  const radios = d.visited.some((c) => CITY.has(c)), names = { trip: '旅', score: '戦績', find: '見つけた物', radio: 'ラジオ' } as const;
   const body = sh.body, face = (c: City) => h('img', { class: 'mini', src: faceUrl(CITY.get(c.id)?.friend ?? 'daniele', 'smile'), alt: c.friend });
   const show = (t: keyof typeof names) => {
     body.replaceChildren();
@@ -308,6 +310,20 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip', 
         h('h3', null, ROUTE.length < 2 ? 'ローマの街' : '旅のあいだ'),
         h('div', { class: 'nums' }, n(d.goals, 'ゴール'), n(`${finds.filter((f) => d.found[f.id]).length}/${finds.length}`, '見つけた物'), n(hr ? `${hr}:${String(mi).padStart(2, '0')}` : `${mi}分`, '遊んだ時間')),
       );
+    } else if (t === 'radio') {
+      const heard = (c: string): boolean => !!d.trips[c]?.flags.radio, stops = CITIES.slice(1);
+      body.append(note('どの街でも、だれかの赤いラジオが、夏の声を流しています。聞こえた所だけ、書きとめてあります。'));
+      for (const c of stops) {
+        const r = CITY.get(c.id)?.radio, been = d.visited.includes(c.id), on = heard(c.id);
+        if (!r) continue;
+        // 会話の窓のための改行を外して、頁の幅で流す
+        const flat = (s: string) => phrase(s.replace(/([！？])\n/g, '$1 ').replace(/\n/g, ''));
+        body.append(
+          h('div', { class: `find heard ${on ? '' : 'off'}`, data: { radio: c.id } }, h('div', { class: 'pic' }, on ? h('img', { src: faceUrl('radio', 'smile'), alt: '' }) : icon('radio')), h('div', null, h('b', null, been ? c.name : '？？？'),
+            on ? [...r.voice.map(([v]) => h('p', null, flat(v))), h('p', { class: 'mine' }, flat(`フランク「${r.frank.text}」`))] : h('p', null, been ? `ザー……。手がかり: ${r.hint}` : 'まだ行っていない街'))),
+        );
+      }
+      if (stops.every((c) => heard(c.id))) body.append(note('七つの街の声が、そろいました。上からつなげて読むと、ひとつの夏になります。', { marginTop: '14px' }));
     } else {
       const towns = [d.city, ...d.visited.filter((c) => c !== d.city)];
       for (const c of towns) if (towns.length > 1) body.append(h('h3', null, cityName(c)), ...findsOf(c).map(row));
@@ -318,7 +334,7 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' = 'trip', 
     const on = !!d.found[f.id];
     return h('div', { class: `find ${on ? '' : 'off'}` }, h('div', { class: 'pic' }, icon(on ? FIND_ICON[f.kind] : 'search')), h('div', null, h('b', null, on ? f.name : '？？？'), h('p', null, on ? f.text : `手がかり: ${f.hint}`)));
   };
-  const tabs = h('div', { class: 'tabs', role: 'tablist' }, (Object.keys(names) as (keyof typeof names)[]).map((k) => h('button', { type: 'button', role: 'tab', data: { t: k }, on: { click: () => { uiSound('page_turn'); show(k); } } }, names[k])));
+  const tabs = h('div', { class: 'tabs', role: 'tablist' }, (Object.keys(names) as (keyof typeof names)[]).filter((k) => k !== 'radio' || radios).map((k) => h('button', { type: 'button', role: 'tab', data: { t: k }, on: { click: () => { uiSound('page_turn'); show(k); } } }, names[k])));
   sh.head.after(tabs);
   sh.foot.remove();
   show(tab);
