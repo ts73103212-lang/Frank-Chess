@@ -123,8 +123,8 @@ def guglia(M, L, x, y, z, h, w=.5, mat='candoglia', ricca=1, cima='palla'):
     if ricca:
         for dx, dy in ((0, -1), (1, 0), (-1, 0)):               # 破風（南と東西）
             c = (x + dx * a * 1.18, y + dy * a * 1.18)
-            tx, ty = -dy, dx
-            L.add([(c[0] - tx * a * .95, c[1] - ty * a * .95, z + b), (c[0] + tx * a * .95, c[1] + ty * a * .95, z + b), (c[0], c[1], z + b + w * 1.15), (x, y, z + b + w * 1.15)],
+            tx, ty = -dy, dx; e = .55 if dx else 1.15               # 東西の破風は低く（正面から、四角い板に見えないように）
+            L.add([(c[0] - tx * a * .95, c[1] - ty * a * .95, z + b), (c[0] + tx * a * .95, c[1] + ty * a * .95, z + b), (c[0], c[1], z + b + w * e), (x, y, z + b + w * 1.15)],
                   [(0, 1, 2), (1, 3, 2), (3, 0, 2)], m)
         if ricca > 1:
             for dx, dy in ((0, -1), (1, 0), (-1, 0)):           # くぼんだ細い窓の影

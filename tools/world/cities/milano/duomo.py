@@ -230,7 +230,11 @@ def build(M, F, C):
         kit.chess_table(*P.VENUES[v]['at'], M, G, top='marble', legs='iron')
     rome.point('portale', CX, FY - 1.4)
     for i, (a, b) in enumerate((((62.4, 9.0, 5.6), (69.8, 15.0, 7.6)), ((89.0, 15.6, 7.0), (94.4, 9.4, 5.4)))):
-        kit.bunting(C, a, b, sag=.7, n=16, start=i)
+        a, b, n = np.array(a, float), np.array(b, float), 16              # 色とりどりの三角の旗
+        Q = [a + (b - a) * t + np.array([0, 0, -2.8 * t * (1 - t)]) for t in np.linspace(0, 1, n * 2 + 1)]
+        C.string(Q)
+        for k in range(n):
+            C.pennant(Q[2 * k], Q[2 * k + 2], .33, ['#E8C04A', '#4E7FC4', '#FBF6EA', '#D3553B', '#5C9E6A'][(k + i) % 5])
 
 
 def far(pan, M, layer):

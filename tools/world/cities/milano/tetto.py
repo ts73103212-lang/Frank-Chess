@@ -54,7 +54,7 @@ def cima(M, F, C, g, y0, z, gug, watt=1.0, faro=(1.0, .82, .60)):
         lathe([(r, 0), (r, h), (0, h)], (gx, gy, z), M['candoglia'], g, 8, smooth=False)
     L.box((gx - 1.05, gy - 1.05, z), (gx + 1.05, gy + 1.05, z + 4.4), M['candoglia'], skip='-z')
     S = Wall((gx - 1.05, gy - 1.05, z), (0, -1, 0))
-    K.finestrone(M, L, S, 1.05, 1.0, 1.15, 2.9, luci=2, fondo='lume', d=.03); K.ghimberga(M, L, S, .12, 1.98, 4.0, 1.3, .14)
+    K.finestrone(M, L, S, 1.05, 1.0, 1.15, 2.9, luci=2, fondo='vetri', d=.03); K.ghimberga(M, L, S, .12, 1.98, 4.0, 1.3, .14)
     for sx in (-1, 1):
         for sy in (-1, 1):
             L.box((gx + sx * 1.35 - .24, gy + sy * 1.35 - .24, z), (gx + sx * 1.35 + .24, gy + sy * 1.35 + .24, z + 3.2), M['candoglia'], skip='-z')
@@ -82,7 +82,7 @@ def build(M, F, C):
         W = Wall((X - 8, S0, 0), (0, -1, 0)) if s < 0 else Wall((x, S0, 0), (0, -1, 0)); w = 5.2
         K.muro(M, G, W, w, T1, [], 'candoglia', zoc=0, cima=False); L = K.Lump()
         for j in range(4):
-            K.finestrone(M, L, W, w * (j + .5) / 4, .25, .62, 1.05, luci=1, fondo='lume' if j % 2 else 'buio', stipite=.09)
+            K.finestrone(M, L, W, w * (j + .5) / 4, .25, .62, 1.05, luci=1, fondo='vetri' if j % 2 else 'buio', stipite=.09)
         K.traforo(M, L, Wall(W.p(0, T1), tuple(W.n)), 0, w, 0, .66, .46)
         K.guglia(M, L, x + s * .1, S0 - .05, 0, 4.3, .56, ricca=2)
         L.done('muro')

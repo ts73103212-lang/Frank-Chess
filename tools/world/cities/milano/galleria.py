@@ -149,6 +149,9 @@ def build(M, F, C):
     # 西のはし
     E = Wall((X0, -9.6, 0), (1, 0, 0)); facade(E, 16.2, ZT, [dict(u0=4.2, u1=13.4, v0=0, v1=6.6, arch=3.0, depth=.6, sill=False)], M['calce2'], G)
     K.fascia(M, G, E, 0, 16.2, ZT - .5, .30, .3)
+    # 東のはし。北の壁と、うす暗い通りの口のあいだ
+    O = Wall((P.PORTICO['x0'], YN, 0), (-1, 0, 0)); a = YN - P.PORTICO['yn']
+    facade(O, a, ZT - .2, [], M['calce2'], G, base=.7); facade(O, a, .7, [], M['zoc'], G, plain=True); K.fascia(M, G, O, 0, a, ZT - .5, .30, .3); K.fascia(M, G, O, 0, a, 4.2, .24, .2)
     # 十字路の、4つの角の大きな付け柱と、上の壁の絵のわく
     for x in (BX0 - .35, BX1 + .35):
         box((x - .55, YN - .42, 0), (x + .55, YN, ZT + 1.2), M['calce2'], G); K.slab((x - .65, YN - .52, 0), (x + .65, YN, .70), M['zoc'], .04)

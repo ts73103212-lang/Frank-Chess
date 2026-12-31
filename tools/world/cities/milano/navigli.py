@@ -183,8 +183,15 @@ def sponda(M, F, C):
     rome.cbox((x0, YE - .2), (x1, 12))
 
 
+def fondo(M):
+    """東のはし。家なみと、つぎの通りの口のあいだの壁"""
+    V = P.VOLTA; W = Wall((V['x0'], 6.6, 0), (-1, 0, 0)); L = K.Lump()
+    K.muro(M, G, W, 6.6 - V['yn'], V['h'], [K.accesa(W, L, M, G, 2.0, 4.75, .85, 1.1, 1)], 'calce3'); L.done('fondo')
+
+
 def build(M, F, C):
     K.begin(M, G)
+    fondo(M)
     K.passaggio(M, F, C, G, P.PORTICO, YB, manifesti=('manifesto', 'tram'))
     strada(M, F, C); canale(M, F, C); sponda(M, F, C)
     kit.chess_table(*P.VENUES['tram']['at'], M, G, top='wood', legs='iron', seats=('stool', None))
