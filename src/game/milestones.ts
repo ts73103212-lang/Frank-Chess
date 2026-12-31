@@ -35,6 +35,7 @@ const almost = (foe = 'tito', venue = 'tito'): SavedGame => ({ ...newGame(foe, '
 
 function rome(): Milestone[] {
   const n = STOPS.length, all = Object.fromEntries(Object.keys(FRIENDS).filter((k) => k !== 'daniele').map((k) => [`piece_${k}`, 1])), end = { ticket: 1, marks: paws(n), tito: 1, adriano: 1, beat_tito: 1, beat_adriano: 1, home: 1, sworn: 1, ...all };
+  const top = { ...end, gate: 1, top: 1 }, duel = (moves: string): SavedGame => ({ ...newGame('daniele', 'story', { level: 'normal', side: 'w', handicap: 'none', teacher: false, hints: false, undo: false, base: 0, inc: 0 }, 7), venue: 'terrace', moves: moves.split(' ') });
   return [
     { id: 'opening', name: 'はじまりの朝', about: '幕開けの語りと、兄との出会い', data: { started: true, exp: null, step: 'opening' } },
     { id: 'lesson', name: 'チェス入門', about: '兄に、駒の動かし方を教わる', data: { started: true, exp: 'new', step: 'lesson' } },
@@ -48,10 +49,12 @@ function rome(): Milestone[] {
     { id: 'paws', name: '足あとが、五つそろう', about: '門番に勝ったところ。門の肉球が光る', data: town(4, { x: -10.6, z: -47.4, yaw: 3.5 }, { adriano: 1, tries_adriano: 1, beat_adriano: 1, outcome: 21 }) },
     { id: 'ticket', name: '兄から、切符をもらう', about: '門の前の兄に話しかける', data: town(n, { x: -10.4, z: -49.2, yaw: 2.4 }) },
     { id: 'station', name: '駅で、ローマ編のおわり', about: '「駅へ」を押す', data: base({ step: 'after', place: { x: 29.6, z: 1.4, yaw: 1.5 }, flags: { ticket: 1, marks: paws(n) } }) },
-    { id: 'final', name: '七つの駒で、城の門が開く', about: '旅のおわり。門の前で「駒をはめる」', data: base({ step: 'final', place: { x: -11.6, z: -48.8, yaw: 3.1 }, flags: end }) },
-    { id: 'top', name: '夕焼けの、城の上', about: '兄が待っている', data: base({ step: 'final', place: { x: 0.6, z: -195.6, yaw: 3.1 }, flags: { ...end, gate: 1, top: 1 } }) },
-    { id: 'duel', name: '兄との、最後の一局', about: '夕焼けの盤で指す（銀のモノクルは、これから作る）', data: base({ step: 'final', flags: { ...end, gate: 1, top: 1, met: 1 } }), act: 'duel' },
-    { id: 'morning', name: '最後の一局のあと', about: '兄に勝ったところから、つぎの朝へ', data: base({ step: 'final', flags: { ...end, gate: 1, top: 1, met: 1, outcome: 1 } }) },
+    { id: 'dawn', name: '旅を終えた、つぎの朝', about: 'エンドロールのあと。「つづきから」と同じ', data: base({ step: 'final', visited: [...ROUTE], tally: { luca: { win: 1, loss: 1, draw: 0, best: 23 } }, found: { napoli_baba: DAY }, flags: { ...end, home: 0, sworn: 0 } }) },
+    { id: 'final', name: '城の門に、七つの駒をはめる', about: '門の前で「駒をはめる」', data: base({ step: 'final', place: { x: -11.6, z: -48.8, yaw: 3.1 }, flags: end }) },
+    { id: 'top', name: '夕焼けの、城の上', about: '兄が待っている', data: base({ step: 'final', place: { x: 0.6, z: -195.6, yaw: 3.1 }, flags: top }) },
+    { id: 'duel', name: '兄との一局', about: 'はじめから指す', data: base({ step: 'final', flags: { ...top, met: 1 } }), act: 'duel' },
+    { id: 'duel-last', name: '兄との一局、あと一手', about: 'h5 のクイーンで f7 をとると、勝ち', data: base({ step: 'final', flags: { ...top, met: 1 }, game: duel('e2e4 e7e5 d1h5 b8c6 f1c4 g8f6') }) },
+    { id: 'lost', name: '兄に、負けたあと', about: '城の上の話から、つぎの朝へ', data: base({ step: 'final', flags: { ...top, met: 1, notes: 0b0100011, outcome: 2 } }) },
   ];
 }
 

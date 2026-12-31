@@ -94,6 +94,7 @@ export class Monocle {
   }
   /** 外して、盤のわきなど、置いた所に寝かせる。host の中の場所 */
   rest(host: THREE.Object3D, at: THREE.Vector3): void {
+    setEarnest(false);
     this.wearer = null;
     this.group.removeFromParent();
     host.add(this.group);

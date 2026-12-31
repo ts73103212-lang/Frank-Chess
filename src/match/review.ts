@@ -4,6 +4,7 @@ import type { App, Mode } from '../game/app';
 import { button, h, leave, wait } from '../ui/dom';
 import type { Dog } from '../characters/dog';
 import { FOES } from '../data/foes';
+import { REVIEW_SAY } from '../data/finale';
 import type { VenueId } from '../world/townmap';
 import type { MatchEnd } from './match';
 import { leaveSeats, meetEyes, seatDogs, seatedShot, watchBoard } from './seat';
@@ -30,7 +31,7 @@ export class ReviewMode implements Mode {
     private app: App,
     private end: MatchEnd,
     private onDone: () => void,
-    private where: { venue: VenueId; brother: boolean } = { venue: 'garden', brother: true },
+    private where: { venue: VenueId; brother: boolean; earnest?: boolean } = { venue: 'garden', brother: true },
   ) {
     this.coach = new Coach(this.ui, () => {
       const t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
@@ -44,7 +45,7 @@ export class ReviewMode implements Mode {
     const v = app.stage.venue(where.venue);
     this.d = seatDogs(app, v, where.brother ? FOES.daniele : null, false);
     app.stage.rig.to(seatedShot(v), 0);
-    app.audio.bgm('talk_warm');
+    app.audio.bgm(where.earnest ? null : 'talk_warm');
     app.gfx.onResize = () => this.layout();
   }
 
@@ -65,7 +66,7 @@ export class ReviewMode implements Mode {
     void this.app.stage.rig.settle().then(() => !this.closed && meetEyes(this.app, this.d));
     this.act('sit_think', 'think');
     const prog = h('div', { class: 'prog' }, this.bar);
-    this.coach.show({ text: '一局を、はじめから見直している。\n少しだけ待っててくれ。', face: 'thinking', steps: prog });
+    this.coach.show({ text: this.where.earnest ? REVIEW_SAY.wait : '一局を、はじめから見直している。\n少しだけ待っててくれ。', face: 'thinking', steps: prog });
     try {
       this.points = await this.app.engine.review({ startFen: this.end.startFen, moves: this.end.moves, playerColor: me, max: 2 }, (d, t) => (this.bar.style.width = `${(d / Math.max(1, t)) * 100}%`));
     } catch {
@@ -73,7 +74,7 @@ export class ReviewMode implements Mode {
     }
     if (this.closed) return;
     if (!this.points.length) {
-      this.coach.show({ text: '大きなまちがいは、見当たらなかった。\nいい一局だったぞ。', face: 'win', actions: [{ label: 'おわる', tone: 'orange', run: () => this.finish() }] });
+      this.coach.show({ text: this.where.earnest ? REVIEW_SAY.clean : '大きなまちがいは、見当たらなかった。\nいい一局だったぞ。', face: 'win', actions: [{ label: 'おわる', tone: 'orange', run: () => this.finish() }] });
       return;
     }
     this.load();
@@ -150,7 +151,7 @@ export class ReviewMode implements Mode {
     meetEyes(this.app, this.d);
     this.act(good ? 'sit_happy' : 'sit_idle', good ? 'grin' : 'think');
     const again = { label: 'もう一度', tone: good ? ('paper' as const) : ('green' as const), run: () => this.load() };
-    this.coach.show({ text: gradeText(grade, p.bestCp), face: good ? 'win' : 'thinking', actions: good ? [this.nextAction(), again] : [again, { label: '答えを見る', tone: 'paper', run: () => void this.answer() }] });
+    this.coach.show({ text: this.where.earnest ? REVIEW_SAY[grade] : gradeText(grade, p.bestCp), face: good ? 'win' : 'thinking', actions: good ? [this.nextAction(), again] : [again, { label: '答えを見る', tone: 'paper', run: () => void this.answer() }] });
   }
 
   private async answer(): Promise<void> {
@@ -174,7 +175,7 @@ export class ReviewMode implements Mode {
     }
     if (this.closed) return;
     meetEyes(this.app, this.d);
-    this.coach.show({ text: 'こういう道も、あったわけだ。\n次に出会ったら、思い出せばいい。', face: 'smile', actions: [this.nextAction(), { label: 'もう一度', tone: 'paper', run: () => this.load() }] });
+    this.coach.show({ text: this.where.earnest ? REVIEW_SAY.answer : 'こういう道も、あったわけだ。\n次に出会ったら、思い出せばいい。', face: 'smile', actions: [this.nextAction(), { label: 'もう一度', tone: 'paper', run: () => this.load() }] });
   }
 
   private nextAction() {

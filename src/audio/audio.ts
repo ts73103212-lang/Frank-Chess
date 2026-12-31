@@ -225,6 +225,22 @@ export class GameAudio {
     for (const t of this.tracks) if (!t.stopped) t.gain.gain.setTargetAtTime(this.levelOf(t.name), this.ctx.currentTime, 1.1);
   }
 
+  /** 重ねる曲。長さも小節も同じ曲をいっしょに始めて、下から n 段だけ聞かせる（はじめは 0 段 = 何も聞こえない） */
+  stems(names: readonly BgmName[]): void {
+    this.stack = [...names];
+    this.depth_ = 0;
+    this.setBgm(this.stack, 0.4);
+  }
+  /** 下から何段めまで聞かせるか。ゆっくり変わる */
+  depth(n: number): void {
+    if (n === this.depth_) return;
+    this.depth_ = n;
+    if (!this.ctx) return;
+    for (const t of this.tracks) if (!t.stopped && this.stack.includes(t.name)) t.gain.gain.setTargetAtTime(this.levelOf(t.name), this.ctx.currentTime, 1.6);
+  }
+  private stack: string[] = [];
+  private depth_ = 0;
+
   private setBgm(names: string[], fade: number): void {
     // まだ鳴らせないうちは、最後に頼まれた曲を覚えておく
     if (!this.ctx || !this.man) {
@@ -241,7 +257,8 @@ export class GameAudio {
   }
 
   private levelOf(name: string): number {
-    const g = this.man?.bgm[name]?.gain ?? 0.5;
+    const g = this.man?.bgm[name]?.gain ?? 0.5, floor = this.stack.indexOf(name);
+    if (floor >= 0) return floor < this.depth_ ? g : 0;
     if (name === 'match_calm') return g * Math.cos((this.tension * Math.PI) / 2);
     if (name === 'match_tense' || name.endsWith('_hot')) return g * Math.sin((this.tension * Math.PI) / 2);
     return g;

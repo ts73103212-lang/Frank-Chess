@@ -11,10 +11,12 @@ import { confirmBox, keptNote, openSettings, sheet } from '../ui/menus';
 import { shot } from '../world/camera';
 import { PIECE_NAME } from './board2d';
 import { type Marks } from './board3d';
+import { Duel } from './duel';
 import { MatchSession, type MatchResult, type SessionEvent } from './session';
 import { leaveSeats, meetEyes, seatDogs, seatedShot, watchBoard } from './seat';
 import { Table } from './table';
 import { Coach, cutIn, pickPromotion, Plate, Say, VALUES } from './ui';
+import { NO_LESSON } from '../data/finale';
 import { suggestText, threatText, warnText } from './words';
 
 export interface MatchEnd {
@@ -40,6 +42,8 @@ export interface MatchOptionsUi {
   curtain?: Promise<void>;
   /** 勝ったとき、勝ちの音楽も結果の札も出さず、すわったまま、つぎの場面（旅の終わり）へ渡す */
   hush?: boolean;
+  /** 城の上の、さいごの一局。声も助言も曲も無く、演出は duel.ts が受けもつ */
+  duel?: boolean;
 }
 
 const pickOne = <T>(l: readonly T[]): T => l[(Math.random() * l.length) | 0];
@@ -50,6 +54,7 @@ export class MatchMode implements Mode {
   /** 相手の名前や声と、舞台の上のその子 */
   private foe: Foe;
   private d: Dog;
+  private duel: Duel | null = null;
   table!: Table;
   private ui = h('div', { class: 'layer mt' });
   private foeP: Plate;
@@ -111,7 +116,8 @@ export class MatchMode implements Mode {
     };
     this.tools.resign.id = 'resign';
     const g = o.saved.options;
-    const list = [g.hints ? this.tools.threat : null, g.hints ? this.tools.hint : null, g.undo ? this.tools.undo : null, this.tools.view, this.tools.resign];
+    const teach = !o.duel;
+    const list = [teach && g.hints ? this.tools.threat : null, teach && g.hints ? this.tools.hint : null, teach && g.undo ? this.tools.undo : null, this.tools.view, this.tools.resign];
     this.ui.append(
       h('div', { class: 'mt-top' }, this.foeP.root, button(null, { class: 'paper round', icon: 'menu', aria: 'メニュー', onTap: () => this.openMenu(), id: 'match-menu' })),
       h('div', { class: 'mt-bottom' }, h('div', { class: 'mt-me' }, this.meP.root, this.state), h('div', { class: 'mt-tools' }, list)),
@@ -120,6 +126,13 @@ export class MatchMode implements Mode {
     app.ui.prepend(this.ui);
     this.d = seatDogs(app, v, this.foe)!;
     app.stage.rig.to(seatedShot(v), 0);
+    if (o.duel) {
+      this.foeP.face = 'check';
+      this.duel = new Duel(app, this.s, this.d, this.ui, (t, sec) => this.say.show(t, sec));
+      this.s.pace = (r) => (this.table ? this.duel!.ponder(r, this.table) : undefined);
+      app.gfx.onResize = () => this.layout();
+      return;
+    }
     const own = v.id === 'terrace' ? 'terrace' : (this.foe.bgm ?? (isCat(this.foe.id) ? 'cats' : null));
     app.audio.matchBgm((own ?? undefined) as BgmName | undefined);
     app.gfx.onResize = () => this.layout();
@@ -166,7 +179,9 @@ export class MatchMode implements Mode {
     await this.app.stage.rig.settle();
     if (this.closed) return;
     this.intro = false;
-    if (!this.o.resumed && !hist.length) this.say.show(pickOne(this.foe.say.start));
+    if (this.duel) {
+      if (!hist.length) this.say.show(NO_LESSON, 2.6);
+    } else if (!this.o.resumed && !hist.length) this.say.show(pickOne(this.foe.say.start));
     else if (this.o.resumed) this.say.show(s.myTurn ? this.foe.lines.mine : this.foe.lines.foe);
     s.start();
   }
@@ -248,7 +263,7 @@ export class MatchMode implements Mode {
     const inCheck = this.s.game.inCheck();
     this.app.audio.sfx('illegal');
     this.app.vibrate(18);
-    this.say.show(inCheck ? this.foe.lines.save : this.foe.lines.stuck, 1.8);
+    if (!this.duel) this.say.show(inCheck ? this.foe.lines.save : this.foe.lines.stuck, 1.8);
   }
 
   private onEvent(e: SessionEvent): void {
@@ -311,6 +326,7 @@ export class MatchMode implements Mode {
   /** 相手が手を伸ばし、触れた瞬間に駒が動く */
   private foeMove(m: Move, think?: ThinkResult): void {
     this.lastThink = think ?? null;
+    this.duel?.answered(think, this.s.mine);
     this.thinkMs.push(performance.now() - this.foeSince);
     const { d } = this;
     watchBoard(this.app, d, this.table, m.to);
@@ -344,12 +360,13 @@ export class MatchMode implements Mode {
     if (m.check && !m.mate) {
       this.checks++;
       a.sfx('check');
-      if (this.checks === 1) this.cut = cutIn(this.app.ui, { who: mine ? 'frank' : foe.id, face: 'check', text: 'チェック！', color: mine ? '#ee7f1a' : foe.color, calm: this.app.save.data.settings.calm, rev: !mine });
+      if (this.duel) d.perk();
+      else if (this.checks === 1) this.cut = cutIn(this.app.ui, { who: mine ? 'frank' : foe.id, face: 'check', text: 'チェック！', color: mine ? '#ee7f1a' : foe.color, calm: this.app.save.data.settings.calm, rev: !mine });
       else if (!mine && Math.random() < 0.6) this.speak(foe.say.check);
       else if (mine && Math.random() < 0.5) this.speak(foe.say.checked);
     } else if (m.captured && VALUES[m.captured] >= 3) {
       if (mine) {
-        d.play('sit_surprise');
+        if (!this.duel) d.play('sit_surprise');
         this.speak(foe.say.captured);
       } else this.speak(foe.say.capture);
     }
@@ -372,7 +389,7 @@ export class MatchMode implements Mode {
   }
 
   private speak(l: readonly string[], force = false): void {
-    if (!force && this.quiet > 0) return;
+    if (this.duel || (!force && this.quiet > 0)) return;
     this.quiet = 7;
     this.say.show(pickOne(l), 2.2);
   }
@@ -387,11 +404,14 @@ export class MatchMode implements Mode {
     const g = this.s.game, { d } = this, chk = g.inCheck(), foeChk = chk && g.turn !== this.s.me, meChk = chk && g.turn === this.s.me, m = this.s.mine;
     this.foeP.face = foeChk ? 'in-check' : meChk ? 'check' : m > 350 ? 'in-check' : m < -350 ? 'check' : 'smile';
     this.meP.face = meChk ? 'in-check' : foeChk ? 'check' : m < -350 ? 'thinking' : m > 350 ? 'check' : 'smile';
-    d.mood = foeChk ? 'surprise' : meChk ? 'bold' : m > 350 ? 'worry' : m < -350 ? 'proud' : 'smile';
+    // 本気の兄は、笑わない
+    if (this.duel) this.foeP.face = foeChk ? 'in-check' : m > 350 ? 'thinking' : 'check';
+    d.mood = foeChk ? 'surprise' : this.duel && m <= 350 ? 'bold' : meChk ? 'bold' : m > 350 ? 'worry' : m < -350 ? 'proud' : 'smile';
   }
 
   private turned = 0;
   private onEval(mine: number): void {
+    if (this.duel) return;
     const side = mine > 160 ? 1 : mine < -160 ? -1 : 0;
     this.app.audio.setTension(Math.min(1, Math.abs(mine) / 700 + this.s.game.ply / 160));
     if (side !== 0 && this.turned !== 0 && side !== this.turned && this.s.game.ply > 9) {
@@ -523,6 +543,7 @@ export class MatchMode implements Mode {
 
   /** はじめて出会う特別な手や状況を、その場で一度だけ教える */
   private maybeTip(): void {
+    if (this.duel) return;
     const d = this.app.save.data, g = this.s.game, o = this.s.options, foe = g.material()[this.s.foe];
     if (!o.teacher && d.exp !== 'new') return;
     // 駒の少ない盤は、すぐに決まる。キャスリングの話は、駒がそろった盤で
@@ -624,6 +645,16 @@ export class MatchMode implements Mode {
     this.refresh();
     const { audio, stage, save } = this.app, { d, foe } = this;
     const win = result === 'win';
+    if (this.duel) {
+      if (reason === 'checkmate') {
+        await wait(620);
+        if (!win) audio.sfx('mate', { gain: 0.6 });
+      }
+      if (win) this.ui.hidden = true;
+      await this.duel.close(win, this.table);
+      if (!this.closed) this.o.onEnd(end);
+      return;
+    }
     await wait(reason === 'checkmate' ? 620 : 250);
     if (this.closed) return;
     if (reason === 'checkmate') {
@@ -657,6 +688,7 @@ export class MatchMode implements Mode {
     if (!this.table) return;
     const t = this.table, s = this.s, { d } = this, f = this.app.stage.frank;
     t.update(dt);
+    this.duel?.update(dt);
     if (this.frankOff > 0) {
       this.frankOff -= dt;
       if (this.frankOff <= 0) f.setVisible(false);
@@ -676,9 +708,9 @@ export class MatchMode implements Mode {
       // 考えているフランクを、ときどき見守る
       if (!d.busy && t.sel === null && this.idle > 0.7) {
         if (Math.sin(this.idle * 0.45) > -0.55) meetEyes(this.app, d);
-        else watchBoard(this.app, d, t, 27);
+        else watchBoard(this.app, d, t, this.duel?.glance ?? 27);
       }
-      if (this.idle > 40 && this.idle - dt <= 40) this.say.show(this.foe.lines.slow, 2.6);
+      if (!this.duel && this.idle > 40 && this.idle - dt <= 40) this.say.show(this.foe.lines.slow, 2.6);
       if (this.idle > 6 && Math.floor(this.idle / 9) !== Math.floor((this.idle - dt) / 9) && this.meP.face === 'smile') this.meP.face = 'thinking';
     }
   }
@@ -689,6 +721,7 @@ export class MatchMode implements Mode {
 
   exit(): void {
     this.closed = true;
+    this.duel?.dispose();
     this.app.gfx.onResize = undefined;
     this.say.hide();
     this.coach.hide();

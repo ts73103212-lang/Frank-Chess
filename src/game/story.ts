@@ -3,7 +3,7 @@ import { secondLap, type MatchOptions, type OpponentId, type SavedGame, type Tal
 import { CITY, cityName, nextStop } from '../cities';
 import { Journey, type JourneyHost, propsOf } from '../cities/journey';
 import { CITIES } from '../data/cities';
-import { AGAIN_TOP, ANSWER_GOAL, LAST, MEET_TOP, RESUME_TOP } from '../data/finale';
+import { AGAIN_TOP, ANSWER_GOAL, LAST, LAST_AGAIN, MEET_TOP, RESUME_TOP, SILVER } from '../data/finale';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
 import { BASIC } from '../data/lessons';
@@ -540,10 +540,16 @@ export class Story implements TownHost, JourneyHost {
       await stage.bring(saved.opponent);
       await stage.travel(stage.venue(venue).area);
       this.d.last = saved.mode;
+      const duel = saved.mode === 'story' && saved.opponent === 'daniele';
+      if (duel) {
+        this.finale.dress(true);
+        if (!resumed) this.d.flags.notes = 0;
+      }
       const m = app.setMode(() => new MatchMode(app, {
         saved,
         resumed,
         hush: saved.mode === 'story' && this.abroad && this.trip.ends(saved.opponent),
+        duel,
         curtain: card ? new Promise((r) => (raise = r)) : undefined,
         onOver: (r) => this.record(r, saved),
         onEnd: (r) => void this.result(saved, r, from),
@@ -586,6 +592,8 @@ export class Story implements TownHost, JourneyHost {
   private async result(saved: SavedGame, r: MatchEnd, from: Place): Promise<void> {
     if (saved.mode === 'story' && r.result === 'win' && this.abroad && this.trip.ends(saved.opponent)) return this.trip.triumph();
     const { app } = this, story = saved.mode === 'story';
+    // 城の上で勝ったら、札も音楽も出さない。倒れたキングの前から、そのまま話へ
+    if (story && saved.opponent === 'daniele' && r.result === 'win') return this.afterMatch('daniele', 'win');
     const head = { win: 'フランクの勝ち！', loss: `${FOES[saved.opponent].name}の勝ち`, draw: '引き分け' }[r.result];
     const why = REASON[r.reason] ?? DRAW_TEXT[r.reason as keyof typeof DRAW_TEXT];
     const n = Math.ceil(r.moves.length / 2);
@@ -625,7 +633,7 @@ export class Story implements TownHost, JourneyHost {
   }
 
   private async review(saved: SavedGame, r: MatchEnd, from: Place): Promise<void> {
-    const where = { venue: saved.venue ?? 'garden', brother: saved.opponent === 'daniele' };
+    const where = { venue: saved.venue ?? 'garden', brother: saved.opponent === 'daniele', earnest: saved.mode === 'story' && saved.opponent === 'daniele' };
     void this.app.setMode(() => new ReviewMode(this.app, r, () => void (saved.mode === 'story' ? this.afterMatch(saved.opponent, r.result) : this.back(from)), where)).begin();
   }
 
@@ -634,9 +642,19 @@ export class Story implements TownHost, JourneyHost {
     if (this.abroad) return this.trip.afterMatch(foe, result);
     if (foe !== 'daniele') return this.town.afterCat(foe as CatName, result);
     const { app, d } = this;
-    const first = d.step === 'final';
+    const first = d.step === 'final', again = result === 'win' && !!d.flags.beat_ex;
     await this.must(() => this.pair('terrace', this.lookout));
-    await app.converse(LAST[result]);
+    app.audio.bgm(null, 0.1);
+    app.audio.ambience('amb_wind', 0.8);
+    await app.converse(again ? LAST_AGAIN : LAST[result]);
+    if (result === 'win' && !again) {
+      // ごほうびは、見た目だけ
+      d.flags.beat_ex = 1;
+      d.cosmetics.board = 'silver';
+      app.save.save();
+      await tellBox(app, { ...SILVER, yes: 'うれしい！' });
+    }
+    app.audio.ambience('amb_wind', 0);
     if (!first) {
       // 旅のあとの、何度めかの一局。兄は、またここで待っている
       delete d.flags.outcome;

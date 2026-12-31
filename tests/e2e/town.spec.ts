@@ -11,6 +11,15 @@ const goal = (p: Page): Promise<string> => p.evaluate(() => (document.querySelec
 const resume = async (p: Page): Promise<void> => {
   await p.locator('#continue').tap();
 };
+/** 会話を送りながら、その物が画面に出るまで進む（場面が「歩く」にならない所で使う） */
+async function through(p: Page, sel: string, sec = 60): Promise<void> {
+  const end = Date.now() + sec * 1000;
+  while (!(await p.locator(sel).first().isVisible())) {
+    if (Date.now() > end) throw new Error(`${sel} が出ない`);
+    await p.evaluate(() => fc.talk.open && !document.querySelector('.choice') && fc.talk.advance());
+    await p.waitForTimeout(150);
+  }
+}
 async function win(p: Page): Promise<void> {
   await myTurn(p);
   await play(p, 'h5', 'f7');
@@ -196,13 +205,22 @@ test('門番のねこに勝つ → 足あとが五つそろう → 門は開か�
 
 test('旅の終わり: 七つの駒で門が開く → 城の上で、本気の兄との一局', async ({ game: p }) => {
   test.setTimeout(240_000);
-  await seed(p, { started: true, exp: 'skilled', step: 'final', flags: { marks: 31, tito: 1, adriano: 1, ticket: 1, lifted: 1 }, place: { x: -11.4, z: -50.6, yaw: 3.1 } });
+  await seed(p, { started: true, exp: 'skilled', step: 'final', flags: { marks: 31, tito: 1, adriano: 1, ticket: 1, lifted: 1, home: 1, sworn: 1 }, place: { x: -11.4, z: -50.6, yaw: 3.1 } });
   await resume(p);
   await walking(p);
   await expect(p.locator('#action')).toContainText('駒をはめる', { timeout: 15_000 });
   await p.locator('#action').tap();
+  await through(p, '#key-0');
+  // 駒は、自分で1つずつ。七つでは開かず、さいごに、首の白いポーン
+  for (let i = 0; i < 7; i++) {
+    await p.locator(`#key-${i}`).tap({ timeout: 15_000 });
+    await expect(p.locator('.cheer').last()).toBeVisible();
+  }
+  await through(p, '#key-7');
+  expect((await data(p)).flags.gate).toBeUndefined();
+  await p.locator('#key-7').tap({ timeout: 15_000 });
+  await p.waitForFunction(() => fc.save.data.flags.gate === 1, null, { timeout: 30_000 });
   await talkOut(p);
-  expect((await data(p)).flags.gate).toBe(1);
 
   await p.evaluate(() => fc.stage.frank.place(-12, -50.6, Math.PI));
   await expect(p.locator('#action')).toContainText('のぼる', { timeout: 15_000 });
@@ -216,19 +234,58 @@ test('旅の終わり: 七つの駒で門が開く → 城の上で、本気の�
   await myTurn(p);
   const d = await data(p);
   expect([d.game.opponent, d.game.venue, d.flags.top]).toEqual(['daniele', 'terrace', 1]);
+  // 助言の道具は無く、投了だけは、いつもの所にある。兄は、銀のモノクルをかけている
+  expect(await p.locator('.mt-tools .tool').allInnerTexts()).toEqual(['真上から', '投了']);
+  expect(await p.evaluate(() => fc.stage.lens.on)).toBe(true);
 });
 
-test('城の上の一局が終わると、勝っても負けても、つぎの朝の庭へ', async ({ game: p }) => {
+const ON_TOP = { marks: 31, tito: 1, adriano: 1, ticket: 1, lifted: 1, home: 1, sworn: 1, gate: 1, top: 1, met: 1 };
+
+test('旅を終えた朝: 兄がモノクルをかけて、一局を申し込む', async ({ game: p }) => {
   test.setTimeout(180_000);
-  await seed(p, { started: true, exp: 'rules', step: 'final', flags: { marks: 31, tito: 1, adriano: 1, ticket: 1, gate: 1, top: 1, met: 1 }, place: { x: -1.6, z: -203.4, yaw: 3.1 }, game: nearMate('daniele', 'terrace') });
+  await seed(p, { started: true, exp: 'rules', step: 'final', flags: { marks: 31, ticket: 1, lifted: 1 }, tally: { luca: { win: 1, loss: 0, draw: 0, best: 23 } } });
   await resume(p);
-  await win(p);
-  await p.locator('#result-next').tap();
-  await p.waitForFunction(() => fc.talk.open, null, { timeout: 30_000 });
+  await p.waitForFunction(() => fc.talk.open, null, { timeout: 60_000 });
+  await through(p, '.choice');
+  await expect(p.locator('.choice')).toHaveCount(3);
+  expect(await p.evaluate(() => fc.stage.lens.on)).toBe(true);
+  expect((await data(p)).flags.home).toBe(1);
+  await p.locator('.choice', { hasText: 'やる' }).tap();
+  await through(p, '#keys-go');
+  await p.locator('#keys-go').tap();
+  await walking(p);
+  expect((await data(p)).flags.sworn).toBe(1);
+  await expect(p.locator('.goal')).toContainText('門');
+});
+
+test('城の上の一局に勝つと、札は出ずに話へ。銀の盤をもらって、つぎの朝の庭へ', async ({ game: p }) => {
+  test.setTimeout(180_000);
+  await seed(p, { started: true, exp: 'rules', step: 'final', flags: ON_TOP, place: { x: -1.6, z: -203.4, yaw: 3.1 }, game: nearMate('daniele', 'terrace') });
+  await resume(p);
+  await myTurn(p);
+  await play(p, 'h5', 'f7');
+  await p.waitForFunction(() => fc.talk.open, null, { timeout: 60_000 });
+  expect(await p.locator('#result-next').count()).toBe(0);
   expect(await p.evaluate(() => fc.stage.world.area)).toBe('terrace');
+  await through(p, 'button:has-text("うれしい")');
+  await p.locator('button', { hasText: 'うれしい' }).tap();
   await talkOut(p);
   const d = await data(p);
-  expect([d.step, d.flags.outcome, d.tally.daniele.win, await p.evaluate(() => fc.stage.world.area)]).toEqual(['done', undefined, 1, 'garden']);
+  expect([d.step, d.flags.outcome, d.flags.summer, d.cosmetics.board, d.tally.daniele.win, await p.evaluate(() => fc.stage.world.area)]).toEqual(['done', undefined, 1, 'silver', 1, 'garden']);
+});
+
+test('城の上の一局に負けても、話のあとは、つぎの朝の庭へ', async ({ game: p }) => {
+  test.setTimeout(180_000);
+  await seed(p, { started: true, exp: 'rules', step: 'final', flags: ON_TOP, place: { x: -1.6, z: -203.4, yaw: 3.1 }, game: nearMate('daniele', 'terrace') });
+  await resume(p);
+  await myTurn(p);
+  await p.locator('#resign').tap();
+  await p.getByRole('button', { name: '投了する' }).tap();
+  await p.locator('#result-next').tap({ timeout: 30_000 });
+  await p.waitForFunction(() => fc.talk.open, null, { timeout: 30_000 });
+  await talkOut(p);
+  const d = await data(p);
+  expect([d.step, d.flags.outcome, d.flags.summer, d.cosmetics.board, d.tally.daniele.loss, await p.evaluate(() => fc.stage.world.area)]).toEqual(['done', undefined, 1, 'walnut', 1, 'garden']);
 });
 
 test('つぎの場所を読みこめなくても、いまいる所で遊びつづけられる', async ({ browser }) => {
@@ -238,7 +295,7 @@ test('つぎの場所を読みこめなくても、いまいる所で遊びつ�
   p.on('pageerror', (e) => thrown.push(e.message));
   await p.goto(URL);
   await booted(p);
-  await seed(p, { started: true, exp: 'rules', step: 'final', flags: { marks: 31, tito: 1, adriano: 1, ticket: 1, gate: 1, top: 1 }, place: { x: -12, z: -50.6, yaw: 3.14 } });
+  await seed(p, { started: true, exp: 'rules', step: 'final', flags: { marks: 31, tito: 1, adriano: 1, ticket: 1, home: 1, sworn: 1, gate: 1, top: 1 }, place: { x: -12, z: -50.6, yaw: 3.14 } });
   await resume(p);
   await walking(p);
   await p.route('**/rome_terrace*', (r) => r.abort());

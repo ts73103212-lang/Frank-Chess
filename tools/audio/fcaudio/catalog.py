@@ -3,7 +3,7 @@
 音源そのものは 曲 -18 LUFS、ジングル -16 LUFS にそろえてある。gain は再生するときに掛ける音量。
 ゲーム側 (src/audio/audio.ts) は曲の音量つまみの初期値が 0.8 で、実際には 0.8^1.6 ≒ 0.70 倍になるため、
 それを掛けたあとで 曲 ≒ -23 LUFS、ジングル ≒ -20 LUFS、効果音 = sfx/__init__.py の level で並ぶように決めた。
-quality は LAME の VBR 品質（小さいほど高音質）。全体で 8.1 MB に収める。
+quality は LAME の VBR 品質（小さいほど高音質）。全体で 9.3 MB に収める。
 out_sr=24000 は、書き出すときだけ標本化周波数を落とす印。11.5 kHz より上にほとんど音の無い曲なら、
 44.1 kHz の quality 6 とほぼ同じ粗さのまま、3割ほど小さくなる（音域ごとの雑音を測って確かめた）。
 """
@@ -35,6 +35,10 @@ BGM = (
     Track("castle", "castle", gain=0.72, quality=7.5, out_sr=24000),
     Track("terrace", "terrace", gain=0.74, quality=8.0, out_sr=24000),
     Track("cats", "cats", gain=0.68, quality=8.0, out_sr=24000),
+    # さいごの一局。3つ同時に鳴らして、形勢で重ねる。重なると大きくなるので、1つずつは小さめ
+    Track("finale_low", "finale", "low", 0.52, 8.6, 24000),
+    Track("finale_mid", "finale", "mid", 0.46, 8.6, 24000),
+    Track("finale_theme", "finale", "theme", 0.54, 8.6, 24000),
 )
 
 JINGLE_GAIN = {

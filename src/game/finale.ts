@@ -11,7 +11,7 @@ import { ROME_PLACES } from '../data/places';
 import type { SaveData } from '../core/save';
 import { pieceIcon } from '../match/board2d';
 import { button, fresh, h, leave, wait } from '../ui/dom';
-import { type Line, preloadFaces } from '../ui/talk';
+import type { Line } from '../ui/talk';
 import { shot } from '../world/camera';
 import { PIECES } from '../world/gate';
 import { Walker } from '../world/walker';
@@ -54,6 +54,7 @@ export class Finale {
   /** 旗と、兄の右目を、いまの記録に合わせる。place は、兄が本気で向かい合う場面か */
   dress(earnest = false): void {
     const { d } = this, { world, daniele } = this.app.stage;
+    this.app.stage.evening(0);
     world.furl(d.step === 'final' || !!d.flags.summer);
     const on = earnest || (this.hushed && !!(d.flags.home || d.flags.gate));
     if (on !== this.lens.on) this.lens.wear(on ? daniele : null);
@@ -68,8 +69,7 @@ export class Finale {
     app.audio.bgm(null, 0.8);
     app.audio.silenceAmbience();
     // 帰りの語りの間に、庭と、兄の2つめの顔を用意する
-    preloadFaces(['radio']);
-    for (const f of ['smile', 'thinking', 'check'] as const) new Image().src = `./assets/portraits/daniele-ex_${f}.webp`;
+    for (const f of ['radio_smile', 'daniele-ex_smile', 'daniele-ex_thinking', 'daniele-ex_check']) new Image().src = `./assets/portraits/${f}.webp`;
     const told = app.narrate([...lines, ...DAWN], { skip: false });
     await app.stage.go('roma', 'garden').finally(() => told);
     this.dress();

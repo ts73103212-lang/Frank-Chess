@@ -8,6 +8,9 @@ import { CITY, cityName, findsOf, ROUTE } from '../cities';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
 import { STOPS } from '../data/town';
+import { DAWN_FRANK, DAWN_VOICE } from '../data/finale';
+import { heard, MEMORIES } from '../match/memories';
+import { PIECES } from '../world/gate';
 import type { App } from '../game/app';
 import { CHECKING, type Chapter, type Milestone } from '../game/milestones';
 import { type LiftLevel, TARGET } from '../lifting/core';
@@ -16,7 +19,7 @@ import { modelOf } from '../characters/coat';
 import type { Find } from '../cities/types';
 import type { StreetMap } from './streetmap';
 import { phrase } from './phrase';
-import { faceUrl } from './talk';
+import { faceUrl, NAMES } from './talk';
 
 export interface Sheet {
   el: HTMLElement;
@@ -164,6 +167,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     }),
     h('h3', null, '対局'),
     segRow('盤の見え方', [['3d', '立体'], ['2d', '真上から']], s.view, (v) => set('view', v), '対局中のボタンでも切り替えられます'),
+    app.save.data.flags.beat_ex ? segRow('盤と駒', [['walnut', '木'], ['silver', '銀']], app.save.data.cosmetics.board, (v) => ((app.save.data.cosmetics.board = v), app.save.soon()), '次に盤を出したときから変わります') : '',
     switchRow('指す前に、もう一度押して決める', s.confirm, (v) => set('confirm', v), '押しまちがいが気になるときに'),
     h('h3', null, '読みやすさ・操作'),
     segRow('会話の速さ', [[0, 'ゆっくり'], [1, 'ふつう'], [2, 'はやい'], [3, '一度に']], s.text, (v) => set('text', v)),
@@ -296,6 +300,7 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
           h('div', { class: 'nums' }, n(m.win, '勝ち'), n(m.loss, '負け'), n(m.draw, '引き分け')),
           h('p', null, m.best ? `いちばん早い勝ち: ${m.best}手` : 'まだ勝ちはありません。'),
         );
+        if (id === 'daniele' && d.flags.notes !== undefined) body.append(notesOf(d.flags.notes));
       }
       for (const id of friendsOf().filter((x) => met(app, x))) {
         const l = d.lift[id] ?? { win: 0, loss: 0, rally: 0, perfect: 0 };
@@ -323,6 +328,8 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
             on ? [...r.voice.map(([v]) => h('p', null, flat(v))), h('p', { class: 'mine' }, flat(`フランク「${r.frank.text}」`))] : h('p', null, been ? `ザー……。手がかり: ${r.hint}` : 'まだ行っていない街'))),
         );
       }
+      // 旅を終えた朝の、さいごの1枚
+      if (d.flags.home) body.append(h('div', { class: 'find heard', data: { radio: 'dawn' } }, h('div', { class: 'pic' }, h('img', { src: faceUrl('radio', 'smile'), alt: '' })), h('div', null, h('b', null, 'つぎの朝、庭で'), h('p', null, phrase(DAWN_VOICE.replace(/\n/g, ''))), h('p', { class: 'mine' }, phrase(`フランク「${DAWN_FRANK.replace(/\n/g, '')}」`)))));
       if (stops.every((c) => heard(c.id))) body.append(note('七つの街の声が、そろいました。上からつなげて読むと、ひとつの夏になります。', { marginTop: '14px' }));
     } else {
       const towns = [d.city, ...d.visited.filter((c) => c !== d.city)];
@@ -338,6 +345,14 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
   sh.head.after(tabs);
   sh.foot.remove();
   show(tab);
+}
+
+/** 城の上の一局で鳴った音。まだの友だちは影のままで、つぎの目あてになる */
+function notesOf(mask: number): HTMLElement {
+  const on = heard(mask);
+  return h('div', { class: 'notes', id: 'notes' }, h('b', null, `この一局で鳴った音 ${on.length}/${MEMORIES.length}`),
+    h('div', null, MEMORIES.map((m, i) => h('span', { class: on.includes(m) ? 'on' : '', data: { who: m }, style: { '--c': PIECES[i][1] } }, h('img', { src: faceUrl(m, 'smile'), alt: `${NAMES[m]}${on.includes(m) ? '' : '（まだ）'}` })))),
+    h('p', null, '旅の友だちの、とくいな手を使うと、音がひとつ鳴ります。'));
 }
 
 // ---------------------------------------------------------------- 相手えらび

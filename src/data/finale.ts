@@ -125,6 +125,14 @@ export const LAST: Record<'win' | 'loss' | 'draw', Line[]> = {
     { who: 'daniele', face: 'smile', text: '……つぎは、決めよう。\nいつでも、ここにいる。' },
   ],
 };
+/** 二度め からの勝ち */
+export const LAST_AGAIN: Line[] = [
+  { who: 'daniele', face: 'in-check', text: '……また、おれの負けだ。' },
+  { who: 'daniele', face: 'win', text: 'まぐれじゃ、なかったな。' },
+  { who: 'frank', face: 'win', text: 'へへ。……もう一回？' },
+  { who: 'daniele', face: 'win', text: 'ああ。なんどでもだ。' },
+];
+export const SILVER = { title: '銀の盤と駒', text: '兄の、しまってあった盤です。\n庭と城の上の一局で使えます。\n盤は「設定」で、いつでも選べます。' };
 /** 分かれ道の見直しで、本気の兄が言うこと */
 export const REVIEW_SAY = {
   wait: '一局を、はじめから見直す。\n……すこし、待て。',
@@ -132,6 +140,7 @@ export const REVIEW_SAY = {
   best: 'それだ。\nその手が、いちばん こわかった。',
   good: '悪くない。\nそれでも、おれは苦しかった。',
   okay: '指せる手だ。\nだが、まだ上がある。',
-  bad: 'それは、読んでいる。\nもう一度だ。',
+  worse: 'それは、読んでいる。\nもう一度だ。',
+  'same-mistake': 'さっきと、同じ道だ。\nもう一度だ。',
   answer: 'こういう道もあった。\nつぎは、おまえが見つけろ。',
 } as const;
