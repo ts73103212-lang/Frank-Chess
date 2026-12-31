@@ -50,8 +50,8 @@ test('兄の書き置き: 解くと金の足あとが1つ。つぎの盤まで�
   expect(Math.hypot(at[0] - 19.6, at[2] + 20.6)).toBeLessThan(0.6);
   expect(await p.evaluate(() => (window as any).__out)).toEqual([]); // eslint-disable-line @typescript-eslint/no-explicit-any
   expect(await p.evaluate(() => fc.stage.world.area)).toBe('arena');
-  // 遠くなった庭は手放し、いつも3か所まで
-  expect(await p.evaluate(() => ['garden', 'alley', 'arena', 'river', 'castle', 'terrace'].filter((n) => fc.stage.world.isOpen(n)).length)).toBeLessThanOrEqual(3);
+  // 歩いて行ける所は、街を出るまで手放さない。歩いては行けない城の上は、読まない
+  expect(await p.evaluate(() => ['garden', 'alley', 'arena', 'river', 'castle', 'terrace'].filter((n) => fc.stage.world.isOpen(n)))).toEqual(['garden', 'alley', 'arena', 'river', 'castle']);
   await expect(p.locator('#action')).toBeVisible();
 });
 

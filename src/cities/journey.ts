@@ -127,22 +127,22 @@ export class Journey {
     return [...l].reverse().find((s) => !s.after || this.has(s.after)) ?? l[0];
   }
 
-  async walk(): Promise<void> {
+  /** to は、立つ所。呼ばれた時に決めておく。読んでいる間に、自動の記録が trip.place を前の場所へ書きもどすことがある */
+  async walk(to = this.trip.place): Promise<void> {
     const { app, city } = this, { stage } = app;
     if (city.audio) void app.audio.town(city.id);
-    await stage.go(city.id, (t) => areaIn(t, this.trip.place) ?? city.arrive.area);
-    const p = areaIn(stage.world.town, this.trip.place) ? this.trip.place! : city.arrive;
-    await stage.bring(city.friend);
+    await stage.go(city.id, (t) => areaIn(t, to) ?? city.arrive.area);
+    const p = to && areaIn(stage.world.town, to) ? to : city.arrive;
+    // 幕の裏で、先に立たせる。前の場所に立ったままだと、まわりの用意も自動の記録も、前の場所のつもりで進む
+    stage.frank.place(p.x, p.z, p.yaw);
+    await stage.gather(city.friend);
     preloadFaces([city.friend]);
     app.setMode(() => new WalkMode(app, { ...this.plan(), at: { x: p.x, z: p.z, yaw: p.yaw }, city, touch: (q) => q.run?.(this) ?? true, onMenu: () => this.host.menu(), onNotebook: () => this.host.notebook() }));
   }
 
   /** 幕をはさんで移る。歩いてつながっていない場所（建物の中、塔の上）の、出入りに */
   moveTo(p: At): Promise<void> {
-    return this.host.must(async () => {
-      this.trip.place = { x: p.x, z: p.z, yaw: p.yaw };
-      await this.walk();
-    });
+    return this.host.must(() => this.walk({ x: p.x, z: p.z, yaw: p.yaw }));
   }
 
   private plan(): Pick<WalkOptions, 'goal' | 'lead' | 'errands' | 'brother' | 'who' | 'onDaniele'> {

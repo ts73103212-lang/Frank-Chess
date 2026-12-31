@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { Dye } from '../characters/coat';
 import { jsonToGlb, type GltfJson } from './gltfjson';
 import { openPicture } from './pictures';
 import type { Shape } from './pictures.worker';
@@ -30,14 +31,14 @@ interface GltfPictures {
   samplers?: { wrapS?: number }[];
   materials?: { pbrMetallicRoughness?: { baseColorTexture?: { index: number } } }[];
 }
-/** モデルに入っている絵も、街の絵と同じ持ち方にする。squeeze なら、色の絵を縮めて持つ */
-const pictures = (squeeze: boolean, half: boolean) => (parser: GLTFParser) => ({
+/** モデルに入っている絵も、街の絵と同じ持ち方にする。squeeze なら、色の絵を縮めて持つ。dye は、色の絵の染めかえ */
+const pictures = (squeeze: boolean, half: boolean, dye?: Dye) => (parser: GLTFParser) => ({
   name: 'EXT_texture_webp', // もとからある読み方と入れ替わる名前
   loadTexture: async (i: number): Promise<THREE.Texture> => {
     const j = parser.json as GltfPictures, d = j.textures[i], im = j.images[d.extensions?.EXT_texture_webp?.source ?? d.source!];
     const color = !!j.materials?.some((m) => m.pbrMetallicRoughness?.baseColorTexture?.index === i);
     const bytes = (await parser.getDependency('bufferView', im.bufferView)) as ArrayBuffer;
-    const t = await openPicture(new Blob([bytes], { type: im.mimeType }), { shape: squeeze && color ? 'solid' : undefined, mips: true, half });
+    const t = await openPicture(new Blob([bytes], { type: im.mimeType }), { shape: squeeze && color ? 'solid' : undefined, mips: true, half, dye: color ? dye : undefined });
     t.flipY = false;
     t.wrapS = t.wrapT = j.samplers?.[d.sampler ?? -1]?.wrapS === 33071 ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
     parser.associations.set(t, { textures: i });
@@ -97,14 +98,15 @@ export class AssetScope {
     return t;
   }
 
-  /** squeeze は、模様の絵を縮めて持つ（犬のように、大きな絵を持つモデル）。half は、絵の縦横を半分にする */
-  model(path: string, squeeze = false, half = false): Promise<GLTF> {
+  /** squeeze は、模様の絵を縮めて持つ（犬のように、大きな絵を持つモデル）。half は、絵の縦横を半分にする。dye は、街のねこの毛の色 */
+  model(path: string, squeeze = false, half = false, dye?: Dye): Promise<GLTF> {
     const hit = this.models.get(path);
     if (hit) return hit;
     return this.keep(this.models, path, this.track(
       retry(() => modelBytes(path)).then((buf) => {
         this.bytes += buf.byteLength;
-        return AssetScope.gltf[+squeeze + (half ? 2 : 0)].parseAsync(buf, '');
+        const by = dye ? new GLTFLoader().register(pictures(squeeze, half, dye)) : AssetScope.gltf[+squeeze + (half ? 2 : 0)];
+        return by.parseAsync(buf, '');
       }),
     ));
   }

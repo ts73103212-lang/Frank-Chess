@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 // 絵を開いて、GPU がそのまま読める形にする係。大きな絵を開いて縮める間も、ゲームは止まらない。
+import { type Dye, dyePixels } from '../characters/coat';
 import { astcSize, encodeAstc, THUMB } from './astc';
 
 export type Shape =
@@ -17,6 +18,12 @@ export interface Job {
   mips: boolean;
   /** 縦横を半分にする */
   half: boolean;
+  /** 街のねこの毛の色に染める。shape が solid の絵だけ */
+  dye?: Dye;
+}
+/** 仕事の調子。slow なら、少し縮めては休む */
+export interface Pace {
+  slow: boolean;
 }
 export interface Level {
   data: Uint8Array;
@@ -66,9 +73,17 @@ function bleed(p: Uint8ClampedArray, w: number, h: number): void {
   for (let i = w * (h - 1) - 1; i >= 0; i--) if (!px[i]) px[i] = px[i + w] & 0xffffff;
 }
 
+let slow = false, since = 0;
+/** 帯ごとの、ひと息。ゆっくりのときは、働いた時間の1.5倍だけ休む。休んでいる間に、急ぐ知らせも届く */
+async function breathe(): Promise<void> {
+  if (slow) await new Promise((r) => setTimeout(r, Math.min(300, (performance.now() - since) * 1.5)));
+  since = performance.now();
+}
+
 async function run(j: Job): Promise<Omit<Done, 'id'>> {
   const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } as const;
   let im = await createImageBitmap(j.blob, o);
+  since = performance.now();
   if (j.half) {
     const big = im;
     im = await createImageBitmap(big, { ...o, resizeWidth: big.width >> 1, resizeHeight: big.height >> 1, resizeQuality: 'medium' });
@@ -96,6 +111,7 @@ async function run(j: Job): Promise<Omit<Done, 'id'>> {
           n[t]++;
         }
       }
+      await breathe();
     }
     im.close();
     return { levels: [{ data, width: w, height: h }], thumb: Uint8Array.from(sum, (v, i) => v / Math.max(1, n[i])) };
@@ -116,12 +132,15 @@ async function run(j: Job): Promise<Omit<Done, 'id'>> {
     const bh = Math.min(BAND, h - y0);
     g.drawImage(im, 0, -y0);
     const p = g.getImageData(0, 0, w, bh).data;
+    if (j.dye) dyePixels(j.dye, p);
     encodeAstc(p, w, bh, false, to, y0 * row);
     if (small && y0 >> 1 < H) halve(p, w, bh, small, (y0 >> 1) * W * 4);
+    await breathe();
   }
   im.close();
   while (small) {
     encodeAstc(small, W, H, false, level(W, H));
+    if (W > 200) await breathe();
     if (W === 1 && H === 1) break;
     const w2 = Math.max(1, W >> 1), h2 = Math.max(1, H >> 1), next = new Uint8Array(w2 * h2 * 4);
     halve(small, W, H, next, 0);
@@ -132,8 +151,9 @@ async function run(j: Job): Promise<Omit<Done, 'id'>> {
 
 // 1枚ずつ。何枚も同時に広げると、それだけで記憶がいっぱいになる
 let queue = Promise.resolve();
-self.onmessage = (e: MessageEvent<Job>) => {
+self.onmessage = (e: MessageEvent<Job | Pace>) => {
   const j = e.data;
+  if ('slow' in j) return void (slow = j.slow);
   queue = queue.then(async () => {
     let r: Omit<Done, 'id'>;
     try {

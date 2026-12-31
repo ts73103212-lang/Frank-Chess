@@ -94,6 +94,12 @@ test('塔のとびらは、盤がすむまで開かない。すむと、てっ�
   await seed(p, begin(['voce', 'voltone', 'ball', 'torre'], at));
   await p.locator('#continue').tap();
   await walking(p);
+  // 上の用意に時間がかかり、その間に自動の記録が何度割りこんでも、着くのは塔の上
+  await p.evaluate(() => {
+    const { stage } = fc, go = stage.go.bind(stage);
+    stage.go = async (...a: unknown[]) => (await new Promise((r) => setTimeout(r, 900)), go(...a));
+    setInterval(() => fc.persist(), 60);
+  });
   await go(p, 51.9, -6.2, 'のぼる');
   await expect(p.locator('#stairs')).toBeVisible(); // 待つ間は、階だんの絵
   await expect.poll(async () => { if (await p.evaluate(() => fc.talk.open)) await p.touchscreen.tap(195, 700); return p.evaluate(() => fc.stage.world.area); }, { timeout: 40_000 }).toBe('cima');
@@ -101,6 +107,7 @@ test('塔のとびらは、盤がすむまで開かない。すむと、てっ�
   await talkOut(p);
   await walking(p);
   await expect(p.locator('#stairs')).toHaveCount(0);
+  expect(await p.evaluate(() => fc.stage.frank.root.position.z)).toBeLessThan(-100);
   await go(p, 45.4, -118.4, 'おりる');
   await expect.poll(() => p.evaluate(() => fc.stage.world.area), { timeout: 40_000 }).toBe('torri');
   await walking(p);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { type Dye, dyed } from '../characters/coat';
 import { THUMB } from './astc';
-import type { Done, Job, Level, Shape } from './pictures.worker';
+import type { Done, Job, Level, Pace, Shape } from './pictures.worker';
 
 /**
  * 絵の持ち方。
@@ -34,8 +35,8 @@ function keep(t: THREE.Texture, k: Kept): THREE.Texture {
   });
   return t;
 }
-/** いま GPU に置いている絵の、およその大きさ（MB） */
-export const pictureMB = (): number => [...kept.values()].reduce((a, k) => a + k.bytes, 0) / 1e6;
+/** いま GPU に置いている絵の、およその大きさ（MB）。of を渡すと、その絵の分だけ */
+export const pictureMB = (of: Iterable<THREE.Texture> = kept.keys()): number => [...of].reduce((a, t) => a + (kept.get(t)?.bytes ?? 0), 0) / 1e6;
 
 /** 描画が切れて戻ったときに、消えた絵を開き直す。thin なら、縮めた絵のいちばん細かい段を捨てて、4分の1にする */
 export async function reviveAll(thin = false): Promise<void> {
@@ -58,7 +59,7 @@ const waiting = new Map<number, (d: Done) => void>();
 const busy = [0, 0];
 const line: (() => void)[] = [];
 async function ask(j: Omit<Job, 'id'>): Promise<Done> {
-  while (astc && (gate || (busy[0] && busy[1]))) await (gate ? gate.wait : new Promise<void>((go) => line.push(go)));
+  while (astc && (gate || (rush ? busy[0] && busy[1] : busy[0] || busy[1]))) await (gate ? gate.wait : new Promise<void>((go) => line.push(go)));
   // 並んでいる間に、係が動かないと分かった
   if (!astc) throw new Error('worker');
   const who = busy[0] <= busy[1] ? 0 : 1;
@@ -75,6 +76,29 @@ async function ask(j: Omit<Job, 'id'>): Promise<Done> {
     busy[who]--;
     line.shift()?.();
   }
+}
+
+/**
+ * 急いでいる仕事の数。幕の裏では、2人がかりで休まず縮める。
+ * 0 なら、遊んでいる最中の先読み。1人が、少し縮めては休む。計算の口を取り合って、歩いている画面がカクつくため
+ */
+let rush = 0;
+export const rushing = (): boolean => rush > 0;
+/** 急いでほしい間、呼んでおく。戻り値を呼ぶと、おしまい */
+export function hurry(): () => void {
+  let on = true;
+  pace(1);
+  return () => {
+    if (on) pace(-1);
+    on = false;
+  };
+}
+function pace(d: number): void {
+  const was = !!rush;
+  rush += d;
+  if (was === !!rush) return;
+  for (const w of workers) w?.postMessage({ slow: !rush } satisfies Pace);
+  if (rush) for (const go of line.splice(0)) go();
 }
 
 /** 休んでいる間の門。閉じている間は、新しい絵を開き始めない（もう頼んだ分は、そのまま終わらせる） */
@@ -102,6 +126,7 @@ function start(): Worker {
     waiting.delete(e.data.id);
   };
   w.onerror = giveUp;
+  w.postMessage({ slow: !rush } satisfies Pace);
   return w;
 }
 /** 係が動かない端末では、これから先の絵も、ふつうの持ち方にする */
@@ -130,6 +155,8 @@ export interface PictureOptions {
   shape?: Shape;
   mips: boolean;
   half?: boolean;
+  /** 街のねこの毛の色に染める。色の絵（solid）だけ */
+  dye?: Dye;
 }
 
 /** 絵を1枚、GPU に渡せる形で開く。向き・くり返しなどは、呼んだ側で決める */
@@ -137,12 +164,19 @@ export async function openPicture(blob: Blob, o: PictureOptions): Promise<THREE.
   await opened();
   if (astc && o.shape) {
     try {
-      return packed(await ask({ blob, shape: o.shape, mips: o.mips, half: !!o.half }), o);
+      return packed(await ask({ blob, shape: o.shape, mips: o.mips, half: !!o.half, dye: o.dye }), o);
     } catch {
       /* 縮められなかった絵は、ふつうに開く */
     }
   }
-  const src = await decode(blob, !!o.half), t = new THREE.Texture(src as unknown as HTMLImageElement);
+  const open = async (): Promise<ImageBitmap | HTMLImageElement | HTMLCanvasElement> => {
+    const im = await decode(blob, !!o.half);
+    if (!o.dye) return im;
+    const c = dyed(o.dye, im, im.width, im.height);
+    (im as Partial<ImageBitmap>).close?.();
+    return c;
+  };
+  const src = await open(), t = new THREE.Texture(src as unknown as HTMLImageElement);
   t.premultiplyAlpha = false;
   if (o.shape === 'gray') {
     t.format = THREE.RedFormat;
@@ -156,7 +190,7 @@ export async function openPicture(blob: Blob, o: PictureOptions): Promise<THREE.
   return keep(t, {
     bytes: src.width * src.height * (o.shape === 'gray' ? 1 : 4) * (o.mips ? 4 / 3 : 1),
     revive: async () => {
-      const im = await decode(blob, !!o.half);
+      const im = await open();
       if (!kept.has(t)) return void (im as Partial<ImageBitmap>).close?.();
       t.image = im as HTMLImageElement;
       t.needsUpdate = true;

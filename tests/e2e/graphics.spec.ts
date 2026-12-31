@@ -57,6 +57,39 @@ for (const astc of [true, false])
     expect(await p.evaluate(() => fc.gfx.renderer.getContext().getError())).toBe(0);
   });
 
+test('幕が上がったとき、歩いて行ける所はみんなそろっている。場所の境目をまたいでも、絵も形も描き方も、新しく用意しない', async ({ game: p }) => {
+  test.setTimeout(150_000);
+  await p.addInitScript(() => {
+    const sent: string[] = [], P = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: unknown[]) => unknown>;
+    Object.assign(window, { sent });
+    const size = (x: unknown): number => {
+      const o = x as { byteLength?: number; width?: number; height?: number } | null;
+      return o?.byteLength ?? (o?.width && o.height ? o.width * o.height * 4 : 0);
+    };
+    for (const k of ['compressedTexImage2D', 'compressedTexSubImage2D', 'texImage2D', 'texSubImage2D', 'bufferData', 'linkProgram']) {
+      const o = P[k];
+      P[k] = function (this: unknown, ...a: unknown[]) {
+        const n = Math.max(0, ...a.map(size));
+        // 毎こまの骨の動きや、影・字の札のような小さな物は数えない
+        if (k === 'linkProgram' || n > 60_000) sent.push(`${k} ${Math.round(n / 1000)}KB`);
+        return o.apply(this, a);
+      };
+    }
+  });
+  await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place: { x: 15.9, z: -13.5, yaw: 3 } });
+  await p.locator('#continue').tap();
+  await walking(p);
+  const town = ['garden', 'alley', 'arena', 'river', 'castle'];
+  const open = (): Promise<string[]> => p.evaluate((l) => l.filter((n) => fc.stage.world.isOpen(n)), town);
+  expect(await open()).toEqual(town);
+  expect(await p.evaluate(() => (window as unknown as { sent: string[] }).sent.splice(0).length), '数える仕掛けが、はたらいている').toBeGreaterThan(20);
+  await p.evaluate(() => fc.mode.walker.goTo(20.5, -22));
+  await expect.poll(() => p.evaluate(() => [fc.stage.world.area, fc.mode.walker.walking]), { timeout: 60_000 }).toEqual(['arena', false]);
+  await p.waitForTimeout(1500);
+  expect(await p.evaluate(() => (window as unknown as { sent: string[] }).sent)).toEqual([]);
+  expect(await open()).toEqual(town);
+});
+
 test('描画が戻ってこない端末では、開き直しをすすめ、押すと続きから遊べる', async ({ game: p }) => {
   await seed(p, { started: true, exp: 'rules', step: 'after', flags: { ticket: 1, lifted: 1 }, place: { x: -3, z: 2.4, yaw: 1.57 } });
   await p.locator('#continue').tap();

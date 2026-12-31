@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { AssetScope } from '../core/assets';
 import { smooth } from '../core/math';
 import { THUMB } from '../core/astc';
-import { restPictures } from '../core/pictures';
+import { hurry, pictureMB, restPictures, rushing } from '../core/pictures';
+import { touchFirst } from '../core/save';
 import type { Collider } from './collision';
 import { groundAt, terrain } from './ground';
 import { LIGHTS } from './lights';
@@ -57,8 +58,15 @@ export const filePrefix = (city: string): string => (city === 'roma' || city ===
 export type Pick = AreaName | ((t: TownMap) => AreaName);
 /** となりの場所の遠景へ溶かし替える時間(秒) */
 const MELT = 0.7;
-/** 同時に持っておく場所の数。いまいる所と、両どなり */
+/** 絵の持ち分にかかわらず、いつも持っておく場所の数。いまいる所と、両どなり */
 const KEEP = 3;
+/**
+ * 絵の持ち分(MB)。これに入るかぎり、街の場所を手放さない。9匹を並べた 115 MB は、本人の iPhone で動いた。
+ * パソコンの GPU は、縮めた絵を読めないことが多い。同じ街が4倍の大きさになるが、記憶には余裕がある
+ */
+const LIMIT = touchFirst() ? 110 : 480;
+/** 歩き始める前の用意に、いちばん長くかけてよい時間(ミリ秒) */
+const PATIENCE = 8000;
 /** 読めなかったとなりを、もう一度ためすまでの間(ミリ秒) */
 const RETRY = 5000;
 /** どれか1つでも読めなければ、読めた分も手放してから知らせる */
@@ -79,6 +87,8 @@ interface Place {
   parts: Map<string, THREE.Object3D[]>;
   /** 最後にいた順。遠くて古い所から手放す */
   seenAt: number;
+  /** この場所だけの絵の大きさ(MB)。となりと分け合う遠景と、くり返しの床は入れない */
+  mb: number;
 }
 interface Pano {
   mesh: THREE.Mesh;
@@ -118,19 +128,31 @@ export class World {
   onTown: (() => void) | null = null;
   /** 材質の用意。見せる前に済ませて、引っかかりをなくす */
   prepare: ((o: THREE.Object3D) => Promise<unknown>) | null = null;
+  /** その物だけを、見えない所で1回描く */
+  prime: ((list: THREE.Object3D[]) => void) | null = null;
 
   /** 何か所もで使い回す絵 */
   private common: AssetScope;
   private places = new Map<AreaName, Place>();
   private panos = new Map<string, Pano>();
   private pending = new Map<AreaName, Promise<void>>();
-  private uploads: { tex: THREE.Texture; done: () => void }[] = [];
+  private drawing = new Map<string, Promise<Pano>>();
+  /** こまを分けてする仕事。絵を送る・初めて映る物を描いておく */
+  private jobs: { run: () => void; done: () => void }[] = [];
+  private beat = 0;
   /** となりの先読みを休んでいるか */
   private resting = false;
   /** 1こまも落としたくない場面（リフティング）の間、となりの先読みを休む。どこかへ移るときは、自分で起きる */
   rest(on: boolean): void {
     this.resting = on;
     restPictures(on);
+  }
+  /** 街を歩いて遊んでいるか。題名画面では、となりより先は読まない */
+  private roaming = false;
+  roam(on: boolean): void {
+    if (on === this.roaming) return;
+    this.roaming = on;
+    if (on && this.town && this.places.has(this.area)) void this.around(this.area);
   }
   private clock = 0;
   /** 離れた場所へ移るとちゅう。元の場所の光や遠景を、用意ができるまで変えない */
@@ -168,6 +190,7 @@ export class World {
       this.onLeave?.();
       this.era++;
       this.pending.clear();
+      this.drawing.clear();
       window.clearTimeout(this.again);
       for (const n of [...this.places.keys()]) this.close(n);
       this.tiles.dispose();
@@ -250,15 +273,19 @@ export class World {
     return here;
   }
   private again = 0;
-  /** となりを順に読む。読めない所があっても、残りは読む。少しおいて、もう一度ためす（それまでは、見えない壁のまま） */
+  /**
+   * となりから順に、歩いて行ける所をみんな読む。絵の持ち分に入るかぎり、街を出るまで手放さない。
+   * 場所の境目をまたぐたびに読むと、そのたびに画面がカクつく。
+   * 読めない所があっても、残りは読む。少しおいて、もう一度ためす（それまでは、見えない壁のまま）
+   */
   private async around(name: AreaName): Promise<void> {
     let left = false;
-    const era = this.era, here = () => this.era === era && this.area === name;
+    const era = this.era, here = () => this.era === era && this.area === name, { near } = this.town.areas[name];
     // となりを読む前に、もう遠い所を手放しておく。読んでからだと、その間だけ余分に持つことになる
-    this.trim(KEEP - this.town.areas[name].near.filter((n) => !this.places.has(n)).length);
-    for (const n of this.town.areas[name].near) {
+    this.trim(near.filter((n) => !this.places.has(n)));
+    for (const n of this.reach(name)) {
       while (this.resting && here()) await new Promise((r) => setTimeout(r, 200));
-      if (here()) await this.open(n).catch(() => (left = true));
+      if (here() && (near.includes(n) || (this.roaming && this.fits([n])))) await this.open(n).catch(() => (left = true));
     }
     if (this.era !== era) return;
     this.trim();
@@ -267,14 +294,45 @@ export class World {
     this.again = window.setTimeout(() => this.area === name && void this.around(name), RETRY);
   }
 
+  /** 歩いて行ける所。近い順で、はじめは自分 */
+  private reach(name: AreaName): AreaName[] {
+    const l = [name];
+    for (const a of l) for (const n of this.town.areas[a].near) if (!l.includes(n) && this.exists(n)) l.push(n);
+    return l;
+  }
+  /** これから l を読んでも、絵の持ち分に入るか。1か所の大きさは、いま開いている所の平均で見積もる */
+  private fits(l: AreaName[]): boolean {
+    const p = [...this.places.values()], one = p.length ? p.reduce((a, q) => a + q.mb, 0) / p.length : 14;
+    const far = new Set(l.map((n) => this.town.areas[n].pano.tex).filter((k) => !this.panos.has(k)));
+    return pictureMB() + l.length * one + far.size * 3 <= LIMIT;
+  }
+  /**
+   * 歩き始める前に、幕の裏で、歩いて行ける所をみんな急いで用意する。
+   * 電波がわるければ、待たせすぎない所で切り上げる（残りは、歩いている間にゆっくり）
+   */
+  async gather(): Promise<void> {
+    const done = hurry(), era = this.era, l = this.reach(this.area);
+    let on = true;
+    const all = async () => {
+      await Promise.allSettled(l.splice(0, KEEP).map((n) => this.open(n)));
+      for (const n of l) if (on && era === this.era && this.fits([n])) await this.open(n).catch(() => undefined);
+      while (on && era === this.era && this.jobs.length) await new Promise((r) => setTimeout(r, 30));
+    };
+    await Promise.race([all(), new Promise((r) => setTimeout(r, PATIENCE))]);
+    on = false;
+    done();
+  }
+
   /** 歩いては行けない所へ移る（幕の裏で使う）。用意ができた瞬間に、光も遠景も切り替わる */
   async travel(name: AreaName): Promise<void> {
     this.rest(false);
     this.leaving++;
+    const done = hurry();
     try {
       await this.open(name);
     } finally {
       this.leaving--;
+      done();
     }
     await this.enter(name);
   }
@@ -294,10 +352,11 @@ export class World {
     }
     return 99;
   }
-  private trim(keep = KEEP): void {
+  /** 絵の持ち分をこえていたら、遠くて古い所から手放す。more は、これから読む所 */
+  private trim(more: AreaName[] = []): void {
     const near = new Set([this.area, ...this.town.areas[this.area].near]);
     const far = [...this.places.keys()].filter((n) => !near.has(n)).sort((a, b) => this.distance(this.area, b) - this.distance(this.area, a) || this.places.get(a)!.seenAt - this.places.get(b)!.seenAt);
-    while (this.places.size > keep && far.length) this.close(far.shift()!);
+    while (far.length && !this.fits(more)) this.close(far.shift()!);
   }
   private close(name: AreaName): void {
     const p = this.places.get(name);
@@ -326,7 +385,31 @@ export class World {
   /** 絵を1枚ずつ、こまを分けて転送する。はじめの読みこみだけは、待たせず一度に */
   private send(tex: THREE.Texture[]): Promise<unknown> {
     if (!this.places.size) return Promise.resolve();
-    return Promise.all(tex.map((t) => new Promise<void>((done) => this.uploads.push({ tex: t, done }))));
+    return Promise.all(tex.map((t) => this.later(() => this.renderer.initTexture(t))));
+  }
+  private later(run: () => void): Promise<void> {
+    return new Promise((done) => this.jobs.push({ run, done }));
+  }
+  /**
+   * 初めて映る瞬間には、形の転送と、描き方の用意がまとめて走り、画面が止まる。
+   * 見せる前に、見えない所で少しずつ描いて、済ませておく
+   */
+  warm(root: THREE.Object3D, but: (o: THREE.Object3D) => boolean = () => false): Promise<unknown> {
+    const l: THREE.Object3D[] = [], w: Promise<void>[] = [];
+    root.traverse((o) => ((o as THREE.Mesh).isMesh || (o as THREE.Points).isPoints) && !but(o) && l.push(o));
+    for (let i = 0; i < l.length; i += 6) w.push(this.later(() => this.prime?.(l.slice(i, i + 6))));
+    return Promise.all(w);
+  }
+  /** たまった仕事を進める。歩いている間は、2こまに1つ。幕の裏では、入るだけ */
+  private work(): void {
+    const fast = rushing();
+    if (!this.jobs.length || (!fast && (this.resting || ++this.beat % 2))) return;
+    const end = performance.now() + 30;
+    do {
+      const j = this.jobs.shift()!;
+      j.run();
+      j.done();
+    } while (fast && this.jobs.length && performance.now() < end);
   }
 
   private tile(name: string): Promise<THREE.Texture> {
@@ -375,24 +458,31 @@ export class World {
       g.add(this.floor(s, f, floorMaterial({ ...base, hill: this.town.ground.length > 0, albedo: tex, gloss, map, ...(f.glow ? { glow: this.glow, board: [FLOOR_BOARD.x0, FLOOR_BOARD.z0, 1 / 6.8, 1 / 6.8] as [number, number, number, number] } : {}) })));
     }
     g.updateMatrixWorld(true);
-    await Promise.all([this.send([ta, tb, sun, amb, pano.tex, ...floors.map((q) => q.tex)]), this.places.size ? this.prepare?.(g) : null]);
+    const own = [ta, tb, sun, amb, ...floors.flatMap(({ f, tex, gloss }) => [...(f.tile ? [] : [tex]), ...(gloss ? [gloss] : [])])];
+    await Promise.all([this.send([...new Set([...own, ...floors.map((q) => q.tex), leaf, pano.tex])]), this.places.size ? this.prepare?.(g) : null]);
     if (era !== this.era) return s.dispose();
-    this.places.set(name, { def, scope: s, group: g, light: new SunMap(def.region, sunV, sun), parts, seenAt: ++this.clock });
+    this.places.set(name, { def, scope: s, group: g, light: new SunMap(def.region, sunV, sun), parts, seenAt: ++this.clock, mb: pictureMB(own) });
     pano.users.add(name);
     this.colliders.push(...def.colliders);
     g.visible = false;
     this.group.add(g);
     this.fence();
+    void this.warm(g);
   }
 
-  private async pano(def: AreaDef): Promise<Pano> {
-    const { tex: key, at, far } = def.pano, hit = this.panos.get(key);
-    if (hit) return hit;
+  /** 2か所で同じ遠景を使うことがある。同時に頼まれても、開くのは1回 */
+  private pano(def: AreaDef): Promise<Pano> {
+    const key = def.pano.tex, hit = this.panos.get(key);
+    if (hit) return Promise.resolve(hit);
+    const now = this.drawing.get(key) ?? this.draw(def).finally(() => this.drawing.get(key) === now && this.drawing.delete(key));
+    this.drawing.set(key, now);
+    return now;
+  }
+  private async draw(def: AreaDef): Promise<Pano> {
+    const { tex: key, at, far } = def.pano;
     const era = this.era, s = new AssetScope(`pano_${key}`, this.lowRes, this.places.size ? undefined : this.onProgress), o = { mipmaps: false, shrink: true };
     // 遠景は、はしまで不透明。手前の木立だけ、透けがある
     const [tex, nt] = await Promise.all([s.texture(`textures/pano_${key}_far.jpg`, { ...o, shape: 'solid' }), def.pano.near ? s.texture(`textures/pano_${key}_near.webp`, { ...o, shape: 'cut' }) : null]);
-    const again = this.panos.get(key);
-    if (again) return s.dispose(), again;
     if (era !== this.era) {
       s.dispose();
       throw new Error('街が替わった');
@@ -413,6 +503,11 @@ export class World {
     s.own(veil);
     const p: Pano = { mesh, near, solid, veil, scope: s, at: c, far, tex, users: new Set() };
     this.panos.set(key, p);
+    // となりへ入ると、2枚を重ねて溶かす。その描き方も、先に用意しておく
+    for (const m of [veil, solid]) void this.later(() => {
+      mesh.material = m;
+      this.prime?.(near ? [mesh, near] : [mesh]);
+    });
     return p;
   }
 
@@ -488,11 +583,7 @@ export class World {
 
   /** p は主人公、eye はカメラ。eye の高さは、街の座標で */
   update(p: THREE.Vector3, eye: THREE.Vector3): void {
-    const up = this.resting ? undefined : this.uploads.shift();
-    if (up) {
-      this.renderer.initTexture(up.tex);
-      up.done();
-    }
+    this.work();
     // 歩いて次の場所へ入ったら、その先を読み始める
     const a = this.areaAt(p.x, p.z);
     if (a && a !== this.area && !this.leaving) void this.enter(a).catch(() => undefined);

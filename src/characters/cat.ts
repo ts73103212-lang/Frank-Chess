@@ -1,4 +1,4 @@
-import { type CatBase, dye, dyed, type Mob, mobOf, modelOf } from './coat';
+import { type CatBase, dye, type Mob, mobOf, modelOf } from './coat';
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clamp, damp, lerp, smooth, Spring } from '../core/math';
@@ -331,12 +331,6 @@ export class Cat extends Dog {
     this.face = { ...this.faces.normal };
     const mesh = (n: string) => this.meshes.find((m) => m.name === n)!;
     const skin = mesh('body') as THREE.SkinnedMesh, sm = skin.material as THREE.MeshStandardMaterial;
-    if (sm.map && mob) {
-      const was = sm.map, im = was.image as ImageBitmap, t = new THREE.CanvasTexture(dyed(mob, im, im.width, im.height));
-      Object.assign(t, { flipY: was.flipY, colorSpace: was.colorSpace, wrapS: was.wrapS, wrapT: was.wrapT, channel: was.channel });
-      sm.map = t;
-      was.dispose();
-    }
     if (sm.map) sm.map.anisotropy = 4;
     const home = (b: THREE.Object3D): THREE.Vector3 => {
       const p = V();

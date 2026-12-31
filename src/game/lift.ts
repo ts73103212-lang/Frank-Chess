@@ -265,7 +265,7 @@ export class LiftMode implements Mode {
     const { C } = this, f = this.focus, tilt = clamp((this.pos.y - 1.6) * 0.12, 0, 0.3), w = this.wide;
     // ゆれが大きいほど引いて、少し上から見る。奥と手前の差が、画面の上下に出る
     if (portrait) {
-      const fov = 50 + 3 * w, d = clamp((1.44 + 0.44 * w) / (Math.tan((fov * Math.PI) / 360) * aspect), 4.6, 7.6 + 0.8 * w);
+      const fov = 50 + 3 * w, d = clamp((1.44 + 0.48 * w) / (Math.tan((fov * Math.PI) / 360) * aspect), 4.6, 7.6 + w);
       return shot(C.x + 0.3 + (f.x - C.x) * 0.1, 1.95 + 1.05 * w, C.z + d, C.x + (f.x - C.x) * 0.1, 1.62 - 0.2 * w + tilt, C.z, fov);
     }
     return shot(C.x + 0.5 + (f.x - C.x) * 0.12, 1.75 + 0.95 * w, C.z + 6.1 + 0.3 * w, C.x + (f.x - C.x) * 0.12, 1.52 - 0.12 * w + tilt, C.z, 38);

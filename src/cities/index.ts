@@ -16,7 +16,7 @@ const files: Files = import.meta.glob<{ city: CityDef }>(['./*/index.ts', '!./_*
 // 公開する組み立て（--mode artifact）には、見本を入れない
 if (import.meta.env.MODE !== 'artifact' && (import.meta.env.MODE === 'test' || /[?&]sample\b/.test(globalThis.location?.search ?? ''))) Object.assign(files, import.meta.glob<{ city: CityDef }>('./_*/index.ts', { eager: true }));
 export const CITY = new Map<string, CityDef>();
-if (files['./_sample/index.ts'] && import.meta.env.MODE !== 'test') CITIES.push({ no: 9, id: '_sample', name: '見本', latin: 'Prova', friend: 'ルカ', shade: 'luca', lon: 14, lat: 42.4 });
+if (files['./_sample/index.ts'] && import.meta.env.MODE !== 'test') CITIES.push({ no: 9, id: '_sample', name: '見本', latin: 'Prova', friend: 'ルカ', shade: 'luca', lon: 14, lat: 42.4, wait: '用意しています…' });
 
 for (const { city: c } of Object.values(files)) {
   CITY.set(c.id, c);

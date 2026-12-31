@@ -13,7 +13,7 @@ import { shot, type ShotFn } from '../world/camera';
 import { Props } from '../world/props';
 import { Stage } from '../world/stage';
 import { AssetScope } from '../core/assets';
-import { pictureMB, reviveAll } from '../core/pictures';
+import { pictureMB, reviveAll, rushing } from '../core/pictures';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { isCat } from '../characters/coat';
 import { voiceOf } from '../audio/voice';
@@ -177,6 +177,7 @@ export class App {
     this.gfx.targetFps = 45; // リフティングだけは、自分で 60 に上げる
     const m = make();
     this.mode = m;
+    this.stage.world.roam(m.name !== 'title');
     this.persist();
     return m;
   }
@@ -219,7 +220,7 @@ export class App {
     const raw = now - this.last;
     this.last = now;
     if (this.hidden || this.lost) return;
-    this.gfx.begin(raw);
+    this.gfx.begin(raw, rushing() || this.veiled);
     const dt = clamp(raw / 1000, 0, 0.1) * this.timeScale;
     const c0 = performance.now();
     if (this.mode?.plain) this.plainFor = 0.4;
@@ -237,7 +238,7 @@ export class App {
     }
     const r = this.gfx.renderer;
     r.info.reset();
-    this.stage.render(dt);
+    this.stage.render(dt, this.shut && rushing());
     this.hud.update(dt, this.stage.rig.cam, this.gfx.width, this.gfx.height);
     const cpu = performance.now() - c0;
     this.gfx.meter.add(raw, cpu, r.info.render.calls, r.info.render.triangles);
@@ -263,6 +264,7 @@ export class App {
    * 初めて映る物は、描く用意に時間がかかる。幕が上がってからだと、出だしがカクつく
    */
   async settle(max = 1500): Promise<void> {
+    await this.stage.ready();
     const ms: number[] = [], end = performance.now() + max;
     let on = true;
     const watch = new Promise<void>((done) => {
@@ -282,12 +284,20 @@ export class App {
     this.gfx.fresh();
   }
 
+  /** 幕が見えているか。上がりきるまで */
+  private veiled = false;
+  /** 幕が下りきって、街がまったく見えないか */
+  private shut = false;
   async veil(on: boolean, ms = 400, dark = false): Promise<void> {
     this.veilEl.classList.toggle('dark', dark);
     this.veilEl.style.setProperty('--ms', `${ms}ms`);
     void this.veilEl.offsetWidth;
     this.veilEl.classList.toggle('on', on);
+    if (on) this.veiled = true;
+    else this.shut = false;
     await wait(ms + 30);
+    if (this.veilEl.classList.contains('on')) this.shut = on;
+    else this.veiled = false;
   }
 
   /** 白い幕の上の語り。押すと次へ */

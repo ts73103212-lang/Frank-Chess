@@ -84,6 +84,18 @@ export class DropShadow {
     r.setClearColor(this.clear, alpha);
   }
 
+  /** cam に映る物の、影絵の描き方を用意しておく。切り抜き（scissor）は、呼ぶ側で狭めておく */
+  prime(r: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera): void {
+    const bg = scene.background, ov = scene.overrideMaterial;
+    scene.background = null;
+    scene.overrideMaterial = this.mat;
+    r.setRenderTarget(this.rt);
+    r.render(scene, cam);
+    r.setRenderTarget(null);
+    scene.overrideMaterial = ov;
+    scene.background = bg;
+  }
+
   dispose(): void {
     this.rt.dispose();
     this.tmp?.dispose();

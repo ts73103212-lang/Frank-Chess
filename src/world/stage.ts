@@ -3,8 +3,9 @@ import { AssetScope } from '../core/assets';
 import type { Gfx } from '../core/gfx';
 import type { Fur } from '../core/save';
 import { damp } from '../core/math';
+import { hurry } from '../core/pictures';
 import { createDog, modelOf } from '../characters/create';
-import { isCat } from '../characters/coat';
+import { isCat, mobOf } from '../characters/coat';
 import { type Dog, type DogId, CASTER_LAYER } from '../characters/dog';
 import { dogLook } from '../characters/materials';
 import { BALL_R, ballTexture } from './ball';
@@ -17,6 +18,8 @@ import { LIGHTS } from './lights';
 import { type AreaName, islands, type LightName, type Venue, type VenueId } from './townmap';
 import { DOG_RADIUS } from './walker';
 
+/** 見えない所で1回描いておくときの、物と光を選ぶ層。影絵の本番には光が入らないので、そちらは光の無い層で */
+const PRIME = 5, PRIME_SHADE = 6;
 /** 毛の細かさ（重ねる層の数）。設定ごとの上限で、小さく映る間はさらに減る */
 export const FUR: Record<Fur, number> = { low: 0, mid: 12, high: 24 };
 /** 画質「自動」で重いとき、描く細かさが k 割に下がったら毛を何枚にするか。毛は同じ場所を何度も塗るので、画素より速く減らす（半分の細かさで4分の1） */
@@ -71,6 +74,8 @@ export class Stage {
     this.common = new AssetScope('common', lowRes);
     this.shadow = new DropShadow(!lowRes);
     this.land.name = 'land';
+    // 光も層で選ばれる。いっしょに入れておかないと、別の描き方が用意されてしまう
+    for (const l of [this.hemi, this.sun]) l.layers.enable(PRIME);
     this.scene.add(this.hemi, this.sun, this.sun.target, this.land);
     this.scene.matrixWorldAutoUpdate = true;
   }
@@ -83,7 +88,8 @@ export class Stage {
     };
     this.world = new World(this.gfx.renderer, this.lowRes, (d, t) => tick(0, d / Math.max(t, 12)));
     this.world.prepare = (o) => this.gfx.renderer.compileAsync(o, this.rig.cam, this.scene);
-    this.follow = new FollowCamera(this.world.zones);
+    this.world.prime = (list) => this.prime(list);
+    this.follow = new FollowCamera(this.world.zones, (x, z) => this.rise(x, z));
     this.world.onLeave = () => {
       this.onCity?.leave();
       for (const id of [...this.cast.keys()]) this.dismiss(id);
@@ -123,6 +129,37 @@ export class Stage {
     onProgress?.(1);
   }
 
+  /** もう一度は描いた物 */
+  private drawn = new WeakSet<THREE.Object3D>();
+  /** list の物だけを、隠してあっても、画面のすみの1点に描く。本番の描画が、そのあとすぐに塗りつぶす */
+  private prime(list: THREE.Object3D[]): void {
+    const r = this.gfx.renderer, { cam } = this.rig, { mask } = cam.layers, hid: THREE.Object3D[] = [], cull = list.map((o) => o.frustumCulled);
+    for (const m of list) {
+      this.drawn.add(m);
+      m.frustumCulled = false;
+      m.layers.enable(PRIME);
+      for (let o: THREE.Object3D | null = m; o; o = o.parent) if (!o.visible) (o.visible = true), hid.push(o);
+    }
+    cam.layers.set(PRIME);
+    r.setScissor(0, 0, 1, 1);
+    r.setScissorTest(true);
+    try {
+      r.render(this.scene, cam);
+      // 影を落とす物は、影絵の描き方も
+      const cast = list.filter((o) => o.layers.isEnabled(CASTER_LAYER));
+      for (const o of cast) o.layers.enable(PRIME_SHADE);
+      cam.layers.set(PRIME_SHADE);
+      if (cast.length) this.shadow.prime(r, this.scene, cam);
+      for (const o of cast) o.layers.disable(PRIME_SHADE);
+    } finally {
+      r.setScissorTest(false);
+      cam.layers.mask = mask;
+      list.forEach((o, i) => ((o.frustumCulled = cull[i]), o.layers.disable(PRIME)));
+      for (const o of hid) o.visible = false;
+      r.info.reset();
+    }
+  }
+
   get nav(): NavGrid {
     return (this.roads.find((r) => r.areas.has(this.world.area)) ?? this.roads[0]).nav;
   }
@@ -142,9 +179,9 @@ export class Stage {
     // 出番を待っている子は、先読みを休んでいる間でも、すぐに呼ぶ
     this.world.rest(false);
     if (!p) {
-      const scope = new AssetScope(id, this.lowRes), { era } = this.world;
+      const scope = new AssetScope(id, this.lowRes), { era } = this.world, done = isCat(id) ? () => undefined : hurry();
       p = scope
-        .model(`models/${modelOf(id)}.glb`, !isCat(id), small)
+        .model(`models/${modelOf(id)}.glb`, true, small, mobOf(id) ?? undefined)
         .then(async (g) => {
           const d = createDog(id, g);
           if (this.world.era !== era) {
@@ -155,9 +192,13 @@ export class Stage {
           await this.gfx.renderer.compileAsync(d.root, this.rig.cam, this.scene).catch(() => undefined);
           this.cast.set(id, d);
           this.scene.add(d.root);
+          await this.world.warm(d.root);
           return d;
         })
-        .finally(() => this.casting.get(id) === p && this.casting.delete(id));
+        .finally(() => {
+          done();
+          if (this.casting.get(id) === p) this.casting.delete(id);
+        });
       this.casting.set(id, p);
     }
     return p;
@@ -191,6 +232,23 @@ export class Stage {
   async travel(area: AreaName): Promise<void> {
     if (this.world.area !== area || !this.world.isOpen(area)) await this.world.travel(area);
     this.relight();
+  }
+  /** 幕を上げる前に、まだ一度も描いていない物を、隠してある物も描いておく。遊んでいる最中に初めて映ると、そのたびに引っかかる */
+  async ready(): Promise<void> {
+    const done = hurry();
+    await Promise.race([this.world.warm(this.scene, (o) => this.drawn.has(o)), new Promise((r) => setTimeout(r, 4000))]);
+    done();
+  }
+  /** 街に置いた盤やねこが、出そろうまで待つ。置く側が入れる */
+  furnish: (() => boolean) | null = null;
+  /** 歩き始める前に、幕の裏で、まわりの場所と、そこにある物を出そろわせる。who は、いっしょに呼んでおく犬 */
+  async gather(who?: DogId): Promise<void> {
+    const done = hurry(), pal = who ? this.bring(who) : Promise.resolve(null), end = performance.now() + 10_000;
+    pal.catch(() => undefined); // 失敗は、下の await で受けとる
+    await this.world.gather();
+    await pal;
+    while ((this.casting.size || this.furnish?.()) && performance.now() < end) await new Promise((r) => setTimeout(r, 30));
+    done();
   }
   private relight(): void {
     if (this.lit === this.world.light) return;
@@ -300,11 +358,13 @@ export class Stage {
     return this.gfx.quality === 'low' ? 'low' : this.fur;
   }
 
-  render(dt: number): void {
+  /** blind: 幕の裏で、いそいで用意をしている間。用意だけを進めて、描かない */
+  render(dt: number, blind = false): void {
     const { gfx, rig } = this;
     rig.update(dt, gfx.width, gfx.height);
     const c = rig.cam.position;
     this.world.update(this.shadowFocus ?? this.frank.root.position, this.eye.copy(c).setY(c.y + this.level));
+    if (blind) return;
     dogLook.sunView.value.copy(this.world.sun).transformDirection(rig.cam.matrixWorldInverse);
     // 画面に入らない犬は描かない。影が画面へ伸びる分だけ、広めに見る
     this.view.setFromProjectionMatrix(this.viewM.multiplyMatrices(rig.cam.projectionMatrix, rig.cam.matrixWorldInverse));

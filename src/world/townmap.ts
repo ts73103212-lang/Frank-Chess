@@ -21,6 +21,8 @@ export interface Zone {
   yaw?: [number, number][];
   /** 見上げる量(m) */
   lift: number;
+  /** カメラからここまでの物は描かない(m)。像や柱がカメラと重なって、画面がふさがる所に */
+  cut?: number;
 }
 export interface FloorDef {
   tex: string;
@@ -98,7 +100,7 @@ export interface RawTown {
   colorScale: number;
   lights: Record<LightName, LightDef>;
   areas: Record<AreaName, RawArea>;
-  zones: { id: string; area: AreaName; lift: number; rect?: P4; disc?: [number, number, number]; yaw?: [number, number][] }[];
+  zones: { id: string; area: AreaName; lift: number; rect?: P4; disc?: [number, number, number]; yaw?: [number, number][]; cut?: number }[];
   venues: Record<VenueId, { area: AreaName; kind: 'table' | 'floor'; at: [number, number]; sq?: number }>;
   ground?: { rect: P4; axis: 'x' | 'y'; h: [number, number][]; steps?: number }[];
 }

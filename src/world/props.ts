@@ -145,6 +145,7 @@ export class Props {
     this.sets = this.set.boards.map((b) => ({ v: stage.venue(b.venue), puzzle: PUZZLES.find((p) => p.id === b.puzzle) ?? null, done: b.done, open: false, solved: false, board: null, note: null, men: [] }));
     this.read();
     stage.onTown = () => this.sync();
+    stage.furnish = () => !!(this.jobs.length || this.making);
     this.sync();
     stage.nav.rebuild();
   }
@@ -278,6 +279,7 @@ export class Props {
 
   private build(s: Set): void {
     const { app } = this, { stage } = app;
+    this.making++;
     void app.pieces().then(async (men) => {
       if (!s.open || s.board) return;
       const floor = s.v.kind === 'floor', base = stage.world.ground(s.v.x, s.v.z), at = boardAt(s.v), k = floor ? s.v.sq : SQ;
@@ -291,6 +293,7 @@ export class Props {
       if (s.board !== b) return;
       b.group.visible = false;
       this.group.add(b.group);
+      void stage.world.warm(b.group);
       if (!s.puzzle) return;
       // テーブルでは盤のすみにはさみ、床では手前のふちに置く
       const n = new THREE.Mesh(this.paper.geometry, this.paper.material);
@@ -301,8 +304,10 @@ export class Props {
       n.renderOrder = 1.2;
       s.note = n;
       this.group.add(n);
-    });
+    }).finally(() => this.making--);
   }
+  /** いま作っている盤の数 */
+  private making = 0;
 
   // ---------------------------------------------------------------- 場面から使う
 
@@ -442,6 +447,7 @@ export class Props {
     this.extra?.dispose();
     this.extra = null;
     this.app.stage.onTown = null;
+    this.app.stage.furnish = null;
     this.jobs = [];
     for (const s of this.sets) {
       if (s.open) this.drop(s.men);

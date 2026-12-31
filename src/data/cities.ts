@@ -10,16 +10,18 @@ export interface City {
   shade: string;
   lon: number;
   lat: number;
+  /** 用意に少しかかるときの、幕の上のひとこと */
+  wait: string;
 }
 export const CITIES: City[] = [
-  { no: 1, id: 'roma', name: 'ローマ', latin: 'Roma', friend: 'ダニエレ', shade: 'daniele', lon: 12.5, lat: 41.9 },
-  { no: 2, id: 'bari', name: 'バーリ', latin: 'Bari', friend: 'ルカ', shade: 'luca', lon: 16.87, lat: 41.12 },
-  { no: 3, id: 'napoli', name: 'ナポリ', latin: 'Napoli', friend: 'ファビオ', shade: 'fabio', lon: 14.27, lat: 40.85 },
-  { no: 4, id: 'firenze', name: 'フィレンツェ', latin: 'Firenze', friend: 'アーレ', shade: 'ale', lon: 11.25, lat: 43.77 },
-  { no: 5, id: 'bologna', name: 'ボローニャ', latin: 'Bologna', friend: 'マルコ', shade: 'marco', lon: 11.34, lat: 44.49 },
-  { no: 6, id: 'venezia', name: 'ヴェネツィア', latin: 'Venezia', friend: 'リーノ', shade: 'rino', lon: 12.33, lat: 45.44 },
-  { no: 7, id: 'torino', name: 'トリノ', latin: 'Torino', friend: 'ジャンルイジ', shade: 'gianluigi', lon: 7.69, lat: 45.07 },
-  { no: 8, id: 'milano', name: 'ミラノ', latin: 'Milano', friend: 'アンドレア', shade: 'andrea', lon: 9.19, lat: 45.46 },
+  { no: 1, id: 'roma', name: 'ローマ', latin: 'Roma', friend: 'ダニエレ', shade: 'daniele', lon: 12.5, lat: 41.9, wait: '石だたみを、みがいています…' },
+  { no: 2, id: 'bari', name: 'バーリ', latin: 'Bari', friend: 'ルカ', shade: 'luca', lon: 16.87, lat: 41.12, wait: '波を、よせたり返したりしています…' },
+  { no: 3, id: 'napoli', name: 'ナポリ', latin: 'Napoli', friend: 'ファビオ', shade: 'fabio', lon: 14.27, lat: 40.85, wait: 'せんたく物を、ほしています…' },
+  { no: 4, id: 'firenze', name: 'フィレンツェ', latin: 'Firenze', friend: 'アーレ', shade: 'ale', lon: 11.25, lat: 43.77, wait: '絵の具を、といています…' },
+  { no: 5, id: 'bologna', name: 'ボローニャ', latin: 'Bologna', friend: 'マルコ', shade: 'marco', lon: 11.34, lat: 44.49, wait: '柱を、かぞえています…' },
+  { no: 6, id: 'venezia', name: 'ヴェネツィア', latin: 'Venezia', friend: 'リーノ', shade: 'rino', lon: 12.33, lat: 45.44, wait: '運河に、水を入れています…' },
+  { no: 7, id: 'torino', name: 'トリノ', latin: 'Torino', friend: 'ジャンルイジ', shade: 'gianluigi', lon: 7.69, lat: 45.07, wait: 'チョコレートを、とかしています…' },
+  { no: 8, id: 'milano', name: 'ミラノ', latin: 'Milano', friend: 'アンドレア', shade: 'andrea', lon: 9.19, lat: 45.46, wait: '街のあかりを、ともしています…' },
 ];
 const MAIN: [number, number][] = [
   [7.5, 43.8], [8.0, 43.9], [8.5, 44.3], [8.95, 44.4], [9.8, 44.05], [10.25, 43.87], [10.3, 43.5], [10.5, 42.95], [11.05, 42.55], [11.8, 42.1], [12.25, 41.72], [12.65, 41.45], [13.05, 41.24], [13.6, 41.22], [14.1, 40.8], [14.45, 40.62],

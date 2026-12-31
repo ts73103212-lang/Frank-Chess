@@ -91,15 +91,16 @@ AREAS = {
 # フランクの体の中心は、この四角と円を合わせた中から、決して出ない。となり合う範囲は必ず重ねる。
 # yaw:  カメラの向き。(x, 角度) の折れ線。正だと、東から西ぎみに見る。None は camera.ts の庭と路地の表
 # lift: 見上げる量(m)。大きな建物のある場所では、上まで入るように少し上を見る
+# cut:  カメラからここまでの物を描かない(m)。像・柱・つる棚がカメラと重なって、画面がふさがる所に。天井のある所には付けない（天井が切れて空が見える）
 ZONES = [
-    dict(id='garden', area='garden', rect=(-7.75, 8.2, -4.7, 7.75), yaw=None, lift=0.0),
+    dict(id='garden', area='garden', rect=(-7.75, 8.2, -4.7, 7.75), yaw=None, lift=0.0, cut=3.3),
     dict(id='alley', area='alley', rect=(8.0, 31.65, -4.7, 6.35), yaw=None, lift=0.0),
     dict(id='arco', area='arena', rect=(23.9, 28.7, 6.0, 20.0), yaw=[(26, 0)], lift=0.9),
     dict(id='square', area='arena', rect=(11.6, 46.6, 19.6, 31.2), yaw=[(11.6, 13), (13.4, 5), (15.4, -5), (19, -13), (23.5, -1), (29, 0), (34, 4), (38.5, 9), (42.5, 2), (46.6, -9)], lift=1.7),
     dict(id='link', area='river', rect=(7.4, 14.2, 16.8, 24.0), yaw=[(8.6, 20), (11.6, 13), (14.2, 1)], lift=1.5),
     dict(id='promenade', area='river', rect=(-22.6, 8.0, 16.8, 22.6), yaw=[(-22.6, 27), (-19.5, 7), (-17, 4), (-12, 0), (-6, 7), (1, 15), (9, 20)], lift=1.6),
-    dict(id='bridge', area='river', rect=(-14.85, -9.15, 22.0, 43.9), yaw=[(-12, 0)], lift=1.3),
-    dict(id='forecourt', area='castle', rect=(-22.6, 6.6, 43.4, 51.9), yaw=[(-22.6, 26), (-18, 12), (-13, 0), (-11, 0), (6.6, 11)], lift=1.2),
+    dict(id='bridge', area='river', rect=(-14.85, -9.15, 22.0, 45.8), yaw=[(-12, 0)], lift=1.3),
+    dict(id='forecourt', area='castle', rect=(-22.6, 6.6, 45.0, 51.9), yaw=[(-22.6, 26), (-18, 12), (-13, 0), (-11, 0), (6.6, 11)], lift=1.2, cut=3.3),
     dict(id='terrace', area='terrace', disc=(0, 200, 7.4), yaw=[(-7, 25), (0.9, 24), (5.2, -12), (7, -20)], lift=1.45),
 ]
 
@@ -287,6 +288,8 @@ def flat():
         o['disc' if 'disc' in z else 'rect'] = list(z.get('disc') or z['rect'])
         if z['yaw']:
             o['yaw'] = [list(p) for p in z['yaw']]
+        if z.get('cut'):
+            o['cut'] = z['cut']
         return o
 
     def f_(f):

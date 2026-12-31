@@ -142,9 +142,9 @@ export class Gfx {
     window.addEventListener('orientationchange', () => setTimeout(() => (this.dirty = true), 250));
   }
 
-  /** こまの先頭で呼ぶ。大きさの変化と自動調整を、描く前にまとめて反映する */
-  begin(intervalMs: number): void {
-    this.adapt(intervalMs);
+  /** こまの先頭で呼ぶ。大きさの変化と自動調整を、描く前にまとめて反映する。hold の間（幕の裏の読みこみ）は、遅くても細かさを変えない */
+  begin(intervalMs: number, hold = false): void {
+    if (!hold) this.adapt(intervalMs);
     if (this.dirty) {
       this.dirty = false;
       this.resize();

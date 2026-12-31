@@ -7,6 +7,8 @@ export interface ShotDef {
   at: THREE.Vector3;
   /** 縦の画角(度) */
   fov: number;
+  /** カメラから、ここまでの間にある物は描かない(m) */
+  cut?: number;
 }
 export type ShotFn = (portrait: boolean, aspect: number, t: number) => ShotDef;
 
@@ -16,9 +18,11 @@ export const shot = (ex: number, ey: number, ez: number, ax: number, ay: number,
   fov,
 });
 
+/** 何も言わない構図での、いちばん近くに描く物までの間(m) */
+const NEAR = 0.12;
 /** 決められた構図の間を、いつでもなめらかにつなぐカメラ */
 export class CameraRig {
-  readonly cam = new THREE.PerspectiveCamera(50, 1, 0.12, 260);
+  readonly cam = new THREE.PerspectiveCamera(50, 1, NEAR, 260);
   private fn: ShotFn = () => shot(0, 3.3, 9, 0, 1, 0, 50);
   private from: ShotDef | null = null;
   private k = 1;
@@ -32,7 +36,7 @@ export class CameraRig {
 
   /** fn の構図へ sec 秒かけて移る。0 なら切り替え */
   to(fn: ShotFn, sec = 0.9): void {
-    this.from = sec > 0 ? { eye: this.cur.eye.clone(), at: this.cur.at.clone(), fov: this.cur.fov } : null;
+    this.from = sec > 0 ? { eye: this.cur.eye.clone(), at: this.cur.at.clone(), fov: this.cur.fov, cut: this.cur.cut } : null;
     this.fn = fn;
     this.k = sec > 0 ? 0 : 1;
     this.dur = Math.max(0.001, sec);
@@ -57,17 +61,19 @@ export class CameraRig {
   update(dt: number, w: number, h: number): void {
     const aspect = w / h;
     this.t += dt;
-    const s = this.fn(aspect < 1, aspect, this.t);
+    const s = this.fn(aspect < 1, aspect, this.t), cut = s.cut ?? NEAR;
     if (this.k < 1 && this.from) {
       this.k = Math.min(1, this.k + dt / this.dur);
       const e = easeInOut(this.k);
       this.cur.eye.lerpVectors(this.from.eye, s.eye, e);
       this.cur.at.lerpVectors(this.from.at, s.at, e);
       this.cur.fov = lerp(this.from.fov, s.fov, e);
+      this.cur.cut = lerp(this.from.cut ?? NEAR, cut, e);
     } else {
       this.cur.eye.copy(s.eye);
       this.cur.at.copy(s.at);
       this.cur.fov = s.fov;
+      this.cur.cut = cut;
     }
     const c = this.cam;
     c.position.copy(this.cur.eye);
@@ -78,9 +84,10 @@ export class CameraRig {
       this.shakeAmp *= Math.exp(-9 * dt);
     }
     c.lookAt(this.cur.at);
-    if (Math.abs(c.fov - this.cur.fov) > 1e-3 || Math.abs(c.aspect - aspect) > 1e-4) {
+    if (Math.abs(c.fov - this.cur.fov) > 1e-3 || Math.abs(c.aspect - aspect) > 1e-4 || Math.abs(c.near - this.cur.cut) > 0.01) {
       c.fov = this.cur.fov;
       c.aspect = aspect;
+      c.near = this.cur.cut;
       c.updateProjectionMatrix();
     }
     c.updateMatrixWorld();
@@ -110,25 +117,27 @@ export class FollowCamera {
   private ahead = new THREE.Vector3();
   private yaw = 0;
   private lift = 0;
+  private cut = 0;
   private near = 0;
   private idle = 0;
   private init = false;
 
-  constructor(private zones: readonly Zone[] = []) {}
+  /** rise は、その場の地面の、フランクの足もとからの高さ */
+  constructor(private zones: readonly Zone[] = [], private rise: (x: number, z: number) => number = () => 0) {}
 
   snap(p: THREE.Vector3): void {
     this.focus.copy(p);
     this.ahead.set(0, 0, 0);
-    [this.yaw, this.lift] = this.view(p.x, p.z);
+    [this.yaw, this.lift, this.cut] = this.view(p.x, p.z);
     this.init = true;
   }
 
-  /** その場所での [向き(ラジアン), 見上げる量(m)] */
-  private view(x: number, z: number): [number, number] {
+  /** その場所での [向き(ラジアン), 見上げる量(m), すぐ手前の、描かない分(m)] */
+  private view(x: number, z: number): [number, number, number] {
     const q = this.zones.find((v) => inZone(v, x, z)), d = THREE.MathUtils.degToRad;
-    if (q?.yaw) return [d(along(q.yaw, x)), q.lift];
+    if (q?.yaw) return [d(along(q.yaw, x)), q.lift, q.cut ?? 0];
     // 奥（北）にいるときは、横を向きすぎない
-    return [d(along(HOME_YAW, x)) * clamp(1.1 - Math.max(0, -z - 4) * 0.1, 0.6, 1), q?.lift ?? 0];
+    return [d(along(HOME_YAW, x)) * clamp(1.1 - Math.max(0, -z - 4) * 0.1, 0.6, 1), q?.lift ?? 0, q?.cut ?? 0];
   }
 
   update(dt: number, p: THREE.Vector3, vx: number, vz: number): void {
@@ -144,9 +153,10 @@ export class FollowCamera {
     const f = damp(7, dt);
     this.focus.x += (p.x + this.ahead.x - this.focus.x) * f;
     this.focus.z += (p.z + this.ahead.z - this.focus.z) * f;
-    const [yaw, lift] = this.view(p.x, p.z);
+    const [yaw, lift, cut] = this.view(p.x, p.z);
     this.yaw += (yaw - this.yaw) * damp(1.7, dt);
     this.lift += (lift - this.lift) * damp(1.3, dt);
+    this.cut += (cut - this.cut) * damp(5, dt);
   }
 
   get heading(): number {
@@ -161,7 +171,9 @@ export class FollowCamera {
     const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     const fx = this.focus.x, fz = this.focus.z;
     // 目線は頭の少し上。縦長では空と足もとの両方が入る高さにする
-    const ay = (portrait ? 1.12 : 0.95) + this.lift;
-    return { eye: new THREE.Vector3(fx + s * d, h, fz + c * d), at: new THREE.Vector3(fx - s * 0.7, ay, fz - c * 0.7), fov };
+    const ay = (portrait ? 1.12 : 0.95) + this.lift, ex = fx + s * d, ez = fz + c * d;
+    // 平らな所なら、3.3m までの床と低い物は、もともと画面の下に外れている。止まって寄ったときと、カメラの足もとが高い坂では、短くする
+    const up = Math.max(0, this.rise(ex, ez), this.rise(ex - s * 2.5, ez - c * 2.5));
+    return { eye: new THREE.Vector3(ex, h, ez), at: new THREE.Vector3(fx - s * 0.7, ay, fz - c * 0.7), fov, cut: Math.max(NEAR, this.cut * lerp(1, 0.76, n) - up / 0.6) };
   };
 }

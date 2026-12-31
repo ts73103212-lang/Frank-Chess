@@ -46,24 +46,34 @@ function keep(base: CatBase, r: number, g: number, b: number): number {
   const eye = base === 'tito' ? step(50, 62, hue) * step(178, 160, hue) * step(0.22, 0.4, sat) : step(20, 28, hue) * step(66, 56, hue) * step(0.5, 0.66, sat);
   return Math.max(pink, eye);
 }
-/** 1つの色を染める。0〜1 の、画面に見える色で受けとって返す */
-export function dye(m: Pick<Mob, 'base' | 'coat'>, r: number, g: number, b: number): Rgb {
-  const D = hex(m.coat.dark), M = hex(m.coat.mid), L = hex(m.coat.light);
-  // もとの毛の、まん中の明るさ。これより上が明るい色へ、下が暗い色へ寄る
-  const y = 0.3 * r + 0.55 * g + 0.15 * b, half = m.base === 'tito' ? 0.5 : 0.52, k = keep(m.base, r, g, b);
-  const a = y < half ? step(0.06, half, y) : step(half, 0.93, y), from = y < half ? D : M, to = y < half ? M : L;
-  return [0, 1, 2].map((i) => (from[i] + (to[i] - from[i]) * a) * (1 - k) + [r, g, b][i] * k) as Rgb;
+/** 染めるのに要ること。もとのねこと、毛の3色 */
+export type Dye = Pick<Mob, 'base' | 'coat'>;
+/** 染める人。1枚の絵で100万回呼ぶので、3色は先に開き、答えは out に書く */
+function dyer({ base, coat }: Dye): (r: number, g: number, b: number, out: Rgb) => Rgb {
+  const D = hex(coat.dark), M = hex(coat.mid), L = hex(coat.light), half = base === 'tito' ? 0.5 : 0.52;
+  return (r, g, b, out) => {
+    // もとの毛の、まん中の明るさ。これより上が明るい色へ、下が暗い色へ寄る
+    const y = 0.3 * r + 0.55 * g + 0.15 * b, k = keep(base, r, g, b), dark = y < half;
+    const a = dark ? step(0.06, half, y) : step(half, 0.93, y), from = dark ? D : M, to = dark ? M : L;
+    out[0] = (from[0] + (to[0] - from[0]) * a) * (1 - k) + r * k;
+    out[1] = (from[1] + (to[1] - from[1]) * a) * (1 - k) + g * k;
+    out[2] = (from[2] + (to[2] - from[2]) * a) * (1 - k) + b * k;
+    return out;
+  };
 }
-export function dyePixels(m: Mob, d: Uint8ClampedArray): void {
+/** 1つの色を染める。0〜1 の、画面に見える色で受けとって返す */
+export const dye = (m: Dye, r: number, g: number, b: number): Rgb => dyer(m)(r, g, b, [0, 0, 0]);
+export function dyePixels(m: Dye, d: Uint8ClampedArray): void {
+  const to = dyer(m), c: Rgb = [0, 0, 0];
   for (let i = 0; i < d.length; i += 4) {
-    const c = dye(m, d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+    to(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, c);
     d[i] = c[0] * 255;
     d[i + 1] = c[1] * 255;
     d[i + 2] = c[2] * 255;
   }
 }
-/** 絵を染めた、新しいキャンバス */
-export function dyed(m: Mob, src: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
+/** 絵を染めた、新しいキャンバス。大きな絵は、縮める係（pictures.worker）に染めてもらう */
+export function dyed(m: Dye, src: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
