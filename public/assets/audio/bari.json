@@ -2,10 +2,31 @@
   "bgm": {
     "bari_walk": {
       "src": "bari/bari_walk.mp3",
-      "loopLength": 58.947369614512475,
+      "loopLength": 52.363628117913834,
       "gain": 0.72,
-      "bpm": 114,
-      "key": "C"
+      "bpm": 330,
+      "key": "Am"
+    },
+    "bari_porto": {
+      "src": "bari/bari_porto.mp3",
+      "loopLength": 50.526326530612245,
+      "gain": 0.72,
+      "bpm": 76,
+      "key": "Am"
+    },
+    "bari_duel": {
+      "src": "bari/bari_duel.mp3",
+      "loopLength": 43.636371882086166,
+      "gain": 0.64,
+      "bpm": 396,
+      "key": "Am"
+    },
+    "bari_duel_hot": {
+      "src": "bari/bari_duel_hot.mp3",
+      "loopLength": 43.636371882086166,
+      "gain": 0.6,
+      "bpm": 396,
+      "key": "Am"
     }
   },
   "jingle": {},

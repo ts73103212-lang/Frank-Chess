@@ -48,8 +48,9 @@ JINGLE_GAIN = {
     "lift_lose": 0.60,
     "paw": 0.60,
     "gate": 0.62,
+    "duel": 0.60,
 }
 JINGLE_QUALITY = 5.3
 # 石のうなりが続くジングルは、粗めにしても分からない
-JINGLE_ENCODING = {"gate": {"quality": 7.0, "out_sr": 24000}}
+JINGLE_ENCODING = {"gate": {"quality": 7.0, "out_sr": 24000}, "duel": {"quality": 9.0, "out_sr": 24000}}
 SFX_QUALITY = 4.4

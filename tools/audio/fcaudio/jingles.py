@@ -247,4 +247,21 @@ def gate():
     return s
 
 
-ALL = {f.__name__: f for f in (win, lose, draw, lesson_clear, ticket, chapter, lift_win, lift_lose, paw, gate)}
+def duel():
+    """友だちとの一局の幕。太鼓がなだれこみ、駒を盤に打つ「たん！」で、2匹がにらみ合う。
+
+    すぐあとに、街ごとにちがう調の曲が始まるので、音程のある楽器は使わない。幕の絵（main.css の .duel）は、0.1 秒で左右から入り、0.65 秒で札が出る。
+    """
+    s = Shot("duel", 60, 2.4, 2.3, 0.5)  # 1拍 = 1秒
+    roll = [Note(0.05 * k, 0.1, 60, 0.30 + 0.045 * k) for k in range(12)]
+    s.drum("drum", roll, -22.0, send=-13)
+    s.drum("tambourine", [Note(0.05 + 0.1 * k, 0.1, 60, 0.30 + 0.07 * k, "s") for k in range(6)], -30.0, at=0.3, send=-12)
+    hit = 0.66
+    s.drum("drum", [Note(hit, 0.6, 60, 0.98), Note(hit, 0.6, 60, 0.90, "h"), Note(hit + 0.30, 0.4, 60, 0.50, "k"), Note(hit + 0.60, 0.6, 60, 0.80), Note(hit + 0.60, 0.6, 60, 0.80, "h")], -17.0, send=-9)
+    s.drum("wood", [Note(hit, 0.3, 60, 0.95, "l"), Note(hit + 0.60, 0.3, 60, 0.80)], -23.0, at=0.1, send=-7)
+    s.drum("clap", [Note(hit, 0.4, 60, 0.85), Note(hit + 0.60, 0.4, 60, 0.72)], -25.0, at=-0.1, send=-8, scatter=0.4)
+    s.drum("tambourine", [Note(hit, 0.6, 60, 0.85), Note(hit + 0.60, 0.6, 60, 0.78)], -27.0, at=0.3, send=-9)
+    return s
+
+
+ALL = {f.__name__: f for f in (win, lose, draw, lesson_clear, ticket, chapter, lift_win, lift_lose, paw, gate, duel)}
