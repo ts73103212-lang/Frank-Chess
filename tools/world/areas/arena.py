@@ -1012,7 +1012,9 @@ def inside(M):
 
 # ---------------------------------------------------------------- 凱旋門
 def gate(M, F, C):
-    """路地と広場のあいだの門。寸法と当たり判定は kit.arch_gate と同じ。南の面だけを、こまかく作る"""
+    """路地と広場のあいだの門。形は kit.arch_gate と同じで、K 倍に大きい（まん中の口の幅 5.3m）。南の面だけを、こまかく作る"""
+    K, piv, was = 1.4, Vector((26.3, 9.6, 0)), set(bpy.data.objects)
+    big = lambda p: tuple(piv + (Vector(p) - piv) * K)  # noqa: E731
     x0, y0, w, H, r, zs, c = 21.5, 9.6, 9.6, 6.6, 1.9, 2.9, 4.8
     fr = Flat(x0, y0, s=0.0)
     W, S, T = M['g_wall'], M['g_side'], M['g_trim']
@@ -1084,15 +1086,17 @@ def gate(M, F, C):
         h = Heap(); h.quad(Flat(x, y0, yaw, s=2.0), *((-2.0, 0) if yaw < 0 else (0, 2.0)), 0, H, 0, S); h.done('roof_fianco')
     for kind, u, z, k, yaw in (('k', c, 6.90, 1.75, 0), ('n', 2.25, 6.80, 1.35, -1.15), ('n', 7.35, 6.80, 1.35, 1.15)):
         o = kit.piece(kind, (*fr.p(u, 0, -.85)[:2], z), k, M, G, 'bronze', yaw, tris=300); o.name = 'roof_statua'
+    for o in set(bpy.data.objects) - was:
+        o.matrix_world = Matrix.Translation(piv) @ Matrix.Scale(K, 4) @ Matrix.Translation(-piv) @ o.matrix_world
     for s in (-1, 1):
-        rome.cbox((26.3 + s * 1.9, 9.1), (26.3 + s * 4.9, 12.1))
+        rome.cbox((26.3 + s * 1.9 * K, 8.8), (26.3 + s * 4.9 * K, 12.9))
     # 東の柱にからんだつた
     q = np.random.default_rng(8)
     for i in range(34):
         t = q.uniform() ** .8
         u, z = w - .05 - q.uniform(0, .95) * (1 - .55 * t), .25 + 4.9 * t
-        F.card(fr.p(u, z, .10 + .10 * q.uniform()), (q.normal(.2, .3), -1, .25), q.uniform(.42, .62), ('vine_a', 'vine_b')[i % 2], ref=fr.p(u, z, -.5), sway=.15, tint=(.92, .98, .86))
-    F.bush((*fr.p(9.5, 0, .75)[:2], .22), (.42, .36, .34), ['bush_a', 'vine_a'], 9, .48)
+        F.card(big(fr.p(u, z, .10 + .10 * q.uniform())), (q.normal(.2, .3), -1, .25), q.uniform(.56, .80), ('vine_a', 'vine_b')[i % 2], ref=big(fr.p(u, z, -.5)), sway=.15, tint=(.92, .98, .86))
+    F.bush((*big(fr.p(9.5, 0, .75))[:2], .22), (.52, .42, .40), ['bush_a', 'vine_a'], 9, .48)
 
 
 # ---------------------------------------------------------------- 遺跡の野原と、門へつづく道
@@ -1141,23 +1145,23 @@ def forum(M, F, C):
     r = np.random.default_rng(12)
     # 道のふち石と、両わきの柱の並び（低いので、カメラのじゃまにならない）
     h = Heap()
-    for x, s in ((24.30, -1), (28.30, 1)):
+    for x, s in ((23.60, -1), (29.00, 1)):
         y = 7.25
         while y < 19.0:
             L = float(r.uniform(.7, 1.3))
-            if not 9.0 < y + L * .5 < 12.2 and r.uniform() > .10:
+            if not 8.7 < y + L * .5 < 13.0 and r.uniform() > .10:
                 h.box(Flat(x, y, math.pi / 2), 0, L - .015, 0, float(r.uniform(.09, .15)), -.13, .13, M['c_st_d'], .025, jit=(r, .012))
             y += L
     h.done('roof_cordolo')
-    for i, y in enumerate((12.9, 14.9, 16.9, 18.7)):
-        for x in (23.45, 29.15):
+    for i, y in enumerate((13.6, 15.3, 17.0, 18.7)):
+        for x in (22.75, 29.85):
             h = Heap(); base(h, x + float(r.uniform(-.05, .05)), y, .27, M, H=float(r.uniform(.24, .30))); h.done('roof_base')
     # 西: 家のあととモザイクの床、円い神殿の土台
     h = Heap()
-    footing(h, [(20.3, 16.2), (20.3, 13.4), (22.9, 13.4)], M, r); footing(h, [(20.3, 18.2), (22.9, 18.2), (22.9, 14.6)], M, r)
-    footing(h, [(10.2, 18.0), (10.2, 12.6), (13.8, 12.6), (13.8, 16.4)], M, r)
+    footing(h, [(19.6, 16.2), (19.6, 14.0), (22.2, 14.0)], M, r); footing(h, [(19.6, 18.2), (22.2, 18.2), (22.2, 14.9)], M, r)
+    footing(h, [(9.6, 15.6), (9.6, 11.4), (13.4, 11.4), (13.4, 14.8)], M, r)
     h.done('roof_fondamenta')
-    mesh('roof_mosaico', [(20.75, 14.9, .015), (22.45, 14.9, .015), (22.45, 16.6, .015), (20.75, 16.6, .015)], [(0, 1, 2, 3)], M['i_table'], G, uvs=rome.UVQ)
+    mesh('roof_mosaico', [(20.05, 14.9, .015), (21.75, 14.9, .015), (21.75, 16.6, .015), (20.05, 16.6, .015)], [(0, 1, 2, 3)], M['i_table'], G, uvs=rome.UVQ)
     h = Heap()
     for i in range(14):
         a = 2 * math.pi * i / 14
@@ -1173,7 +1177,7 @@ def forum(M, F, C):
     for i in range(5):
         h = Heap(); base(h, 33.2 + i * 2.6, 15.6, .30, M, H=float(r.uniform(.22, .30))); h.done('roof_base')
     # かけら
-    for a, b, c, d, n in ((22.2, 24.0, 12.2, 19.0, 9), (28.6, 30.6, 12.2, 19.0, 9), (14.0, 20.0, 12.2, 18.8, 8), (31.5, 46.0, 12.4, 18.6, 12)):
+    for a, b, c, d, n in ((21.5, 23.2, 13.2, 19.0, 9), (29.4, 31.4, 13.2, 19.0, 9), (14.9, 19.4, 12.2, 18.8, 8), (31.5, 46.0, 12.4, 18.6, 12)):
         h = Heap()
         for _ in range(n):
             w = float(r.uniform(.18, .55))
@@ -1181,26 +1185,27 @@ def forum(M, F, C):
         h.done('roof_frammenti')
     # 広場との境のふち石
     h = Heap()
-    for a, b in ((8.4, 24.2), (28.4, 47.0)):
+    for a, b, y in ((8.02, 14.6, 16.48), (14.8, 23.5, 19.08), (29.1, 47.0, 19.08)):
         x = a
         while x < b - .3:
             L = min(float(r.uniform(1.0, 2.0)), b - x)
-            h.box(Flat(x, 19.08), 0, L - .02, 0, float(r.uniform(.08, .13)), -.15, .15, M['c_st_d'], .025, jit=(r, .012)); x += L
+            h.box(Flat(x, y), 0, L - .02, 0, float(r.uniform(.08, .13)), -.15, .15, M['c_st_d'], .025, jit=(r, .012)); x += L
     h.done('roof_cordolo')
     # 門の両わきに残る円柱と糸杉（カメラが通るのは、これより北か、まん中の道だけ）
-    for x, y, H, c in ((20.55, 10.3, 4.4, 1), (18.9, 10.5, 2.4, 0), (32.15, 10.3, 4.4, 1), (34.0, 10.4, 3.3, 0)):
+    for x, y, H, c in ((18.45, 10.6, 4.4, 1), (16.9, 10.8, 2.4, 0), (34.2, 10.6, 4.4, 1), (36.0, 10.7, 3.3, 0)):
         colonna(M, Flat(x, y, s=0.0), 0, 0, 0, H, .31, c, 'roof_colonna')
-    for x, y, H, s in ((19.6, 8.5, 6.4, 4), (33.1, 8.8, 6.8, 7)):
+    for x, y, H, s in ((18.3, 8.5, 6.4, 4), (34.5, 8.8, 6.8, 7)):
         cipresso(F, x, y, M, H, .62, s, 33)
     # 草と花。道のきわにはラベンダー、野原にはひなぎくとひなげし
-    for x in (23.95, 28.66):
-        for y in (12.6, 13.9, 15.4, 16.6, 17.9):
+    for x in (23.25, 29.36):
+        for y in (13.4, 14.4, 15.6, 16.7, 17.9):
             F.tuft((x + float(r.uniform(-.1, .1)), y + float(r.uniform(-.2, .2)), 0), .2, .42, 'lavender' if r.uniform() < .6 else 'grass', 3)
-    for x0, x1, n in ((21.0, 23.8, 13), (28.9, 31.6, 13), (10, 20.5, 12), (32, 46, 14)):
-        kit.verge(F, x0, x1, 12.2, 18.9, n, int(x0), ('grass', 'daisy', 'daisy', 'grass'), (.24, .40))
+    for x0, x1, n in ((20.4, 23.1, 13), (29.6, 32.0, 13), (15.0, 20.0, 9), (32.4, 46, 14)):
+        kit.verge(F, x0, x1, 13.2, 18.9, n, int(x0), ('grass', 'daisy', 'daisy', 'grass'), (.24, .40))
+    kit.verge(F, 8.2, 14.4, 15.7, 16.2, 13, 3, ('geranium', 'daisy', 'lavender', 'grass'), (.24, .32))   # 川辺の遊歩道から続く、南のへりの花
     for i in range(11):   # ひなげし
-        x = float(r.uniform(22.0, 23.9) if i % 2 else r.uniform(28.7, 30.6))
-        F.card((x, float(r.uniform(12.4, 18.9)), .17), (float(r.normal(0, .3)), -1, .3), float(r.uniform(.26, .36)), 'geranium', sway=.5, tint=(1.15, .80, .70), roll=float(r.normal(0, .2)))
+        x = float(r.uniform(21.3, 23.2) if i % 2 else r.uniform(29.4, 31.3))
+        F.card((x, float(r.uniform(13.3, 18.9)), .17), (float(r.normal(0, .3)), -1, .3), float(r.uniform(.26, .36)), 'geranium', sway=.5, tint=(1.15, .80, .70), roll=float(r.normal(0, .2)))
 
 
 # ---------------------------------------------------------------- 広場に置いてある物

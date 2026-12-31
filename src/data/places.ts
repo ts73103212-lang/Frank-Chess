@@ -28,8 +28,8 @@ export const ROME_PLACES = {
   radio: { x: 12.2, z: -0.3, r: 0.95, h: 1.7 },
   poster: { x: 17.0, z: -0.3, r: 0.9, h: 1.9 },
   nasone: { x: 24.6, z: -1.95, r: 1.15, h: 1.45 },
-  arena: { x: 23.2, z: -6.2, r: 1.2, h: 1.25 },
-  pine: { x: 28.6, z: -4.2, r: 1.7, h: 1.6 },
+  arena: { x: 22.0, z: -6.2, r: 1.2, h: 1.25 },
+  pine: { x: 30.2, z: -4.35, r: 1.7, h: 1.6 },
   station: { x: 31.4, z: 1.7, r: 1.4, h: 1.9 },
 } satisfies Record<string, Place>;
 

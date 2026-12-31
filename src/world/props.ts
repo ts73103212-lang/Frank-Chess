@@ -49,7 +49,7 @@ const ROME = (app: App): PropsSetting => ({
 const GAP = 1.06;
 /** 城から庭まで、並んでいる順。i 番目と i+1 番目の境目が DOORS[i] */
 const CHAIN: readonly AreaName[] = ['garden', 'alley', 'arena', 'river', 'castle'];
-const DOORS: readonly P2[] = [{ x: 8.1, z: 1.6 }, { x: 26.3, z: -6.3 }, { x: 11.8, z: -21.2 }, { x: -12, z: -43.6 }];
+const DOORS: readonly P2[] = [{ x: 8.1, z: 2.6 }, { x: 26.3, z: -6.3 }, { x: 11.8, z: -21.2 }, { x: -12, z: -43.6 }];
 /** 門が沈む深さ(m)と、かかる時間(秒) */
 const SINK = 3.9, SINK_SEC = 3.6;
 

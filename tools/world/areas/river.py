@@ -1184,8 +1184,8 @@ def strip(M, F, C):
     street_tree(F, M, -22.45, 24.55, 5)
     lamp(M, -19.62, 23.55)
     # 東のすみ（広場から来る道のわき）: 長いすと鉢
-    bench(M, 8.95, 23.75, 0)
-    planter(M, F, 8.40, 23.30, ('geranium',), 12, .36, r=.26, h=.40, up=.12)
+    bench(M, 9.75, 25.0, 0)
+    planter(M, F, 8.62, 24.85, ('geranium',), 12, .36, r=.26, h=.40, up=.12)
     kit.bunting(C, (-23.0, 22.4, 3.05), (-19.62, 23.55, 2.62), sag=.35, n=13)
     kit.bunting(C, (-19.62, 23.55, 2.62), (BX - 4.88, 23.55, 2.62), sag=.30, n=11, start=1)
 
@@ -1305,9 +1305,7 @@ def greens(M, F):
     # 南の芝生との境の縁石と、低い花
     for a, b in chunks(XW, XE, 4.7):
         slab((a, 16.36, -.02), (b, 16.59, .10), M['trav'])
-    slab((XE + .02, 16.36, -.02), (XE + .26, 18.90, .10), M['trav'])      # 東の広場の草地とのさかい（歩ける所の外）。角からは、広場の縁石が続ける
-    slab((XE + .02, 18.92, -.02), (XE + .38, 19.23, .11), M['trav'])
-    kit.verge(F, XE + .45, 9.5, 16.6, 18.5, 14, seed=6, cells=('geranium', 'daisy', 'grass', 'lavender'), h=(.24, .32))
+    # 東の広場へは、ひと続きの石だたみ。縁石は、広場の側（arena.py）が続ける
     for x0, x1, cells, n, h in ((-22.6, -15.5, ('daisy', 'grass'), 12, (.22, .30)), (-14.5, -9.5, ('geranium', 'daisy', 'white_a'), 14, (.24, .32)), (-7.5, -1.0, ('grass', 'daisy', 'lavender'), 14, (.22, .32)), (.5, 7.6, ('geranium', 'lavender', 'white_b'), 16, (.24, .32))):
         kit.verge(F, x0, x1, 15.72, 16.22, n, seed=int(x0 * 3) % 97, cells=cells, h=h)
 

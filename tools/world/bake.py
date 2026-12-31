@@ -112,7 +112,7 @@ def cull(chunk, objs, blockers):
             for j in pick(order[i], (dist[i] < 1e8) & (side[i] > 0), 26, 26) + pick(order[i], (dist[i] < 1e8) & (side[i] < 0), 14, 10):
                 tried += 1
                 nn = Vector(nm[i]) * (.004 if side[i, j] > 0 else -.004)
-                for q in (pts if tried < 16 else pts[:5]):
+                for q in (pts if tried < 16 or p.area > 4 else pts[:5]):   # 大きな壁は、窓や帯が手前にあるので、すみの点まで全部ためす
                     a = q + nn
                     v = CV[j] - a
                     L = v.length
