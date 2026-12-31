@@ -1,0 +1,27 @@
+{
+  "bgm": {
+    "torino_walk": {
+      "src": "torino/torino_walk.mp3",
+      "loopLength": 88.88888888888889,
+      "gain": 0.7,
+      "bpm": 108,
+      "key": "Eb"
+    },
+    "torino_duel": {
+      "src": "torino/torino_duel.mp3",
+      "loopLength": 91.42857142857143,
+      "gain": 0.64,
+      "bpm": 126,
+      "key": "Cm"
+    },
+    "torino_duel_hot": {
+      "src": "torino/torino_duel_hot.mp3",
+      "loopLength": 91.42857142857143,
+      "gain": 0.6,
+      "bpm": 126,
+      "key": "Cm"
+    }
+  },
+  "jingle": {},
+  "sfx": {}
+}

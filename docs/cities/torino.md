@@ -78,13 +78,58 @@
 
 **待つ間の絵**: 歩いてつながらない所へ移る場面を作るなら、丘を登る小さな登山電車の絵と「のぼっています…」のような、この街だけの物を出す。
 
-## 確かめる
+## 作りながら変えたこと
 
-出典あり: 牛の水飲み場トレット（STORY.md）。
-これから: 王宮に住んだ人たち、モーレがはじめ何のために建てられたか（いまは映画の博物館）、丘から見える山の名前、ビチェリンの作り方、ジャンドゥイオットのいわれ、グリッシーニの言い伝え、喫茶店通りのガラス屋根の名前。
+| 変えたこと | わけ |
+|---|---|
+| 場所を4つにした（川岸 `riva` を `monte` から分けた） | 1か所の形と絵の上限におさめるため。丘を登る道は、`riva` の `piede` から切れ目なく続く |
+| 王宮前と川辺を、路面電車でも行き来できるようにした（丘の盤のあとから） | 丘から王宮まで、歩くと約80 m もどることになる。はじめは歩いて登ってもらいたいので、電車はそのあと。待つ間は、窓の外を街と塔とアルプスが流れる、この街だけの絵（`tram.ts`） |
+| 番犬は、行進と `guardia` のあと、一局の机の横へ移る | 門のまん中に立ったままだと、王宮の目玉（門と紋章）をかくす |
+| 行進の見張りは、1往復 6.4 秒のうち約3分の1。一歩 0.56 秒 | はじめの案は、一息で8枚渡りきれてしまった |
+| 喫茶店の盤（クイーンより、ルーク）は、丘より先でも解ける | 道の順に出会うので、もどらなくてよい |
+
+**電車の落とし穴**: `moveTo` で場所を読んでいる間に、歩きの自動の記録（4秒ごと）が、行き先をもとの場所に書きもどすことがある。`tram.ts` は、移る前に `walking.hold()` で止めている。ほかの街の `moveTo` でも、読むのに時間がかかると起こりうる。
+
+## 出典
+
+- **王宮**: サヴォイア家の住まい（1865年まで）。門のさくはパラージョ・パラージの設計（1835〜39年）。1997年から世界遺産「サヴォイア王家の王宮群」。[arte.it](https://www.arte.it/luogo/palazzo-reale-torino-550) [italia.it](https://www.italia.it/it/piemonte/torino/palazzo-reale) [Musei Reali](https://museireali.beniculturali.it/en/royal-palace/)
+- **モーレ**: 1863年に会堂（シナゴーグ）として着工、市が買い取って1889年に完成。167.5 m。いまは国立映画博物館。[museocinema.it](https://www.museocinema.it/en/museum-and-ma-prolo-foundation/mole-antonelliana)
+- **丘の眺め**: モンテ・デイ・カップチーニから、モンヴィーゾ〜モンテ・ローザのアルプス。[telepass](https://moveo.telepass.com/torino-dallalto-10-punti-panoramici/) [immobiliare.it](https://www.immobiliare.it/news/vivere-a/torino/cosa-vedere-al-monte-dei-cappuccini-e-come-salire-244879/)
+- **ビチェリン**: コーヒー・チョコレート・ミルクのクリームの3層。名前は「小さなグラス」。[italia.it](https://www.italia.it/en/piedmont/turin/caffe-al-bicerin)
+- **ジャンドゥイオット**: 1865年のカーニバルでおひろめ。だれが発明したかは、説が分かれるので書かない。[italia.it](https://www.italia.it/it/piemonte/torino/cosa-fare/torino-e-il-cioccolato)
+- **グリッシーニ**: 1679年ごろ、おなかの弱い王子のために宮廷のパン職人が焼いた、という言い伝え（「〜といわれる」と書く）。[guidatorino.com](https://www.guidatorino.com/?p=9744) [meetpiemonte.com](https://meetpiemonte.com/en?p=10935)
+- **アニョロッティ**: 焼いた肉をつめる。`plin` は「つまむ」。[dissapore.com](https://www.dissapore.com/ricette/agnolotti-piemontesi/) [linkiesta.it](https://www.linkiesta.it/2020/12/gli-agnolotti-ai-tre-arrosti/)
+- **ガラス屋根の通り**: ガッレリア・スバルピーナ（1874年、ピエトロ・カッレーラ）を下じきにした。[italia.it](https://www.italia.it/it/piemonte/galleria-subalpina)
+- **トレット**: 「小さな牡牛」。緑の鋳鉄、800こ以上、1862年から。[idealista.it](https://www.idealista.it/news/node/183382) [guidatorino.com](https://www.guidatorino.com/?p=1408)
+- **路面電車**: 絵の下じきは、サッシ＝スペルガ線の古い車両（1934年から）。本物は別の丘を登るので、名前は出していない。[Wikipedia](https://en.wikipedia.org/wiki/Sassi%E2%80%93Superga_tramway)
 
 ## でき具合
 
 | | 状態 |
 |---|---|
-| 町割り / 物語 / 形 / 光（下書き・本番）/ 遠景 / 音 / 試験 / 見本ページ | まだ |
+| 町割り・物語・形 | できた（最後の切符まで通した） |
+| 光・遠景 | できた。本番の光4か所と遠景2枚。焼き直したら、`tools/world/shrink.py` で縮める（`torino_palazzo=1792,1536 torino_galleria=1792,1536 torino_riva=1536,1536 torino_monte=1792,1536`） |
+| 大きさ | 絵の持ち分は、いちばん重い喫茶店通りで 84 MB（縮める前は 91 MB）。形と絵のファイルは合わせて約 4 MB。1こまは 42回・9.4万三角形まで |
+| 音 | できた。散歩・一局・重ねの3つ。ほかの街との音色の差は、散歩が最小 2.0（バーリ）、一局が最小 1.9（ナポリ）。目安は 2 以上。耳では確かめていない |
+| 試験 | `torino.test.ts` と `torino.spec.ts`。2026-12-31 に、主の枝を取り込んだあとで単体 802、画面 125 が全部通った |
+| 見本ページ | https://claude.ai/artifact/W4PWhy5nsy4RRDBYTdH1Cp （本人だけが開ける）。本人の感想は下 |
+| 未検証 | iPhone で、場所の切り替わりが重い原因（下に手がかり） |
+
+## つぎの街へ
+
+- `moveTo` で別の場所へ移る前に `j.walking.hold()` を呼ぶ。読みこみ中に、4秒ごとの自動の記録が「前にいた所」を書きもどし、着いた先が元の場所になることがある（`tram.ts`）。共通の `journey.ts` の側で直すほうがよい。
+- 店の奥の暗がりのように、せまいすき間からしか見えない面は、1枚の大きな面にしない。焼くときに「見えない面」として捨てられ、すき間から遠くの川が見えた。幅 12 cm ほどに分ける（`galleria.py` の `bottega`）。
+- 遠景を焼くときの名前は `monte`（`torino_monte` ではない）。まちがえても下書きが残っているので気づきにくい。焼いたあとに日付と大きさを見る。
+
+## 本人の感想（2026-12-31、iPhone）
+
+- 「8つの敷石は、ちょうど良い難易度」「川岸から丘のてっぺんまでいけました、良い見せ場」「曲は他の街と違うし、ボス戦一局もいい緊張感、問題なし」「会話ではカクつかず安定してる気がしました」
+- 「やはりエリア切り替わりのところはカクカクして、一番カクついたところは1桁fps。これは他の都市でも最終対策見直しするように」
+- 画面の数字: 喫茶店通りで 16fps・31draw・67k・x1.00・81MB・最長252ms。喫茶店通りと川岸の境で 30fps・25draw・58k・x2.00・68MB・最長121ms。
+
+### 切り替わりの手がかり（作業場の Chromium ではかった。iPhone では未検証）
+
+- 描く量（31draw・67k）も絵の量（81MB）も上限より下。描く物が多いからではなく、となりを読む間だけ重い、と見える。
+- 主の処理の計算は軽い。道の作り直し 2〜7ms、手放す 3ms。
+- 長いこま（150〜508ms）は、ほとんどが名前の付かない中身（描画の口の側）だった。絵を送る命令そのものは 0ms で返る。形の転送、絵の転送、はじめて描く瞬間のどれかは、まだ分けられていない。
+- 同じ時に、絵を縮める係2人が、a・b の絵を1枚 390〜750ms ずつ続けて縮めている。電話では、もっと長くかかるはず。
