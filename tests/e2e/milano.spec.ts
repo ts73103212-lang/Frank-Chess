@@ -112,8 +112,13 @@ test('勝つと、結果の札は出ずに旅のおわりへ。列車と名前�
   await p.locator('#titoli').waitFor({ timeout: 60_000 });
   await expect(p.locator('#titoli')).toContainText('旅をしたひと');
   await p.locator('#titoli-skip').tap({ timeout: 30_000 });
+  // 朝の庭。兄の申し込みに答えるまでは、歩きはじめない
+  await poll(p, async () => (await p.locator('.choice').count()) === 3, 90_000);
+  expect(await area(p)).toBe('garden');
+  await p.locator('.choice', { hasText: 'またあとで' }).tap();
   await poll(p, async () => (await mode(p)) === 'walk' && (await area(p)) === 'garden', 90_000);
   await talkOut(p);
+  expect(await p.evaluate(() => [fc.save.data.step, fc.save.data.flags.home])).toEqual(['final', 1]);
   await expect.poll(() => p.evaluate(() => fc.save.data.city ?? 'roma')).toBe('roma');
 });
 
