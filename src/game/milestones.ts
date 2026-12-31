@@ -10,6 +10,8 @@ import { STOPS } from '../data/town';
 import { newGame } from '../match/session';
 
 export const CHECKING = true;
+/** 終章の見本（VITE_START=finale）には、ほかの街のファイルを入れない。行き先と一覧も、ローマだけにする */
+export const ROME_ONLY = import.meta.env.VITE_START === 'finale';
 
 export interface Milestone {
   id: string;
@@ -91,7 +93,7 @@ export function chapters(): Chapter[] {
   const lift = Object.fromEntries(Object.keys(FRIENDS).map((k) => [k, { win: 0, loss: 0, rally: 0, perfect: 0, ex: { win: 0, loss: 0 } }]));
   return [
     { title: 'ローマ', list: rome() },
-    ...ROUTE.filter((c) => c !== 'roma').map((c) => ({ title: cityName(c), list: abroad(c) })),
+    ...ROUTE.filter((c) => c !== 'roma' && !ROME_ONLY).map((c) => ({ title: cityName(c), list: abroad(c) })),
     {
       title: 'メインキャラみんな', list: [
         { id: 'lift', name: 'みんなとリフティング', about: '相手と強さを、ぜんぶ選べる', data: base({ step: 'done', lift }), act: 'lift' },

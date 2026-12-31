@@ -37,7 +37,7 @@ import { BenchMode } from './bench';
 import { FAR, Finale, FIRST } from './finale';
 import { GatherMode } from './gather';
 import { LiftMode, type LiftEnd } from './lift';
-import { chapters, CHECKING, type Milestone } from './milestones';
+import { chapters, CHECKING, type Milestone, ROME_ONLY } from './milestones';
 import { SceneMode } from './scene';
 import { TitleMode } from './title';
 import { TO_GATE, Town, type At, type Plan, type TownHost } from './town';
@@ -362,7 +362,7 @@ export class Story implements TownHost, JourneyHost {
     app.setMode(() => new WalkMode(app, { ...this.plan(), at, tutorial, hushed: this.finale.hushed, onMenu: () => this.menu(), onNotebook: () => this.notebook() }));
   }
   notebook(): void {
-    openNotebook(this.app, 'trip', (to) => void this.fly(to));
+    openNotebook(this.app, 'trip', ROME_ONLY ? undefined : (to) => void this.fly(to));
   }
   openLift(foe: string): void {
     openLift(this.app, foe, (lv, who) => void this.go(() => this.lift(lv, 'walk', who)));
@@ -919,6 +919,7 @@ export class Story implements TownHost, JourneyHost {
   async station(): Promise<void> {
     const { app, d } = this, to = nextStop(d.city);
     if (this.arriving) return;
+    if (ROME_ONLY) return this.notebook();
     if (to && CITY.has(to.id)) return this.ride(to.id);
     // 線路の終わりの街。行き先は、手帳の地図で選ぶ
     if (!to) return this.notebook();
