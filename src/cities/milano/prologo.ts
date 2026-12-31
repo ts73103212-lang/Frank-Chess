@@ -7,7 +7,7 @@ import { faceUrl } from '../../ui/talk';
 import { NX, SEDIA, TAV, notte } from './notte';
 
 /** 絵とそっくりの構図。縦の画面では、柱の間のずっと手前から */
-export const QUADRO = (tall: boolean) => (tall ? shot(NX, 2.9, -108.9, NX, 3.0, -130, 62) : shot(NX, 2.7, -114.6, NX, 2.85, -130, 40));
+export const QUADRO = (tall: boolean) => (tall ? shot(NX, 2.3, -114.4, NX, 3.35, -130, 62) : shot(NX, 2.7, -114.6, NX, 2.85, -130, 40));
 /** アンドレアの顔へ */
 export const VISO = (tall: boolean) => shot(NX, 1.45, TAV.z + (tall ? 1.5 : 1.15), NX, 1.0, SEDIA, tall ? 44 : 36);
 
@@ -90,7 +90,7 @@ export async function gioco(j: Journey): Promise<void> {
   };
   try {
     for (const p of PAROLE) {
-      word.replaceChildren(h('div', { class: `pic ${p.pic}`, html: `<svg viewBox="0 0 240 220" aria-hidden="true">${PIC[p.pic]}</svg>` }), h('ruby', null, p.kanji, h('rt', null, p.kana)));
+      word.replaceChildren(h('div', { class: `pic ${p.pic}`, html: `<svg viewBox="0 0 240 220" aria-hidden="true">${PIC[p.pic]}</svg>` }), h('div', { class: 'kan' }, h('ruby', null, p.kanji, h('rt', null, p.kana))));
       speak(p.say);
       app.audio.sfx('milano_parola');
       await until(el, 5200);

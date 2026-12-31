@@ -1,3 +1,5 @@
+/* 台本の改行を、そのまま生かす */
+.milano-carta p, .milano-volto p, .mg-say, .mg-word .long, .milano-nar p, .mt-pal p, .mt-muro p { white-space: pre-line; }
 /* 先読みの札 */
 .milano-carta { position: absolute; left: 50%; top: calc(15% + var(--t)); z-index: 12; width: 190px; height: 124px; margin-left: -95px; perspective: 700px; pointer-events: none; animation: mc-in 0.5s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
 .milano-carta.leave { opacity: 0; transform: translateY(-14px); transition: opacity 0.2s, transform 0.2s; }
@@ -20,8 +22,8 @@
 .mp-sky svg { position: absolute; left: -10%; width: 120%; height: 100%; }
 .mp-sky .far { animation: mp-down 14s linear both; }
 .mp-sky .mid { animation: mp-down2 14s linear both; }
-.mp-stair { position: absolute; left: 50%; top: -200px; width: 420px; height: calc(100% + 400px); margin-left: -210px; overflow: hidden; }
-.mp-stair svg { width: 420px; height: 1050px; animation: mp-step 0.9s linear infinite; }
+.mp-stair { position: absolute; left: 50%; top: -556px; width: 420px; margin-left: -210px; }
+.mp-stair svg { width: 420px; height: 1386px; animation: mp-step 4.6s linear infinite; }
 .mp-frank { position: absolute; left: 50%; top: 46%; width: 180px; height: 180px; margin: -110px 0 0 -90px; animation: mp-hop 0.3s ease-in-out infinite alternate; }
 .mp-frank img { width: 100%; height: 100%; }
 .giu .mp-stair svg, .giu .mp-sky .far, .giu .mp-sky .mid { animation-direction: reverse; }
@@ -41,7 +43,7 @@
 @keyframes mp-boom { from { transform: scale(0.8); } to { transform: scale(1.25); } }
 @keyframes mp-down { to { transform: translateY(8%); } }
 @keyframes mp-down2 { to { transform: translateY(26%); } }
-@keyframes mp-step { to { transform: translateY(105px); } }
+@keyframes mp-step { to { transform: translateY(554.4px); } }
 @keyframes mp-hop { from { transform: translateY(7px) rotate(-3deg); } to { transform: translateY(-9px) rotate(3deg); } }
 
 /* 一局の間に、一瞬だけ映る顔 */
@@ -59,7 +61,7 @@
 .mg-word { position: absolute; left: 0; right: 0; top: 14%; }
 .mg-word > * { animation: mg-lit 0.9s ease-out both; }
 .mg-word .pic svg { width: min(62vw, 260px); }
-.mg-word ruby { display: block; margin-top: 14px; font-size: 50px; font-weight: 900; letter-spacing: 0.08em; text-shadow: 0 0 26px #ffb84a; }
+.mg-word .kan { margin-top: 14px; font-size: 50px; font-weight: 900; letter-spacing: 0.08em; text-shadow: 0 0 26px #ffb84a; }
 .mg-word rt { font-size: 15px; font-weight: 700; letter-spacing: 0.1em; color: #ffe9bd; }
 .mg-word .long { margin: 14% 0 0; font-size: 36px; font-weight: 900; line-height: 1.5; text-shadow: 0 0 26px #ffb84a; }
 .mg-say { position: absolute; left: 0; right: 0; bottom: calc(17% + var(--b)); margin: 0; min-height: 60px; font-size: 21px; font-weight: 800; line-height: 1.55; color: #fff6e2; text-shadow: 0 2px 10px #000; }
@@ -106,7 +108,7 @@
 .mt-scene > b { position: absolute; left: calc(26px + var(--l, 0px)); top: calc(24px + var(--t)); padding: 4px 14px; border-radius: 12px; background: #fffaf0e6; color: #3a2a18; font-size: 17px; font-weight: 900; }
 .mt-pal { position: absolute; left: 50%; bottom: 5%; width: 300px; margin-left: -140px; }
 .mt-pal img { display: block; width: 138px; height: 138px; animation: mt-wave 0.5s ease-in-out infinite alternate; }
-.mt-pal p { position: absolute; left: 128px; top: 8px; margin: 0; padding: 9px 14px; width: max-content; max-width: 170px; border-radius: 18px; background: #fffaf0; color: #3a2a18; font-size: 15px; font-weight: 800; line-height: 1.45; }
+.mt-pal p { position: absolute; left: 128px; top: 8px; margin: 0; padding: 9px 14px; width: max-content; max-width: 200px; border-radius: 18px; background: #fffaf0; color: #3a2a18; font-size: 15px; font-weight: 800; line-height: 1.45; }
 .mt-ball { position: absolute; left: 0; top: 52%; width: 34px; height: 34px; opacity: 0; }
 .mt-ball.go { animation: mt-ball 2.6s linear both; }
 .mt-ball.go.b { animation-name: mt-ballb; }
@@ -134,7 +136,7 @@
   .mp-frank { left: 34%; }
   .mg-word { top: 5%; }
   .mg-word .pic svg { height: 130px; width: auto; }
-  .mg-word ruby { margin-top: 2px; font-size: 38px; }
+  .mg-word .kan { margin-top: 2px; font-size: 38px; }
   .mg-word .long { margin-top: 5%; font-size: 30px; }
   .mg-say { bottom: calc(15% + var(--b)); font-size: 18px; min-height: 0; }
   .mg-row { bottom: calc(4% + var(--b)); }
@@ -144,3 +146,10 @@
   .mt-names { left: 58%; top: 0; }
   .mt-muro p { font-size: 19px; top: 4%; }
 }
+/* 夜明けの屋上の星。暗い空の幕の上に置く */
+.milano-alba i { position: absolute; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: radial-gradient(circle, #fff, #fff2ccd0 16%, #ffe6a050 36%, #0000 68%); animation: ma-star 2.4s ease-in-out infinite alternate; }
+.milano-alba i.new { animation: ma-new 1.6s ease-out both; }
+@keyframes ma-star { to { transform: scale(1.18); } }
+@keyframes ma-new { 0% { opacity: 0; transform: scale(0.2); } 40% { opacity: 1; transform: scale(2.6); } 100% { opacity: 1; transform: scale(1.1); } }
+/* 花火の照り返し */
+.milano-lampo { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; opacity: 0; background: radial-gradient(ellipse at 50% 12%, var(--c), #0000 78%); transition: opacity 0.7s ease-out; }

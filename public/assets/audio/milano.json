@@ -1,0 +1,102 @@
+{
+  "bgm": {
+    "milano_walk": {
+      "src": "milano/milano_walk.mp3",
+      "loopLength": 75.78947845804989,
+      "gain": 0.68,
+      "bpm": 76,
+      "key": "Em"
+    },
+    "milano_duel": {
+      "src": "milano/milano_duel.mp3",
+      "loopLength": 83.47825396825397,
+      "gain": 0.64,
+      "bpm": 138,
+      "key": "Bm"
+    },
+    "milano_duel_hot": {
+      "src": "milano/milano_duel_hot.mp3",
+      "loopLength": 83.47825396825397,
+      "gain": 0.6,
+      "bpm": 138,
+      "key": "Bm"
+    },
+    "milano_fine": {
+      "src": "milano/milano_fine.mp3",
+      "loopLength": 74.48242630385488,
+      "gain": 0.8,
+      "bpm": 83.72,
+      "key": "C"
+    }
+  },
+  "jingle": {},
+  "sfx": {
+    "milano_roar": {
+      "src": [
+        "milano/milano_roar.mp3"
+      ],
+      "gain": 1.0
+    },
+    "milano_wall": {
+      "src": [
+        "milano/milano_wall.mp3"
+      ],
+      "gain": 0.339
+    },
+    "milano_sigh": {
+      "src": [
+        "milano/milano_sigh.mp3"
+      ],
+      "gain": 0.301
+    },
+    "milano_street": {
+      "src": [
+        "milano/milano_street.mp3"
+      ],
+      "gain": 0.423
+    },
+    "milano_boom": {
+      "src": [
+        "milano/milano_boom_1.mp3",
+        "milano/milano_boom_2.mp3"
+      ],
+      "gain": 0.541
+    },
+    "milano_clang": {
+      "src": [
+        "milano/milano_clang.mp3"
+      ],
+      "gain": 0.285
+    },
+    "milano_net": {
+      "src": [
+        "milano/milano_net.mp3"
+      ],
+      "gain": 0.29
+    },
+    "milano_bells": {
+      "src": [
+        "milano/milano_bells.mp3"
+      ],
+      "gain": 0.55
+    },
+    "milano_stella": {
+      "src": [
+        "milano/milano_stella.mp3"
+      ],
+      "gain": 0.213
+    },
+    "milano_parola": {
+      "src": [
+        "milano/milano_parola.mp3"
+      ],
+      "gain": 0.262
+    },
+    "milano_filo": {
+      "src": [
+        "milano/milano_filo.mp3"
+      ],
+      "gain": 0.256
+    }
+  }
+}

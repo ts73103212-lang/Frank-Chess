@@ -34,8 +34,8 @@ def begin(M, g):
     M['chianca'] = m('mi_pietra', '#DDD2C2', '#C7BAA7', 1.5, stain=.35, grain=.05, bump=.2)
     M['zoc'] = m('mi_zoc', '#A9A0A0', '#918889', 1.3, stain=.5, grain=.07, bump=.3)
     M['forte'] = R.masonry('mi_muro', '#A99E98', '#8F8480', .82, .36, .17, (.40, .37, .36), .012, warp=.03, scale=.8, stain=.5, stain_scale=.28, grain=.08, bump=.3)
-    M['candoglia'] = m('mi_candoglia', '#F3EAE2', '#E3D3CB', .7, stain=.34, stain_scale=.30, grain=.04, wear='#E2C3B8', wear_amt=.40, bump=.25, bump_scale=5)  # 大聖堂の石
-    M['candoglia_o'] = m('mi_candoglia_o', '#C9BDBB', '#B3A6A6', .8, stain=.40, stain_scale=.30, grain=.05, bump=.25)
+    M['candoglia'] = m('mi_candoglia', '#F3EAE2', '#E3D3CB', .9, stain=.16, stain_scale=.30, grain=.05, wear='#E8CFC4', wear_amt=.30, bump=.25, bump_scale=5)  # 大聖堂の石
+    M['candoglia_o'] = m('mi_candoglia_o', '#C9BDBB', '#B3A6A6', .9, stain=.20, stain_scale=.30, grain=.05, bump=.25)
     M['pilastro'] = m('mi_pilastro', '#B9A897', '#A08E7E', .6, stain=.45, stain_scale=.3, grain=.06, bump=.3)                          # 中の柱
     M['volta_i'] = m('mi_volta_i', '#7F7068', '#6A5C56', .5, stain=.40, stain_scale=.25, grain=.06, bump=.25)
     M['verde'] = m('mi_verde', '#4B6B58', '#3B5747', 3.0, stretch=(1, 1, .3), stain=.25, grain=.07)
@@ -63,10 +63,32 @@ def begin(M, g):
     M['lume'] = kit.glow('mi_lume', (1.0, .66, .30), 1.05)           # 灯りのついた窓
     M['lume_b'] = kit.glow('mi_lume_b', (.36, .56, 1.0), .60)        # 画面の明かりが映る窓
     M['faro'] = kit.glow('mi_faro', (1.0, .84, .60), 1.6)
+    M['vetri'] = vetri()
     M['schermo'] = kit.glow('mi_schermo', (.16, .34, .78), .55)
     for i, (c, k) in enumerate((((.95, .30, .16), .75), ((.18, .36, .95), .75), ((.95, .68, .20), .85), ((.20, .62, .42), .65))):
         M[f'vetrata{i}'] = kit.glow(f'mi_vetrata{i}', c, k)
     return M
+
+
+def vetri():
+    """中の明かりで光る、色ガラス。小さなかけらごとに、色がちがう"""
+    m = kit.glow('mi_vetri', (1.0, .62, .30), 1.0)
+    if m.get('fatto'):
+        return m
+    m['fatto'] = 1; t = m.node_tree; e = next(n for n in t.nodes if n.type == 'EMISSION')
+    g, mp, v, ed = (t.nodes.new(k) for k in ('ShaderNodeNewGeometry', 'ShaderNodeMapping', 'ShaderNodeTexVoronoi', 'ShaderNodeTexVoronoi'))
+    mp.inputs['Scale'].default_value = (1, 1, .72); t.links.new(g.outputs['Position'], mp.inputs[0])
+    v.inputs['Scale'].default_value = ed.inputs['Scale'].default_value = 4.2; ed.feature = 'DISTANCE_TO_EDGE'
+    for k in (v, ed):
+        t.links.new(mp.outputs[0], k.inputs['Vector'])
+    s, r = t.nodes.new('ShaderNodeSeparateColor'), t.nodes.new('ShaderNodeValToRGB'); t.links.new(v.outputs['Color'], s.inputs[0]); t.links.new(s.outputs[0], r.inputs[0])
+    r.color_ramp.interpolation = 'CONSTANT'; c = r.color_ramp.elements
+    c[0].color = (1.0, .56, .16, 1); c[1].position = .34; c[1].color = (1.0, .78, .40, 1)
+    for p_, q in ((.54, (.95, .20, .08, 1)), (.70, (.16, .34, 1.0, 1)), (.84, (1.0, .42, .10, 1)), (.93, (.12, .62, .36, 1))):
+        c.new(p_).color = q
+    a = t.nodes.new('ShaderNodeMapRange'); a.inputs[1].default_value, a.inputs[2].default_value = .02, .07; a.inputs[3].default_value, a.inputs[4].default_value = .10, 1.0
+    t.links.new(ed.outputs['Distance'], a.inputs[0]); t.links.new(r.outputs[0], e.inputs[0]); t.links.new(a.outputs[0], e.inputs[1])
+    return m
 
 
 def dipinto(nome):

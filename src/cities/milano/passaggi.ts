@@ -24,11 +24,18 @@ const pin = (x: number, w: number, t: number, c: string): string =>
 const row = (c: string, n: number, w: number, t: number): string => Array.from({ length: n }, (_, i) => pin((i + 0.5) * (1200 / n), w, t + ((i * 53) % 7) * 16, c)).join('');
 const svg = (body: string, cls: string): string => `<svg class="${cls}" viewBox="0 0 1200 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${body}</svg>`;
 const FAR = svg(row('#6f76a4', 13, 13, 90), 'far'), MID = svg(row('#b9b6cf', 8, 24, 120), 'mid');
-/** らせんの段。くり返しの1つ分だけ動かして、いつまでも続いて見せる */
-const STEP = `<svg viewBox="0 0 400 1000" aria-hidden="true">${Array.from({ length: 20 }, (_, i) => {
-  const y = i * 50, l = i % 2 === 0;
-  return `<path d="M${l ? 60 : 200} ${y + 6}L${l ? 200 : 340} ${y + 30}v18L${l ? 60 : 200} ${y + 24}z" fill="${l ? '#f3ecec' : '#cfc8da'}"/>`;
-}).join('')}<path d="M188 0h24v1000h-24z" fill="#e6dfe6"/><path d="M204 0h8v1000h-8z" fill="#b5aec6"/></svg>`;
+/** 石のらせん階段。12段で1まわり。1まわり分だけ動かして、いつまでも続いて見せる */
+const TURN = 12, RISE = 44;
+const STEP = (() => {
+  const at = (k: number, y: number): [number, number] => [200 + 178 * Math.cos((k / TURN) * Math.PI * 2), y + 40 * Math.sin((k / TURN) * Math.PI * 2)], n = (v: number) => v.toFixed(1);
+  const back: string[] = [], front: string[] = [];
+  for (let i = -2; i < TURN * 3; i++) {
+    const y = i * RISE, k = -i, [ax, ay] = at(k, y), [bx, by] = at(k + 1.12, y), near = Math.sin(((k + 0.5) / TURN) * Math.PI * 2) > 0, c = 0.5 + 0.5 * Math.sin(((k + 0.5) / TURN) * Math.PI * 2);
+    const top = `hsl(28 ${Math.round(26 + 18 * c)}% ${Math.round(52 + 38 * c)}%)`, side = `hsl(258 16% ${Math.round(34 + 32 * c)}%)`;
+    (near ? front : back).push(`<path d="M200 ${n(y)}L${n(ax)} ${n(ay)}L${n(bx)} ${n(by)}v15L${n(ax)} ${n(ay + 15)}L200 ${n(y + 15)}z" fill="${side}"/><path d="M200 ${n(y)}L${n(ax)} ${n(ay)}L${n(bx)} ${n(by)}z" fill="${top}"/>`);
+  }
+  return `<svg viewBox="0 0 400 ${TURN * RISE * 2.5}" aria-hidden="true">${back.join('')}<path d="M182 -60h36v1600h-36z" fill="#d9d0da"/><path d="M206 -60h12v1600h-12z" fill="#a79fbb"/>${front.join('')}</svg>`;
+})();
 const LEAF = (() => {
   const p = (x: number, y: number) => `<path d="M${x} ${y}h108v132H${x}z" fill="#5a3c2c"/><path d="M${x + 8} ${y + 8}h92v116H${x + 8}z" fill="#7c573c"/><path d="M${x + 54} ${y + 24}l26 42-26 42-26-42z" fill="#b98a4c"/><circle cx="${x + 54}" cy="${y + 66}" r="11" fill="#5a3c2c"/>`;
   return `<svg viewBox="0 0 300 900" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h300v900H0z" fill="#432b22"/>${[24, 196, 368, 540, 712].map((y) => p(30, y) + p(162, y)).join('')}</svg>`;

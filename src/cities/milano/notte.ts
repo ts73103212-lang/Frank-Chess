@@ -16,7 +16,7 @@ export const NX = 120, NORD = -132.4, TAV = { x: 120, z: -128.2 }, SEDIA = TAV.z
 const REGINA: readonly (readonly [number, number, number])[] = [[80, 15.2, -142], [80, 11.8, -262.6]];
 /** 食卓の左から右へ */
 export const AMICI = ['luca', 'marco', 'ale', 'fabio', 'rino', 'gianluigi'] as const;
-const POSTI = [-4.15, -2.95, -1.75, 1.75, 2.95, 4.15];
+const POSTI = [-3.35, -2.45, -1.55, 1.55, 2.45, 3.35];
 
 /** 壁のむこうの夜。フランクが n 手めを指したときに起こること */
 export const FUORI: readonly { n: number; who?: string; clang?: boolean }[] = [{ n: 5, who: 'andrea' }, { n: 9, who: 'marco' }, { n: 11, clang: true }, { n: 14, who: 'daniele' }, { n: 19, who: 'ale' }];
@@ -152,8 +152,8 @@ export class Notte {
     let s = 11;
     const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
     for (let i = 0; i < 150; i++) {
-      const a = (r() - 0.5) * 2.3, d = 58 + r() * 34, k = 0.5 + r() * 0.8;
-      this.lamps.setMatrixAt(i, _m.compose(_v.set(80 + Math.sin(a) * d, 0.4 - r() * 5, -118 - Math.cos(a) * d), _q.setFromAxisAngle(_s.set(0, 1, 0), -a), _s.set(k, k * 1.3, 1)));
+      const a = (r() - 0.5) * 2.3, d = 92, k = 0.5 + r() * 0.7;
+      this.lamps.setMatrixAt(i, _m.compose(_v.set(80 + Math.sin(a) * d, 6 - d * Math.tan(0.035 + r() * r() * 0.16), -126 - Math.cos(a) * d), _q.setFromAxisAngle(_s.set(0, 1, 0), -a), _s.set(k, k * 1.3, 1)));
     }
     // 読みの糸
     this.filo = new THREE.Mesh(this.own(new THREE.PlaneGeometry(1, 0.05).rotateX(-Math.PI / 2)), add({ color: '#ffcf5a' }));

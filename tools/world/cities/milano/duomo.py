@@ -48,11 +48,30 @@ def facciata(M):
         K.ghimberga(M, L, W, q(c) - pw / 2 - .42, q(c) + pw / 2 + .42, ph + .10, 1.75 if mid else 1.35, .22)
         # 窓
         if mid:
-            K.finestrone(M, L, W, q(c), 6.6, 2.3, 4.7, luci=3, fondo='lume', d=.04, stipite=.20)
+            K.finestrone(M, L, W, q(c), 6.6, 2.3, 4.7, luci=3, fondo='vetri', d=.04, stipite=.20)
             K.ghimberga(M, L, W, q(c) - 1.55, q(c) + 1.55, 10.2, 2.1, .14)
         else:
             hw = 2.6 if abs(c) < 6 else 1.8
-            K.finestrone(M, L, W, q(c), ph + 1.75, 1.25, hw, luci=2, fondo='lume', d=.04)
+            K.finestrone(M, L, W, q(c), ph + 1.75, 1.25, hw, luci=2, fondo='vetri', d=.04)
+        # 壁じゅうの、細いたての筋。上のはしで、小さなとがった弓が、筋と筋をつなぐ
+        lib = [(q(c) - 1.75, q(c) + 1.75, 3.9, 12.6), (q(c) - 1.60, q(c) + 1.60, 0, 6.2)] if mid else [(q(c) - 1.0, q(c) + 1.0, 0, ph + 2.0 + hw + .5)]
+        nr = max(4, round((w - 1.1) / .46)); us = [q(a) + .55 + (w - 1.1) * k / nr for k in range(nr + 1)]
+        su = lambda u: hb0 - .22 if mid else ha + (hb - ha) * (u - q(a)) / w - .30  # noqa: E731
+        for k, u in enumerate(us):
+            zs = [2.75, su(u)]
+            for u0, u1, v0, v1 in lib:
+                if u0 < u < u1:
+                    zs = sorted([z for z in zs if not v0 <= z < v1] + ([v1] if v1 < zs[-1] else []) + ([v0] if zs[0] < v0 < zs[-1] else []))
+            for z0, z1 in zip(zs[::2], zs[1::2]):
+                if z1 - z0 > .5:
+                    L.box(W.p(u - .045, z0, 0), W.p(u + .045, z1 - .30, .11), m)
+                    if k < nr and not any(u0 < us[k + 1] < u1 and v0 < z1 - .4 < v1 for u0, u1, v0, v1 in lib):
+                        h_ = su(us[k + 1]) - z1 if z1 == su(u) else 0
+                        tube([W.p(u, z1 - .32, .06), W.p((u + us[k + 1]) / 2, z1 + .02 + h_ / 2, .06), W.p(us[k + 1], z1 + h_ - .32, .06)], .05, m, G, 4)
+        for z in (4.9, 7.0) if not mid else (6.05,):                   # 横の帯
+            for u0, u1 in ((q(a), q(c) - (1.7 if mid else 1.05)), (q(c) + (1.7 if mid else 1.05), q(b))):
+                if z < min(su(u0), su(u1)) - .5:
+                    L.box(W.p(u0, z, 0), W.p(u1, z + .13, .12), M['candoglia_o'])
         # 上のはしの、すかしの手すりと小さな塔
         n = max(3, round(w / .62))
         for j in range(n):
@@ -162,8 +181,8 @@ def fianchi(M, F, C):
     W = Wall((X0, Y0, 0), (0, -1, 0)); L = K.Lump(); w = X1 - X0
     d = K.porta(W, x - X0, 1.1, 2.3, M, G, 'noce', arch=.55, steps=1)
     facade(W, w, H, [d], M['candoglia'], G); Wall((X0, 20, 0), (-1, 0, 0)).quad((0, 20 - Y0), (0, H), 0, M['candoglia'], G)
-    K.ghimberga(M, L, W, x - X0 - .85, x - X0 + .85, 2.5, 1.2, .18); K.finestrone(M, L, W, x - X0, 4.6, 1.0, 2.6, luci=2, fondo='lume')
-    K.finestrone(M, L, W, x - X0 + 2.0, 4.6, .9, 2.6, luci=2, fondo='lume')
+    K.ghimberga(M, L, W, x - X0 - .85, x - X0 + .85, 2.5, 1.2, .18); K.finestrone(M, L, W, x - X0, 4.6, 1.0, 2.6, luci=2, fondo='vetri')
+    K.finestrone(M, L, W, x - X0 + 2.0, 4.6, .9, 2.6, luci=2, fondo='vetri')
     K.traforo(M, L, W, 0, w, H, .6)
     for u in (0.0, 2.05, w):
         K.guglia(M, L, X0 + u, Y0, H * .72 if u else H * .8, 5.2, .62, ricca=2)
@@ -198,9 +217,9 @@ def fianchi(M, F, C):
 def luci(M):
     """大聖堂を、下から照らすあかり"""
     for x in (-10.0, -5.2, 0.0, 5.2, 10.0):
-        kit.lamp_light((CX + x, FY - 4.2, 3.2), 130 if x else 170, (1.0, .82, .62), .5)
-    kit.lamp_light((CX, 24.0, 11.0), 700, (1.0, .84, .66), .8); kit.lamp_light((CX - 8, 25, 9), 380, (1.0, .84, .66), .6); kit.lamp_light((CX + 8, 25, 9), 380, (1.0, .84, .66), .6)
-    kit.lamp_light((CX, 32.0, 20.0), 420, (1.0, .84, .60), .5)
+        kit.lamp_light((CX + x, FY - 4.2, 3.2), 62 if x else 92, (1.0, .82, .62), .5)
+    kit.lamp_light((CX, 24.0, 11.0), 420, (1.0, .84, .66), .8); kit.lamp_light((CX - 8, 25, 9), 210, (1.0, .84, .66), .6); kit.lamp_light((CX + 8, 25, 9), 210, (1.0, .84, .66), .6)
+    kit.lamp_light((CX, 32.0, 20.0), 330, (1.0, .84, .60), .5)
 
 
 def build(M, F, C):

@@ -9,7 +9,7 @@ import { Walker } from '../../world/walker';
 import { button, h, leave, wait } from '../../ui/dom';
 import { phrase } from '../../ui/phrase';
 import type { Line } from '../../ui/talk';
-import { AMICI, NX, SEDIA, TAV, notte } from './notte';
+import { AMICI, NX, TAV, notte } from './notte';
 import { card } from './carte';
 import { passa } from './passaggi';
 import { QUADRO, VISO } from './prologo';
@@ -130,7 +130,7 @@ export async function finale(j: Journey, seated = false): Promise<void> {
   };
 
   const festa = async (): Promise<void> => {
-    const fx = new Sparks(360), props = new THREE.Group(), gold = new THREE.MeshLambertMaterial({ color: '#f2b632', emissive: '#8a5a10' }), paper = new THREE.MeshLambertMaterial({ color: '#f6f1e2', emissive: '#4a4640', side: THREE.DoubleSide }), cloth = new THREE.MeshLambertMaterial({ color: '#efe6d8', emissive: '#4a4038' });
+    const fx = new Sparks(720), props = new THREE.Group(), gold = new THREE.MeshLambertMaterial({ color: '#f2b632', emissive: '#8a5a10' }), paper = new THREE.MeshLambertMaterial({ color: '#f6f1e2', emissive: '#4a4640', side: THREE.DoubleSide }), cloth = new THREE.MeshLambertMaterial({ color: '#e2ecff', emissive: '#5c5a58' });
     const cup = new THREE.Group(), queen = (await s(app.pieces())).scene.getObjectByName('q') as THREE.Mesh | undefined;
     const hat = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.17, 4, 1, true).rotateY(Math.PI / 4).scale(1.25, 1, 0.62), paper);
     if (queen) {
@@ -146,18 +146,29 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     table.position.set(FESTA.x, 0.9, FESTA.z);
     props.add(table, cup);
     stage.land.add(props, fx.points);
-    let quick = 0, high = 0, party = 0.35, runner: Walker | null = null;
+    const lampo = h('div', { class: 'milano-lampo', 'aria-hidden': 'true' });
+    app.ui.prepend(lampo);
+    kill.push(() => lampo.remove());
+    let quick = 0, high = 0, party = 0.35, alto = true, runner: Walker | null = null;
     kill.push(() => (runner?.halt(), props.removeFromParent(), fx.dispose(), props.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose()), gold.dispose(), paper.dispose(), cloth.dispose()));
     const _p = new THREE.Vector3(), base = (): number => stage.world.ground(FESTA.x, FESTA.z);
     j.scene((dt) => {
       runner?.update(dt, 0, 0);
       quick -= dt;
       if (quick < 0) {
-        quick = 0.95 - party * 0.62;
-        _p.set(FESTA.x + (Math.random() - 0.5) * 8.5, 6 + Math.random() * 4.6, FESTA.z - 0.5 - Math.random() * 1.5);
-        const c = COLORI[(Math.random() * COLORI.length) | 0];
-        fx.burst(_p, 34, [c, c, '#fff6d8'], { speed: 3.1, up: 0.4, life: 1.1, size: 0.34, gravity: 1.4 });
+        quick = 0.8 - party * 0.45;
+        const c = COLORI[(Math.random() * 5) | 0], sky = alto && Math.random() < 0.7, far = rig.cam.position.z - FESTA.z > 11;
+        if (sky || far) _p.set(FESTA.x + (Math.random() - 0.5) * 15, 14 + Math.random() * 7, FESTA.z - 1);
+        else _p.set(FESTA.x + (Math.random() - 0.5) * 7.5, 5.2 + Math.random() * 3.6, FESTA.z - 0.6);
+        const big = sky || far ? 2.1 : 1;
+        for (const [n, v] of [[34, 1], [18, 0.55]] as const) fx.burst(_p, n, [c, c, '#fff6d8'], { speed: 3.6 * big * v, up: 0.3, life: 1.35, size: 0.34 * big, gravity: 1.5 * big });
         app.audio.sfx('milano_boom', { gain: 0.25 + Math.random() * 0.3, rate: 0.85 + Math.random() * 0.3 });
+        lampo.style.setProperty('--c', c);
+        lampo.style.transition = 'none';
+        lampo.style.opacity = calm ? '0.12' : '0.34';
+        void lampo.offsetWidth;
+        lampo.style.transition = '';
+        lampo.style.opacity = '0';
       }
       if (party > 0.8 && Math.random() < dt * 22) fx.burst(_p.set(FESTA.x + (Math.random() - 0.5) * 6, 6.4, FESTA.z + 1.6 + Math.random()), 2, ['#ffffff', '#5aa8ff', '#ffd04a', '#6fe08a', '#ff8a7a'], { speed: 0.5, up: -0.4, life: 3.4, size: 0.12, gravity: 0.5 });
       fx.update(dt, app.gfx.scale * (app.gfx.height / 844) * 900);
@@ -173,10 +184,12 @@ export async function finale(j: Journey, seated = false): Promise<void> {
       const [x, z, y] = PUNTI[id], X = FESTA.x + x, Z = FESTA.z + z;
       return shot(X + dx, 0.95 * tall_ + y, Z + (tall ? 2.9 : 2.5), X, 0.5 * tall_ + y, Z, tall ? 42 : 34);
     };
+    /** 正面のてっぺんと、その上の夜空まで */
+    const LARGO: ShotFn = (tall) => (tall ? shot(FESTA.x, 1.5, FESTA.z + 15.5, FESTA.x, 8.4, FESTA.z, 66) : shot(FESTA.x, 1.5, FESTA.z + 15.5, FESTA.x, 7.0, FESTA.z, 58));
     const all: ShotFn = (tall) => (tall ? shot(FESTA.x + 0.1, 1.35, FESTA.z + 8.6, FESTA.x + 0.1, 2.05, FESTA.z, 46) : shot(FESTA.x + 0.1, 1.2, FESTA.z + 6.6, FESTA.x + 0.1, 1.45, FESTA.z, 38));
     for (const [id, [x, z, y]] of Object.entries(PUNTI)) put(dog(id), FESTA.x + x, FESTA.z + z, -0.1 * x, y);
     put(frank, FESTA.x - 3.6, FESTA.z + 2.0, 1.4);
-    rig.to((tall) => (tall ? shot(FESTA.x, 1.7, FESTA.z + 10.5, FESTA.x, 3.2, FESTA.z, 56) : shot(FESTA.x, 1.5, FESTA.z + 8.5, FESTA.x, 2.3, FESTA.z, 46)), 0);
+    rig.to(LARGO, 0);
     await s(app.settle(900));
     // とびらの絵が開いてから
     void (async () => {
@@ -190,7 +203,11 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     app.audio.sfx('milano_bells', { gain: 0.6, delay: 0.8 });
     app.audio.ambience('crowd_loop_big', 0.5);
     kill.push(() => app.audio.ambience('crowd_loop_big', 0));
-    await nap(900);
+    await nap(2600);
+    alto = false;
+    rig.to((tall) => (tall ? shot(FESTA.x + 0.4, 1.3, FESTA.z + 7.4, FESTA.x + 0.4, 1.9, FESTA.z, 54) : shot(FESTA.x, 1.3, FESTA.z + 6.6, FESTA.x, 1.6, FESTA.z, 46)), calm ? 0 : 1.1);
+    runner!.goTo(FESTA.x - 2.6, FESTA.z + 2.6);
+    await nap(500);
     await say([{ who: 'frank', face: 'win', text: 'うそだ、うそだ、\nうそだ！' }]);
     runner!.halt(), (runner = null);
     put(frank, FESTA.x + PUNTI.frank[0], FESTA.z + PUNTI.frank[1], 0);
@@ -228,6 +245,7 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     app.vibrate([60, 40, 120]);
     for (let k = 0; k < 4; k++) {
       [f, frank, ...['luca', 'ale', 'marco', 'rino', 'gianluigi', 'andrea'].map(dog)].forEach((d) => d.play('cheer', { speed: 1 }));
+      if (k === 1) (alto = true), rig.to(LARGO, calm ? 0 : 2.6);
       await nap(1500);
     }
     await s(app.veil(true, 900, true));
@@ -243,16 +261,23 @@ export async function finale(j: Journey, seated = false): Promise<void> {
     await s(Promise.all([stage.travel('alba'), told]));
     const a = dog('andrea'), z = -257.4, film = h('div', { class: `milano-alba${calm ? ' calm' : ''}`, 'aria-hidden': 'true' });
     app.ui.prepend(film);
+    n.stars = 0; // 星は、暗い空の幕の上に描く
+    const stella = (k: number, neu = false): void => {
+      const v = new THREE.Vector3(80 + (k - 1.5) * 1.15, 11.3 - Math.abs(k - 1.5) * 0.3, z - 5.2).project(rig.cam);
+      film.append(h('i', { class: neu ? 'new' : '', style: { left: `${(v.x + 1) * 50}%`, top: `${(1 - v.y) * 50}%` } }));
+    };
     kill.push(() => film.remove(), () => (n.stars = 3));
     put(frank, 79.45, z, Math.PI), put(a, 80.65, z - 0.1, Math.PI);
     frank.mood = a.mood = 'smile';
-    rig.to((tall) => (tall ? shot(80, 1.25, z + 6.4, 80, 3.6, z - 4, 58) : shot(80, 1.2, z + 5.4, 80, 2.7, z - 4, 50)), 0);
+    rig.to((tall) => (tall ? shot(80, 1.2, z + 7.4, 80, 4.9, z - 4, 60) : shot(80, 1.0, z + 7.4, 80, 4.6, z - 4, 54)), 0);
     await s(app.settle(900));
+    rig.cam.updateMatrixWorld();
+    [0, 1, 2].forEach((k) => stella(k));
     app.audio.ambience('amb_wind', 0.3);
     kill.push(() => app.audio.ambience('amb_wind', 0));
     await s(app.veil(false, 1600, true));
     await nap(1800);
-    n.stars = 4;
+    stella(3, true);
     app.audio.sfx('milano_stella', { gain: 0.8 });
     await nap(2600);
     film.classList.add('go');
@@ -315,4 +340,3 @@ export async function finale(j: Journey, seated = false): Promise<void> {
   delete j.trip.flags.credits;
   await j.host.epilogue(['つぎの朝。', '列車は、ローマに着いた。', '「ただいま！」']);
 }
-void SEDIA;

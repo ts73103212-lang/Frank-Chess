@@ -5,6 +5,7 @@ import { REMEMBER } from '../../data/foes';
 import type { CityDef, P3 } from '../types';
 import type { Journey } from '../journey';
 import { carta } from './carte';
+import { LIGHTS } from '../../world/lights';
 import { finale } from './fine';
 import { Notte, notte } from './notte';
 import { vai } from './passaggi';
@@ -38,7 +39,7 @@ const finestrella = async (j: Journey): Promise<boolean> => {
   await j.walking.speak([
     { who: 'frank', face: 'thinking', text: 'てっぺんまで来たのに、\nだれも、いない……。' },
     { who: 'frank', face: 'thinking', text: 'あれ？ 足もとの小窓から、\n明かりが、もれてる。' },
-    { who: 'frank', face: 'in-check', text: 'ろうそくだ。テーブルに、\n……白い、長い耳。' },
+    { who: 'frank', face: 'in-check', text: 'ろうそくだ。長いテーブルに、\n……白と黒の、長い毛。' },
     { who: 'frank', face: 'check', text: '……下だ！' },
   ]);
   await vai(j, 'giu', SAGRATO);
@@ -99,10 +100,14 @@ export const city: CityDef = {
   },
   map: MILANO_SKETCH,
   lights: {
+    // 空のてっぺんは、遠景の絵の上のはしと同じ色（見あげたときに、つぎ目を出さない）
+    sunset: { ...LIGHTS.sunset, top: '#7d73ba' },
+    dusk: { ...LIGHTS.dusk, top: '#384a92' },
+    night: { ...LIGHTS.night, top: '#15214b' },
     // ろうそくの明かり。盤と駒は、ローマの机と同じくらい明るく
     candele: { top: '#120d18', sky: '#8f7aa0', ground: '#a5683a', hemi: 1.45, sun: '#ffc27a', power: 2.3, rim: '#ffcf8a', motes: '#ffd08a' },
     // 日がのぼる少し前から、青い空へ
-    alba: { top: '#4f8fe0', sky: '#c3d6f6', ground: '#c79a86', hemi: 1.7, sun: '#ffd0a0', power: 2.2, rim: '#ffd9b0', motes: '#fff0d6' },
+    alba: { top: '#468ee3', sky: '#c3d6f6', ground: '#c79a86', hemi: 1.7, sun: '#ffd0a0', power: 2.2, rim: '#ffd9b0', motes: '#fff0d6' },
   },
   audio: true,
   duel: '最後の一局',
@@ -332,7 +337,7 @@ export const city: CityDef = {
       hello: { who: 'milano_tram', face: 'smile', text: 'ちんちん。\nご乗車、ありがとうございます。' },
       chats: [
         [
-          { who: 'milano_tram', face: 'thinking', text: '白い犬ですか？ ええ、\n夕方の便に、乗っておられた。' },
+          { who: 'milano_tram', face: 'thinking', text: '白と黒の犬ですか？ ええ、\n夕方の便に、乗っておられた。' },
           { who: 'milano_tram', face: 'smile', text: '「一局、ぜんぶ覚えている」と。\n……ふしぎな、お客さんだ。' },
         ],
         [
