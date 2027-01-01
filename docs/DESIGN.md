@@ -61,6 +61,7 @@
 | ページ | 中身 | 作り方 |
 |---|---|---|
 | [フランクチェス](https://claude.ai/artifact/6m3GxXbGUebFb5f6tMvF5W) | ゲーム本体 | `npm run build:artifact` → `dist-artifact/` |
+| [フランクチェス 場面チェック](https://claude.ai/artifact/VLiat6NNHZLe6oEYngWitP)（本人だけが開ける） | 見つかった問題を話しながら直すための、確認用のゲーム（「場面チェックのページ」） | `npm run build:check` → `dist-check/` |
 | [フランクの見本](https://claude.ai/artifact/GSjrh1biycDgCZv9kbTin3) | 毛の細かさ・長さ・動き・表情を見くらべる、1匹だけのページ | `DOG=frank npm run build:viewer` → `dist-viewer/` |
 | [ダニエレの見本](https://claude.ai/artifact/VgSk7Z5zL7t2CnyadKpVFm)・[ルカの見本](https://claude.ai/artifact/R3AuAYv6LfNEi3vdTa6TyL)・[ファビオの見本](https://claude.ai/artifact/6xwmkV1f8nmdqc1zGxMjqC)・[アーレの見本](https://claude.ai/artifact/YH83Gt38dZ1DfQPjRswtAQ)・[マルコの見本](https://claude.ai/artifact/7MD7e5LeC9qvm79e5NjvAK)・[リーノの見本](https://claude.ai/artifact/8hKfALgiJwnaai1V3UKpf2)・[ジャンルイジの見本](https://claude.ai/artifact/UQobLkL8Kuzr6Kuso9HPjA)・[アンドレアの見本](https://claude.ai/artifact/95nsYaRRnQd8NtmwVbNu2N) | 同じ作りの、1匹だけのページ | `DOG=<犬> npm run build:viewer` → `dist-viewer/` |
 | [完成した犬の保管庫](https://claude.ai/artifact/WzxBcYHKJKuZvkx1mDwciC) | 決まった犬の姿の控え。1画素も変えない約束の、もとになる | `python tools/dogs/vault.py` |
