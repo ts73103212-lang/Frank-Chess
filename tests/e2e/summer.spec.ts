@@ -184,4 +184,15 @@ test('城の上の本気の一局は、はじめて指す人でも、題名か�
   await myTurn(p);
   expect(await p.evaluate(() => [fc.save.data.free.venue, fc.save.data.free.options.level, fc.stage.world.area, fc.stage.lens.on])).toEqual(['terrace', 'ex', 'terrace', true]);
   expect(await p.locator('.mt-tools .tool').allInnerTexts()).toEqual(['真上から', '投了']);
+  // 自分が指す前に、兄の考える係も、重なる3つの曲も、用意できている。弱い電波でも、兄が固まらない
+  expect(await p.evaluate(() => [!!fc.engine.worker, fc.audio.tracks.map((t: { name: string }) => t.name).sort()])).toEqual([true, ['finale_low', 'finale_mid', 'finale_theme']]);
+  // はじめの一手を長く考えていても、時計だけのままにはならない
+  await p.waitForFunction(() => fc.audio.depth_ === 1 && fc.mode.s.game.ply === 0, null, { timeout: 40_000 });
+});
+
+test('城へ歩き始めたら、さいごの一局の曲と、兄の考える係を、先に取り寄せる', async ({ game: p }) => {
+  await seed(p, begin({ city: 'roma', step: 'final', place: { x: -1.6, z: -60, yaw: 3.1 } }, { top: 0, met: 0, summer: 0 }));
+  await p.locator('#continue').tap();
+  await walking(p);
+  await expect.poll(() => p.evaluate(() => [!!fc.engine.worker, [...fc.audio.raw.keys()].filter((k: string) => k.includes('finale_')).length])).toEqual([true, 3]);
 });

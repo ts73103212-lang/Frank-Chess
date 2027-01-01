@@ -6,8 +6,8 @@ import { clamp } from '../core/math';
 const STIR = 80;
 /** 熱さは、1手ごとにこの割合まで冷める */
 const COOL = 0.74;
-/** はじめの2手ずつは、時計だけ */
-const HUSH = 4;
+/** 兄がはじめの1手を指すまでは、時計だけ */
+const HUSH = 2;
 /** 形勢がこれより開いたら、もう決まった局面。張りつめるのは、ぶつかった時だけ */
 const DECIDED = 900;
 
@@ -25,6 +25,7 @@ export class Swell {
   private heat = 0;
   private edge = 0;
   private known = false;
+  private awake = false;
 
   /** 兄の読んだ形勢（どちらから見てもよい）。ひと息に動いたら熱くなり、かたむいたままなら、下がりにくい */
   judge(cp: number): void {
@@ -38,9 +39,14 @@ export class Swell {
     this.heat = Math.min(2, this.heat * COOL + hit + (b.check ? 0.5 : 0) + (b.promoted ? 1 : 0));
     return this.rest(b);
   }
+  /** だれも指さなくても、曲を始める。はじめの一手を、長く考えているとき */
+  wake(b: Pick<Beat, 'ply' | 'men'>): number {
+    this.awake = true;
+    return this.rest(b);
+  }
   /** いまの局面の段。続きから始めたときにも使う */
   rest({ ply, men }: Pick<Beat, 'ply' | 'men'>): number {
-    if (ply < HUSH) return (this.depth = 0);
+    if (ply < HUSH && !this.awake) return (this.depth = 0);
     const e = Math.abs(this.edge), base = 1 + Math.min(1, ply / 40) + (ply >= 64 || men <= 6 ? 0.3 : 0), v = base + this.heat + (e > DECIDED ? 0 : Math.min(0.4, e / 1000));
     // 上がるのは、すぐに。下がるのは、すっかり静まってから
     const up = clamp(Math.floor(v), 1, 3);

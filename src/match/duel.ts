@@ -19,6 +19,17 @@ import { Swell } from './swell';
 import { VALUES } from './ui';
 
 const STEMS = ['finale_low', 'finale_mid', 'finale_theme'];
+/** だれも指さなくても、時計がこれだけ鳴ったら、曲が入る（秒）。8小節 */
+const ALONE = 16;
+/** さいごの一局が近い。曲と、兄の考える係を、先に取り寄せておく。向かい合ってからだと、弱い電波では、どちらも十数秒おくれる */
+export function summon(app: App): void {
+  app.engine.warm();
+  app.audio.prefetch(...STEMS);
+}
+/** 幕の裏で。曲を開いておく */
+export function rouse(app: App): void {
+  app.audio.prime(...STEMS);
+}
 /** 形勢がこれより動いたら、兄がモノクルにふれる。これより良ければ、外す（センチポーン） */
 const STIR = 80, LOSING = 350;
 /** 空が変わりはじめる手と、変わりおわる手（両方の手を数えて） */
@@ -39,6 +50,8 @@ export class Duel {
   private sec = 0;
   private alone = true;
   private live = true;
+  /** 時計だけの時間（秒） */
+  private still = 0;
   private dusk: number;
   /** 兄が、つぎに動かすつもりの駒 */
   private next: number | null = null;
@@ -161,6 +174,10 @@ export class Duel {
     const { app } = this;
     app.audio.ambience('amb_wind', 0.85);
     this.tick(dt);
+    if (!this.swell.depth && (this.still += dt) > ALONE) {
+      this.swell.wake(this.count());
+      this.stack();
+    }
     const to = duskAt(this.s.game.ply);
     if (Math.abs(to - this.dusk) > 0.0005) app.stage.evening((this.dusk += (to - this.dusk) * Math.min(1, dt * 0.5)));
   }

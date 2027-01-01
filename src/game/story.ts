@@ -18,6 +18,7 @@ import {
   TERRACE_CHATS,
 } from '../data/town';
 import { TARGET, type LiftLevel } from '../lifting/core';
+import { rouse, summon } from '../match/duel';
 import { LessonMode } from '../match/lesson';
 import { MatchMode, type MatchEnd } from '../match/match';
 import { ReviewMode } from '../match/review';
@@ -380,6 +381,7 @@ export class Story implements TownHost, JourneyHost {
       this.farewell();
       return new WalkMode(app, { ...this.plan(), at, tutorial, hushed: this.finale.hushed, onMenu: () => this.menu(), onNotebook: () => this.notebook() });
     });
+    if (this.finale.hushed) summon(app);
     // さいごの一局のあと、はじめて歩くときに、一度だけ
     if (d.step !== 'done' || !d.settings.map || d.flags['tip.top'] || !this.town.jumps().length) return;
     void wait(2200).then(() => {
@@ -563,7 +565,9 @@ export class Story implements TownHost, JourneyHost {
 
   /** from は、終わった後や中断した後に戻る所 */
   async match(saved: SavedGame, resumed: boolean, from: Place = saved.mode === 'story' ? 'walk' : 'title'): Promise<void> {
-    const { app } = this, { stage } = app, foe = FOES[saved.opponent], home = foe.city ?? 'roma', city = CITY.get(home), venue = saved.venue ?? foe.venue;
+    const { app } = this, { stage } = app, foe = FOES[saved.opponent], home = foe.city ?? 'roma', city = CITY.get(home), venue = saved.venue ?? foe.venue, duel = saved.opponent === 'daniele' && inEarnest(saved);
+    app.engine.warm();
+    if (duel) rouse(app);
     if (city?.audio) void app.audio.town(home);
     // 街の友だちとの一局は、「〈街〉の勝負」の幕から。ねことの一局、指しかけの続き、ローマの兄とは、すぐ始める
     const card = city?.friend === foe.id && !resumed ? duelCard(app.ui, foe, cityName(home), CITIES.find((c) => c.id === home)?.latin ?? '', app.save.data.settings.calm, inEarnest(saved) ? '本気の一局' : city.duel) : null;
@@ -577,7 +581,6 @@ export class Story implements TownHost, JourneyHost {
       await stage.bring(saved.opponent);
       await stage.travel(stage.venue(venue).area);
       this.d.last = saved.mode;
-      const duel = saved.opponent === 'daniele' && inEarnest(saved);
       if (duel) {
         Object.assign(saved.options, ALONE);
         this.finale.dress(true);
@@ -773,6 +776,7 @@ export class Story implements TownHost, JourneyHost {
   /** 城の上の兄。本気の一局がすむまでは、相手として待っている */
   private async summit(): Promise<void> {
     const { app, d } = this;
+    summon(app);
     if (d.game?.opponent === 'daniele') {
       await this.finale.greet(RESUME_TOP);
       return void (await this.go(() => this.match(d.game!, true)));

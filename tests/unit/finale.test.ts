@@ -16,9 +16,9 @@ describe('終章', () => {
     d.tally = { luca: { win: 1, loss: 0, draw: 0, best: 31 }, fabio: { win: 1, loss: 0, draw: 0, best: 24 }, tito: { win: 1, loss: 0, draw: 0, best: 4 } };
     expect(souvenirOf(d).best).toEqual({ name: 'ファビオ', moves: 24 });
   });
-  it('音は、はじめの2手ずつは時計と風だけ。静かなあいだは1段、駒がぶつかると重なり、静まると遠のく', () => {
+  it('音は、兄がはじめの1手を指すまで、時計と風だけ。静かなあいだは1段、駒がぶつかると重なり、静まると遠のく', () => {
     const w = new Swell(), play = (n: number, from: number, men = 14) => Array.from({ length: n }, (_, i) => w.move({ ply: from + i, men }));
-    expect(play(3, 1)).toEqual([0, 0, 0]);
+    expect(play(3, 1)).toEqual([0, 1, 1]);
     expect(play(12, 4).every((x) => x === 1)).toBe(true);
     // 小駒の取り合いで2段めが重なり、静まると、もどる
     expect([w.move({ ply: 16, men: 13, taken: 3 }), w.move({ ply: 17, men: 12, taken: 3 })]).toEqual([2, 2]);
@@ -28,6 +28,12 @@ describe('終章', () => {
     // クイーンの取り合いで、全部。手が進むと、静かでも2段めまで
     expect([w.move({ ply: 28, men: 11, taken: 9 }), w.move({ ply: 29, men: 10, taken: 9 })]).toEqual([2, 3]);
     expect(play(16, 30, 10).at(-1)).toBe(2);
+  });
+  it('はじめの一手を長く考えていても、時計だけのままにはしない', () => {
+    const w = new Swell(), at = { ply: 0, men: 14 };
+    expect(w.rest(at)).toBe(0);
+    expect(w.wake(at)).toBe(1);
+    expect([w.rest(at), w.move({ ply: 1, men: 14 })]).toEqual([1, 1]);
   });
   it('形勢がひと息に動いたときと、終わり近くは、熱くなる', () => {
     const w = new Swell();
