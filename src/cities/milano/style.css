@@ -56,8 +56,7 @@
 /* 止まった時間の中の、5つのことば */
 .milano-gioco { position: absolute; inset: 0; z-index: 12; overflow: hidden; background: #0a0712cc; color: #ffdf8c; text-align: center; cursor: pointer; animation: fade 0.5s both; }
 .milano-gioco.leave { opacity: 0; transition: opacity 0.42s; }
-.milano-gioco canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s; }
-.milano-gioco.fili canvas { opacity: 1; }
+.milano-gioco canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 0.4s; }
 .mg-word { position: absolute; left: 0; right: 0; top: 14%; }
 .mg-word > * { animation: mg-lit 0.9s ease-out both; }
 .mg-word .pic svg { width: min(62vw, 260px); }

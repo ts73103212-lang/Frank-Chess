@@ -110,9 +110,16 @@ test('絵の前: 封をした札と、止まった時間の長い話のあと、
   await p.locator('#action', { hasText: '話す' }).tap({ timeout: 30_000 });
   await poll(p, async () => (await p.locator('.milano-carta.seal').count()) > 0);
   expect(await soli(p)).toEqual([]);
+  // ことばが1つ出るたびに、そのことばの音が1つ鳴る（スマホで聞こえないほど低い音だったことがある）
+  await p.evaluate(() => {
+    const was = fc.audio.sfx, w = window as unknown as { parole: string[] };
+    w.parole = [];
+    fc.audio.sfx = function (this: unknown, n: string, o?: { index?: number }) { if (n === 'milano_corda') w.parole.push(`${document.querySelector('.mg-word .kan ruby')?.firstChild?.textContent ?? 'ゲーム'}${o?.index}`); return was.call(this, n, o); };
+  });
   await poll(p, async () => (await p.locator('#gioco').count()) > 0);
   await expect.poll(async () => { await p.touchscreen.tap(195, 700); return clean(await p.locator('#gioco').textContent()); }, { timeout: 60_000, intervals: [400] }).toContain('完全情報');
   await expect.poll(async () => { if (await p.locator('#gioco').count()) await p.touchscreen.tap(195, 700); return p.locator('#gioco').count(); }, { timeout: 90_000, intervals: [400] }).toBe(0);
+  expect(await p.evaluate(() => (window as unknown as { parole: string[] }).parole)).toEqual(['二人0', '零和1', '有限2', '確定3', '完全情報4', 'ゲーム5']);
   await poll(p, async () => (await p.locator('#duel').count()) > 0 || !!(await p.locator('.btn', { hasText: '対局をはじめる' }).count() && (await p.locator('.btn', { hasText: '対局をはじめる' }).first().tap(), false)));
   await expect(p.locator('#duel')).toContainText('最後の一局');
   await p.locator('#duel').tap();

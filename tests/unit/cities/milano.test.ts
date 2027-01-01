@@ -6,7 +6,7 @@ import { CARTE, foretell, REACT } from '../../../src/cities/milano/carte';
 import { FUORI, LETTI, surprise } from '../../../src/cities/milano/notte';
 import { voci } from '../../../src/cities/milano/fine';
 import { LEAST, SAY } from '../../../src/cities/milano/passaggi';
-import { LUNGO, NUMERI, PAROLE, PASSO } from '../../../src/cities/milano/prologo';
+import { LUNGO, NUMERI, PAROLE, PASSO } from '../../../src/cities/milano/gioco';
 import { FERMATE, NOMI } from '../../../src/cities/milano/titoli';
 import { newSave, secondLap } from '../../../src/core/save';
 import { CITIES } from '../../../src/data/cities';

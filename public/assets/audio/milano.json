@@ -94,11 +94,16 @@
       ],
       "gain": 0.213
     },
-    "milano_parola": {
+    "milano_corda": {
       "src": [
-        "milano/milano_parola.mp3"
+        "milano/milano_corda_1.mp3",
+        "milano/milano_corda_2.mp3",
+        "milano/milano_corda_3.mp3",
+        "milano/milano_corda_4.mp3",
+        "milano/milano_corda_5.mp3",
+        "milano/milano_corda_6.mp3"
       ],
-      "gain": 0.262
+      "gain": 0.338
     },
     "milano_filo": {
       "src": [
