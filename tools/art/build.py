@@ -3,8 +3,8 @@
   python -I tools/art/build.py <絵のフォルダ> [Luca …]
 
 絵のフォルダには 00-Frank.png … 08-Andrea.png と faces/<名前>/<表情>.png が入っている想定。
-名前を書くと、その犬の表情6枚と全身の絵だけを作る（ほかの犬の絵は要らない）。書かなければ、下の表のとおりに全部を作る。
-Daniele-EX（本気の兄）のような、表情だけの絵は、全身の絵が無くてよい。
+名前を書くと、その犬の表情6枚だけを作る（ほかの犬の絵は要らない）。書かなければ、下の表のとおりに全部を作る。
+全身の絵を使うのは、はじめの問いかけに出るフランクだけ。
 """
 import os
 import sys
@@ -17,7 +17,7 @@ FACES = ['smile', 'thinking', 'check', 'in-check', 'win', 'loss']
 # この試作で会える犬だけ表情を入れる。残りは街を作るときに足す
 CAST = {'Frank': 'frank', 'Daniele': 'daniele'}
 OTHERS = {'Luca': 'luca', 'Fabio': 'fabio', 'Ale': 'ale', 'Marco': 'marco', 'Rino': 'rino', 'Gianluigi': 'gianluigi', 'Andrea': 'andrea'}
-FULL = {'00-Frank': 'frank', '01-Daniele': 'daniele'}
+FULL = {'00-Frank': 'frank'}
 
 
 def clean(im):
@@ -40,9 +40,7 @@ def main(src, only):
     os.makedirs(OUT, exist_ok=True)
     total = 0
     cast = {d: d.lower() for d in only} or CAST
-    full = {f[:-4]: f[3:-4].lower() for f in sorted(os.listdir(src)) if f.endswith('.png') and f[3:-4] in only} if only else FULL
-    if only and len(full) < sum('-' not in d for d in only):
-        raise SystemExit(f'全身の絵が見つからない: {src} に 02-Luca.png のような名前で置く')
+    full = {} if only and 'Frank' not in only else FULL
     for d, name in cast.items():
         for f in FACES:
             im = Image.open(os.path.join(src, 'faces', d, f + '.png'))
