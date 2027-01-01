@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameAudio } from '../../src/audio/audio';
 import { CITY } from '../../src/cities';
@@ -124,4 +125,12 @@ describe('街に置いた音', () => {
   it.each([...CITY.values()].filter((c) => c.life?.sounds).map((c) => [c.id, c] as const))('%s: 音を置いた所に立てば、その音が鳴る', (_, c) => {
     for (const s of c.life!.sounds!) expect(murmurs(c.life!.sounds, s.light ?? 'day', ...(s.at ?? ([0, 0] as const)), 0).get(s.name), s.name).toBeGreaterThanOrEqual(s.level);
   });
+});
+
+it('くり返す音を、1回だけの鳴らし方（sfx）で頼んでいない。だまって鳴らないので、気づけない', () => {
+  const audio = 'public/assets/audio', lists = readdirSync(audio).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(`${audio}/${f}`, 'utf8')).sfx as Record<string, { loop?: boolean }>);
+  const loops = new Set(lists.flatMap((l) => Object.keys(l).filter((n) => l[n].loop)));
+  expect(loops).toContain('fire');
+  const bad = (readdirSync('src', { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/\bsfx\(\s*'(\w+)'/g)].filter((m) => loops.has(m[1])).map((m) => `${f}: ${m[1]}`));
+  expect(bad).toEqual([]);
 });
