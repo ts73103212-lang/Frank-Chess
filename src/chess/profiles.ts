@@ -51,45 +51,38 @@ const GROWN: Record<Exclude<CharacterId, 'daniele'>, StyleWeights> = {
   andrea: { restriction: 1, center: 1, coordination: 0.6, solidity: 0.5, development: 0.6, kingSafety: 0.4, queenEarly: -0.5 },
 };
 
-const LEVELS: Record<CharacterId, Record<'easy' | 'normal' | 'hard', StrengthConfig>> = {
+/** 「ふつう」と「つよい」。「やさしい」は、物語でいちばんやさしく始めたときと同じ（下の STORY） */
+const LEVELS: Record<CharacterId, Record<'normal' | 'hard', StrengthConfig>> = {
   daniele: {
-    easy: { ...power(2, 1500, 60, 0.35, 70, 'simple'), mercyLeadCp: 250 },
-    normal: power(3, 3000, 55, 0.24, 45, 'simple'),
+    normal: power(2, 2600, 62, 0.33, 50, 'simple'),
     hard: power(4, 7000, 40, 0.15, 38, 'simple'),
   },
   luca: {
-    easy: power(1, 700, 125, 0.62, 110, 'none'),
-    normal: power(2, 1500, 75, 0.38, 95, 'none'),
-    hard: power(3, 3000, 55, 0.24, 75, 'none'),
+    normal: power(1, 700, 140, 0.7, 110, 'none'),
+    hard: power(3, 3800, 49, 0.2, 62, 'simple'),
   },
   fabio: {
-    easy: power(2, 1200, 95, 0.48, 70, 'simple'),
-    normal: power(3, 2500, 60, 0.28, 55, 'simple'),
-    hard: power(4, 5000, 42, 0.17, 45, 'simple'),
+    normal: power(2, 1200, 105, 0.53, 70, 'simple'),
+    hard: power(4, 4000, 48, 0.2, 48, 'simple'),
   },
   ale: {
-    easy: power(3, 2500, 62, 0.28, 60, 'simple'),
-    normal: power(4, 4500, 48, 0.2, 50, 'simple'),
+    normal: power(2, 1500, 85, 0.42, 65, 'simple'),
     hard: power(5, 9000, 34, 0.12, 40, 'simple'),
   },
   marco: {
-    easy: power(3, 3500, 55, 0.23, 80, 'simple'),
-    normal: power(5, 9000, 38, 0.14, 62, 'simple'),
-    hard: power(6, 14000, 28, 0.09, 60, 'full'),
+    normal: power(3, 3000, 62, 0.28, 80, 'simple'),
+    hard: power(6, 16000, 25, 0.075, 55, 'full'),
   },
   rino: {
-    easy: power(4, 5000, 46, 0.18, 50, 'simple'),
-    normal: power(5, 12000, 29, 0.09, 42, 'simple'),
+    normal: power(4, 4200, 52, 0.22, 50, 'simple'),
     hard: power(6, 17000, 24, 0.07, 35, 'full'),
   },
   gianluigi: {
-    easy: power(5, 9000, 36, 0.12, 35, 'simple'),
-    normal: power(6, 18000, 26, 0.08, 30, 'full'),
+    normal: power(4, 6000, 46, 0.17, 38, 'simple'),
     hard: power(7, 28000, 20, 0.05, 26, 'full', 1500),
   },
   andrea: {
-    easy: power(6, 16000, 28, 0.08, 35, 'full'),
-    normal: power(7, 24000, 22, 0.06, 28, 'full', 1500),
+    normal: power(8, 32000, 19, 0.05, 26, 'full', 1500),
     hard: power(9, 55000, 14, 0.025, 22, 'full', 2000),
   },
 };
@@ -100,7 +93,7 @@ const EX: Record<Exclude<CharacterId, 'daniele'>, StrengthConfig> = {
   ale: power(7, 32000, 20, 0.05, 32, 'full', 1500),
   marco: power(8, 45000, 16, 0.035, 45, 'full', 1500),
   rino: power(9, 65000, 13, 0.02, 30, 'full', 1800),
-  gianluigi: power(10, 90000, 10, 0.012, 22, 'full', 2000),
+  gianluigi: power(9, 54000, 13, 0.022, 24, 'full', 1800),
   andrea: power(12, 150000, 7, 0.005, 18, 'full', 2500),
 };
 
@@ -154,19 +147,19 @@ const STORY: AiProfile[] = [
     { oversight: 0.75, patience: 64 }),
   /** ナイトとピンが好き */
   kindly('ale-story', { knights: 1, pins: 1, development: 0.6, threats: 0.3, center: 0.3, coordination: 0.2, solidity: 0 },
-    { oversight: 0.7, patience: 62, snatchCp: 350 }),
+    { oversight: 0.32, patience: 61, snatchCp: 350 }),
   /** 気前よく駒を差し出して攻める */
   kindly('marco-story', { sacrifice: 1, aggression: 1, development: 0.6, checks: 0.5, center: 0.3, pawnPush: 0.2, coordination: 0, solidity: -0.3, trades: -0.5 },
     { oversight: 0.2, patience: 60, snatchCp: 350 }),
   /** いつも何かを狙っている */
   kindly('rino-story', { threats: 1, checks: 0.8, aggression: 0.6, development: 0.5, kingSafety: 0.4, center: 0.2, coordination: 0, solidity: 0 },
-    { oversight: 0.45, patience: 58, snatchCp: 350 }),
+    { oversight: 0.15, mercyLeadCp: 180, patience: 54, snatchCp: 350 }),
   /** ここから2匹は、ひと通りおぼえた人の相手。固く守り、終盤まであきらめない */
   kindly('gianluigi-story', { solidity: 1, kingSafety: 0.8, trades: 0.6, pawnPush: 0.4, coordination: 0.5, aggression: -0.4, sacrifice: -0.8, queenEarly: -0.6 },
     { oversight: 0.4, patience: 52, snatchCp: 300 }),
   /** 盤ぜんぶを使い、動ける場所を静かにせばめてくる。旅のしめくくりなので、ジャンルイジより、はっきり手ごわい（docs/cities/milano.md「強さ」） */
   kindly('andrea-story', { restriction: 1, center: 0.9, coordination: 0.4, development: 0.7, solidity: 0.3, queenEarly: -0.4 },
-    { maxDepth: 3, nodes: 4000, oversight: 0.22, mercyLeadCp: 240, patience: 40, snatchCp: 400 }),
+    { ...power(6, 17000, 27, 0.075, 34, 'full'), mercyLeadCp: 600, patience: 30, snatchCp: 500 }),
 ];
 
 /**
@@ -182,7 +175,8 @@ const FINAL: AiProfile = {
 const table: Record<string, AiProfile> = {};
 for (const p of [FIRST, ...STORY, FINAL]) table[p.id] = p;
 for (const id of Object.keys(LEVELS) as CharacterId[]) {
-  for (const level of ['easy', 'normal', 'hard'] as const) {
+  table[`${id}-easy`] = { ...table[id === 'daniele' ? 'daniele-first' : `${id}-story`], id: `${id}-easy` };
+  for (const level of ['normal', 'hard'] as const) {
     table[`${id}-${level}`] = { id: `${id}-${level}`, strength: LEVELS[id][level], style: STYLES[id] };
   }
   if (id !== 'daniele') table[`${id}-ex`] = { id: `${id}-ex`, strength: EX[id], style: GROWN[id] };

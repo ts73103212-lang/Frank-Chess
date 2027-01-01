@@ -72,9 +72,9 @@ describe('勝てる終盤を勝ちきる', () => {
     for (const fen of endings(pieces, amount, 7)) expect(convert(fen, plain(20000)), fen).toBeLessThanOrEqual(100);
   });
 
-  it('一番弱い相手でも、クイーンやルークで詰ませられる', () => {
+  it('手加減をしない中で一番弱い相手でも、クイーンやルークで詰ませられる', () => {
     for (const fen of [...endings('Q', 3, 21), ...endings('R', 3, 22)]) {
-      expect(convert(fen, profileFor('luca', 'easy')), fen).toBeLessThanOrEqual(100);
+      expect(convert(fen, profileFor('luca', 'normal')), fen).toBeLessThanOrEqual(100);
     }
   });
 

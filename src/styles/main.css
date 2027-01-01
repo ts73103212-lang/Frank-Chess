@@ -317,6 +317,7 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .result h2 { margin: 0; font-size: clamp(20px, 6.1vw, 27px); font-weight: 900; line-height: 1.25; }
 .result p { margin: 2px 0 0; font-size: 15px; line-height: 1.6; }
 .result .btns { display: grid; gap: 11px; }
+.result .odds { margin: 0; text-align: center; font-size: 14px; line-height: 1.5; word-break: keep-all; }
 .result .tune { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 10px 8px 16px; border-radius: 16px; background: #20123a0f; }
 .result .opened { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--green); color: #fff; animation: rise .4s .25s both; }
 .result .opened svg { flex: none; width: 26px; height: 26px; }
