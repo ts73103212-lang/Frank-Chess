@@ -135,13 +135,14 @@ export class Board2D implements BoardView {
     const base = (sq: Square) => `sq ${((sq & 7) + (sq >> 3)) % 2 === 0 ? 'd' : ''}`;
     this.cells.forEach((e, sq) => (e.className = base(sq)));
     const on = (sq: Square | null | undefined, c: string) => {
-      if (sq !== null && sq !== undefined && sq >= 0) this.cells[sq]?.classList.add(c);
+      if (sq !== null && sq !== undefined && sq >= 0) this.cells[sq]?.classList.add(...c.split(' '));
     };
     m.last?.forEach((s) => on(s, 'last'));
     on(m.check, 'chk');
     on(m.sel, 'sel');
     m.dots?.forEach((s) => on(s, 'dot'));
     m.rings?.forEach((s) => on(s, 'ring'));
+    m.no?.forEach((s) => on(s, this.men.has(s) ? 'no low' : 'no'));
     m.warn?.forEach((s) => on(s, 'warn'));
     m.hint?.forEach((s) => on(s, 'hint'));
     const sel = m.sel ?? null;

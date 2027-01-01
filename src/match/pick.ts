@@ -21,6 +21,9 @@ export function segDist(px: number, py: number, ax: number, ay: number, bx: numb
   return Math.hypot(px - ax - dx * t, py - ay - dy * t);
 }
 
+/** 指から、そのマス（立っている駒の頭まで）への近さ。1マスの長さが1 */
+export const gap = (px: number, py: number, s: Spot): number => Math.min(Math.hypot(px - s.x, py - s.y), segDist(px, py, s.x, s.y, s.tx, s.ty)) / Math.max(s.size, 1);
+
 /** 駒を選ぶ。足もとから頭までのどこを押しても、その駒とみなす */
 export function pickPiece(px: number, py: number, own: readonly Spot[], slack = 0.62): Square | null {
   let best: Square | null = null, bd = Infinity;

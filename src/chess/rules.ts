@@ -197,6 +197,16 @@ class Position {
     return this.legalCache;
   }
 
+  barred(from: Square): { to: Square; by: Square[] }[] {
+    const out = new Map<Square, Square[]>();
+    for (const m of this.pseudo()) {
+      if (m.from !== from || out.has(m.to)) continue;
+      const after = this.play(m), by = attackers(after.cells, after.king(this.black), !this.black, false);
+      if (by.length) out.set(m.to, by);
+    }
+    return [...out].map(([to, by]) => ({ to, by }));
+  }
+
   private pseudo(): RawMove[] {
     const { cells, black } = this;
     const out: RawMove[] = [];
@@ -538,6 +548,12 @@ export class Game {
     if (this.status().over) return [];
     const all = this.allMoves();
     return from === undefined ? all.slice() : all.filter((m) => m.from === from);
+  }
+
+  /** 駒の動き方では行けるのに、行くと自分のキングが取られるマス。by は、そのときキングを取れる相手の駒 */
+  barred(from: Square): { to: Square; by: Square[] }[] {
+    if (this.status().over) return [];
+    return this.now.barred(from);
   }
 
   isLegal(m: MoveInput): boolean {

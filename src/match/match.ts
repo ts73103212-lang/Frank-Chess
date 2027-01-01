@@ -157,10 +157,13 @@ export class MatchMode implements Mode {
         for (const m of s.game.legalMoves(from)) seen.set(m.to, !!m.captured);
         return [...seen].map(([to, capture]) => ({ to, capture }));
       },
+      why: () => (!this.duel && s.saved.options.hints && s.phase === 'mine' ? s.game : null),
       onMove: (a, b) => void this.tryPlay(a, b),
       onStuck: () => this.stuck(),
       onUnsure: () => this.app.toast('もう少し、マスのまんなかを押してね', { sec: 1.6 }),
-      onSelect: (sq) => {
+      onSelect: (sq, no) => {
+        this.noShown = no;
+        this.turnWord();
         this.idle = 0;
         this.confirmSq = null;
         if (sq !== null) this.coach.hide();
@@ -237,6 +240,7 @@ export class MatchMode implements Mode {
   // ---------------------------------------------------------------- 指す
 
   private confirmSq: Square | null = null;
+  private noShown = false;
   private async tryPlay(from: Square, to: Square): Promise<void> {
     const s = this.s, t = this.table;
     if (s.phase !== 'mine') return;
@@ -452,15 +456,22 @@ export class MatchMode implements Mode {
     this.foeP.captured(c[s.me], s.me, Math.max(0, -this.lead));
     this.meP.turn(!over && g.turn === s.me);
     this.foeP.turn(!over && g.turn !== s.me);
-    this.state.textContent = over ? '' : mine ? (chk !== null ? 'チェックされてる！' : 'フランクの番') : s.phase === 'ask' ? '考えなおす？' : `${this.foe.name}が考え中…`;
-    this.state.hidden = over;
-    this.state.classList.toggle('check', mine && chk !== null);
+    if (this.table.sel === null) this.noShown = false;
+    this.turnWord();
     this.tools.threat.disabled = this.tools.hint.disabled = !mine;
     this.tools.undo.disabled = !s.canUndo;
     this.tools.resign.disabled = over;
     const v = this.table.view;
     this.ui.classList.toggle('v3d', v === '3d');
     this.tools.view.replaceChildren(icon(v === '3d' ? 'grid' : 'cube'), h('span', null, v === '3d' ? '真上から' : '3Dで'));
+  }
+
+  /** 盤の下の、いまのようす。✕が出ている間は、その意味 */
+  private turnWord(): void {
+    const s = this.s, over = s.phase === 'over', mine = s.phase === 'mine', chk = mine && s.game.inCheck();
+    this.state.textContent = over ? '' : chk ? 'チェックされてる！' : mine ? (this.noShown ? '× キングが取られる' : 'フランクの番') : s.phase === 'ask' ? '考えなおす？' : `${this.foe.name}が考え中…`;
+    this.state.hidden = over;
+    this.state.classList.toggle('check', chk);
   }
 
   private toggleView(): void {

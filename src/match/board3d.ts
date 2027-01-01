@@ -12,6 +12,8 @@ export interface Marks {
   dots?: readonly Square[];
   /** 取れる駒のいるマス */
   rings?: readonly Square[];
+  /** 行くとキングが取られるので、指せないマス */
+  no?: readonly Square[];
   check?: Square | null;
   /** 狙われている */
   warn?: readonly Square[];
@@ -67,7 +69,7 @@ const TYPES: PieceType[] = ['k', 'q', 'r', 'b', 'n', 'p'];
 const HEIGHT: Record<PieceType, number> = { k: 1.19, q: 1.05, r: 0.75, b: 0.96, n: 1.0, p: 0.69 };
 /** 駒を奥へ少し傾けて見せる量。真上に近い画角でも、駒の横顔が読める */
 const LEAN = 0.26;
-const FLAG = { last: 1, sel: 2, dot: 4, ring: 8, check: 16, warn: 32, hint: 64 } as const;
+const FLAG = { last: 1, sel: 2, dot: 4, ring: 8, check: 16, warn: 32, hint: 64, no: 128 } as const;
 
 /** 盤の置き方。floor があれば、床に組んだ大きな盤になり、まわりの床と同じ光を受ける */
 export interface BoardOptions {
@@ -404,7 +406,8 @@ export class Board3D implements BoardView {
           vec2 b = vec2( p.x + 4.0, 4.0 - p.z );
           if ( b.x > 0.0 && b.y > 0.0 && b.x < 8.0 && b.y < 8.0 ) {
             ivec2 cell = ivec2( floor( b ) );
-            int f = int( texelFetch( tFlag, cell, 0 ).r * 255.0 + 0.5 );
+            vec4 fl = texelFetch( tFlag, cell, 0 );
+            int f = int( fl.r * 255.0 + 0.5 );
             vec2 q = fract( b ) - 0.5;
             float d = length( q ), aa = max( fwidth( b.x ), fwidth( b.y ) ) * 0.75;
             float pulse = 0.5 + 0.5 * sin( uTime * 4.2 );
@@ -414,6 +417,11 @@ export class Board3D implements BoardView {
             if ( ( f & 16 ) != 0 ) c = mix( c, vec3( 0.95, 0.03, 0.01 ), ( 1.0 - smoothstep( 0.18, 0.66, d ) ) * ( 0.72 + 0.28 * pulse ) );
             if ( ( f & 32 ) != 0 ) { float e = smoothstep( 0.375 - aa, 0.375 + aa, box( q, 0.0 ) ); c = mix( c, vec3( 0.86, 0.03, 0.01 ), e * ( 0.75 + 0.25 * pulse ) ); }
             if ( ( f & 4 ) != 0 ) { c = mix( c, vec3( 1.0, 0.98, 0.86 ), ( 1.0 - smoothstep( 0.215 - aa, 0.215 + aa, d ) ) * 0.95 ); c = mix( c, vec3( 0.01, 0.30, 0.12 ), 1.0 - smoothstep( 0.165 - aa, 0.165 + aa, d ) ); }
+            if ( ( f & 128 ) != 0 ) {
+              vec2 x = fl.g > 0.5 ? ( uFlip > 0.5 ? - q : q ) - vec2( 0.34, -0.34 ) : q; float r = fl.g > 0.5 ? 0.1 : 0.15;
+              float l = min( max( abs( x.x - x.y ), abs( x.x + x.y ) - r * 2.0 ), max( abs( x.x + x.y ), abs( x.x - x.y ) - r * 2.0 ) ) * 0.7071;
+              c = mix( c, vec3( 1.0, 0.97, 0.90 ), ( 1.0 - smoothstep( 0.075 - aa, 0.075 + aa, l ) ) * 0.92 ); c = mix( c, vec3( 0.12, 0.09, 0.10 ), 1.0 - smoothstep( 0.036 - aa, 0.036 + aa, l ) );
+            }
             if ( ( f & 8 ) != 0 ) { float r = abs( d - 0.435 ); c = mix( c, vec3( 1.0, 0.95, 0.86 ), 1.0 - smoothstep( 0.085 - aa, 0.085 + aa, r ) ); c = mix( c, vec3( 0.84, 0.04, 0.01 ), 1.0 - smoothstep( 0.050 - aa, 0.050 + aa, r ) ); }
           }
           #ifndef FLOOR
@@ -549,6 +557,10 @@ export class Board3D implements BoardView {
     on(m.check, FLAG.check);
     m.warn?.forEach((s) => on(s, FLAG.warn));
     m.hint?.forEach((s) => on(s, FLAG.hint));
+    m.no?.forEach((s) => {
+      on(s, FLAG.no);
+      if (this.at(s)) f[s * 4 + 1] = 255; // 駒の足もとに隠れないよう、手前のすみへ
+    });
     this.flagTex.needsUpdate = true;
     const up = m.sel !== null && m.sel !== undefined ? (this.at(m.sel) ?? null) : null;
     if (up !== this.lifted) {

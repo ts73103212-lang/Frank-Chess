@@ -74,10 +74,10 @@ const look = () => p.evaluate(() => {
   return {
     mode: m?.name ?? null, busy: !!m?.busy, veil: !!document.querySelector('.veil.on'), talk: fc.talk.open, text: clean(document.querySelector('.talk-text')?.textContent),
     choices: [...document.querySelectorAll('.choice')].filter(seen).map((e) => clean(e.firstChild?.textContent || e.textContent)),
-    over: over ? over.className : null, b: buttons.map((e) => ({ t: clean(e.textContent) || e.getAttribute('aria-label') || '', id: e.id, c: e.className, hud: !!e.closest('.hud-btns') || e.id === 'action' || e.id === 'mini-map' })),
+    over: over ? over.className : null, b: buttons.map((e) => ({ t: clean(e.textContent) || e.getAttribute('aria-label') || '', a: e.getAttribute('aria-label') ?? '', id: e.id, c: e.className, hud: !!e.closest('.hud-btns') || e.id === 'action' || e.id === 'mini-map' })),
     lot: !!document.querySelector('#lot'), duel: !!document.querySelector('#duel'),
     goal: clean(document.querySelector('.goal')?.textContent), city: d.city, step: d.step, area: st?.world?.area, done: trip ? Object.keys(trip.done).length : 0, marks: d.flags.marks ?? 0,
-    at: f ? [+f.x.toFixed(1), +f.z.toFixed(1)] : null, walking: !!m?.walker?.walking, near: m?.near?.id ?? null,
+    at: f ? [+f.x.toFixed(1), +f.z.toFixed(1)] : null, walking: !!m?.walker?.walking, near: m?.near?.id ?? null, pal: m?.palId ?? null, lead: m?.name === 'walk' && m.o?.lead ? { x: m.o.lead.x, z: m.o.lead.z, area: m.o.lead.area } : null,
     spots: m?.name === 'walk' ? (m.spots ?? []).filter((s) => !s.when || s.when()).map((s) => ({ id: s.id, x: s.x, z: s.z, r: s.r, goal: !!s.goal, label: clean(s.label), area: s.area ?? null })) : [],
     key: JSON.stringify([d.step, d.city, d.visited, Object.keys(d.flags).map((k) => k + d.flags[k]), Object.entries(d.trips).map(([k, t]) => [k, Object.keys(t.done), t.flags]), Object.keys(d.found), Object.keys(d.lessons), d.tally, d.lift]),
     gim: ['.bologna-pillar', '.torino-march', '.napoli-dark', '.bari-table', '.bari-card', '#gioco', '#titoli', '.napoli-lens', '.firenze-porco'].find((q) => document.querySelector(q)) ?? null,
@@ -119,10 +119,12 @@ async function press(i, why = '') {
   if (!r.ok) { await p.waitForTimeout(400); hidden.set(r.t, (hidden.get(r.t) ?? 0) + 1); if (hidden.get(r.t) === 6) bad(`押せない所にボタン「${r.t}」 上に ${r.top} ${why}`); }
   await tap(r.x, r.y);
 }
-const hidden = new Map(), chosen = new Map(), tried = new Set(), fails = new Map();
+const did = new Set(), summer = new Set(), hidden = new Map(), chosen = new Map(), tried = new Set(), fails = new Map();
 const LATER = /またあとで|^やめる|もどる|とじる|やめておく|まだいい|^あとで/;
 
 async function choose(s) {
+  const want = s.step === 'done' && s.city !== 'roma' ? [['match', /本気の一局|いどむ/], ['lift', /本気の.?リフティング/]].find(([x, re]) => !did.has(`${s.city}/${x}`) && s.choices.some((c) => re.test(c))) : null;
+  if (want) { did.add(`${s.city}/${want[0]}`); const c = s.choices.findIndex((x) => want[1].test(x)); say(`  夏の選択「${s.choices[c]}」`); await p.locator('.choice').nth(c).tap({ timeout: 4000 }).catch(() => undefined); return; }
   const k = (c) => `${s.text}|${c}`, n = (c) => (chosen.get(k(c)) ?? 0) + (LATER.test(c) ? 1.5 : 0) + (/とばして|はやく街へ/.test(c) ? 1 : 0) - ((/一局/.test(s.goal) && /一局やろう|いどむ/.test(c)) || (/ボール|リフティング/.test(s.goal) && /リフティング/.test(c)) ? 0.6 : 0);
   let i = 0;
   s.choices.forEach((c, j) => { if (n(c) < n(s.choices[i])) i = j; });
@@ -241,6 +243,16 @@ function target(s) {
   const k = (q) => `${s.city}/${s.step}/${q.goal ? `${s.done}/${s.marks}/` : ''}${q.id}`, far = (q) => Math.hypot(q.x - s.at[0], q.z - s.at[1]);
   const side = s.spots.filter((q) => !q.goal && !tried.has(k(q)) && !/^(menu|station)$/.test(q.id)).sort((a, c) => far(a) - far(c));
   const goal = s.spots.filter((q) => q.goal && (fails.get(k(q)) ?? 0) < 4).sort((a, c) => /^do-/.test(c.id) - /^do-/.test(a.id) || far(a) - far(c));
+  // もうひとつの夏: どの街でも、友だちと本気の一局と本気のリフティングをしてから、駅へ
+  if (s.step === 'done' && s.city !== 'roma') {
+    const pal = s.spots.find((q) => q.id === s.pal), rest = ['match', 'lift'].filter((x) => !did.has(`${s.city}/${x}`));
+    if (rest.length && pal && (fails.get(`夏${s.city}`) ?? 0) < 12) return { ...pal, k: `夏${s.city}` };
+    if (!rest.length) return { ...s.spots.find((q) => q.id === 'station'), k: `駅${s.city}${summer.size}` };
+  }
+  if (!goal.length && s.lead) {
+    const inside = s.lead.area === 'navata' && s.area !== 'navata' && s.spots.find((q) => q.id === 'do-cena'), q = inside || { id: 'lead', label: '道しるべ', goal: true, ...s.lead };
+    if ((fails.get(k(q)) ?? 0) < 4) return { ...q, k: k(q) };
+  }
   const go = /駅/.test(s.goal) && s.spots.find((q) => q.id === 'station'), up = s.area === 'tetto' && s.spots.find((q) => q.id === 'finestrella'), t = (TOUR && side[0]) || up || (go && (fails.get(k(go)) ?? 0) < 4 && go) || goal[0] || side[0] || s.spots.find((q) => q.id === 'station');
   return t && { ...t, k: k(t) };
 }
@@ -266,6 +278,7 @@ async function walk(s) {
   await p.evaluate(() => (fc.timeScale = 1));
   await p.waitForTimeout(250);
   const near = await p.evaluate(() => fc.mode?.near?.id ?? null);
+  if (t.id === 'lead') return void fails.set(t.k, (fails.get(t.k) ?? 0) + 1);
   if (near !== t.id) {
     const n = (fails.get(`x${t.k}`) ?? 0) + 1;
     fails.set(`x${t.k}`, n);
@@ -314,6 +327,11 @@ try {
     if (CHAOS && rnd() < CHAOS * 0.35) { await mess(s); continue; }
     if (s.lot) { await p.waitForTimeout(400); continue; }
     if (s.gim && !s.talk && !s.over && (await gimmick(s))) continue;
+    if (s.step === 'done' && s.over) {
+      const to = s.b.findIndex((x) => /へ行く$/.test(x.a) && !/ローマ/.test(x.a) && !summer.has(x.a));
+      if (to >= 0) { summer.add(s.b[to].a); say(`  手帳の地図「${s.b[to].a}」`); await p.waitForTimeout(450); await press(to); await p.waitForTimeout(700); continue; }
+      if (summer.size >= 7) { ended = 'もうひとつの夏の、七つの街まで'; break; }
+    }
     const shut = s.over?.includes('sheet-back') ? s.b.findIndex((x) => x.t === '閉じる' || x.t === 'もどる') : -1;
     if (shut >= 0) { await p.waitForTimeout(420); await press(shut); await p.waitForTimeout(300); continue; }
     if (s.over) {

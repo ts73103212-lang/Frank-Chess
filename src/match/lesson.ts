@@ -69,6 +69,7 @@ export class LessonMode implements Mode {
         const c = s as CollectStep;
         return reach(c.piece, this.state.at, c.walls ?? [], this.state.foes);
       },
+      why: () => this.state.game,
       onMove: (a, b) => void (this.state.game ? this.playPosition(a, b) : this.playCollect(a, b)),
       onStuck: () => this.app.audio.sfx('illegal'),
       onSelect: (sq) => (sq === null ? meetEyes(this.app, this.d) : watchBoard(this.app, this.d, this.table, sq)),

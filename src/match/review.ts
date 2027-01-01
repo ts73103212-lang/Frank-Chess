@@ -58,6 +58,7 @@ export class ReviewMode implements Mode {
     T.rules = {
       mine: () => (this.busy || !this.game ? [] : this.game.board().flatMap((p, sq) => (p?.color === me ? [sq] : []))),
       targets: (f) => [...new Map((this.game?.legalMoves(f) ?? []).map((m) => [m.to, !!m.captured]))].map(([to, capture]) => ({ to, capture })),
+      why: () => (this.where.earnest ? null : this.game),
       onMove: (a, b) => void this.attempt(a, b),
       onStuck: () => this.app.audio.sfx('illegal'),
     };
