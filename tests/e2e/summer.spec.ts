@@ -186,6 +186,18 @@ test('城の上の本気の一局は、はじめて指す人でも、題名か�
   expect(await p.locator('.mt-tools .tool').allInnerTexts()).toEqual(['真上から', '投了']);
   // 自分が指す前に、兄の考える係も、重なる3つの曲も、用意できている。弱い電波でも、兄が固まらない
   expect(await p.evaluate(() => [!!fc.engine.worker, fc.audio.tracks.map((t: { name: string }) => t.name).sort()])).toEqual([true, ['finale_low', 'finale_mid', 'finale_theme']]);
+  // 背の低い画面でも、兄の顔（モノクル）が見えていて、盤は横幅いっぱいに近い
+  await p.setViewportSize({ width: 375, height: 593 });
+  const look = () => p.evaluate(() => {
+    const { daniele, rig } = fc.stage, b = daniele.bone('head'), v = b.getWorldPosition(b.position.clone()).project(rig.cam), t = fc.mode.table, x = (s: number): number => t.v.screen(s).x, box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+    return { face: ((1 - v.y) / 2) * innerHeight, squares: (x(7) - x(0)) / 7, under: box('.mt-bottom').top - t.v.screen(0).y, out: [...document.querySelectorAll('.mt-bottom button, .mt-me .plate, .mt-state')].filter((e) => e.getBoundingClientRect().right > innerWidth || e.getBoundingClientRect().left < 0).length };
+  });
+  await expect.poll(async () => (await look()).face, { timeout: 10_000 }).toBeGreaterThan(56);
+  const seen = await look();
+  expect(seen.face).toBeLessThan(200);
+  expect(seen.squares).toBeGreaterThan(38);
+  expect(seen.under).toBeGreaterThan(10);
+  expect(seen.out).toBe(0);
   // はじめの一手を長く考えていても、時計だけのままにはならない
   await p.waitForFunction(() => fc.audio.depth_ === 1 && fc.mode.s.game.ply === 0, null, { timeout: 40_000 });
 });

@@ -31,8 +31,11 @@ export const boardAt = (v: Venue): THREE.Vector3 => new THREE.Vector3(v.x, v.kin
 const roofOf = (v: Venue): number => (v.id === 'garden' ? 2.5 : Infinity);
 const DEG = Math.PI / 180;
 
-/** 画面に合わせて、手前の辺が横幅いっぱい・下の道具に隠れない位置になるカメラを解く */
-export function boardShot(o: { at: THREE.Vector3; sq: number; roof: number; flat: boolean; bottom: number; top: number; right: number; h: number }): ShotFn {
+/**
+ * 画面に合わせて、手前の辺が横幅いっぱい・下の道具に隠れない位置になるカメラを解く。
+ * face は、盤の向こうの、縦の画面でかならず見せたい点（相手の目）。上から room px より下に来るまで引く
+ */
+export function boardShot(o: { at: THREE.Vector3; sq: number; roof: number; flat: boolean; bottom: number; top: number; right: number; h: number; face?: { at: THREE.Vector3; room: number } }): ShotFn {
   const C = o.at;
   let key = '', eye = new THREE.Vector3(), at = new THREE.Vector3(), fov = 50;
   return (portrait, aspect) => {
@@ -58,7 +61,11 @@ export function boardShot(o: { at: THREE.Vector3; sq: number; roof: number; flat
         const wide = (2 * half) / (depth * T * aspect); // 横の占める割合
         dx = (-(lo + hi) / 2) * depth * T * aspect;
         const far = Math.atan2(ey, ez + inBoard), top = Math.tan(tilt - far) / T, room = 1 - (2 * o.top) / o.h;
-        const fit = Math.max(wide / (hi - lo), (top - near) / (room - near));
+        let fit = Math.max(wide / (hi - lo), (top - near) / (room - near));
+        if (portrait && o.face) {
+          const f = o.face.at, high = Math.tan(tilt - Math.atan2(ey + C.y - f.y, ez + C.z - f.z)) / T;
+          fit = Math.max(fit, (high - near) / (1 - (2 * o.face.room) / o.h - near));
+        }
         D *= 1 + (fit - 1) * 0.7;
       }
       const ey = Math.min(D * Math.sin(pitch), o.roof - C.y), ez = D * Math.cos(pitch), l = 17.5 * o.sq;
@@ -146,9 +153,10 @@ export class Table {
     const size = Math.floor(Math.min(wide - (portrait ? 22 : 36), room - 12) / 8) * 8;
     this.b2.layout(Math.round(Math.max(portrait ? 11 : 18, (wide - size) / 2)), Math.round(portrait ? h - this.inset.bottom - size - 10 : (h - size) / 2), size);
   }
-  shot(): ShotFn {
+  /** face を渡すと、背の低い縦の画面では、その点が見えるまで引く */
+  shot(face?: { at: THREE.Vector3; room: number }): ShotFn {
     const portrait = this.app.gfx.portrait, v = this.venue;
-    return boardShot({ at: boardAt(v), sq: v.kind === 'floor' ? v.sq : SQ, roof: roofOf(v), flat: false, bottom: portrait ? this.inset.bottom + 6 : 26, top: portrait ? 60 : 30, right: this.inset.right, h: this.app.gfx.height });
+    return boardShot({ at: boardAt(v), sq: v.kind === 'floor' ? v.sq : SQ, roof: roofOf(v), flat: false, bottom: portrait ? this.inset.bottom + 6 : 26, top: portrait ? 60 : 30, right: this.inset.right, h: this.app.gfx.height, face });
   }
 
   set(board: readonly (Piece | null)[]): void {

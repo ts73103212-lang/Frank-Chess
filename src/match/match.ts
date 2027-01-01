@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import type { Color, EndReason, Move, Square, ThinkResult } from '../chess/types';
 import { parseUci } from '../chess/rules';
 import type { BgmName } from '../audio/audio';
@@ -46,6 +47,8 @@ export interface MatchOptionsUi {
   duel?: boolean;
 }
 
+/** さいごの一局で、兄の頭のまん中を、画面の上から、これより下に置く(px) */
+const FACE = 78;
 const pickOne = <T>(l: readonly T[]): T => l[(Math.random() * l.length) | 0];
 
 export class MatchMode implements Mode {
@@ -127,6 +130,7 @@ export class MatchMode implements Mode {
     this.d = seatDogs(app, v, this.foe)!;
     app.stage.rig.to(seatedShot(v), 0);
     if (o.duel) {
+      this.ui.classList.add('mt-duel');
       this.foeP.face = 'check';
       this.duel = new Duel(app, this.s, this.d, this.ui, (t, sec) => this.say.show(t, sec));
       this.s.pace = (r) => (this.table ? this.duel!.ponder(r, this.table) : undefined);
@@ -202,14 +206,16 @@ export class MatchMode implements Mode {
         return shot(vx, y - want * T * d + 0.1, vz - 1 + d, vx, y - want * T * d, vz - 1, f);
       };
     }
-    return this.table.shot();
+    // さいごの一局では、背の低い画面でも、兄の目を見せる。つぎに動かす駒を、じっと見ていることがある
+    const r = this.d.root.position;
+    return this.table.shot(this.duel ? { at: new THREE.Vector3(r.x, this.foe.headY, r.z), room: FACE } : undefined);
   }
 
   private layout(): void {
     if (!this.table) return;
     const { width: w, height: ht, portrait } = this.app.gfx;
     const b = this.ui.querySelector<HTMLElement>('.mt-bottom')!.getBoundingClientRect(), t = this.ui.querySelector<HTMLElement>('.mt-top')!.getBoundingClientRect();
-    this.table.inset = portrait ? { top: t.bottom + 4, bottom: Math.max(120, ht - b.top + 4), right: 0 } : { top: 14, bottom: 14, right: w - t.left + 10 };
+    this.table.inset = portrait ? { top: t.bottom + 4, bottom: Math.max(this.duel ? 0 : 120, ht - b.top + 4), right: 0 } : { top: 14, bottom: 14, right: w - t.left + 10 };
     this.table.layout();
     if (!this.intro || !this.ui.hidden) this.app.stage.rig.to(this.playShot(), 0);
   }
