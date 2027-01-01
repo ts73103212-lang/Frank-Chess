@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ballPose, FLIGHT, gradeOf, LiftMatch, LOCK, POWER, REACH, STREAK, suggestOffset, TARGET, TRICKS, WINDOW, type Flight, type LiftEvent, type LiftLevel, type SpecialKind } from '../../src/lifting/core';
 import { rng } from '../../src/core/math';
+import { FRIENDS } from '../../src/data/friends';
+import { temperOf } from '../../src/data/temper';
 
 /** 決まったずれで蹴り返す人。毎回の予定を球ごとに一度だけ決める。aim: 相手のいない側へ、わざとずらして蹴る */
-function play(o: { level?: LiftLevel; seed?: number; sigma?: number; dt?: number; maxT?: number; mash?: number; perfect?: boolean; aim?: boolean; rival?: SpecialKind; see?: (f: Flight, m: LiftMatch) => void }): { m: LiftMatch; ev: LiftEvent[]; time: number } {
-  const m = new LiftMatch({ level: o.level ?? 'normal', seed: o.seed ?? 1, rivalSpecial: o.rival });
+function play(o: { level?: LiftLevel; seed?: number; sigma?: number; dt?: number; maxT?: number; mash?: number; perfect?: boolean; aim?: boolean; rival?: SpecialKind; keep?: number; see?: (f: Flight, m: LiftMatch) => void }): { m: LiftMatch; ev: LiftEvent[]; time: number } {
+  const m = new LiftMatch({ level: o.level ?? 'normal', seed: o.seed ?? 1, rivalSpecial: o.rival, keep: o.keep });
   const r = rng((o.seed ?? 1) * 7919 + 13);
   const gauss = () => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r());
   const dt = o.dt ?? 1 / 60;
@@ -235,7 +237,7 @@ describe('リフティングの判定', () => {
     }
   });
 
-  it('「本気」の相手は、30〜60回つづけてくる。1試合は3分ほどまでに決まる', () => {
+  it('中くらいの強さの「本気」（46回）は、たいてい30〜60回つづけてくる。1試合は3分ほどまでに決まる', () => {
     for (const [sigma, aim] of [[0.05, true], [0.04, false], [0.04, true], [0.03, false]] as const) {
       const a = Array.from({ length: 120 }, (_, i) => play({ level: 'ex', sigma, aim, seed: i + 1 })), t = spread(a.map((x) => x.time));
       // 相手が落とすまでに、何回つづいたか
@@ -248,6 +250,29 @@ describe('リフティングの判定', () => {
       expect(t[0]).toBeGreaterThan(75);
       expect(t[2]).toBeLessThan(210);
     }
+  });
+
+  it('「本気」が返してくる回数は、チェスの強さに比例する。いちばん弱いルカで40回ほど、兄で70回ほど', () => {
+    const ids = Object.keys(FRIENDS), keep = (id: string): number => FRIENDS[id].keep, power = (id: string): number => temperOf(id, true).power;
+    expect([Math.min(...ids.map(keep)), keep('luca'), Math.max(...ids.map(keep)), keep('daniele')]).toEqual([40, 40, 70, 70]);
+    // 「対局」に出す手ごたえと、順番が食いちがわない
+    for (const a of ids) for (const b of ids) if (power(a) > power(b)) expect(keep(a), `${a} と ${b}`).toBeGreaterThan(keep(b));
+    const table: Record<string, string> = {}, win: Record<string, number> = {};
+    for (const id of [...ids].sort((a, b) => keep(a) - keep(b))) {
+      const o = { level: 'ex', rival: FRIENDS[id].trick, keep: keep(id) } as const;
+      const a = [0.04, 0.03, 0.02].flatMap((sigma) => Array.from({ length: 60 }, (_, i) => play({ ...o, sigma, seed: i + 1 })));
+      const drop = a.flatMap((x) => x.ev.flatMap((e) => (e.type === 'point' && e.side === 'player' ? [e.rally] : []))), [low, mid, high] = spread(drop);
+      win[id] = winRate(150, { ...o, sigma: 0.045 });
+      table[id] = `${keep(id)}回 → ${low}/${mid}/${high} 勝率${(win[id] * 100).toFixed(0)}%`;
+      expect(Math.abs(mid - keep(id)), table[id]).toBeLessThanOrEqual(3);
+      expect(low, table[id]).toBeGreaterThanOrEqual(30);
+      expect(high, table[id]).toBeLessThanOrEqual(keep(id) + 11);
+    }
+    console.info('本気の長さ 5%/まん中/95%', table);
+    // 兄がいちばん手ごわい。それでも、名人なら勝てる
+    for (const id of ids) if (id !== 'daniele') expect(win[id], id).toBeGreaterThan(win.daniele);
+    expect(win.luca).toBeGreaterThan(win.andrea + 0.2);
+    expect(winRate(150, { level: 'ex', rival: 'tempo', keep: 70, sigma: 0.035 })).toBeGreaterThan(0.5);
   });
 
   it('「本気」は、10回までは同じ速さ。そこから1回ごとに、ほんの少しずつ速くなり、とどく時間は0.56秒より短くならない', () => {

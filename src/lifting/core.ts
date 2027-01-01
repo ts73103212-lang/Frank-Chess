@@ -117,12 +117,24 @@ export interface Power {
   /** ラリーが何回になると落ちる場所がゆれはじめ、何回でゆれ幅がいっぱいになるか */
   sway: readonly [number, number];
 }
+/**
+ * 本気の相手。keep は、返してくる回数のまん中（相手ごとの数は data/friends.ts）。その少し前までは、まず落とさない。
+ * 長くつづく相手ほど、弟の判定が細くなるのも、落ちる所がゆれるのも、ゆっくりにする。長いだけで、勝てない相手にしないため。
+ * 球は、10回までは同じ速さで、そこからほんの少しずつ速くなる（本人の希望）
+ */
+export const earnest = (keep: number): Power => {
+  const slow = Math.max(1, keep / 46) ** 0.8;
+  return {
+    sigma: 0.02, slip: 0.0003, tire: (n) => 1 + Math.max(0, n - keep + 9) ** 2 * 1.5, awe: (n) => lerp(0.002, 0.55, clamp((n - keep + 7) / 12, 0, 1)), wit: 0.48,
+    ease: 1, shrink: 0.0128 / slow, floor: 0.34, haste: [0.0125, 0.36, 10], sway: [4, 28 * slow],
+  };
+};
+/** 救出は、取りこぼすはずの球を拾うので、そのぶん長くつづく */
+const SAVES = 5;
 export const POWER: Record<LiftLevel, Power> = {
   // ふつうの相手は、長くて20〜25回まで返してくる（本人の希望）
   normal: { sigma: 0.052, slip: 0.0058, tire: (n) => (n < 8 ? 0.55 + n * 0.05 : 0.95 + (n - 8) * 0.45), end: [19, 24], awe: () => 0.3, wit: 0, ease: 1.03, shrink: 0.034, floor: 0.446, haste: [0.02, 0.32], sway: [2, 9] },
-  // 本気の相手は、30〜60回つづけてくる。30回をこえるまでは、まず落とさない。長くつづくぶん、判定が細くなるのも、落ちる所がゆれるのも、ゆっくり。
-  // 球は、10回までは同じ速さで、そこからほんの少しずつ速くなる（本人の希望）
-  ex: { sigma: 0.02, slip: 0.0003, tire: (n) => 1 + Math.max(0, n - 30) ** 2 * 0.2, awe: (n) => lerp(0.01, 0.55, clamp((n - 34) / 16, 0, 1)), wit: 0.48, ease: 1, shrink: 0.0128, floor: 0.34, haste: [0.0125, 0.36, 10], sway: [4, 28] },
+  ex: earnest(46),
 };
 /** 走って1秒に進める距離(m)。楽に走る速さと、いちばん急いだときの速さ */
 const DASH = 1.3, SPRINT = 4;
@@ -147,6 +159,8 @@ export interface LiftOptions {
   first?: Side;
   playerSpecial?: SpecialKind;
   rivalSpecial?: SpecialKind;
+  /** 本気の相手が返してくる回数のまん中 */
+  keep?: number;
   /** 画面が目に届くまでの遅れ(秒)。押した時刻をこの分だけ戻して渡すので、失点の判断も同じだけ待つ */
   lag?: number;
 }
@@ -218,7 +232,7 @@ export class LiftMatch {
     this.level = o.level;
     this.server = o.first ?? 'player';
     this.rand = rng(o.seed);
-    this.power = POWER[o.level];
+    this.power = o.level === 'ex' && o.keep ? earnest(o.keep - (o.rivalSpecial === 'rescue' ? SAVES : 0)) : POWER[o.level];
     this.lag = o.lag ?? 0;
     this.specialOf = { player: o.playerSpecial ?? 'spin', rival: o.rivalSpecial ?? 'tempo' };
     this.wait = 1.1;

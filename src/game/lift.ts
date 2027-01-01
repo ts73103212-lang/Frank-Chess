@@ -164,7 +164,7 @@ export class LiftMode implements Mode {
     const C = this.C.set(this.field.x, 0, this.field.z), at = (s: Side) => ({ ...STAND[s], x: C.x + STAND[s].x, z: C.z + STAND[s].z });
     this.SPOT = { player: at('player'), rival: at('rival') };
     this.crowd = new Crowd((this.field.seats ?? SEATS).map(([x, z]) => [C.x + x, C.z + z]));
-    this.match = new LiftMatch({ level: o.level, rivalSpecial: this.pal.trick, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off) });
+    this.match = new LiftMatch({ level: o.level, rivalSpecial: this.pal.trick, keep: this.pal.keep, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off) });
     this.app.gfx.targetFps = 60;
     this.app.gfx.meter.reset();
     const mk = (s: Side, who: string, label: string) => {
