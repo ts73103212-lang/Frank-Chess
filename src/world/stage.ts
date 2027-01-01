@@ -383,7 +383,7 @@ export class Stage {
     // 登り始めと登り終わりで、画面がかくっとしないように、少しだけ遅れて付いていく
     this.level = Math.abs(gap) < 0.002 || Math.abs(gap) > 1 ? to : this.level + gap * damp(10, dt);
     this.land.position.y = -this.level;
-    if (!world.town.ground.length) return;
+    // 平らな街でも、毎回合わせる。兄弟は街を替えても舞台に残るので、飛ばすと、前の街の橋や坂の高さのまま浮く
     for (const d of this.actors) {
       const { x, z } = d.root.position, y = world.ground(x, z), s = Math.sin(d.yaw) * 0.25, c = Math.cos(d.yaw) * 0.25;
       d.footing(y - this.level, (world.ground(x + s, z + c) - world.ground(x - s, z - c)) * 2, (world.ground(x + c, z - s) - world.ground(x - c, z + s)) * 2);

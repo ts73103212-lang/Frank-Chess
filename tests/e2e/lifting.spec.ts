@@ -285,3 +285,25 @@ test('勝つと、顔の隅の星が灯る。本気の席は、旅のおわり�
   await expect(p.locator('#gained .seat.on')).toHaveCount(2);
   expect(await p.evaluate(() => fc.save.data.lift.daniele.ex.win)).toBe(1);
 });
+
+test('橋や坂のある街で友だちと遊んだあと、平らな街へ移っても、兄は床に立っている', async ({ game: p }) => {
+  test.setTimeout(130_000);
+  await seed(p, { started: true, exp: 'rules', step: 'done', flags: { summer: 1, lifted: 1, met: 1, rino: 1 } });
+  /** 足の裏の高さ(m)。画面では、どの街でも床が 0 */
+  const feet = () => p.evaluate(() => fc.stage.daniele.root.position.y + fc.stage.daniele.ground);
+  for (const who of ['rino', 'daniele']) {
+    await menu(p);
+    await p.locator(`.cast button[data-id="${who}"]`).tap();
+    await p.waitForTimeout(400);
+    await p.locator('.sheet .btn.orange').tap();
+    await p.waitForFunction(() => fc.mode?.name === 'lift' && !fc.mode.behind && !document.querySelector('.veil.on'), null, { timeout: 40_000 });
+    if (who === 'daniele') break;
+    // リーノの街では、見えない所にいる兄の足もとが、橋の上になる
+    expect(await p.evaluate(() => [fc.stage.world.city, fc.stage.daniele.root.visible])).toEqual(['venezia', false]);
+    await expect.poll(feet).toBeGreaterThan(0.5);
+    await p.evaluate(() => fc.mode.o.onQuit());
+    await p.waitForFunction(() => fc.mode?.name === 'title' && !document.querySelector('.veil.on'), null, { timeout: 40_000 });
+  }
+  expect(await p.evaluate(() => [fc.stage.world.city, fc.stage.daniele.root.visible])).toEqual(['roma', true]);
+  expect(Math.abs(await feet())).toBeLessThan(0.01);
+});
