@@ -316,6 +316,7 @@ export class Props {
     if ('asleep' in d) d.asleep = this.awake[id] === false || (id === 'adriano' && far > 9);
   }
 
+  /** 盤を組む。駒を読めなければ、少しおいてもう一度 */
   private build(s: Set): void {
     const { app } = this, { stage } = app;
     this.making++;
@@ -343,7 +344,7 @@ export class Props {
       n.renderOrder = 1.2;
       s.note = n;
       this.group.add(n);
-    }).finally(() => this.making--);
+    }, () => window.setTimeout(() => s.open && !s.board && this.build(s), 5000)).finally(() => this.making--);
   }
   /** いま作っている盤の数 */
   private making = 0;

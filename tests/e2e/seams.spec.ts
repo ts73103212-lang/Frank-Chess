@@ -193,3 +193,21 @@ test('描画が切れても、裏へ回している間は待ち、あきらめ�
   await p.waitForFunction(() => fc.mode.walker.walking, null, { timeout: 5000 });
   expect(await mode(p)).toBe('walk');
 });
+
+test('街角の盤の駒を読みこめなくても、電波が戻れば、盤が出る', async ({ browser }) => {
+  const c = await browser.newContext({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true }), p = await c.newPage(), thrown: string[] = [];
+  p.on('pageerror', (e) => thrown.push(e.message));
+  await p.goto('./index.html?debug');
+  await booted(p);
+  await p.route('**/pieces.glb', (r) => r.abort());
+  await seed(p, { started: true, exp: 'rules', step: 'town', flags: { lifted: 1 }, place: { x: 31.6, z: -25.2, yaw: 2.4 } });
+  await p.locator('#continue').tap();
+  await walking(p);
+  const boards = () => p.evaluate(() => fc.props.sets.filter((s: { open: boolean; board: unknown }) => s.open && s.board).length);
+  await p.waitForTimeout(3000);
+  expect(await boards()).toBe(0);
+  await p.unroute('**/pieces.glb');
+  await expect.poll(boards, { timeout: 25_000 }).toBeGreaterThan(0);
+  expect(thrown).toEqual([]);
+  await c.close();
+});
