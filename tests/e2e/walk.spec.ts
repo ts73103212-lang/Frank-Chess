@@ -97,6 +97,7 @@ test('会話は、窓が開く前から軽い描き方になり、終わると�
   });
   const now = (): Promise<{ scale: number; plain: boolean }> => p.evaluate(() => ({ scale: fc.gfx.fineness, plain: fc.stage.plain }));
   await expect.poll(now).toEqual({ scale: 1, plain: false });
+  await expect(p.locator('#action')).toBeVisible({ timeout: 15_000 }); // 幕が上がりきるまで、ボタンは出ない
   const seen = await p.evaluate(async () => {
     document.getElementById('action')!.click();
     while (!fc.talk.open) await new Promise(requestAnimationFrame);

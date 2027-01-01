@@ -150,8 +150,8 @@ export class Story implements TownHost, JourneyHost {
     } catch (e) {
       ok = false;
       console.warn(e);
-      // 街を替える途中なら、前の場面はもう片づいていて、もどる所が無い
-      gone = this.app.mode !== was || !this.app.stage.world.alive;
+      // 街を替える途中なら、前の場面はもう片づいていて、もどる所が無い。もとの場所を歩けるように戻してあれば（town.pass）、そのまま遊べる
+      gone = !this.app.stage.world.alive || (this.app.mode !== was && this.app.mode?.name !== 'walk');
       if (!gone) this.app.toast(NO_LOAD, { sec: 5 });
     } finally {
       clearTimeout(t);
