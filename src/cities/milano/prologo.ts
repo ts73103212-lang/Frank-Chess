@@ -155,6 +155,7 @@ export async function prologo(j: Journey): Promise<void> {
   n.staged = true;
   try {
     app.audio.bgm(null, 1.2);
+    app.audio.prime('milano_duel'); // 題字と同時に、曲が入るように
     await app.veil(true, 260, true);
     n.trono(a);
     n.candles = 2;
@@ -168,7 +169,6 @@ export async function prologo(j: Journey): Promise<void> {
     await app.settle(450);
     stage.rig.to(CENTRO, calm ? 0 : 7);
     await app.veil(false, 420, true);
-    app.audio.sfx('fire', { gain: 0.5 });
     await wait(350);
     const seal = h('div', { class: 'milano-carta seal', 'aria-hidden': 'true' }, h('div', null, h('i')));
     await app.converse([
