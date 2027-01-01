@@ -3,11 +3,11 @@ import type { Cup, SaveData } from '../core/save';
 import { cityName } from '../cities';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
-import { radioWords } from '../data/cup';
-import { champion, CUP_NAME, CUP_SUB, entrants, ME, newsOf, nextMatch, ROUNDS } from '../game/cup';
+import { CAPTAINS, LEND, radioWords, TRICK_NOTES, VERSUS } from '../data/cup';
+import { captainOf, champion, CUP_NAME, CUP_SUB, entrants, ME, newsOf, nextMatch, ROUNDS } from '../game/cup';
 import { button, fresh, h, icon, leave, uiSound } from './dom';
 import { phrase } from './phrase';
-import { faceUrl } from './talk';
+import { type FaceName, faceUrl } from './talk';
 
 export const nameIn = (id: string): string => (id === ME ? 'フランク' : FRIENDS[id].name);
 export const cupTitle = (tag: 'h1' | 'h2' = 'h2'): HTMLElement => h('header', { class: 'cu-head' }, h('small', null, CUP_SUB), h(tag, null, CUP_NAME));
@@ -73,18 +73,70 @@ function bracket(c: Cup, hot: number): HTMLElement {
     spot([50, 50], best, { big: true, fresh: hot === 3 }));
 }
 
-/** ラジオの知らせ。その回の、ほかの試合。番くるわせを先に */
-function radio(c: Cup): HTMLElement | null {
-  const at = c.scores.length - 1, end = champion(c), rounds = end ? [1, 2, 3].filter((r) => r >= Math.max(1, at)) : at > 0 ? [at] : [];
-  const said = rounds.flatMap((r) => newsOf(c, r)).sort((a, b) => Number(b.upset) - Number(a.upset)).slice(0, end ? 2 : 3).map((n, i) => radioWords(n, i));
-  const first = at === 0 && !end ? [`一回戦、フランクが${nameIn(c.first)}をやぶりました！`] : c.scores.length ? [] : ['8つの席に、9匹。まずは一回戦です。'];
-  const l = [...first, ...said];
-  return l.length ? h('div', { class: 'cu-radio', role: 'status' }, icon('radio'), h('ul', null, l.map((s, i) => h('li', { style: { '--i': String(i) } }, phrase(s))))) : null;
+interface Said {
+  who: string;
+  face: FaceName;
+  /** ラジオの声 */
+  head: string;
+  text: string;
+}
+/** 試合のあとの、ひとことずつ。フランクに負けた子（技を貸す・応援団長になる）、ほかの試合で勝った子の順に */
+export function saidOf(c: Cup): Said[] {
+  const at = c.scores.length - 1, end = champion(c), foe = at < 0 ? null : at ? entrants(c, at)[1] : c.first, win = at >= 0 && c.scores[at][0] > c.scores[at][1];
+  const rounds = end ? [1, 2, 3].filter((r) => r >= Math.max(1, at)) : at > 0 ? [at] : [], next = nextMatch(c)?.foe;
+  const mine: Said[] = [];
+  if (foe && win && !end) {
+    if (!at) mine.push({ who: foe, face: 'check', head: `${nameIn(foe)}が、応援団長になりました！`, text: CAPTAINS[foe].oath });
+    mine.push({ who: foe, face: 'smile', head: `${nameIn(foe)}が、技を貸してくれます。`, text: LEND[foe] });
+  }
+  // つぎの相手のことばを、いちばん後に。そのまま、画面に残る
+  const rank = (w: string, upset: boolean) => (w === next ? 2 : upset ? 0 : 1);
+  const news = rounds.flatMap((r) => newsOf(c, r).sort((a, b) => rank(a.win, a.upset) - rank(b.win, b.upset)));
+  return [...mine, ...news.map((n, i): Said => ({ who: n.win, face: n.win === next ? 'check' : 'win', head: radioWords(n, i), text: VERSUS[n.win][n.lose] }))];
+}
+/** ひとことを、1つずつ。押すと、すぐ次へ。さいごの1つは、残しておく */
+function talk(l: Said[]): HTMLElement | null {
+  if (!l.length) return null;
+  const img = h('img', { alt: '' }), head = h('small'), text = h('p'), dots = h('i', { class: 'dots', 'aria-hidden': 'true' }, l.map(() => h('b')));
+  const el = h('button', { type: 'button', class: 'cu-talk', id: 'cup-talk', 'aria-live': 'polite', on: { click: () => at < l.length - 1 && (uiSound('ui_tap'), show(at + 1)) } }, img, h('div', null, head, text), dots);
+  let at = -1, timer = 0;
+  const show = (i: number) => {
+    at = i;
+    const s = l[i];
+    clearTimeout(timer);
+    img.src = faceUrl(s.who, s.face);
+    head.textContent = s.head;
+    text.textContent = `「${s.text.split('\n').map(phrase).join('\n')}」`;
+    dots.childNodes.forEach((x, k) => (x as HTMLElement).classList.toggle('on', k === i));
+    el.classList.remove('turn');
+    void el.offsetWidth;
+    el.classList.add('turn');
+    if (i < l.length - 1) timer = window.setTimeout(() => el.isConnected && show(i + 1), 2400 + s.text.length * 75);
+  };
+  show(0);
+  return el;
+}
+
+/** 技をえらぶ。いつもの回転か、勝った相手が貸してくれた物。えらんだ子（回転なら null）を返す */
+function picker(friends: readonly string[], now: string | null, done: (by: string | null) => void): HTMLElement {
+  const row = (by: string | null) => {
+    const f = by ? FRIENDS[by] : null, el = h('button', { type: 'button', class: `cu-trick ${by === now ? 'on' : ''}`, 'data-by': by ?? ME, style: { '--c': f ? f.glow[0] : '#ff9a1f' }, on: { click: () => {
+      list.querySelectorAll('button').forEach((b) => (b.disabled = true));
+      el.classList.add('hit');
+      uiSound('ui_ok');
+      done(by);
+    } } }, h('img', { src: faceUrl(by ?? ME, 'check'), alt: '' }), h('span', null, h('small', null, by ? `${nameIn(by)}の技` : 'フランクの技'), h('b', null, f ? f.call.replace('！', '') : 'くるくるボール'), h('em', null, phrase(TRICK_NOTES[f ? f.trick : 'spin']))));
+    return el;
+  };
+  const list = h('div', { class: 'cu-pick', id: 'cup-pick', data: fresh() }, h('h3', null, 'どの技で、いく？'), h('p', null, phrase('PERFECTを3回つづけると、出せる技です。')), row(null), friends.map(row));
+  return list;
 }
 
 export interface CupCard {
   /** 押されたボタン */
   choice: Promise<'play' | 'quit'>;
+  /** 「試合へ」のあと。表のかわりに、技の札をならべる */
+  pick(friends: readonly string[], now: string | null): Promise<string | null>;
   close(): Promise<void>;
 }
 /** 組み合わせ表。大会がすんでいなければ、つぎの相手と会場も */
@@ -103,26 +155,41 @@ export function cupCard(ui: HTMLElement, c: Cup, calm: boolean): CupCard {
     h('div', { class: 'cu-top' }, cupTitle(), back),
     bracket(c, c.won.length),
     h('div', { class: 'cu-side' },
-      radio(c),
+      c.scores.length ? talk(saidOf(c)) : h('div', { class: 'cu-radio', role: 'status' }, icon('radio'), h('p', null, phrase('8つの席に、9匹。まずは一回戦です。'))),
       h('div', { class: 'cu-next' }, h('img', { src: faceUrl(m.foe, 'check'), alt: '' }), h('div', null, h('small', null, `${r.name}・${r.target}点先取`), h('b', null, FRIENDS[m.foe].name), h('p', null, icon('flag'), `${groundName(m.ground)}${home ? '（相手のふるさと）' : ''}`))),
       say, go));
   ui.append(el);
-  return { choice, close: () => leave(el, 260) };
+  const pick2 = (friends: readonly string[], now: string | null) => new Promise<string | null>((f) => {
+    const list = picker(friends, now, (by) => {
+      say.hidden = false;
+      list.append(say);
+      f(by);
+    });
+    el.querySelectorAll('.cu-tree, .cu-side').forEach((x) => x.remove());
+    back.hidden = true;
+    el.append(list);
+    el.classList.add('picking');
+  });
+  return { choice, pick: pick2, close: () => leave(el, 260) };
 }
 
 // ---------------------------------------------------------------- 世界一
 
+/** 優勝の杯「コッペッタ」。ジェラートのカップくらいの、小さな金の杯 */
+const CUP_ART = '<svg viewBox="0 0 100 110" aria-hidden="true"><defs><linearGradient id="cg" x1="0" x2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset=".35" stop-color="#ffd24a"/><stop offset="1" stop-color="#c77f0a"/></linearGradient></defs><path d="M22 30C4 26 2 52 30 58M78 30c18-4 20 22-8 28" fill="none" stroke="#e0a021" stroke-width="7" stroke-linecap="round"/><path d="M18 18h64c0 30-8 50-26 55v11h-12V73C26 68 18 48 18 18z" fill="url(#cg)"/><path d="M28 24c1 18 5 30 12 36" fill="none" stroke="#fffbe6" stroke-width="5" stroke-linecap="round" opacity=".85"/><ellipse cx="50" cy="18" rx="32" ry="6.500" fill="#ffe89a"/><ellipse cx="50" cy="18.500" rx="26" ry="4" fill="#b9740a"/><path d="M34 84h32l5 14H29z" fill="url(#cg)"/><rect x="25" y="96" width="50" height="9" rx="4" fill="#8a4b12"/></svg>';
+
 /** 大会のおわり。世界一の顔と、歴代の回数。closeCup のあとで呼ぶ */
 export function crownCard(ui: HTMLElement, c: Cup, d: SaveData, gift: boolean): Promise<'again' | 'quit'> {
-  const who = champion(c)!, me = who === ME;
+  const who = champion(c)!, me = who === ME, chief = me ? captainOf(c) : null;
   return new Promise((resolve) => {
     const done = (v: 'again' | 'quit') => void leave(el, 260).then(() => resolve(v));
-    const el = h('div', { class: `cu crown ${me ? 'me' : ''} ${d.settings.calm ? 'calm' : ''}`, id: 'crown', data: fresh(), style: { '--foe': me ? '#ffcb4d' : FRIENDS[who].glow[0] } },
+    const el = h('div', { class: `cu crown ${me ? 'me' : ''} ${gift && chief ? 'full' : ''} ${d.settings.calm ? 'calm' : ''}`, id: 'crown', data: fresh(), style: { '--foe': me ? '#ffcb4d' : FRIENDS[who].glow[0] } },
       cupTitle(),
-      h('div', { class: 'cu-star' }, h('i', { class: 'rays' }), h('img', { src: faceUrl(who, 'win'), alt: '' })),
+      h('div', { class: 'cu-star' }, h('i', { class: 'rays' }), h('img', { src: faceUrl(who, 'win'), alt: '' }), h('div', { class: 'cu-cup' }, h('i', { html: CUP_ART }), h('small', null, 'コッペッタ'))),
       h('div', { class: 'cu-side' },
         h('h3', null, h('small', null, `第${d.cups.n}回`), phrase(me ? '小さな世界一！' : `世界一は、${nameIn(who)}`)),
-        me ? h('p', null, phrase(`${c.scores.map(([a, b]) => `${a}-${b}`).join('、')}。最長ラリー ${c.best}回。`)) : radio(c),
+        me ? h('p', null, phrase(`${c.scores.map(([a, b]) => `${a}-${b}`).join('、')}。最長ラリー ${c.best}回。`)) : talk(saidOf(c)),
+        chief ? talk([{ who: chief, face: 'win', head: `応援団長の、${nameIn(chief)}`, text: CAPTAINS[chief].crown }]) : null,
         gift ? h('div', { class: 'cu-gift', role: 'status', id: 'cup-gift' }, h('i'), h('p', null, phrase('金のボールをもらいました。設定で、いつでも替えられます。'))) : null,
         h('div', { class: 'two' }, button('もう一度出る', { class: 'paper', id: 'cup-again', onTap: () => done('again') }), button('タイトルへ', { class: 'orange', id: 'crown-done', onTap: () => done('quit') }))));
     ui.append(el);

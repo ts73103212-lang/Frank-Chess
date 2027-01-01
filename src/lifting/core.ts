@@ -23,16 +23,18 @@ interface Trick {
   hang?: number;
   /** このあとの何本かを、速いテンポにする */
   rush?: number;
+  /** フランクが借りて使ったときに、相手がどれだけ落としやすくなるか（無ければ 1倍）。長く飛ぶ技は、そのかわり、ひと息つける */
+  bite?: number;
 }
 export const TRICKS: Record<SpecialKind, Trick> = {
   spin: { dur: 0.855, least: 0.72, apex: 1.35, curve: 1.15 },
   // 緩急。全体の時間は短くしないので、必ず見てから間に合う
   tempo: { dur: 1.35, least: 1.12, apex: 2.0, warp: 1.35 },
-  header: { dur: 1.12, least: 0.92, apex: 1.0 },
+  header: { dur: 1.12, least: 0.92, apex: 1.0, bite: 1.25 },
   absorb: { dur: 0.95, least: 0.8, apex: 1.5, hold: 0.55 },
   rainbow: { dur: 1.75, least: 1.4, apex: 3.3, curve: 0.5 },
-  bullet: { dur: 0.8, least: 0.68, apex: 0.45 },
-  quick: { dur: 0.82, least: 0.68, apex: 0.95, rush: 3 },
+  bullet: { dur: 0.8, least: 0.68, apex: 0.45, bite: 1.6 },
+  quick: { dur: 0.82, least: 0.68, apex: 0.95, rush: 3, bite: 1.25 },
   rescue: { dur: 1.5, least: 1.25, apex: 2.7 },
   float: { dur: 1.7, least: 1.4, apex: 2.5, hang: 0.8 },
 };
@@ -161,6 +163,7 @@ export interface LiftOptions {
   level: LiftLevel;
   seed: number;
   first?: Side;
+  /** フランクの得意技。省けば回転。大会では、勝った相手から借りられる */
   playerSpecial?: SpecialKind;
   rivalSpecial?: SpecialKind;
   /** 本気の相手が返してくる回数のまん中 */
@@ -236,6 +239,10 @@ export class LiftMatch {
   private plan: { at: number; delta: number; grade: Grade | null; saved?: boolean } | null = null;
   /** 速いテンポが、あと何本続くか */
   private rush = 0;
+  /** その速いテンポを始めた側。フランクのときは、フランクの球だけが速い（相手は、そのぶん落としやすい） */
+  private rusher: Side = 'rival';
+  /** フランクの「救出」は、1試合に1度だけ（1点に1度だと、どの試合もほぼ勝ててしまう） */
+  private rescued = false;
   private wait = 0;
   private rand: () => number;
   private readonly power: Power;
@@ -350,7 +357,8 @@ export class LiftMatch {
       ({ apex } = k);
       ({ curve = 0, warp = 0, hang = 0, hold = 0 } = k);
       this.rush = k.rush ?? 0;
-    } else if (this.rush > 0) {
+      this.rusher = from;
+    } else if (this.rush > 0 && (this.rusher === 'rival' || from === 'player')) {
       this.rush--;
       dur = Math.max(this.least, dur * RUSH);
     }
@@ -366,7 +374,8 @@ export class LiftMatch {
     if (this.o.steady) return void (this.plan = { at: f.t0 + f.dur + 0.02, delta: 0.02, grade: 'perfect' });
     let slip = this.power.slip * PRESSURE[f.grade] * this.power.tire(this.rally);
     slip *= CHASE.still + CHASE.far * Math.min(1.2, f.run) ** 2; // 走らされるほど届きにくい
-    if (f.special) slip = Math.max(slip * 2.6, this.power.awe(this.rally));
+    if (f.special) slip = Math.max(slip * 2.6, this.power.awe(this.rally)) * (TRICKS[f.special].bite ?? 1);
+    else if (this.rush > 0 && this.rusher === 'player') slip *= 1.5;
     const lead = this.score.rival - this.score.player;
     slip *= lead > 0 ? 1 + TENSION.ahead * lead : TENSION.behind ** -lead;
     // 終わりの近い打ち合い: from 回から落としやすくなり、to 回では、必ず落とす
@@ -383,13 +392,13 @@ export class LiftMatch {
     this.plan = { at: f.t0 + f.dur + delta, delta, grade: miss ? null : saved ? 'good' : gradeOf(delta), saved };
   }
 
-  private kick(side: Side, t: number, grade: Grade, delta: number, out: LiftEvent[]): void {
+  private kick(side: Side, t: number, grade: Grade, delta: number, out: LiftEvent[], saved = this.plan?.saved): void {
     const { way, room } = this.open, open = side === 'player' && grade !== 'bad' && room > 0.35 && Math.sign(delta) === way;
     if (!this.o.drill) this.rally++;
     this.stats.bestRally = Math.max(this.stats.bestRally, this.rally);
     if (side === 'player') this.stats[grade]++;
     let special: SpecialKind | null = null;
-    if (this.uses(side, grade, this.plan?.saved)) {
+    if (this.uses(side, grade, saved)) {
       special = this.specialOf[side];
       this.armed[side] = false;
       this.streak[side] = 0;
@@ -401,7 +410,7 @@ export class LiftMatch {
       this.armed[side] = false;
     }
     out.push({ type: 'kick', t, side, grade, delta, special, rally: this.rally, open });
-    if (!special && !this.o.drill && this.streak[side] >= STREAK && !this.armed[side]) {
+    if (!special && !this.o.drill && this.streak[side] >= STREAK && !this.armed[side] && !(side === 'player' && this.rescued)) {
       this.armed[side] = true;
       out.push({ type: 'armed', t, side });
     }
@@ -477,6 +486,12 @@ export class LiftMatch {
       }
       const dead = f.t0 + f.dur + WINDOW.bad * this.give(1) + this.lag;
       if (t <= dead) break;
+      // 借りた「救出」: 落とすはずの球を、1試合に1度だけ、足もとで拾う
+      if (!this.rescued && this.armed.player && this.specialOf.player === 'rescue' && !this.o.drill) {
+        this.rescued = true;
+        this.kick('player', dead, 'good', WINDOW.good * 0.8, out, true);
+        continue;
+      }
       this.lose('player', dead, 'none', out);
     }
     this.t = Math.max(this.t, t);

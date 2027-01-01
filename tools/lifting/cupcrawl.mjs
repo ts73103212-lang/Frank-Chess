@@ -24,6 +24,7 @@ async function play(size, grounds) {
     await p.locator('#cup-go').waitFor({ timeout: 40000 });
     await p.waitForTimeout(700);
     await p.locator('#cup-go').click();
+    if (i) await p.locator('.cu-trick').last().click();
     await p.waitForFunction(() => fc.mode?.name === 'lift' && !fc.mode.behind && !document.querySelector('.veil.on, .cu'), null, { timeout: 60000 });
     await p.evaluate(() => { fc.mode.o.auto = () => 0.004; });
     await p.waitForTimeout(3500);

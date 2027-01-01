@@ -7,7 +7,7 @@ import { confirmBox, openSettings, sheet } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl } from '../ui/talk';
 import { voiceOf } from '../audio/voice';
-import { CHEERS } from '../data/cup';
+import { CAPTAINS, CHEERS } from '../data/cup';
 import { type Friend, FRIENDS, TRICK_TIPS } from '../data/friends';
 import type { AreaName } from '../world/townmap';
 import { BALL_R } from '../world/ball';
@@ -49,6 +49,8 @@ export interface LiftOptionsUi {
   /** 始まりの大きな文字と、終わりの大きな文字。省くと、いつもの言葉 */
   words?: { open?: [string, string | null]; over?: string; quit?: string };
   start?: LiftStart;
+  /** 得意技を貸してくれた子。省くと、フランクの回転 */
+  lent?: string | null;
   /** 大会の観客と曲。省くと、いつもの鳩と曲 */
   gallery?: GalleryOptions;
   /** 球が弟へ飛んできたとき・指が触れたとき・点が入ったときに、知らせる（速さテスト・大会の見本） */
@@ -171,6 +173,10 @@ export class LiftMode implements Mode {
   private swayTip = 0;
   private told = false;
   private roused = false;
+  /** 得意技を貸してくれた子（大会）。いなければ、フランクの回転 */
+  private lent: Friend | null;
+  /** 応援団長が、もう言ったひと声 */
+  private led = new Set<string>();
   private deltas: number[] = [];
   private bounceQuiet = 0;
 
@@ -185,7 +191,8 @@ export class LiftMode implements Mode {
     const C = this.C.set(this.field.x, 0, this.field.z), at = (s: Side) => ({ ...STAND[s], x: C.x + STAND[s].x, z: C.z + STAND[s].z });
     this.SPOT = { player: at('player'), rival: at('rival') };
     this.crowd = new Crowd((this.field.seats ?? SEATS).map(([x, z]) => [C.x + x, C.z + z]));
-    this.match = new LiftMatch({ level: o.level, rivalSpecial: this.pal.trick, keep: this.pal.keep, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off), from: o.start?.from, ...o.rules });
+    this.lent = o.lent ? FRIENDS[o.lent] : null;
+    this.match = new LiftMatch({ level: o.level, rivalSpecial: this.pal.trick, playerSpecial: this.lent?.trick, keep: this.pal.keep, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off), from: o.start?.from, ...o.rules });
     if (o.start?.score) [this.match.score.player, this.match.score.rival] = o.start.score;
     this.rallyEl.textContent = o.rules?.drill ? `のこり ${o.rules.drill}球` : `${this.match.target}点先取`;
     this.app.gfx.targetFps = 60;
@@ -235,7 +242,7 @@ export class LiftMode implements Mode {
     app.hud.setGoal(null);
     app.hud.clearPins();
     app.hud.show(true);
-    if (o.gallery) this.show = new Gallery(app, C, o.gallery, (who) => this.shout(who));
+    if (o.gallery) this.show = new Gallery(app, C, o.gallery, (who) => this.shout(who, CHEERS[who]));
     else app.audio.bgm('lifting', 0.6);
     window.addEventListener('pointerdown', this.onDown);
     window.addEventListener('keydown', this.onKey);
@@ -391,8 +398,8 @@ export class LiftMode implements Mode {
     }
     const f = m.flight;
     if (m.state !== 'rally' || f?.to !== 'player') return;
-    const left = m.arrival - this.clock;
-    if (left < 0.3 && !a.swung) d.hold(m.armed.player ? 'special' : clip, m.armed.player ? smooth(0.3, 0.02, left) * 0.09 + 0.001 : smooth(0.3, 0.02, left) * 0.085 + 0.001);
+    const left = m.arrival - this.clock, set = m.armed.player && this.lent?.trick !== 'rescue' && this.lent?.trick !== 'header';
+    if (left < 0.3 && !a.swung) d.hold(set ? 'special' : clip, set ? smooth(0.3, 0.02, left) * 0.09 + 0.001 : smooth(0.3, 0.02, left) * 0.085 + 0.001);
   }
 
   /** 定位置から to だけずれた所へ、小またに跳んで動く。wait 秒後に動きだし、そこから within 秒のうちに着く */
@@ -475,7 +482,7 @@ export class LiftMode implements Mode {
     // 受ける側は、足を引くまでに着く。遠いときは、ぎりぎりまで走る。取りこぼすときは、あと少し届かない
     const a = this.act[f.to], next = f.to === 'rival' ? this.match.rivalNext : null;
     // ヘディングは、頭の高さで待つ
-    if (next?.special && this.pal.trick === 'header') this.dest.y = this.dog('rival').height * 0.95 + 0.12;
+    if (next?.special ? this.pal.trick === 'header' : f.to === 'player' && this.match.armed.player && this.lent?.trick === 'header') this.dest.y = this.dog(f.to).height * 0.95 + 0.12;
     const far = Math.hypot(f.spot.x - a.x, f.spot.z - a.z);
     const short = next && !next.hit && f.run > 0.35 ? 0.62 : 1, to = { x: lerp(a.x, f.spot.x, short), z: lerp(a.z, f.spot.z, short) };
     this.run(f.to, to, Math.min(f.dur, next ? next.at - f.t0 : f.dur) - 0.07 - lerp(0.3, 0.12, clamp(far, 0, 1)), 0.07);
@@ -538,7 +545,7 @@ export class LiftMode implements Mode {
     const seen = this.app.save.data.flags.liftOpen ?? 0;
     // 案内
     if (serve) this.setHint('go', 'タップで、キックオフ！');
-    else if (mine && m.armed.player) this.setHint('sp', '次のひと蹴りが、得意技になる！');
+    else if (mine && m.armed.player) this.setHint('sp', this.lent?.trick === 'rescue' ? '落としても、一度だけ拾える！' : '次のひと蹴りが、得意技になる！');
     else if (m.state === 'rally' && f?.special && f.to === 'player') this.setHint('trick', TRICK_TIPS[f.special]);
     else if (this.o.tutorial && this.taught < 3 && m.state !== 'over') this.setHint('ring', '影が輪に重なったら、タップ！');
     else if (this.swayTip > 0 && m.state === 'rally') this.setHint('sway', 'ここからは、落ちる場所がゆれるよ！');
@@ -579,12 +586,12 @@ export class LiftMode implements Mode {
         const L = LOOK[e.grade], me = e.side === 'player', d = this.dog(e.side), a = this.act[e.side];
         if (me) {
           a.swung = true;
-          const clip = e.special ? 'special' : (`kick_${this.SPOT.player.foot}` as const);
+          const head = e.special === 'header', clip = head ? 'cheer' : e.special ? 'special' : (`kick_${this.SPOT.player.foot}` as const);
           // 球が高いうちに押したら、跳んで届かせる
-          a.hopA = clamp(this.pos.y - 0.62, 0, 0.45);
+          a.hopA = head ? 0.2 : clamp(this.pos.y - 0.62, 0, 0.45);
           a.hopT = a.hopA > 0.03 ? 0 : 9;
-          d.play(clip, { from: e.special ? 0.4 : 0.145 });
-          this.deltas.push(e.delta);
+          d.play(clip, { from: head ? 0.12 : e.special ? 0.4 : 0.145 });
+          if (e.special !== 'rescue') this.deltas.push(e.delta); // 拾った球は、押した時刻ではない
           this.app.vibrate(e.grade === 'perfect' ? 22 : 10);
           const early = e.delta < 0, sways = m.sway > 0.12;
           this.pop(L.text, e.special ? null : e.open ? (early ? '奥へ、逆をついた！' : '手前へ、逆をついた！') : sways && e.grade !== 'bad' ? (early ? 'はやめ・奥へ' : 'おそめ・手前へ') : e.grade === 'perfect' ? null : early ? 'はやい' : 'おそい', L.color);
@@ -614,8 +621,10 @@ export class LiftMode implements Mode {
           this.swayTip = 2.6;
         }
         // ラリーが続くほど、見物の鳩と歓声が増える
-        if (this.show) this.show.rally(e.rally, me);
-        else {
+        if (this.show) {
+          this.show.rally(e.rally, me);
+          if (e.rally === 6) this.lead('start');
+        } else {
           audio.ambience('crowd_loop_small', clamp((e.rally - 2) / 6, 0, 0.9));
           audio.ambience('crowd_loop_big', clamp((e.rally - 8) / 8, 0, 1));
           if (e.rally % 10 === 0) audio.sfx('cheer', { gain: 0.8 });
@@ -681,6 +690,7 @@ export class LiftMode implements Mode {
           this.roused = true;
           setTimeout(() => !this.gone && this.say(this.pal.roused), 1500);
         }
+        if (!me && last < m.target) this.lead('down', 300);
         if (last < m.target && !this.o.rules?.drill) this.setBig(me ? 'フランクに 1点！' : `${this.pal.name}に 1点`, last === m.target - 1 ? 'あと1点で決着' : `ラリー ${e.rally}`, 1250);
         break;
       }
@@ -694,7 +704,8 @@ export class LiftMode implements Mode {
         this.face.player.src = faceUrl('frank', 'smile');
         this.face.rival.src = faceUrl(this.rival, 'smile');
         if (this.o.rules?.drill) this.count(0);
-        else this.rallyEl.textContent = m.score.player === m.target - 1 || m.score.rival === m.target - 1 ? 'マッチポイント' : `${m.target}点先取`;
+        else if (m.score.player === m.target - 1 && e.side === 'rival') this.lead('last');
+        if (!this.o.rules?.drill) this.rallyEl.textContent = m.score.player === m.target - 1 || m.score.rival === m.target - 1 ? 'マッチポイント' : `${m.target}点先取`;
         break;
       }
       case 'over':
@@ -704,14 +715,14 @@ export class LiftMode implements Mode {
   }
 
   private special(s: Side): void {
-    const me = s === 'player', c = me ? ['#ff9a1f', '#ffe08a', '#ffffff'] : [...this.pal.glow];
+    const me = s === 'player', by = me ? this.lent : this.pal, c = by ? [...by.glow] : ['#ff9a1f', '#ffe08a', '#ffffff'];
     if (me) this.app.audio.sfx('special_frank', { pan: -0.2 });
     this.trail.color.set(c[0]);
     this.trail.strength = 1.25;
     this.trail.life = 0.55;
-    if (!me && this.pal.trick === 'rainbow') Object.assign(this.trail, { bow: 1, width: 0.3, life: 1.1, strength: 1 });
+    if (by?.trick === 'rainbow') Object.assign(this.trail, { bow: 1, width: 0.3, life: 1.1, strength: 1 });
     this.sparks.burst(this.pos, 22, c, { speed: 2.6, size: 0.22, life: 0.7 });
-    this.setBig(me ? 'くるくるボール！' : this.pal.call, null, 900);
+    this.setBig(by ? by.call : 'くるくるボール！', null, 900);
     this.app.stage.rig.shake(0.02);
     this.face[s].src = faceUrl(me ? 'frank' : this.rival, 'smile');
   }
@@ -781,12 +792,20 @@ export class LiftMode implements Mode {
     this.app.hud.bubble(text, () => d.headPosition().add(new THREE.Vector3(0, 0.45, 0)), 1.5);
   }
 
+  /** 応援団長のひと声。1試合に、はじめ・はじめて点をとられたとき・あと1点で、1度ずつ */
+  private lead(when: 'start' | 'down' | 'last', wait = 0): void {
+    const who = this.o.gallery?.captain, c = who ? CAPTAINS[who] : null;
+    if (!who || !c || this.led.has(when)) return;
+    this.led.add(when);
+    setTimeout(() => !this.gone && !this.ended && this.shout(who, c[when], 1500), wait);
+  }
+
   /** 大会で負けた友だちの声援。案内と同じ、影の動かない下のほうに、顔とひとこと */
-  private shout(who: string): void {
-    const el = h('div', { class: 'lf-hint lf-call', role: 'status' }, h('img', { src: faceUrl(who, 'smile'), alt: FRIENDS[who].name }), h('span', null, phrase(CHEERS[who])));
+  private shout(who: string, say: string, ms = 1900): void {
+    const el = h('div', { class: 'lf-hint lf-call', role: 'status' }, h('img', { src: faceUrl(who, 'smile'), alt: FRIENDS[who].name }), h('span', null, phrase(say)));
     this.app.audio.sfx('blip_frank', { gain: 0.7, rate: voiceOf(who).rate });
     this.ui.append(el);
-    setTimeout(() => void leave(el, 200), 1900);
+    setTimeout(() => void leave(el, 200), ms);
   }
 
   // ---------------------------------------------------------------- 中断

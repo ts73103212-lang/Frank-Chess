@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import '../../src/cities';
 import { rng } from '../../src/core/math';
 import { newSave, normalize, type SaveData } from '../../src/core/save';
+import { CAPTAINS, CHEERS, LEND, radioWords, TRICK_NOTES, VERSUS } from '../../src/data/cup';
 import { FRIENDS } from '../../src/data/friends';
 import { calls, heat, hush } from '../../src/game/gallery';
-import { beaten, chance, champion, closeCup, drawCup, entrants, GROUNDS, ME, newsOf, nextMatch, ROUNDS, rulesOf, settle } from '../../src/game/cup';
-import { LiftMatch } from '../../src/lifting/core';
+import { beaten, captainOf, chance, champion, closeCup, drawCup, entrants, GROUNDS, lentBy, ME, newsOf, nextMatch, ROUNDS, rulesOf, settle } from '../../src/game/cup';
+import { LiftMatch, type LiftEvent, type LiftOptions } from '../../src/lifting/core';
 
 const save = (o: Partial<SaveData>): SaveData => normalize(JSON.parse(JSON.stringify({ ...newSave(), ...o })))!;
 const all = Object.keys(FRIENDS).sort();
@@ -141,5 +142,105 @@ describe('大会の保存', () => {
       expect(d.cup).toBeNull();
     }
     expect([d.cups.n, d.cups.won, d.cups.hall.length, d.cups.hall[0].who]).toEqual([2, 1, 2, ME]);
+  });
+});
+
+describe('大会のことば', () => {
+  const lines = [
+    ...Object.entries(VERSUS).flatMap(([w, o]) => Object.entries(o).map(([l, t]) => [`${w}→${l}`, t, 2] as const)),
+    ...Object.entries(LEND).map(([k, t]) => [`貸す ${k}`, t, 2] as const),
+    ...Object.entries(CAPTAINS).flatMap(([k, c]) => Object.entries(c).map(([n, t]) => [`団長 ${k} ${n}`, t, n === 'oath' || n === 'crown' ? 2 : 1] as const)),
+    ...Object.entries(CHEERS).map(([k, t]) => [`声援 ${k}`, t, 1] as const),
+  ];
+  it('どの2匹が当たっても、勝った子から負けた子へのことばがある（56通り。同じ文は無い）', () => {
+    expect(Object.keys(VERSUS).sort()).toEqual(all);
+    for (const w of all) expect(Object.keys(VERSUS[w]).sort(), w).toEqual(all.filter((x) => x !== w));
+    expect(new Set(lines.map((l) => l[1])).size).toBe(lines.length);
+  });
+  it('1行は18字まで。試合中のひと声は1行。数字と、英字は書かない', () => {
+    for (const [who, t, rows] of lines) {
+      const l = t.split('\n');
+      expect(l.length, who).toBeLessThanOrEqual(rows);
+      for (const x of l) expect([...x].length, `${who}: ${x}`).toBeLessThanOrEqual(18);
+      expect(t, who).not.toMatch(/[0-9０-９A-Za-zＡ-Ｚａ-ｚ]/);
+      // 名前を呼ぶなら、その相手だけ
+      if (who.includes('→')) {
+        const to = who.split('→')[1];
+        for (const id of all) if (id !== to && t.includes(FRIENDS[id].name)) expect(`${who} ${t}`).toBe(`${who.split('→')[0]}→${to} は ${FRIENDS[id].name} の名前を呼んでいる`);
+      }
+    }
+  });
+  it('一回戦に出る子は、みな応援団長になれる。決勝より前に当たる子は、みな技を貸せる', () => {
+    for (let seed = 1; seed <= 300; seed++) {
+      const r = rng(seed), c = drawCup(r);
+      expect(CAPTAINS[c.first], c.first).toBeTruthy();
+      expect(captainOf(c)).toBeNull();
+      for (let m = nextMatch(c); m; m = nextMatch(c)) {
+        if (m.round < 3) expect(LEND[m.foe], m.foe).toBeTruthy();
+        settle(c, true, [ROUNDS[m.round].target, 0], r);
+        expect(captainOf(c)).toBe(c.first);
+      }
+    }
+    const lost = drawCup(rng(3));
+    settle(lost, false, [0, 3], rng(3));
+    expect(captainOf(lost)).toBeNull();
+    for (const f of Object.values(FRIENDS)) expect(TRICK_NOTES[f.trick]).toBeTruthy();
+    expect(radioWords({ round: 3, win: 'luca', lose: 'daniele', upset: true }, 0)).toContain('決勝');
+  });
+});
+
+describe('借りた技', () => {
+  it('借りられるのは、この大会で勝った相手の技だけ。保存しても残り、知らない名前は消える', () => {
+    const r = rng(8), c = drawCup(r), first = c.first;
+    c.trick = first;
+    expect(lentBy(c)).toBeNull();
+    settle(c, true, [3, 1], r);
+    expect(lentBy(c)).toBe(first);
+    expect(lentBy(save({ cup: c }).cup!)).toBe(first);
+    c.trick = 'nobody';
+    expect(save({ cup: c }).cup!.trick).toBeUndefined();
+  });
+  /** いつもまん中で蹴る。skip 回めの球だけ、見送る */
+  const play = (playerSpecial: LiftOptions['playerSpecial'], skip: number[] = []) => {
+    const m = new LiftMatch({ level: 'ex', seed: 4, playerSpecial, steady: true }), ev: LiftEvent[] = [];
+    for (let n = 0, got = 0; n < 4000 && got < 30 && m.state !== 'over'; n++) {
+      if (m.state === 'serve' && m.server === 'player') ev.push(...m.tap(m.t + 0.4));
+      else if (m.state === 'rally' && m.flight!.to === 'player') {
+        got++;
+        ev.push(...(skip.includes(got) ? m.advance(m.arrival + 0.5) : m.tap(m.arrival)));
+      } else ev.push(...m.advance(m.t + 0.05));
+    }
+    return { m, ev };
+  };
+  it('PERFECT を3回つづけたつぎに、借りた技が出る。相手の技は変わらない', () => {
+    for (const k of ['header', 'rainbow', 'bullet', 'absorb', 'quick', 'float', 'tempo'] as const) {
+      const { ev } = play(k), mine = ev.filter((e) => e.type === 'kick' && e.side === 'player' && e.special);
+      expect(mine.length, k).toBeGreaterThan(2);
+      expect(mine.every((e) => e.type === 'kick' && e.special === k), k).toBe(true);
+    }
+  });
+  it('「救出」は、落とした球を1試合に1度だけ拾う。2度めは、点になる', () => {
+    const { m, ev } = play('rescue', [6, 14]);
+    const saved = ev.filter((e) => e.type === 'kick' && e.side === 'player' && e.special === 'rescue');
+    expect(saved).toHaveLength(1);
+    expect(m.score.rival).toBe(1);
+    expect(play('spin', [6, 14]).m.score.rival).toBe(2);
+  });
+  it('フランクの「ちょこまかテンポ」で速くなるのは、フランクの球だけ', () => {
+    const m = new LiftMatch({ level: 'ex', seed: 4, playerSpecial: 'quick', steady: true, power: { haste: [0, 0] } }), dur: Record<string, number[]> = { player: [], rival: [] };
+    let on = false;
+    for (let n = 0; n < 400 && dur.player.length < 3; n++) {
+      if (m.state === 'serve') m.tap(m.t + 0.4);
+      else if (m.flight!.to === 'player') {
+        const ev = m.tap(m.arrival);
+        if (on) dur.player.push(m.flight!.dur);
+        if (ev.some((e) => e.type === 'kick' && e.special)) on = true;
+      } else {
+        m.advance(m.arrival + 0.03);
+        if (on && m.flight) dur.rival.push(m.flight.dur);
+      }
+    }
+    expect(Math.max(...dur.player)).toBeLessThan(0.7);
+    expect(Math.min(...dur.rival)).toBeGreaterThan(0.77);
   });
 });

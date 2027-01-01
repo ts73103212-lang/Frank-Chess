@@ -134,13 +134,13 @@ function worlds(): Milestone[] {
   return [
     { id: 'cup-eighth', name: '8匹めに勝つ、あと1点', about: 'ジャンルイジと本気。1点とると、星と招待状', act: 'cup', lift: { eighth: 'gianluigi', score: [2, 0] }, data: at({ lift: { ...won(8), gianluigi: { win: 2, loss: 3, rally: 40, perfect: 9, ex: { win: 0, loss: 3 } } } }, { cup: 0 }) },
     { id: 'cup-invite', name: '招待状', about: '鳩が、封筒をはこんでくる', act: 'invite', data: at({}, { cup: 0 }) },
-    ...['一回戦', '二回戦', '準決勝', '決勝'].map((name, i) => ({ id: `cup-${i + 1}`, name: `${name}の前`, about: ['はじめての組み合わせ表', '8匹がそろったところ', '残り4匹。ラジオの知らせも', '5点先取'][i], act: 'cup' as const, data: at({ cup: cup(i) }) })),
+    ...['一回戦', '二回戦', '準決勝', '決勝'].map((name, i) => ({ id: `cup-${i + 1}`, name: `${name}の前`, about: ['はじめての組み合わせ表', '応援団長ができる。借りた技をえらぶ', '残り4匹。勝った子たちのひとことも', '5点先取。借りた技は、3つそろう'][i], act: 'cup' as const, data: at({ cup: cup(i) }) })),
     { id: 'cup-r28', name: '28回めから', about: 'ギャラリーの旗と、手びょうしが始まる', lift: { from: 28 }, ...last },
     { id: 'cup-r58', name: '58回めから', about: '紙ふぶき。曲も、いちばん熱く', lift: { from: 58 }, ...last },
     { id: 'cup-r78', name: '78回めから', about: '負けた友だちの声援と、そのあとの静けさ', lift: { from: 78 }, ...last },
     { id: 'cup-r98', name: '98回めから', about: '静けさから、100回の祝い', lift: { from: 98 }, ...last },
     { id: 'cup-match', name: '決勝のあと1点', about: '4-3 から。1点とると、世界一', lift: { score: [4, 3] }, ...last },
-    { id: 'cup-crown', name: '世界一のあと', about: '金のボールをもらう', act: 'crown', data: at({ cup: cup(4) }) },
+    { id: 'cup-crown', name: '世界一のあと', about: '杯の「コッペッタ」と、金のボール', act: 'crown', data: at({ cup: cup(4) }) },
     { id: 'cup-lost', name: '準決勝で負けたあと', about: '残りの試合も決まる', act: 'crown', data: at({ cup: cup(2, true) }) },
   ];
 }

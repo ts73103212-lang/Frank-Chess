@@ -1,11 +1,11 @@
-// リフティングの小さな世界大会「ムンディアリート」の決まり。画面は持たない（docs/CUP.md）。
+// リフティングの小さな世界大会「モンディアリーノ」の決まり。画面は持たない（docs/CUP.md）。
 // 一回戦はフランクだけが戦い、残った8匹で二回戦・準決勝・決勝。フランクは、合わせて4戦。
 import { clamp } from '../core/math';
 import type { Cup, SaveData } from '../core/save';
 import { FRIENDS } from '../data/friends';
 import type { LiftOptions } from '../lifting/core';
 
-export const CUP_NAME = 'ムンディアリート', CUP_SUB = '小さな世界大会';
+export const CUP_NAME = 'モンディアリーノ', CUP_SUB = '小さな世界大会';
 export const ME = 'frank';
 /**
  * 4つの試合。相手が落とす回のはばと、先取の点（本人の希望）。
@@ -50,6 +50,10 @@ export function nextMatch(c: Cup): { round: number; foe: string; ground: string 
 }
 /** フランクがこの大会で勝った相手。新しい順 */
 export const beaten = (c: Cup): string[] => c.scores.flatMap(([me, foe], round) => (me > foe ? [round ? entrants(c, round)[1] : c.first] : [])).reverse();
+/** つぎの試合で使う技。勝った相手が貸してくれた物から選ぶ。無ければ、いつもの回転 */
+export const lentBy = (c: Cup): string | null => (c.trick && beaten(c).includes(c.trick) ? c.trick : null);
+/** 応援団長。一回戦でフランクに負けた子が、決勝まで付いてくる */
+export const captainOf = (c: Cup): string | null => (c.scores[0]?.[0] > c.scores[0]?.[1] ? c.first : null);
 /** a が b に勝つ割合。本気のチェスの強さの差から。ルカがダニエレに勝つのは、5回に1回 */
 export const chance = (a: string, b: string): number => 1 / (1 + 10 ** ((FRIENDS[b].keep - FRIENDS[a].keep) / 48.5));
 

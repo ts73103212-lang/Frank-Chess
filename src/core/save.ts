@@ -104,6 +104,8 @@ export interface Cup {
   won: string[][];
   /** 「もう一本」を、もう使った */
   again?: true;
+  /** 得意技を貸してくれた子。無ければ、いつもの回転 */
+  trick?: string;
   best: number;
 }
 /** 大会の成績。歴代の世界一と、大会だけの最長ラリー */
@@ -299,7 +301,10 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   const run = d.run as unknown;
   if (!isObj(run) || !isObj(run.options) || !Array.isArray(run.foes) || !run.foes.every((f) => KNOWN.foes.has(f as string)) || !Array.isArray(run.marks) || run.marks.length >= run.foes.length) d.run = null;
   if (!goodCup(d.cup)) d.cup = null;
-  else if (typeof d.cup!.best !== 'number') d.cup!.best = 0;
+  else {
+    if (typeof d.cup!.best !== 'number') d.cup!.best = 0;
+    if (!KNOWN.foes.has(d.cup!.trick as string)) delete d.cup!.trick;
+  }
   const cups = newCups();
   fill(cups as unknown as Record<string, unknown>, d.cups as unknown as Record<string, unknown>);
   cups.hall = cups.hall.filter((x) => isObj(x) && (x.who === 'frank' || KNOWN.foes.has(x.who)));

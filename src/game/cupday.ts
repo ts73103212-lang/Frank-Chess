@@ -8,7 +8,7 @@ import { button, fresh, h, leave } from '../ui/dom';
 import { phrase } from '../ui/phrase';
 import { faceUrl, preloadFaces } from '../ui/talk';
 import type { App } from './app';
-import { beaten, champion, closeCup, CUP_NAME, drawCup, ME, nextMatch, ROUNDS, rulesOf, settle } from './cup';
+import { beaten, captainOf, champion, closeCup, CUP_NAME, drawCup, lentBy, ME, nextMatch, ROUNDS, rulesOf, settle } from './cup';
 import { Gallery } from './gallery';
 import { LiftMode, type LiftEnd, type LiftStart } from './lift';
 import { SceneMode } from './scene';
@@ -62,6 +62,13 @@ export class CupDay {
         await ready.catch(() => undefined);
         await this.host.title(m.foe);
       } else {
+        // 勝った相手が貸してくれた技から、1つえらぶ。その間に、会場へ移る
+        if (beaten(c).length) {
+          const by = await card.pick(beaten(c), lentBy(c));
+          if (by) c.trick = by;
+          else delete c.trick;
+          app.save.save();
+        }
         await ready;
         await this.kickOff(m, start);
       }
@@ -79,14 +86,16 @@ export class CupDay {
     await stage.bring(m.foe);
   }
   private async kickOff(m: Match, start?: LiftStart): Promise<void> {
-    const r = ROUNDS[m.round], cats = await Gallery.cats(), log = import.meta.env.VITE_START === 'cup' ? new (await import('./cuplog')).CupLog(this.app, m) : null;
+    const r = ROUNDS[m.round], c = this.d.cup!, captain = captainOf(c), friends = beaten(c), cats = await Gallery.cats(), log = import.meta.env.VITE_START === 'cup' ? new (await import('./cuplog')).CupLog(this.app, m) : null;
     this.app.setMode(() => new LiftMode(this.app, {
       level: 'ex',
       rival: m.foe,
       field: CITY.get(m.ground)?.lift,
       rules: rulesOf(m.round, m.foe),
       start,
-      gallery: { bgm: song(m), cheers: beaten(this.d.cup!), cats },
+      lent: lentBy(c),
+      // 80回からの声援は、団長のほかの子から
+      gallery: { bgm: song(m), cheers: [...friends.filter((x) => x !== captain), ...friends.filter((x) => x === captain)], captain, cats },
       words: { open: [r.name, `${r.target}点先取。相手は${FRIENDS[m.foe].name}`], quit: 'この試合は、はじめからになります。大会は、つぎに開いたときに続けられます。' },
       watch: log ?? undefined,
       onEnd: (x) => {

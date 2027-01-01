@@ -28,8 +28,10 @@ const SEATS = [
 
 export interface GalleryOptions {
   bgm: string;
-  /** 大会で負けた友だち */
+  /** 大会で負けた友だち。80回・85回に、ひと声かける */
   cheers: readonly string[];
+  /** 応援団長。ことばは data/cup.ts の CAPTAINS */
+  captain?: string | null;
   /** 先に読んでおいた、ねこ（Gallery.cats）。無くても遊べる */
   cats?: Cats | null;
 }
