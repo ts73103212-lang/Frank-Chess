@@ -145,11 +145,21 @@ export class Gfx {
 
   /** こまの先頭で呼ぶ。大きさの変化と自動調整を、描く前にまとめて反映する。hold の間（幕の裏の読みこみ）は、遅くても細かさを変えない */
   begin(intervalMs: number, hold = false): void {
-    if (!hold) this.adapt(intervalMs);
+    if (this.quality !== 'auto') this.tuners.throttle.feed(intervalMs, !hold);
+    else if (this.tuners.feed(this.scene, intervalMs, this.fps, hold)) this.resize();
     if (this.dirty) {
       this.dirty = false;
       this.resize();
     }
+  }
+
+  /** 端末が、こまを30fpsに抑えているか（iPhone の低電力モードなど） */
+  get capped(): boolean {
+    return this.tuners.throttle.on;
+  }
+  /** 抑えられているかを確かめている。このこまは、描かないこと */
+  get resting(): boolean {
+    return this.tuners.throttle.asking;
   }
 
   /** 自動調整の目標。街歩き・会話・対局は 45、リフティング中は 60 を狙う */
@@ -212,13 +222,8 @@ export class Gfx {
     this.scale = s;
     this.renderer.setPixelRatio(s);
     this.renderer.setSize(w, h);
+    // 大きさを変えると画面が消える。描くのを休んでいる途中でも、このこまは描く
+    this.tuners.throttle.drop();
     if (moved) this.onResize?.(w, h);
-  }
-
-  /** 画質「自動」: 重ければ内部解像度を下げ、しばらく余裕が続けば戻す */
-  private adapt(intervalMs: number): void {
-    if (this.quality !== 'auto' || !this.auto.feed(intervalMs, this.fps)) return;
-    this.resize();
-    this.tuners.keep(this.scene);
   }
 }

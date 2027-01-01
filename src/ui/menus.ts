@@ -191,7 +191,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     segRow('毛の細かさ', [['low', '軽い'], ['mid', 'ふつう'], ['high', 'きれい']], furOf(s), (v) => (set('fur', v), heavy()), '会話とリフティングの間は、どれを選んでも「軽い」で描きます'),
     warn,
     segRow('絵の細かさ', [['auto', '自動'], ['high', 'きれい'], ['mid', 'ふつう'], ['low', '軽い']], s.quality, (v) => set('quality', v), '自動は、重いときだけ細かさを下げます。「軽い」は毛も軽くし、次に開いたときから絵も小さくなります'),
-    switchRow('表示の速さ(fps)を出す', s.fps, (v) => set('fps', v)),
+    switchRow('表示の速さ(fps)を出す', s.fps, (v) => set('fps', v), '「30fps上限」と出るのは、iPhone の低電力モードなどで、端末が速さを抑えているときです'),
   );
   if (o.onBench) {
     const run = o.onBench;

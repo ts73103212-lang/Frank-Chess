@@ -243,7 +243,7 @@ export class App {
     }
     const r = this.gfx.renderer;
     r.info.reset();
-    this.stage.render(dt, this.shut && rushing());
+    this.stage.render(dt, this.gfx.resting || (this.shut && rushing()));
     this.hud.update(dt, this.stage.rig.cam, this.gfx.width, this.gfx.height);
     const cpu = performance.now() - c0;
     this.gfx.meter.add(raw, cpu, r.info.render.calls, r.info.render.triangles);
@@ -251,8 +251,8 @@ export class App {
       this.frames++;
       this.sinceFps += raw;
       this.longest = Math.max(this.longest, raw);
-      if (this.sinceFps > 500) {
-        this.fpsEl.textContent = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB 最長${this.longest.toFixed(0)}ms${this.losses ? ` 切${this.losses}` : ''}`;
+      if (this.sinceFps > 500 && !this.gfx.resting) {
+        this.fpsEl.textContent = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps${this.gfx.capped ? '上限' : ''} ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB 最長${this.longest.toFixed(0)}ms${this.losses ? ` 切${this.losses}` : ''}`;
         this.frames = 0;
         this.sinceFps = this.longest = 0;
       }

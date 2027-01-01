@@ -112,6 +112,46 @@ test('会話は、窓が開く前から軽い描き方になり、終わると�
   expect((await now()).scale).toBe(1);
 });
 
+test('低電力モードの端末では、数こま描かずに確かめて、fps の行に「上限」と出す。その間も、画面は消えない', async ({ game: p }) => {
+  // 低電力モードのまね: 画面の書きかえの、1回おきにしか呼ばれない
+  await p.addInitScript(() => {
+    const real = window.requestAnimationFrame.bind(window), line = new Map<number, FrameRequestCallback>(), w = window as unknown as { low: boolean };
+    let id = 0, beat = 0;
+    w.low = true;
+    window.requestAnimationFrame = (f) => (line.set(++id, f), id);
+    window.cancelAnimationFrame = (n) => void line.delete(n);
+    const run = (t: number): void => {
+      real(run);
+      if (w.low && ++beat % 2) return;
+      const now = [...line.values()];
+      line.clear();
+      for (const f of now) f(t);
+    };
+    real(run);
+  });
+  await enter(p, { x: 1, z: 0, yaw: 1.5 });
+  await p.evaluate(() => {
+    fc.save.data.settings.fps = true;
+    fc.applySettings();
+  });
+  const line = p.locator('.fps');
+  await expect.poll(() => p.evaluate(() => fc.gfx.capped), { timeout: 30_000 }).toBe(true);
+  await expect(line).toHaveText(/^\d+fps上限 \d+draw /);
+  // 描くのを休んでいる間も、前の絵が残る。まっさらな絵なら、ずっと小さい
+  const seen = (await p.locator('#stage').screenshot()).length;
+  await p.evaluate(() => Object.defineProperty(fc.gfx, 'resting', { get: () => true, configurable: true }));
+  await p.waitForTimeout(500);
+  expect((await p.locator('#stage').screenshot()).length).toBeGreaterThan(seen * 0.7);
+  // 低電力モードを切って、さくさく動けば、印は消える（この環境は描くのが遅いので、描かせない）
+  await p.evaluate(() => {
+    Object.defineProperty(fc.gfx, 'resting', { get: () => false, configurable: true });
+    fc.stage.render = () => undefined;
+    (window as unknown as { low: boolean }).low = false;
+  });
+  await expect.poll(() => p.evaluate(() => fc.gfx.capped), { timeout: 15_000 }).toBe(false);
+  await expect(line).toHaveText(/^\d+fps \d+draw /);
+});
+
 test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける', async ({ game: p }) => {
   test.setTimeout(150_000);
   await enter(p, { x: 6.2, z: 1.6, yaw: 1.5 });
