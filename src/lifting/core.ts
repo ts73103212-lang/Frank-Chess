@@ -112,16 +112,17 @@ export interface Power {
   ease: number;
   shrink: number;
   floor: number;
-  /** ラリー1回ごとに球が速くなる量・速くなる限り */
-  haste: readonly [number, number];
+  /** ラリー1回ごとに球が速くなる量・速くなる限り・何回めをこえてからか（無ければ、はじめから） */
+  haste: readonly [number, number, number?];
   /** ラリーが何回になると落ちる場所がゆれはじめ、何回でゆれ幅がいっぱいになるか */
   sway: readonly [number, number];
 }
 export const POWER: Record<LiftLevel, Power> = {
   // ふつうの相手は、長くて20〜25回まで返してくる（本人の希望）
   normal: { sigma: 0.052, slip: 0.0058, tire: (n) => (n < 8 ? 0.55 + n * 0.05 : 0.95 + (n - 8) * 0.45), end: [19, 24], awe: () => 0.3, wit: 0, ease: 1.03, shrink: 0.034, floor: 0.446, haste: [0.02, 0.32], sway: [2, 9] },
-  // 本気の相手は、30〜60回つづけてくる。30回をこえるまでは、まず落とさない。長くつづくぶん、判定が細くなるのも、球が速くなるのも、落ちる所がゆれるのも、ゆっくり
-  ex: { sigma: 0.02, slip: 0.0003, tire: (n) => 1 + Math.max(0, n - 30) ** 2 * 0.2, awe: (n) => lerp(0.01, 0.55, clamp((n - 34) / 16, 0, 1)), wit: 0.48, ease: 1, shrink: 0.0128, floor: 0.34, haste: [0.0085, 0.36], sway: [4, 28] },
+  // 本気の相手は、30〜60回つづけてくる。30回をこえるまでは、まず落とさない。長くつづくぶん、判定が細くなるのも、落ちる所がゆれるのも、ゆっくり。
+  // 球は、10回までは同じ速さで、そこからほんの少しずつ速くなる（本人の希望）
+  ex: { sigma: 0.02, slip: 0.0003, tire: (n) => 1 + Math.max(0, n - 30) ** 2 * 0.2, awe: (n) => lerp(0.01, 0.55, clamp((n - 34) / 16, 0, 1)), wit: 0.48, ease: 1, shrink: 0.0128, floor: 0.34, haste: [0.0125, 0.36, 10], sway: [4, 28] },
 };
 /** 走って1秒に進める距離(m)。楽に走る速さと、いちばん急いだときの速さ */
 const DASH = 1.3, SPRINT = 4;
@@ -229,10 +230,10 @@ export class LiftMatch {
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
   }
 
-  /** ラリーが続くほど少しずつ速くなる倍率 */
+  /** ラリーが続くほど少しずつ速くなる。球がとどくまでの時間の倍率 */
   get pace(): number {
-    const [step, most] = this.power.haste;
-    return 1 - Math.min(most, this.rally * step);
+    const [step, most, from = 0] = this.power.haste;
+    return 1 - Math.min(most, Math.max(0, this.rally - from) * step);
   }
   /** ラリーが続くほど、また遠くへ走らされた球ほど、判定が細くなる。長引いた打ち合いに山場をつくる */
   get tight(): number {

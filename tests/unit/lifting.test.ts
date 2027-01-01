@@ -250,6 +250,28 @@ describe('リフティングの判定', () => {
     }
   });
 
+  it('「本気」は、10回までは同じ速さ。そこから1回ごとに、ほんの少しずつ速くなり、とどく時間は0.56秒より短くならない', () => {
+    const m = new LiftMatch({ level: 'ex', seed: 1 }), at = (rally: number): number => ((m.rally = rally), 1 / m.pace);
+    for (let n = 0; n <= 10; n++) expect(at(n), `${n}回`).toBe(1);
+    for (let n = 11; n <= 38; n++) {
+      // 1回ぶんでは気づかないくらい。でも、止まらずに速くなる
+      expect(at(n) / at(n - 1), `${n}回`).toBeGreaterThan(1.01);
+      expect(at(n) / at(n - 1), `${n}回`).toBeLessThan(1.025);
+    }
+    expect(at(20)).toBeGreaterThan(1.1);
+    expect(at(30)).toBeGreaterThan(1.3);
+    expect(at(60)).toBe(at(45));
+    // 本当に飛んでいる球でも。同じ蹴り方どうしで、はじめの10回と、30回をこえてから
+    const early: number[] = [], late: number[] = [];
+    for (let seed = 1; seed <= 40; seed++)
+      play({ seed, level: 'ex', sigma: 0.03, see: (f, k) => { if (!f.special && f.grade === 'great') (k.rally <= 10 ? early : k.rally > 30 ? late : []).push(f.dur); } });
+    const mean = (l: number[]): number => l.reduce((x, y) => x + y, 0) / l.length;
+    console.info(`本気のGREATの球: 10回まで ${mean(early).toFixed(2)}秒、30回をこえると ${mean(late).toFixed(2)}秒`);
+    expect(mean(early)).toBeGreaterThan(0.93);
+    expect(mean(late)).toBeLessThan(0.72);
+    expect(Math.min(...late)).toBeGreaterThanOrEqual(0.56);
+  });
+
   it('「本気」でも、うまい腕なら、自分から30回近くつづけられる。相手の強さを見る前に、終わらない', () => {
     const own = (sigma: number): number[] => Array.from({ length: 200 }, (_, i) => play({ level: 'ex', sigma, seed: i + 1 })).flatMap((x) => x.ev.flatMap((e) => (e.type === 'point' && e.side === 'rival' ? [e.rally] : [])));
     const mid = [0.09, 0.065, 0.05].map((k) => spread(own(k))[1]);
