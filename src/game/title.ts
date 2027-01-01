@@ -98,7 +98,7 @@ export class TitleMode implements Mode {
         button('はじめから', { class: a.onContinue ? 'paper' : 'orange', onTap: a.onNew, id: 'new-game' }),
         h('div', { class: 'sub' }, tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
         app.save.status === 'ok' ? null : h('p', { class: 'title-foot warn', role: 'status' }, phrase(NOT_KEPT)),
-        h('div', { class: 'title-foot pick' }, h('span', null, 'ローマ編・試作版'), a.onCheck ? button('場面をえらぶ（確認用）', { class: 'chip', icon: 'skip', onTap: a.onCheck, id: 'check' }) : null),
+        a.onCheck ? h('div', { class: 'title-foot pick' }, button('場面をえらぶ（確認用）', { class: 'chip', icon: 'skip', onTap: a.onCheck, id: 'check' })) : null,
       ),
     );
     app.ui.prepend(this.ui);

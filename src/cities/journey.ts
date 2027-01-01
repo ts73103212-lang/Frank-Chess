@@ -24,6 +24,8 @@ import type { PropsSetting } from '../world/props';
 import { CITY, cityName, nextStop } from './index';
 import type { CityCat, CityDef, Task, Where } from './types';
 
+/** 歩きはじめてから、友だちとの一局の曲を取り寄せるまで(ミリ秒)。となりの場所の読みこみと、重ねない */
+const SONG = 5000;
 type At = P2 & { yaw: number };
 type Got<K extends Task['kind']> = Extract<Task, { kind: K }>;
 
@@ -41,7 +43,7 @@ export interface JourneyHost {
   earnestLift(foe: string): Promise<void>;
   openLift(foe: string): void;
   free(from: 'walk'): Promise<void>;
-  /** 列車で、つぎの街へ。旅を終えたあとは、行き先を手帳の地図で選ぶ。まだできていなければ、試作版の終わりの札 */
+  /** 列車で、つぎの街へ。旅を終えたあとは、行き先を手帳の地図で選ぶ。その街が入っていない見本では、ここまでの札 */
   station(): Promise<void>;
   menu(): void;
   notebook(): void;
@@ -150,6 +152,9 @@ export class Journey {
     await stage.gather(city.friend);
     preloadFaces([city.friend]);
     app.setMode(() => new WalkMode(app, { ...this.plan(), at: { x: p.x, z: p.z, yaw: p.yaw }, city, touch: (q) => q.run?.(this) ?? true, onMenu: () => this.host.menu(), onNotebook: () => this.host.notebook() }));
+    // 友だちとの一局の曲は1MBほどある。電波が弱くても幕といっしょに鳴るように、街に着いて落ちついたころ、先に取り寄せておく（開くのは、始まる時）
+    const song = FOES[city.friend].bgm;
+    if (city.audio && song) window.setTimeout(() => void app.audio.town(city.id).then(() => app.audio.prefetch(song, `${song}_hot`)), SONG);
   }
 
   /** 幕をはさんで移る。歩いてつながっていない場所（建物の中、塔の上）の、出入りに */

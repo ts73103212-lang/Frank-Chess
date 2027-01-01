@@ -18,7 +18,7 @@ export type StoryStep =
   | 'town' // 街の5つのしるしを集めている
   | 'after' // 切符をもらった
   | 'final' // 旅の終わり。城の門が開き、上で本気の兄が待つ（いまの版では、まだここまで来られない）
-  | 'done'; // 試作版の終わりまで見た
+  | 'done'; // 第0章をすませた（ローマを発った）
 
 const EXPERIENCES = ['new', 'rules', 'skilled'] as const;
 export type Experience = (typeof EXPERIENCES)[number];

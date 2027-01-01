@@ -73,12 +73,14 @@ test('街の小さな地図: 歩くと印が動き、押すと大きく開く。
   await expect(map).toBeHidden();
 });
 
-test('まだ街のない友だちとも、リフティングで遊べる。その子の顔と得意技で勝負する', async ({ game: p }) => {
+test('題名から、会ったことのある友だちと、リフティングで遊べる。その子の顔と得意技で勝負する', async ({ game: p }) => {
+  await seed(p, { started: true, exp: 'rules', step: 'done', visited: ['roma', 'bari', 'napoli', 'firenze'], flags: { ticket: 1, ale: 1 } });
+  await p.waitForTimeout(350);
   await p.locator('.tile', { hasText: 'リフティング' }).tap();
   await p.waitForTimeout(400);
-  await p.locator('#lift-all').tap();
-  await p.waitForTimeout(400);
+  // まだ会っていない友だちは、影だけで選べない
   await expect(p.locator('.cast button')).toHaveCount(8);
+  await expect(p.locator('.cast button:not([disabled])')).toHaveCount(2);
   await p.locator('.cast button[data-id="ale"]').tap();
   await p.waitForTimeout(400);
   await p.locator('.sheet .btn.orange').tap();

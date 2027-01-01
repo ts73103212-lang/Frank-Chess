@@ -102,6 +102,8 @@ export interface Power {
   slip: number;
   /** ラリーが rally 回続いたときの、取りこぼしの増えかた。長く続くと疲れてくる */
   tire: (rally: number) => number;
+  /** 相手が返してくる長さの限り。はじめの回数から落としやすくなり、あとの回数では必ず落とす（無ければ、限りなし） */
+  end?: readonly [number, number];
   /** 弟の得意技を取りこぼす割合の下限 */
   awe: (rally: number) => number;
   /** 相手が、弟の立っている所と逆の側をねらう割合 */
@@ -116,7 +118,8 @@ export interface Power {
   sway: readonly [number, number];
 }
 export const POWER: Record<LiftLevel, Power> = {
-  normal: { sigma: 0.052, slip: 0.0058, tire: (n) => 1 + n * 0.13 + Math.max(0, n - 8) * 0.3 + Math.max(0, n - 18) ** 2 * 0.05, awe: () => 0.3, wit: 0, ease: 1.03, shrink: 0.034, floor: 0.446, haste: [0.02, 0.32], sway: [2, 9] },
+  // ふつうの相手は、長くて20〜25回まで返してくる（本人の希望）
+  normal: { sigma: 0.052, slip: 0.0058, tire: (n) => (n < 8 ? 0.55 + n * 0.05 : 0.95 + (n - 8) * 0.45), end: [19, 24], awe: () => 0.3, wit: 0, ease: 1.03, shrink: 0.034, floor: 0.446, haste: [0.02, 0.32], sway: [2, 9] },
   // 本気の相手は、30〜60回つづけてくる。30回をこえるまでは、まず落とさない。長くつづくぶん、判定が細くなるのも、球が速くなるのも、落ちる所がゆれるのも、ゆっくり
   ex: { sigma: 0.02, slip: 0.0003, tire: (n) => 1 + Math.max(0, n - 30) ** 2 * 0.2, awe: (n) => lerp(0.01, 0.55, clamp((n - 34) / 16, 0, 1)), wit: 0.48, ease: 1, shrink: 0.0128, floor: 0.34, haste: [0.0085, 0.36], sway: [4, 28] },
 };
@@ -324,8 +327,10 @@ export class LiftMatch {
     if (f.special) slip = Math.max(slip * 2.6, this.power.awe(this.rally));
     const lead = this.score.rival - this.score.player;
     slip *= lead > 0 ? 1 + TENSION.ahead * lead : TENSION.behind ** -lead;
-    let miss = this.rand() < Math.min(slip, 0.72);
-    const saved = miss && this.armed.rival && this.specialOf.rival === 'rescue';
+    // 終わりの近い打ち合い: from 回から落としやすくなり、to 回では、必ず落とす
+    const [from, to] = this.power.end ?? [Infinity, Infinity], last = this.rally >= from ? Math.min(1, (this.rally - from + 1) / (to - from + 1)) : 0;
+    let miss = this.rand() < Math.max(last, Math.min(slip, 0.72));
+    const saved = miss && last < 1 && this.armed.rival && this.specialOf.rival === 'rescue';
     if (saved) miss = false;
     const g = this.gauss() * this.power.sigma * (f.grade === 'perfect' ? 1.15 : 1) * (1 + CHASE.shaky * Math.min(1, f.run));
     let delta = miss ? WINDOW.bad + 0.02 : clamp(g, -WINDOW.bad, WINDOW.bad);

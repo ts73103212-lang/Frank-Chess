@@ -1074,7 +1074,7 @@ export class Story implements TownHost, JourneyHost {
     await this.go(() => this.walk());
   }
 
-  /** つぎの街へ。まだできていなければ、試作版の終わり */
+  /** つぎの街へ。その街が入っていない版（1つの街だけの見本）では、ここまでの札 */
   async station(): Promise<void> {
     const { app, d } = this, to = nextStop(d.city);
     if (this.arriving) return;
@@ -1091,14 +1091,14 @@ export class Story implements TownHost, JourneyHost {
       const close = () => void leave(el, 240).then(resolve);
       const el = h(
         'div',
-        { class: 'endcard', data: fresh(), role: 'dialog', 'aria-label': '試作版はここまで' },
+        { class: 'endcard', data: fresh(), role: 'dialog', 'aria-label': '見本はここまで' },
         h(
           'div',
           { class: 'card' },
           h('div', { class: 'tick' }, h('div', null, h('small', null, 'つぎの停車駅'), h('b', null, to?.name ?? '')), h('div', null, h('small', null, `${to?.no}マスめ`), h('b', null, NOTE_OF[(to?.no ?? 1) - 1]))),
-          h('h2', null, '試作版は、ここまで'),
-          h('p', null, '線路の続きは、まだ工事中です。この街の歩き心地と、対局、リフティングの手ざわりを確かめてから、列車が走ります。'),
-          note('ここまでの街では、このまま何度でも遊べます。設定の「この端末の速さをはかる」の結果を教えてもらえると、次の街づくりの助けになります。'),
+          h('h2', null, '見本は、ここまで'),
+          h('p', null, 'この見本に入っているのは、この街だけです。旅の続きは、本編の「フランクチェス」で。'),
+          note('この街では、このまま何度でも遊べます。'),
           button('街にもどる', { class: 'orange', onTap: close }),
           button('タイトルへ', { class: 'paper', onTap: () => { close(); void this.go(() => this.title()); } }),
         ),

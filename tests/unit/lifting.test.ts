@@ -224,6 +224,17 @@ describe('リフティングの判定', () => {
     expect(inside).toBeGreaterThan(0.92);
   });
 
+  it('「ふつう」の相手は、長くて20〜25回まで返してくる。どの友だちでも、25回より長くはつづかない', () => {
+    for (const rival of ['tempo', 'header', 'absorb', 'rainbow', 'bullet', 'quick', 'rescue', 'float'] as const) {
+      const a = [0.055, 0.07].flatMap((sigma) => Array.from({ length: 60 }, (_, i) => play({ rival, sigma, seed: i + 1 }))), best = a.map((x) => x.m.stats.bestRally);
+      const b = Array.from({ length: 60 }, (_, i) => play({ rival, perfect: true, seed: i + 1 }).m.stats.bestRally);
+      // うまい人なら、1試合のいちばん長いラリーが、20回前後になる
+      expect(spread(best)[1], rival).toBeGreaterThanOrEqual(18);
+      expect(Math.max(...best, ...b), rival).toBeLessThanOrEqual(25);
+      expect(Math.max(...best, ...b), rival).toBeGreaterThanOrEqual(24);
+    }
+  });
+
   it('「本気」の相手は、30〜60回つづけてくる。1試合は3分ほどまでに決まる', () => {
     for (const [sigma, aim] of [[0.05, true], [0.04, false], [0.04, true], [0.03, false]] as const) {
       const a = Array.from({ length: 120 }, (_, i) => play({ level: 'ex', sigma, aim, seed: i + 1 })), t = spread(a.map((x) => x.time));

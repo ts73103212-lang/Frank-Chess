@@ -184,10 +184,10 @@ test('路地 → 広場 → 駅。小話と見本版の終わりまで行ける'
   await p.waitForTimeout(400);
   await see();
   await p.locator('#action').tap();
-  // バーリができるまでは試作版の終わりの札、できたあとは列車が出る
+  // 1つの街だけの見本では、ここまでの札。本編では列車が出る
   await expect.poll(async () => (await p.locator('.endcard').count()) > 0 || (await p.evaluate(() => fc.save.data.city)) !== 'roma', { timeout: 10_000 }).toBe(true);
   if (await p.locator('.endcard').count()) {
-    await expect(p.locator('.endcard')).toContainText('試作');
+    await expect(p.locator('.endcard')).toContainText('見本');
     await p.waitForTimeout(400);
     await p.locator('.endcard .btn.orange').tap();
     await p.waitForTimeout(700);

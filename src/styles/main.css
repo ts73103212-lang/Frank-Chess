@@ -180,9 +180,7 @@ button { font: inherit; color: inherit; }
 .tile.off { opacity: 0.62; }
 .title-foot { margin: 0; padding: 3px 14px; border-radius: 12px; background: #2b2545b8; color: #fff; font-size: 12px; text-align: center; word-break: keep-all; }
 .title-foot.pick { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0; background: none; }
-.title-foot.pick > span { flex: none; padding: 4px 10px; border-radius: 12px; background: #2b2545b8; }
 .title-menu .title-foot.pick .btn { min-height: 44px; padding: 6px 12px; font-size: 13px; }
-.btn.lift-all { margin: 14px 0 6px; font-size: 15px; padding-inline: 12px; }
 .title-foot.warn { padding: 8px 14px; background: #a02c22; font-size: 13px; line-height: 1.5; }
 
 /* ---------------------------------------------------------------- 紙（設定・手帳など） */
@@ -436,7 +434,6 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .lesson.off b, .lesson.off .mk { color: var(--sub); }
 .shelf-count { margin: 10px 0 2px; color: var(--sub); font-size: 14px; }
 .shelf-count b { color: var(--ink); font-size: 24px; }
-#shelf-peek { margin-top: 18px; }
 /* 教室のタブ。下へ送っても見えたままにする */
 .class-list h3 small { margin-left: 10px; color: var(--sub); font-size: 13px; font-weight: 700; }
 .row.tabs { position: sticky; top: 0; z-index: 2; padding: 0 0 8px; border: 0; background: var(--paper); box-shadow: 0 -8px 0 var(--paper); }

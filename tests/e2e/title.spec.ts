@@ -49,7 +49,7 @@ for (const [w, h] of [[320, 568], [360, 600], [390, 844], [360, 780], [820, 1180
     await expect(p.locator('#continue')).toContainText('フリーバトル ダニエレとの対局・10手目');
     await p.setViewportSize({ width: w, height: h });
     await p.waitForTimeout(900);
-    await expect(p.locator('.title-foot')).toContainText('試作版');
+    await expect(p.locator('.title')).not.toContainText('試作');
     await expect(p.locator('.stelle')).toHaveCount(0);
     for (const stars of [0, 4]) {
       if (stars) {

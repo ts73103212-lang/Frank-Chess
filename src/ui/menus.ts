@@ -13,7 +13,7 @@ import { DAWN_FRANK, DAWN_VOICE } from '../data/finale';
 import { heard, MEMORIES } from '../match/memories';
 import { PIECES } from '../world/gate';
 import type { App } from '../game/app';
-import { CHECKING, type Chapter, type Milestone } from '../game/milestones';
+import type { Chapter, Milestone } from '../game/milestones';
 import { type Entry, type RunLength, RUNS } from '../game/run';
 import { type LiftLevel, TARGET } from '../lifting/core';
 import { button, fresh, h, icon, type IconName, leave, note, uiSound } from './dom';
@@ -309,7 +309,7 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
     body.scrollTop = 0;
     [...tabs.children].forEach((b) => b.setAttribute('aria-selected', String((b as HTMLElement).dataset.t === t)));
     if (t === 'trip') {
-      body.append(h('div', { html: mapSvg(d.city, d.visited) }), note(`白いポーンが、8つの街を1マスずつ歩いていきます。${ROUTE.length < 2 ? 'この試作版で歩けるのはローマです。' : '行ったことのある街へは、顔のしるしから、いつでも行けます。'}`, { marginTop: '10px' }));
+      body.append(h('div', { html: mapSvg(d.city, d.visited) }), note(`白いポーンが、8つの街を1マスずつ歩いていきます。${ROUTE.length < 2 ? 'この見本で歩けるのはローマです。' : '行ったことのある街へは、顔のしるしから、いつでも行けます。'}`, { marginTop: '10px' }));
       for (const c of CITIES) {
         const on = d.visited.includes(c.id), here = c.id === d.city, paws = c.id === 'roma' ? (d.flags.marks ? `・金の足あと ${app.props.count}/${STOPS.length}` : '') : pawsOf(app, c.id);
         body.append(
@@ -551,7 +551,7 @@ export function openFree(app: App, { start, solve, series, tab = 'foe', who = 'd
   show();
 }
 
-/** who は、選べる相手。one はその場の相手だけ、met は会ったことのある相手、all は、まだ街のできていない友だちも（試作版だけ） */
+/** who は、選べる相手。one はその場の相手だけ、met は会ったことのある相手、all は8匹ぜんぶ（確認用の「場面をえらぶ」から） */
 export function openLift(app: App, foe: OpponentId, start: (level: LiftLevel, foe: OpponentId) => void, who: 'one' | 'met' | 'all' = 'one'): void {
   const d = app.save.data, open = !!d.lift[foe]?.ex;
   const sh = sheet(app, 'リフティング対決');
@@ -560,7 +560,6 @@ export function openLift(app: App, foe: OpponentId, start: (level: LiftLevel, fo
   const [how, nudge] = notYet(foe, 'lift-how');
   sh.body.append(
     cast(app, who === 'all' ? Object.keys(FRIENDS) : who === 'met' ? friendsOf() : [foe], foe, (id) => (sh.close(), openLift(app, id, start, who)), who === 'all'),
-    who === 'met' && CHECKING ? button('先の街の友だちも出す（試作版）', { class: 'paper wide lift-all', icon: 'eye', id: 'lift-all', onTap: () => (sh.close(), openLift(app, foe, start, 'all')) }) : '',
     segRow<LiftLevel>('強さ', [['normal', 'ふつう'], ['ex', '本気', !open]], d.prefs.lift, (v) => (d.prefs.lift = v), open ? '本気では、タイミングを知らせる「縮む輪」が出ません' : undefined, nudge),
     open ? '' : how,
     note(`落とした側の相手に1点。先に${TARGET}点で勝ち。画面のどこを押しても蹴れます。`, { marginTop: '12px' }),
@@ -593,26 +592,19 @@ const lessonRow = (x: LessonDef, mark: Node | string | number, onTap: () => void
 /** 詰めチェスの棚。街で解いた問題だけが、街ごとに並んでいく */
 function fillShelf(app: App, list: HTMLElement, solve: (p: ClassPick) => void): void {
   const { lessons, visited } = app.save.data, all = PUZZLE_TOWNS.flatMap((t) => puzzlesOf(t.id)), got = all.filter((p) => lessons[p.id]).length;
-  let peek = false;
-  const fill = () => {
-    let no = 0;
-    list.replaceChildren(
-      note(got ? '街で解いた問題が、ここにたまっていきます。何度でも解けます。' : 'まだ、ありません。街かどの盤で解いた問題が、ここにたまっていきます。'),
-      h('p', { class: 'shelf-count' }, h('b', null, got), ` / ${all.length}問`),
-      ...PUZZLE_TOWNS.flatMap((t) => {
-        const l = puzzlesOf(t.id), open = l.filter((p) => peek || lessons[p.id]).map(puzzleLesson);
-        if (!open.length && !visited.includes(t.id)) return [];
-        const rows = l.map((p) => {
-          const i = open.findIndex((x) => x.id === p.id), n = ++no;
-          return i < 0 ? h('div', { class: 'lesson off' }, h('span', { class: 'mk' }, icon('lock')), h('span', null, h('b', null, '？？？'), h('small', null, '街のどこかに、盤がある'))) : lessonRow(open[i], lessons[p.id] ? icon('check') : n, () => solve({ lessons: open, from: i }), !!lessons[p.id]);
-        });
-        return [h('h3', null, CITIES.find((c) => c.id === t.id)!.name, h('small', null, t.about)), ...rows];
-      }),
-      // 街ができるまでの間、先の問題を見てもらうための口。街がそろったら外す
-      peek ? '' : button('先の街の問題も見る（試作版）', { class: 'paper wide', icon: 'eye', id: 'shelf-peek', onTap: () => ((peek = true), fill()) }),
-    );
-  };
-  fill();
+  list.replaceChildren(
+    note(got ? '街で解いた問題が、ここにたまっていきます。何度でも解けます。' : 'まだ、ありません。街かどの盤で解いた問題が、ここにたまっていきます。'),
+    h('p', { class: 'shelf-count' }, h('b', null, got), ` / ${all.length}問`),
+    ...PUZZLE_TOWNS.flatMap((t) => {
+      const l = puzzlesOf(t.id), open = l.filter((p) => lessons[p.id]).map(puzzleLesson);
+      if (!open.length && !visited.includes(t.id)) return [];
+      const rows = l.map((p) => {
+        const i = open.findIndex((x) => x.id === p.id);
+        return i < 0 ? h('div', { class: 'lesson off' }, h('span', { class: 'mk' }, icon('lock')), h('span', null, h('b', null, '？？？'), h('small', null, '街のどこかに、盤がある'))) : lessonRow(open[i], icon('check'), () => solve({ lessons: open, from: i }), true);
+      });
+      return [h('h3', null, CITIES.find((c) => c.id === t.id)!.name, h('small', null, t.about)), ...rows];
+    }),
+  );
 }
 
 export function openClass(app: App, start: (p: ClassPick) => void): void {

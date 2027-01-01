@@ -179,18 +179,18 @@ test('詰めチェス: 街で解いた問題だけが「対局」にたまる。
   await expect(p.locator('.lesson.off')).toHaveCount(2);
   await expect(p.locator('.shelf-count')).toHaveText(`1 / ${PUZZLES.length}問`);
 
-  // 試作版の間は、まだ無い街の問題も見られる
-  await p.locator('#shelf-peek').tap();
-  await expect(p.locator('button.lesson')).toHaveCount(PUZZLES.length);
+  // 旅の先で、もう少し解いたところ。街ごとに、解いた問題だけが押せる
+  await seed(p, { started: true, exp: 'rules', step: 'done', visited: ['roma', 'bari', 'milano'], flags: { ticket: 1 }, lessons: Object.fromEntries(['roma-1', 'bari-1', 'bari-2', 'bari-3', 'milano-5', 'milano-6'].map((k) => [k, 1])) });
+  await shelf();
+  await expect(p.locator('button.lesson')).toHaveCount(6);
   await p.locator('.lesson', { hasText: 'とびこむクイーン' }).tap();
   // まちがえると、同じ問題にもどり、言葉が変わる
   await p.waitForFunction(() => fc.mode?.name === 'lesson' && fc.mode.table?.enabled && !fc.stage.rig.moving, null, { timeout: 25_000 });
   await play(p, 'd3', 'd8');
   await expect(p.locator('.coach')).toContainText('両方ともとどくマス');
   await solve(p, ['bari-1', 'bari-2', 'bari-3']);
-  // 終わると棚へもどる。解いた分が増えている
-  await expect(p.locator('.lesson .mk.ok')).toHaveCount(4, { timeout: 15_000 });
-  await p.locator('#shelf-peek').tap();
+  // 終わると棚へもどる
+  await expect(p.locator('.lesson .mk.ok')).toHaveCount(6, { timeout: 15_000 });
   await p.locator('.lesson', { hasText: 'リーノの追いかけっこ' }).tap();
   await solve(p, ['milano-5', 'milano-6']);
   await expect(p.locator('.shelf-count')).toHaveText(`6 / ${PUZZLES.length}問`, { timeout: 15_000 });
