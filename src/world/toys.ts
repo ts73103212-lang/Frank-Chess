@@ -59,6 +59,20 @@ const FLOCKS: readonly [number, number][] = [
 const FLOCK_SEEN = 26;
 
 /** 街の遊び。どれも本編には関わらず、歩くと勝手に反応する */
+/**
+ * 街に置いた音の大きさ。同じ名前の音が何か所にあっても、名前ごとに1つだけ、いちばん大きいものを返す（fire は、燃えている物の分）。
+ * 同じこまで「鳴らす」と「止める」を続けて頼むと、音のファイルを毎こま開き直し、しかも鳴らない。岸の波や大聖堂の火で、画面までカクついた
+ */
+export function murmurs(sounds: Life['sounds'], light: string, x: number, z: number, fire: number, out = new Map<string, number>()): Map<string, number> {
+  for (const n of out.keys()) out.set(n, 0);
+  out.set('fire', fire);
+  for (const s of sounds ?? []) {
+    const v = s.light && s.light !== light ? 0 : s.level * (s.at ? smooth(s.far ?? 14, s.near ?? 2, Math.hypot(x - s.at[0], z - s.at[1])) : 1);
+    out.set(s.name, Math.max(v, out.get(s.name) ?? 0));
+  }
+  return out;
+}
+
 export class Toys {
   readonly group = new THREE.Group();
   readonly ball: FreeBall;
@@ -81,6 +95,8 @@ export class Toys {
   private fish: Fish;
   private t = 0;
   private goalLock = 0;
+  /** いま頼んでいる環境音の大きさ */
+  private loud = new Map<string, number>();
   goals = 0;
   enabled = true;
   /** 噴水の口の位置 */
@@ -435,8 +451,8 @@ export class Toys {
     }
     if (this.life) {
       this.updateBirds(dt, fx, fz, fs);
-      for (const s of this.life.sounds ?? []) this.hooks.ambience(s.name, s.light && s.light !== this.stage.world.light ? 0 : s.level * (s.at ? smooth(s.far ?? 14, s.near ?? 2, Math.hypot(fx - s.at[0], fz - s.at[1])) : 1));
-      this.hooks.ambience('fire', Math.max(0, ...this.fires.map((f) => smooth(6, 0.8, Math.hypot(fx - f.x, fz - f.z)))));
+      const fire = Math.max(0, ...this.fires.map((f) => smooth(6, 0.8, Math.hypot(fx - f.x, fz - f.z))));
+      for (const [n, level] of murmurs(this.life.sounds, this.stage.world.light, fx, fz, fire, this.loud)) this.hooks.ambience(n, level);
       return;
     }
     // 庭にいる間は、塀の向こうの水もはとも見えない

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameAudio } from '../../src/audio/audio';
+import { CITY } from '../../src/cities';
+import { murmurs } from '../../src/world/toys';
 
 // 街が広がって環境音が増えた。ぜんぶを展開したまま持つと30MBを超えるので、聞こえる所の分だけにする
 const MAN = {
@@ -106,5 +108,20 @@ describe('環境音', () => {
     asked = 0;
     await frames('fire', 0.6, 40);
     expect(asked).toBe(1);
+  });
+});
+
+describe('街に置いた音', () => {
+  const at = (x: number, light = 'day') => murmurs([{ name: 'amb_river', level: 0.5, at: [0, 0], near: 2, far: 10, light: 'day' }, { name: 'amb_river', level: 0.4, at: [50, 0], near: 2, far: 10, light: 'day' }, { name: 'fire', level: 0.3, light: 'night' }], light, x, 0, 0);
+
+  it('同じ名前の音が何か所にあっても、頼むのは名前ごとに1つ、いちばん大きい音で', () => {
+    // 近いほうを鳴らした直後に、遠いほうの分で止めていたので、音のファイルを毎こま開き直し、しかも鳴らなかった
+    expect([...at(0)]).toEqual([['fire', 0], ['amb_river', 0.5]]);
+    expect(at(50).get('amb_river')).toBe(0.4);
+    expect(at(25).get('amb_river')).toBe(0);
+    expect(at(25, 'night').get('fire')).toBe(0.3);
+  });
+  it.each([...CITY.values()].filter((c) => c.life?.sounds).map((c) => [c.id, c] as const))('%s: 音を置いた所に立てば、その音が鳴る', (_, c) => {
+    for (const s of c.life!.sounds!) expect(murmurs(c.life!.sounds, s.light ?? 'day', ...(s.at ?? ([0, 0] as const)), 0).get(s.name), s.name).toBeGreaterThanOrEqual(s.level);
   });
 });
