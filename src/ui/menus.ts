@@ -73,6 +73,36 @@ export const homeNote = (): HTMLElement | '' =>
     ? note('iPhone・iPad のブラウザーは、長く開かないページの記録を、消すことがあります。共有ボタンの「ホーム画面に追加」で置いたアイコンから遊ぶと、消えにくくなります。いまの記録は、設定の「引き継ぎコード」で移せます。')
     : '';
 
+/** アイコンから開いているか。もう置いてあるので、案内はいらない */
+export const fromIcon = (): boolean => (navigator as { standalone?: boolean }).standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+/** ページの住所。枠の中（claude.ai）では、枠の外の住所を読めないので、決めておく */
+const pageUrl = (): string => (window.top === window ? location.origin + location.pathname : 'https://claude.ai/artifact/6m3GxXbGUebFb5f6tMvF5W');
+
+/** ホーム画面にアイコンを置く手順。ページの側からは置けないので、やり方と、住所のコピーだけを手伝う */
+export function openHome(app: App): void {
+  const sh = sheet(app, 'ホーム画面に追加'), url = pageUrl(), android = /Android/i.test(navigator.userAgent);
+  const link = h('p', { class: 'home-link' }, url), msg = note('アイコンを置くと、次からは1回押すだけで開けます。');
+  const list = (name: string, steps: string[]) => [h('h3', null, name), h('ol', { class: 'home-steps' }, ...steps.map((t) => h('li', null, phrase(t))))];
+  const iphone = list('iPhone・iPad', ['上の「リンクをコピー」を押す', 'Safari の住所の欄に貼り付けて開く', '共有ボタン（四角から上向きの矢印）を押す。無ければ「…」の中の「共有」', '「ホーム画面に追加」を選ぶ。無ければ「その他」の中を見る', '名前を「フランクチェス」にして「追加」']);
+  const droid = list('Android', ['上の「リンクをコピー」を押す', 'Chrome の住所の欄に貼り付けて開く', '右上の、点が3つのメニューから「ホーム画面に追加」を選ぶ', '名前を「フランクチェス」にして「追加」']);
+  sh.body.append(
+    msg,
+    link,
+    button('リンクをコピー', {
+      class: 'wide',
+      icon: 'copy',
+      id: 'copy-link',
+      onTap: () => {
+        const byHand = () => (getSelection()?.selectAllChildren(link), (msg.textContent = '上のリンクを長く押して、コピーしてください。'));
+        if (!navigator.clipboard) return void byHand();
+        navigator.clipboard.writeText(url).then(() => (msg.textContent = 'リンクをコピーしました。'), byHand);
+      },
+    }),
+    ...(android ? [...droid, ...iphone] : [...iphone, ...droid]),
+    note('アイコンから開くと、記録がはじめからになることがあります。いまの記録は、設定の「引き継ぎコード」で移せます。'),
+  );
+}
+
 export function confirmBox(app: App, o: { title: string; text?: string; yes: string; no: string; danger?: boolean }): Promise<boolean> {
   return new Promise((resolve) => {
     const done = (v: boolean) => {

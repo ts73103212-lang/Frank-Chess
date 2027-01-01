@@ -30,7 +30,7 @@ import { roundsOf } from '../ui/gauge';
 import { lotCard } from '../ui/lot';
 import { temperOf } from '../data/temper';
 import { encore, lineup, type RunLength } from './run';
-import { type ClassPick, confirmBox, entriesOf, homeNote, keptNote, openCheck, openClass, openFree, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
+import { type ClassPick, confirmBox, entriesOf, fromIcon, homeNote, keptNote, openCheck, openClass, openFree, openHome, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl, type Line, preloadFaces } from '../ui/talk';
 import { after, trail } from '../ui/trail';
@@ -204,6 +204,7 @@ export class Story implements TownHost, JourneyHost {
         onClass: () => openClass(app, (p) => void this.go(() => this.klass(p))),
         onNotebook: () => openNotebook(app),
         onSettings: () => this.settings(),
+        onHome: this.check || fromIcon() ? undefined : () => openHome(app),
         onCheck: this.check,
       });
     });

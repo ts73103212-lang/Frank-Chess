@@ -143,3 +143,19 @@ for (const who of [['fabio', 'luca', 'ale', 'marco'], ['rino', 'gianluigi', 'and
     await p.waitForFunction(() => fc.mode?.name === 'walk' && !document.querySelector('.veil.on'), null, { timeout: 60_000 });
     expect(await p.evaluate(() => { const { world: w, actors } = fc.stage, { sets, cats } = fc.props; return [w.places.size > 1, sets.filter((s: { open: boolean; board: unknown }) => s.open && !s.board).length, Object.keys(cats).filter((c) => cats[c].open && !actors.some((d: { id: string }) => d.id === c))]; })).toEqual([true, 0, []]);
   });
+
+test('題名 › 「ホーム画面に追加」で手順とリンクのコピーが出る。確認用のボタンは無い。アイコンから開いたときは出ない', async ({ game: p, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await expect(p.locator('#check')).toHaveCount(0);
+  await p.locator('#to-home').tap();
+  await expect(p.locator('.home-steps')).toHaveCount(2);
+  await p.waitForTimeout(400);
+  await p.locator('#copy-link').tap();
+  await expect(p.locator('.sheet')).toContainText('リンクをコピーしました');
+  expect(await p.evaluate(() => navigator.clipboard.readText())).toBe(await p.evaluate(() => location.origin + location.pathname));
+  const q = await context.newPage();
+  await q.addInitScript(() => Object.defineProperty(navigator, 'standalone', { get: () => true }));
+  await q.goto('./index.html?debug');
+  await q.locator('#new-game').waitFor({ timeout: 60_000 });
+  await expect(q.locator('#to-home')).toHaveCount(0);
+});

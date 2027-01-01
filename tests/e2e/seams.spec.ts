@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { booted, expect, mode, myTurn, savedGame, seed, talkOut, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+test.use({ query: '&check' }); // 「場面をえらぶ」を出す
 
 // 場面と場面のつなぎ目。1つずつの場面は動いていても、間に別のことをはさむと、落ちたり止まったりしていた所
 

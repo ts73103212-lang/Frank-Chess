@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { BY_TITO, expect, mode, myTurn, play, seed, talkOut, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+test.use({ query: '&check' }); // 「場面をえらぶ」を出す
 
 const MINE = { started: true, exp: 'rules', step: 'town', flags: { lifted: 1, marks: 1, at_arena: 1 }, place: BY_TITO };
 /** 本人の記録のうち、遊べば変わる所 */

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, mode, moves, myTurn, play, seed, talkOut, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+test.use({ query: '&check' }); // 「場面をえらぶ」を出す
 
 const BOARDS = ['ball', 'luca', 'fabio', 'ale', 'cat', 'marco', 'rino', 'gigi'], ALL = [...BOARDS, 'tetto', 'cena', 'duel'];
 const begin = (done: string[], trip: Record<string, unknown> = {}) => ({

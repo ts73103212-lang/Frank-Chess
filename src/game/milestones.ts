@@ -1,7 +1,6 @@
 // 節目まで飛んで、大事な場面と演出を確かめるための一覧。
-// 「場面チェック」のページ（VITE_START=check）では、いつも出る。遊ぶためのページに出すのは、作っている間だけ。
+// 「場面チェック」のページ（VITE_START=check）と、大会の見本にだけ出る。遊ぶためのページには出さない。
 // 飛んでいる間は何も保存しないので、本人の記録は変わらない（core/save.ts の peek）。
-// 完成したら IN_GAME を false にする。遊ぶためのページから、ボタンも一覧も消える。
 import { CITY, cityName, ROUTE } from '../cities';
 import type { CityDef } from '../cities/types';
 import { newTrip, type SaveData, type SavedGame } from '../core/save';
@@ -13,13 +12,13 @@ import { drawCup, settle } from './cup';
 import type { LiftStart } from './lift';
 import { rng } from '../core/math';
 
-/** 遊ぶためのページにも出すか */
-const IN_GAME = true;
+/** 試験と手もとの確認だけ、?debug&check を付けて開くと出る */
+const ASKED = typeof location !== 'undefined' && /[?&]debug\b.*&check\b/.test(location.search);
 /** 場面チェックのページか。場所と版も、画面のいちばん上に出す */
 export const CHECK_PAGE = import.meta.env.VITE_START === 'check';
 /** 場面チェックのページの版（日付と、コミットの番号） */
 export const EDITION = (import.meta.env.VITE_TAG as string | undefined) ?? '';
-export const CHECKING = CHECK_PAGE || IN_GAME;
+export const CHECKING = CHECK_PAGE || import.meta.env.VITE_START === 'cup' || ASKED;
 
 export interface Milestone {
   id: string;
