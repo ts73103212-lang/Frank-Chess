@@ -57,9 +57,12 @@
 .milano-gioco { position: absolute; inset: 0; z-index: 12; overflow: hidden; background: #0a0712cc; color: #ffdf8c; text-align: center; cursor: pointer; animation: fade 0.5s both; }
 .milano-gioco.leave { opacity: 0; transition: opacity 0.42s; }
 .milano-gioco canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.4s; }
-.milano-gioco.fili canvas { opacity: 1; }
+.milano-gioco.corda canvas, .milano-gioco.fili canvas { opacity: 1; }
 .mg-word { position: absolute; left: 0; right: 0; top: 14%; }
 .mg-word > * { animation: mg-lit 0.9s ease-out both; }
+.milano-gioco.pezzo:not(.calm) .mg-word > * { animation: mg-posa 0.13s cubic-bezier(0.5, 0, 1, 0.7) both; }
+.milano-gioco.pezzo:not(.calm) .mg-word .kan, .milano-gioco.pezzo:not(.calm) .mg-word .long { animation: mg-posa 0.13s cubic-bezier(0.5, 0, 1, 0.7) both, mg-lampo 0.7s 0.12s ease-out; }
+.milano-gioco.pezzo:not(.calm) .mg-word .onda { position: absolute; left: 50%; bottom: -30px; width: 320px; height: 70px; margin-left: -160px; border: 3px solid #ffdf8c; border-radius: 50%; animation: mg-onda 0.9s 0.12s ease-out both; }
 .mg-word .pic svg { width: min(62vw, 260px); }
 .mg-word .kan { margin-top: 14px; font-size: 50px; font-weight: 900; letter-spacing: 0.08em; text-shadow: 0 0 26px #ffb84a; }
 .mg-word rt { font-size: 15px; font-weight: 700; letter-spacing: 0.1em; color: #ffe9bd; }
@@ -80,7 +83,11 @@
 .mg-word .p { transform-origin: 120px 120px; animation: mg-dust 1.6s 1.2s ease-out both; }
 .mg-word .s { transform-origin: 120px 208px; animation: mg-open 1.6s 0.4s ease-in-out both; }
 .milano-gioco.calm .mg-word * { animation-duration: 0.01s; animation-delay: 0s; animation-iteration-count: 1; }
+.milano-gioco.calm .onda { display: none; }
 @keyframes mg-lit { from { opacity: 0; transform: scale(0.94); } }
+@keyframes mg-posa { from { opacity: 0; transform: translateY(-30px) scale(1.1); } }
+@keyframes mg-lampo { from { text-shadow: 0 0 60px #fff3c8, 0 0 18px #fff; } }
+@keyframes mg-onda { from { opacity: 0.85; transform: scale(0.25); } to { opacity: 0; transform: scale(1); } }
 @keyframes mg-fire { from { transform: scaleY(0.97); } to { transform: scaleY(1.03); } }
 @keyframes mg-tilt { from { transform: rotate(0); } to { transform: rotate(-13deg); } }
 @keyframes mg-line { from { stroke-dashoffset: 160; } }

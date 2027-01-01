@@ -22,6 +22,7 @@ from ..mixer import Mix, fold
 from ..room import reverb
 from ..score import Changes, Event, Note, Tempo, melody, perform
 from ..sfx import air, sfx
+from ..sfx.chess import _place
 from ..sfx.vocal import person, shout
 from ..songs import Song
 
@@ -481,14 +482,85 @@ def stella(k):
     return fades(air(x, -5, "far", 1.0), 0, 0.8)
 
 
-@sfx("milano_parola", -21, out_sr=24000)
-def parola(k):
-    """暗やみに、ことばが1つ。低い管と、低い鐘"""
-    n = secs(2.6)
-    x = organo("pedale", [Event(0.0, 1.3, q, v, "", {}) for q, v in ((35, 0.8), (47, 0.7), (54, 0.45))], n, "par", chiff=0, attack=0.05, release=0.30).mean(axis=1)
-    b = mallets.bell(47, 2.4, 0.8, rng("mi_par"))
-    place(x, b, 0, 1.2 * np.abs(x).max() / np.abs(b).max())
-    return fades(air(x, -8, "far", 0.8), 0, 0.8)
+# 5つのことばが、暗やみに1つずつともる所の音。スマホの小さなスピーカーは 450Hz より下をほとんど出せないので、高さが分かる所を、そこより上に置く
+# 1つずつ積み重なって、5つめで和音がそろう（シ・レ・ファ♯・ラ・ド♯）
+CORDE = (71, 74, 78, 81, 85)
+# 1段ずつ下がって、さいごは深いシ。一局の曲の、4つめのまとまりと同じ下り
+GRAVI = (59, 57, 55, 54, 47)
+
+
+def _corda(f0, n, r, ring=3.0, bright=1.0):
+    """張った糸を、そっとはじく。2つの向きのゆれが、わずかにずれて、ゆっくりうなる"""
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for h in range(1, 13):
+        f = f0 * h * (1 + 0.00022 * h * h)
+        if f > 9000:
+            break
+        g = abs(np.sin(np.pi * h * 0.23)) / h**1.15 * 10 ** (-(1 - bright) * 5 * np.log2(h) / 20) / (1 + (f / 4200) ** 2)
+        d = ring / (1 + 0.42 * (h - 1) ** 1.1) * float(np.interp(f0, [400, 1200], [1.1, 0.85]))
+        p = r.uniform(0, TAU)
+        x += g * 10 ** (-3 * t / d) * (0.72 * np.sin(TAU * f * t + p) + 0.28 * np.sin(TAU * (f + 0.9 * h**0.5) * t + p))
+    x *= smoothstep(t / 0.0025)
+    m = secs(0.010)
+    tick = eq(r.standard_normal(m) * np.exp(-np.arange(m) / (0.0018 * SR)), ("bp", min(5200, f0 * 4), 0.9))
+    place(x, tick, 0, 0.10 * np.abs(x).max() / np.abs(tick).max() * bright)
+    return x
+
+
+def _sotto(q, n):
+    """下で支える、やわらかい低い音。イヤホンで分かる"""
+    t = np.arange(n) / SR
+    return np.sin(TAU * float(hz(q)) * t) * smoothstep(t / 0.05) * 10 ** (-3 * t / 2.6)
+
+
+@sfx("milano_corda", -20, count=6, out_sr=32000)
+def corda(k):
+    """ことばの音 A。k 本めの糸が、ぴんと張られる。それまでの糸も、つられて小さく鳴る。6つめは、つなげた長いことば: 5本をつづけて"""
+    r = rng("mi_corda", k)
+    if k == 5:
+        n = secs(4.6)
+        x = 0.45 * _sotto(47, n) + 0.25 * _sotto(54, n)
+        for i, q in enumerate(CORDE):
+            place(x, _corda(float(hz(q)), secs(4.2), r, 3.4), secs(0.085 * i), 0.62 + 0.06 * i)
+        return fades(air(x, -5, "hall", 1.0), 0, 1.4)
+    n = secs(3.3)
+    x = _corda(float(hz(CORDE[k])), n, r) + 0.30 * _sotto(CORDE[k] - 24, n)
+    for q in CORDE[:k]:
+        x += 0.17 * _corda(float(hz(q)), n, r, 3.6, 0.2) * smoothstep(np.arange(n) / SR / 0.22)
+    return fades(air(x, -5, "hall", 0.8), 0, 1.1)
+
+
+def _martello(q, n, r, ring=3.6):
+    """低い弦を、重い槌でたたく。倍音が多いので、スマホでも高さが分かる"""
+    t = np.arange(n) / SR
+    f0 = float(hz(q))
+    x = np.zeros(n)
+    for h in range(1, 26):
+        f = f0 * h * np.sqrt(1 + 0.00032 * h * h)
+        if f > 5200:
+            break
+        g = abs(np.sin(np.pi * h / 8.3)) / h**0.55 / (1 + (f / 1150) ** 1.7) * 10 ** (-3 * t / (ring / (1 + 0.20 * (h - 1))))
+        x += 0.5 * g * sum(np.sin(TAU * f * 2 ** (c / 1200) * t + r.uniform(0, 0.6)) for c in (-0.7, 0.9))
+    return x * smoothstep(t / 0.004)
+
+
+@sfx("milano_pezzo", -19, count=6, out_sr=32000)
+def pezzo(k):
+    """ことばの音 B。大きな駒が、静かな大聖堂の盤に置かれ、低い弦が1段ずつ下がる。6つめは、つなげた長いことば: 駒が5つ、つづけて並ぶ"""
+    r = rng("mi_pezzo", k)
+    top = lambda y: y / np.abs(y).max()
+    if k == 5:
+        n, a = secs(4.6), secs(0.46)
+        x = np.zeros(n)
+        for i in range(5):
+            place(x, top(_place(r, 1.34 - 0.07 * i, 0.55, 0.040)), secs(0.115 * i), 0.42 + 0.08 * i)
+        place(x, top(sum(g * _martello(q, n - a, r, 4.4) for q, g in ((47, 0.8), (54, 0.6), (59, 0.8), (62, 0.6), (66, 0.4)))), a)
+        return fades(air(x, -6, "hall", 1.0), 0, 1.4)
+    n = secs(3.3)
+    x = top(_martello(GRAVI[k], n, r) if k < 4 else sum(g * _martello(q, n, r, 4.2) for q, g in ((47, 0.8), (54, 0.5), (59, 0.8))))
+    place(x, top(_place(r, 1.3, 0.55, 0.040)), 0, 0.85)
+    return fades(air(x, -6, "hall", 0.8), 0, 1.1)
 
 
 @sfx("milano_filo", -20)
