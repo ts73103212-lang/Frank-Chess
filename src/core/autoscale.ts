@@ -132,11 +132,11 @@ export class AutoScale {
   /**
    * 1段下げた効き目を見る。こま間隔は画面の書きかえに合わせて飛び飛びに変わるので、
    * 途中の1段で変わらなくても、いちばん下まで試してから決める。
-   * 効いたと言えるのは、おくれが半分より減ったときだけ。たまたまそう見えることもあるので、決める前に、もう1回、長めに見る
+   * 効いたと言えるのは、おくれが半分より減ったか、こまの間隔が15%より縮んだとき。たまたまそう見えることもあるので、決める前に、もう1回、長めに見る
    */
   private judge(late: number, avgMs: number, p: { from: number; late: number; seen: number | null }): void {
     const now = p.seen === null ? late : (p.seen + late * 2) / 3, last = this.i === LEVELS.length - 1;
-    const better = now - 1 <= (p.late - 1) / 2, done = better && now <= HEAVY;
+    const better = now <= Math.max((p.late + 1) / 2, p.late * 0.85), done = better && now <= HEAVY;
     if (p.seen === null && (done || last)) {
       p.seen = late;
       return;

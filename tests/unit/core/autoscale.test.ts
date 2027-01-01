@@ -71,6 +71,14 @@ describe('画質「自動」の細かさ', () => {
     expect(a.scale).toBe(0.5);
   });
 
+  it('目標に届かなくても、はっきり速くなるなら、軽いままにする。ほとんど変わらないなら、元へ戻す', () => {
+    // 21fps が 28fps になる端末と、20fps が 22fps にしかならない端末
+    const gain = new AutoScale(), none = new AutoScale();
+    run(gain, (s) => 15 * s * s + 32, 30, 45);
+    run(none, (s) => 6 * s * s + 44, 30, 45);
+    expect([gain.scale, none.scale]).toEqual([0.5, 1]);
+  });
+
   it('毛の層は、標準で24枚。重いときは画素より速く減らし、いちばん軽いところで6枚', () => {
     expect([1, 0.86, 0.74, 0.62, 0.5].map((k) => furFor('high', k))).toEqual([24, 19, 15, 10, 6]);
     expect([furFor('high', 1), furFor('mid', 1), furFor('low', 1)]).toEqual([24, 12, 0]);
