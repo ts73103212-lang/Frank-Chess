@@ -79,7 +79,7 @@ export class CupDay {
     await stage.bring(m.foe);
   }
   private async kickOff(m: Match, start?: LiftStart): Promise<void> {
-    const r = ROUNDS[m.round], cats = await Gallery.cats();
+    const r = ROUNDS[m.round], cats = await Gallery.cats(), log = import.meta.env.VITE_START === 'cup' ? new (await import('./cuplog')).CupLog(this.app, m) : null;
     this.app.setMode(() => new LiftMode(this.app, {
       level: 'ex',
       rival: m.foe,
@@ -88,7 +88,11 @@ export class CupDay {
       start,
       gallery: { bgm: song(m), cheers: beaten(this.d.cup!), cats },
       words: { open: [r.name, `${r.target}点先取。相手は${FRIENDS[m.foe].name}`], quit: 'この試合は、はじめからになります。大会は、つぎに開いたときに続けられます。' },
-      onEnd: (x) => void this.ended(x, m),
+      watch: log ?? undefined,
+      onEnd: (x) => {
+        void log?.keep(x);
+        void this.ended(x, m);
+      },
       onQuit: () => void this.host.must(() => this.host.title(m.foe)),
     }));
   }

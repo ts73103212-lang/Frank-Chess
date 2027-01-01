@@ -36,6 +36,9 @@ export interface TitleActions {
   onCheck?: () => void;
 }
 
+/** 「大会の見本」のページでは、リフティングに関わる物だけを出す（街や対局のファイルは、送っていない） */
+const CUP = import.meta.env.VITE_START === 'cup';
+
 /** 題名画面。朝の庭で、兄弟がこちらを見ている。友だちと遊んだすぐあとは、その子の街で、その子と */
 export class TitleMode implements Mode {
   readonly name = 'title';
@@ -91,9 +94,9 @@ export class TitleMode implements Mode {
       h(
         'div',
         { class: 'title-menu' },
-        a.onContinue ? button([h('b', null, 'つづきから'), a.where ? h('small', null, a.where) : null], { class: 'orange go', onTap: a.onContinue, id: 'continue' }) : null,
-        button('はじめから', { class: a.onContinue ? 'paper' : 'orange', onTap: a.onNew, id: 'new-game' }),
-        h('div', { class: 'sub' }, tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
+        CUP ? null : a.onContinue ? button([h('b', null, 'つづきから'), a.where ? h('small', null, a.where) : null], { class: 'orange go', onTap: a.onContinue, id: 'continue' }) : null,
+        CUP ? null : button('はじめから', { class: a.onContinue ? 'paper' : 'orange', onTap: a.onNew, id: 'new-game' }),
+        h('div', { class: 'sub', style: CUP ? { gridTemplateColumns: 'repeat(3, 1fr)' } : {} }, CUP ? null : tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), CUP ? null : tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
         app.save.status === 'ok' ? null : h('p', { class: 'title-foot warn', role: 'status' }, phrase(NOT_KEPT)),
         a.onCheck ? h('div', { class: 'title-foot pick' }, button('場面をえらぶ（確認用）', { class: 'chip', icon: 'skip', onTap: a.onCheck, id: 'check' })) : null,
       ),

@@ -46,11 +46,20 @@ const speedPage = (): Plugin => ({
       .replace(/(name="claude:search"\s+content=")[^"]*/, '$1コーギーのフランクと、ボールをリフティングで打ち合う、反射神経のテストです。つづくまで・40球・もっと速い40球の3つから選び、画面をタップして返します。終わると、押す時刻のずれと、100回つづく見こみが出ます。'),
 });
 
+/** 「大会の見本」のページ（VITE_START=cup）の、題名と説明 */
+const cupPage = (): Plugin => ({
+  name: 'cup-page',
+  transformIndexHtml: (html) =>
+    html
+      .replace(/<title>[^<]*<\/title>/, '<title>大会の見本</title>')
+      .replace(/(name="claude:search"\s+content=")[^"]*/, '$1コーギーのフランクが、友だちの犬とボールをリフティングで打ち合う、勝ち抜きの大会の見本です。画面をタップして返し、4試合勝つと優勝。「場面をえらぶ」から、とちゅうのラリーや決勝も、すぐに始められます。'),
+});
+
 // base を相対にして、どの階層に置いても（静的ホスティングでもローカルでも）動くようにする
 export default defineConfig(({ mode }) => ({
   base: './',
   worker: { format: 'es' },
-  plugins: [...(mode === 'artifact' ? [modelsAsJson(), noHomeScreen()] : []), ...(process.env.VITE_START === 'speed' ? [speedPage()] : [])],
+  plugins: [...(mode === 'artifact' ? [modelsAsJson(), noHomeScreen()] : []), ...(process.env.VITE_START === 'speed' ? [speedPage()] : []), ...(process.env.VITE_START === 'cup' ? [cupPage()] : [])],
   build: {
     // iOS 15 と、2021年ごろの Android の Chrome でも、書き方の古さで止まらないようにする
     target: ['es2021', 'safari15', 'chrome94', 'firefox98'],

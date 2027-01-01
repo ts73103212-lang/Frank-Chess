@@ -51,8 +51,8 @@ export interface LiftOptionsUi {
   start?: LiftStart;
   /** 大会の観客と曲。省くと、いつもの鳩と曲 */
   gallery?: GalleryOptions;
-  /** 球が弟へ飛んできたとき・指が触れたときに、時刻を知らせる（速さテスト） */
-  watch?: { ball(b: { at: number; dur: number; wide: number; rally: number; special: boolean }): void; tap(t: number): void };
+  /** 球が弟へ飛んできたとき・指が触れたとき・点が入ったときに、知らせる（速さテスト・大会の見本） */
+  watch?: { ball(b: { at: number; dur: number; wide: number; rally: number; special: boolean }): void; tap(t: number): void; point?(rally: number, mine: boolean): void };
   onEnd: (r: LiftEnd) => void;
   onQuit: () => void;
   /** 計測用: 自動で蹴る。ずれ(秒)を返す */
@@ -514,7 +514,7 @@ export class LiftMode implements Mode {
     for (const s of ['player', 'rival'] as const)
       for (const q of f?.to === s ? [this.act[s], f.spot] : [this.act[s]]) need = Math.max(need, clamp((s === 'player' ? -q.x : q.x) * 2 + Math.max(0, q.z) * 0.4, 0, 1));
     const want = Math.max(f ? m.sway : 0, need);
-    this.wide += (want - this.wide) * damp(need > this.wide ? 4 : 1.4, dt);
+    this.wide += (want - this.wide) * damp(need > this.wide ? 6 : 1.4, dt);
   }
 
   /** 足もとの輪。球の到着までの時間を、近づく輪で見せる */
@@ -659,6 +659,7 @@ export class LiftMode implements Mode {
       }
       case 'point': {
         const me = e.side === 'player';
+        this.o.watch?.point?.(e.rally, me);
         this.num.player.textContent = String(e.player);
         this.num.rival.textContent = String(e.rival);
         const n = this.num[e.side];

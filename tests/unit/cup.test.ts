@@ -3,7 +3,8 @@ import '../../src/cities';
 import { rng } from '../../src/core/math';
 import { newSave, normalize, type SaveData } from '../../src/core/save';
 import { FRIENDS } from '../../src/data/friends';
-import { chance, champion, closeCup, drawCup, entrants, GROUNDS, ME, newsOf, nextMatch, ROUNDS, rulesOf, settle } from '../../src/game/cup';
+import { calls, heat, hush } from '../../src/game/gallery';
+import { beaten, chance, champion, closeCup, drawCup, entrants, GROUNDS, ME, newsOf, nextMatch, ROUNDS, rulesOf, settle } from '../../src/game/cup';
 import { LiftMatch } from '../../src/lifting/core';
 
 const save = (o: Partial<SaveData>): SaveData => normalize(JSON.parse(JSON.stringify({ ...newSave(), ...o })))!;
@@ -86,6 +87,26 @@ describe('大会の強さ', () => {
     // 得意技の救出などで、はしが1〜3回ゆれるのは、あってよい
     expect(q(0.05)).toBeGreaterThanOrEqual(ROUNDS[i].lo - 3);
     expect(q(0.95)).toBeLessThanOrEqual(ROUNDS[i].hi + 3);
+  });
+});
+
+describe('大会の観客', () => {
+  it('曲の熱さは、60回でいちばん上。90〜99回は、曲も声も引いて、100回で戻る', () => {
+    expect([0, 8, 60, 89].map(heat)).toEqual([0, 0, 1, 1]);
+    for (let n = 1; n < 90; n++) expect(heat(n)).toBeGreaterThanOrEqual(heat(n - 1));
+    for (let n = 90; n < 100; n++) expect([heat(n), hush(n) < 0.1]).toEqual([0, true]);
+    expect([heat(100), hush(100), hush(89)]).toEqual([1, 1, 1]);
+  });
+  it('声援は、フランクがこの大会で勝った相手から。新しい順に2匹まで、静けさの前に', () => {
+    const r = rng(2), c = drawCup(r), foes: string[] = [];
+    expect(beaten(c)).toEqual([]);
+    for (let i = 0; i < 3; i++) {
+      foes.unshift(nextMatch(c)!.foe);
+      settle(c, true, [3, 1], r);
+      expect(beaten(c)).toEqual(foes);
+    }
+    expect(calls(3)).toHaveLength(2);
+    expect(Math.max(...calls(3))).toBeLessThan(90);
   });
 });
 

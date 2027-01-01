@@ -210,7 +210,7 @@ export class Story implements TownHost, JourneyHost {
   }
   // ---------------------------------------------------------------- 節目へ飛ぶ（確認用）
 
-  private check = CHECKING ? () => openCheck(this.app, chapters(), (m) => void this.jump(m)) : undefined;
+  private check = CHECKING ? () => openCheck(this.app, import.meta.env.VITE_START === 'cup' ? chapters().filter((c) => c.list.some((m) => m.act === 'cup')) : chapters(), (m) => void this.jump(m)) : undefined;
   /** 本人の記録には触らず、その場面の直前から始める */
   private async jump(m: Milestone): Promise<void> {
     const { app } = this;
