@@ -86,7 +86,7 @@ export class CupDay {
     await stage.bring(m.foe);
   }
   private async kickOff(m: Match, start?: LiftStart): Promise<void> {
-    const r = ROUNDS[m.round], c = this.d.cup!, captain = captainOf(c), friends = beaten(c), cats = await Gallery.cats(), log = import.meta.env.VITE_START === 'cup' ? new (await import('./cuplog')).CupLog(this.app, m) : null;
+    const r = ROUNDS[m.round], c = this.d.cup!, captain = captainOf(c), friends = beaten(c), cats = await Gallery.cats(), log = import.meta.env.VITE_START === 'cup' ? new (await import('./cuplog')).CupLog(this.app, m, lentBy(c)) : null;
     this.app.setMode(() => new LiftMode(this.app, {
       level: 'ex',
       rival: m.foe,

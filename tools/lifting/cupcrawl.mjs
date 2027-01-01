@@ -24,8 +24,11 @@ async function play(size, grounds) {
     await p.locator('#cup-go').waitFor({ timeout: 40000 });
     await p.waitForTimeout(700);
     await p.locator('#cup-go').click();
-    if (i) await p.locator('.cu-trick').last().click();
-    await p.waitForFunction(() => fc.mode?.name === 'lift' && !fc.mode.behind && !document.querySelector('.veil.on, .cu'), null, { timeout: 60000 });
+    if (i) {
+      await p.waitForTimeout(600); // 出たばかりの札は、押しても効かない（押しまちがいよけ）
+      await p.locator('.cu-trick').last().click();
+    }
+    await p.waitForFunction(() => fc.mode?.name === 'lift' && !fc.mode.behind && !document.querySelector('.veil.on, .cu'), null, { timeout: 25000 });
     await p.evaluate(() => { fc.mode.o.auto = () => 0.004; });
     await p.waitForTimeout(3500);
     console.log(size, grounds[i], await p.evaluate(() => fc.mode.rival));

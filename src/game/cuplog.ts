@@ -15,6 +15,7 @@ export class CupLog {
   constructor(
     private app: App,
     private m: { round: number; foe: string; ground: string },
+    private trick: string | null,
   ) {}
   ball = (b: Came): void => void this.balls.push(b);
   tap = (t: number): void => void this.taps.push(t);
@@ -23,7 +24,7 @@ export class CupLog {
   async keep(r: LiftEnd): Promise<void> {
     const { app, m, balls } = this, s = measure(balls, this.taps), f = app.gfx.meter.report(app.gfx), at = Date.now();
     const note = {
-      at, round: m.round + 1, foe: m.foe, ground: m.ground, win: r.win, score: `${r.me}-${r.foe}`, sec: Math.round(r.sec), points: this.points.map(([n, me]) => (me ? n : -n)), sd: Math.round(s.sd), mean: Math.round(s.mean),
+      at, round: m.round + 1, foe: m.foe, ground: m.ground, trick: this.trick, win: r.win, score: `${r.me}-${r.foe}`, sec: Math.round(r.sec), points: this.points.map(([n, me]) => (me ? n : -n)), sd: Math.round(s.sd), mean: Math.round(s.mean),
       fps: Math.round(f.fpsAvg), slow: +f.over33.toFixed(3), offset: app.save.data.settings.offset,
       // 球ごとの、何回めか・届く時間・判定の幅・ずれ（ミリ秒）
       each: balls.map((b, i) => [b.rally, Math.round(b.dur * 1000), Math.round(b.wide * 1000), s.off[i] ?? 'x'].join(',')).join(' '),
