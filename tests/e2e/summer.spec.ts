@@ -57,13 +57,14 @@ test('駅の地図からルカに会いに行くと、本気の一局ができ�
   expect([d.trips.bari.outcome, d.tally.luca, d.trips.bari.done.duel]).toEqual([null, { win: 0, loss: 1, draw: 0, ex: { win: 0, loss: 1, draw: 0 } }, 1]);
   expect(await goal(p)).toContain('駅から');
 
-  // 題名の「対局」。いま挑んだルカと、城の上で指した兄は「本気」を選べる。ねこには、「本気」が無い
+  // 題名の「対局」。いま挑んだルカと、城の上で指した兄は「本気」を選べる。ねこには、「本気」が無い。ふだんの強さは2つ（物語・歯ごたえ）
   await seed(p, {});
   await board(p);
-  for (const [who, n] of [['luca', 4], ['daniele', 4], ['tito', 3]] as const) {
+  for (const [who, n] of [['luca', 3], ['daniele', 3], ['tito', 2]] as const) {
     await p.locator(`.cast [data-id="${who}"]`).tap();
     await expect(p.getByRole('radiogroup', { name: '強さ' }).locator('button')).toHaveCount(n);
-    if (n === 4) await expect(level(p, '本気')).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(level(p, '本気')).toHaveCount(n - 2);
+    if (n === 3) await expect(level(p, '本気')).not.toHaveAttribute('aria-disabled', 'true');
   }
   await p.locator('.cast [data-id="luca"]').tap();
   await level(p, '本気').tap();
