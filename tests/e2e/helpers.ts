@@ -73,13 +73,17 @@ export async function tapUntil(p: Page, name: string, limit = 60): Promise<void>
   }
   expect(await mode(p)).toBe(name);
 }
-/** 会話を送りながら、その選択肢が出たら選ぶ。押すのは、選択肢より下（重いとき、出たばかりの別の選択肢に当たらないように） */
-export async function pick(p: Page, label: string, limit = 60): Promise<void> {
-  const c = p.locator('.choice', { hasText: label });
+/** 会話を送りながら、選択肢が出るまで。押すのは、選択肢より下（重いとき、出たばかりの選択肢に当たらないように） */
+export async function choices(p: Page, limit = 60): Promise<void> {
   for (let i = 0; i < limit && !(await p.locator('.choice').count()); i++) {
     await p.touchscreen.tap(195, 700);
     await p.waitForTimeout(230);
   }
+}
+/** 会話を送りながら、その選択肢が出たら選ぶ */
+export async function pick(p: Page, label: string, limit = 60): Promise<void> {
+  const c = p.locator('.choice', { hasText: label });
+  await choices(p, limit);
   await c.waitFor();
   await p.waitForTimeout(350);
   await c.tap();
@@ -95,4 +99,14 @@ export async function talkOut(p: Page): Promise<void> {
     await p.waitForTimeout(230);
   }
   await walking(p);
+}
+/** リフティング。あと1点で負ける形から、蹴り出すだけで返さずに試合を終える */
+export async function lose(p: Page): Promise<void> {
+  await p.evaluate(() => (fc.mode.match.score.rival = 2));
+  for (let i = 0; i < 100 && !(await p.evaluate(() => fc.mode.ended)); i++) {
+    if (await p.evaluate(() => fc.mode.match.state === 'serve' && fc.mode.match.server === 'player')) await p.touchscreen.tap(200, 500);
+    await p.waitForTimeout(200);
+  }
+  await p.locator('#result-next').waitFor({ timeout: 15_000 });
+  await p.waitForTimeout(350);
 }

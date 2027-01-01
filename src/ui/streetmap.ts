@@ -2,6 +2,7 @@
 // 三次元の描画には何も足さないので、地図を出しても街歩きは重くならない。
 import { islands, type AreaName, type Rect, type Zone } from '../world/townmap';
 import { h, icon } from './dom';
+import { faceUrl } from './talk';
 
 /** 地図に描く目じるし。x, z は街の座標(m) */
 export interface Landmark {
@@ -13,6 +14,15 @@ export interface Landmark {
   pic?: string;
   /** 名前を書く所。絵の足もとからのずれ(m)。無ければ、すぐ下 */
   at?: readonly [number, number];
+}
+/** 大きな地図から、すぐに行ける所。その場所で待っている子の顔で出す */
+export interface Jump {
+  id: string;
+  who: string;
+  label: string;
+  x: number;
+  z: number;
+  run: () => void;
 }
 /** 街ごとの、地図のかざり */
 export interface Sketch {
@@ -79,6 +89,12 @@ export class StreetMap {
     const on = !!p && this.areas.has(p.area);
     this.to.hidden = !on;
     if (on) this.put(this.to, p.x, p.z);
+  }
+  /** 押せる行き先を1つ足す */
+  jump(j: Jump, onTap: () => void): void {
+    const el = h('button', { type: 'button', class: 'jump', id: `jump-${j.id}`, on: { click: onTap } }, h('img', { src: faceUrl(j.who, 'smile'), alt: '' }), h('b', null, j.label));
+    this.put(el, j.x, j.z);
+    this.el.append(el);
   }
 }
 

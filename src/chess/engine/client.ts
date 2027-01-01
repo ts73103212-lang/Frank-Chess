@@ -51,6 +51,16 @@ export class EngineClient {
     this.createWorker = createWorker;
   }
 
+  /** もうすぐ使う。先に起こして、読みこみを済ませておく。弱い電波では、それだけで10秒近くかかることがある */
+  warm(): void {
+    if (this.disposed || this.worker) return;
+    try {
+      this.worker = this.spawn();
+    } catch {
+      /* 作れない端末かどうかは、依頼のときに分かる */
+    }
+  }
+
   think(req: ThinkRequest): Promise<ThinkResult> {
     return this.ask('think', req, req.profile.strength.timeMs);
   }

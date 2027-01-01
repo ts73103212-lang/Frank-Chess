@@ -47,10 +47,14 @@ export interface Skin {
   vein: string;
   /** 木ではなく石。木目のかわりに、大理石のすじを入れる */
   stone?: boolean;
+  /** 駒のかざりの色と、黒の駒の色。無ければ、金のかざり */
+  men?: { trim: string; dark: string };
 }
 export const SKINS: Record<string, Skin> = {
   walnut: { light: '#ecd6a9', dark: '#9c6642', frame: '#5b3524', frameDark: '#3d2217', gold: '#e2b45a', vein: '#7a4a2c' },
   marble: { light: '#e9e2d6', dark: '#7f93a0', frame: '#3c4a5c', frameDark: '#263140', gold: '#e8c777', vein: '#5d7080' },
+  // 城の上の一局に勝つと、選べるようになる
+  silver: { light: '#e6eaf0', dark: '#8493ab', frame: '#39445c', frameDark: '#232c40', gold: '#dfe6ee', vein: '#66758e', men: { trim: '#c3ccd8', dark: '#0f1a3a' } },
   // 広場や橋の床に組んだ、大きな盤。庭の床の盤と同じ石
   piazza: { light: '#e9e1d1', dark: '#6a7088', frame: '#85402c', frameDark: '#6d3222', gold: '#f0cd78', vein: '#a9a4a2', stone: true },
 };
@@ -91,6 +95,8 @@ interface Man {
   z: number;
   s: number;
   dead: boolean;
+  /** 倒れぐあい（ラジアン）。0 なら立っている */
+  fall?: number;
 }
 interface Tween {
   t: number;
@@ -99,6 +105,8 @@ interface Tween {
   step: (k: number) => void;
   done?: () => void;
 }
+
+const TIP = new THREE.Quaternion(), FWD = new THREE.Vector3(0, 0, 1);
 
 const fx = (sq: Square): number => (sq & 7) - 3.5;
 const fz = (sq: Square): number => 3.5 - (sq >> 3);
@@ -216,9 +224,10 @@ export class Board3D implements BoardView {
   // ---------------------------------------------------------------- 材質
 
   private makePieceMat(L: THREE.Vector3): THREE.ShaderMaterial {
+    const own = SKINS[this.o.skin]?.men, trim = own ? new THREE.Color(own.trim) : new THREE.Color().setRGB(0.9, 0.56, 0.17), dark = own ? new THREE.Color(own.dark) : new THREE.Color().setRGB(0.052, 0.074, 0.19);
     return new THREE.ShaderMaterial({
       vertexColors: true,
-      uniforms: { uL: { value: L }, uLean: { value: this.o.upright ? 0 : LEAN } },
+      uniforms: { uTrim: { value: trim }, uDark: { value: dark }, uL: { value: L }, uLean: { value: this.o.upright ? 0 : LEAN } },
       vertexShader: /* glsl */ `
         attribute float side; uniform float uLean;
         varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vS; varying float vH;
@@ -230,13 +239,13 @@ export class Board3D implements BoardView {
           gl_Position = projectionMatrix * viewMatrix * w;
         }`,
       fragmentShader: /* glsl */ `
-        uniform vec3 uL;
+        uniform vec3 uL, uTrim, uDark;
         varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vS; varying float vH;
         void main() {
           vec3 N = normalize( vN ), V = normalize( cameraPosition - vW ), H = normalize( uL + V );
           float nl = dot( N, uL ), nv = max( dot( N, V ), 0.0 ), ao = vC.r;
-          vec3 base = mix( vec3( 0.930, 0.835, 0.640 ), vec3( 0.052, 0.074, 0.190 ), vS );
-          vec3 gold = vec3( 0.900, 0.560, 0.170 );
+          vec3 base = mix( vec3( 0.930, 0.835, 0.640 ), uDark, vS );
+          vec3 gold = uTrim;
           float g = smoothstep( 0.35, 0.65, vC.g );
           base = mix( base, gold, g );
           float key = smoothstep( -0.25, 0.95, nl );
@@ -555,6 +564,16 @@ export class Board3D implements BoardView {
     this.tweens.push({ t: 0, delay: 0, dur: 0.12, step: (k) => (man.y = lerp(y0, y, easeOut(k))) });
   }
 
+  /** この駒だけを残して、ほかの駒を盤から下げる */
+  only(sq: Square): void {
+    for (const m of this.men) if (m.sq !== sq && !m.dead) this.tweens.push({ t: 0, delay: 0, dur: 0.9, step: (k) => (m.s = 1 - easeInOut(k)) });
+  }
+  /** 駒を、横に倒す。side は、倒れる向き（盤の +x が 1） */
+  topple(sq: Square, side: number): void {
+    const man = this.at(sq), turn = this.flip_ ? -1 : 1;
+    if (man) this.tweens.push({ t: 0, delay: 0, dur: 0.46, step: (k) => (man.fall = -side * turn * 1.5 * k * k) });
+  }
+
   /** 指に付いてくる駒。戻すときは mark() が元の高さへ下ろす */
   drag(sq: Square, sx: number, sy: number): void {
     const man = this.at(sq);
@@ -674,7 +693,8 @@ export class Board3D implements BoardView {
       // ナイトは横顔が見えるように、少し斜めへ向ける
       const yaw = m.type === 'n' ? (m.color === 'w' ? Math.PI + 1.05 : 1.05) : m.color === 'w' ? Math.PI : 0;
       Q.setFromAxisAngle(UP, yaw);
-      M.compose(P.set(m.x, m.y, m.z), Q, S.setScalar(Math.max(0.001, m.s)));
+      if (m.fall) Q.premultiply(TIP.setFromAxisAngle(FWD, m.fall));
+      M.compose(P.set(m.x, m.y + Math.abs(Math.sin(m.fall ?? 0)) * 0.27, m.z), Q, S.setScalar(Math.max(0.001, m.s)));
       I.setMatrixAt(i, M);
       this.side.get(m.type)!.setX(i, m.color === 'b' ? 1 : 0);
       const r = (m.type === 'p' ? 0.82 : 1.0) * m.s * (1 + m.y * 0.35);

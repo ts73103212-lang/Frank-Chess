@@ -23,7 +23,10 @@ export interface Choice<T> {
 export const NAMES: Record<Who, string> = { frank: 'フランク', radio: 'ラジオ', tito: 'ティト', adriano: 'アドリアーノ', ...Object.fromEntries(Object.entries(FRIENDS).map(([k, f]) => [k, f.name])) };
 /** 街のねこの、染めた顔。preloadFaces が作る。できるまでは、もとのねこの顔 */
 const dyedFaces = new Map<string, string>();
-export const faceUrl = (who: string, face: FaceName): string => dyedFaces.get(`${who}_${face}`) ?? `./assets/portraits/${modelOf(who)}_${face}.webp`;
+/** 兄が本気の間は、会話も名札も大写しも、銀のモノクルの顔になる */
+let earnest = false;
+export const setEarnest = (on: boolean): void => void (earnest = on);
+export const faceUrl = (who: string, face: FaceName): string => dyedFaces.get(`${who}_${face}`) ?? `./assets/portraits/${earnest && who === 'daniele' ? 'daniele-ex' : modelOf(who)}_${face}.webp`;
 
 /** 先に絵を読んでおき、表情が変わる瞬間に空白を出さない */
 const cache = new Map<string, HTMLImageElement>();
@@ -171,7 +174,7 @@ export class Talk {
         'div',
         { class: 'talk-choices', data: fresh() },
         options.map((o, i) =>
-          button([h('b', null, o.label), o.sub ? h('small', null, o.sub) : null], {
+          button([h('b', { class: o.label.includes('\u200b') ? 'words' : '' }, o.label), o.sub ? h('small', null, o.sub) : null], {
             class: i === 0 ? 'choice first' : 'choice',
             onTap: () => {
               void leave(list, 120);

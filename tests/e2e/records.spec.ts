@@ -105,12 +105,21 @@ test('引き継ぎ: 書き出したコードを別のブラウザーで読み込
   await other.close();
 });
 
+/** はじめの問いに答えると、強さをあとから変えられることを、ひとこと知らせる。押して先へ */
+const pastLevelNote = (p: Page): Promise<void> =>
+  expect.poll(async () => {
+    if (await p.locator('.nar').count()) return true;
+    await p.touchscreen.tap(195, 700);
+    return false;
+  }, { timeout: 20_000, intervals: [400] }).toBe(true);
+
 test('はじまりの語りの途中で閉じても、つづきから同じ場面へ戻れる', async ({ game: p }) => {
   await p.waitForTimeout(350);
   await p.locator('#new-game').tap();
   await p.locator('.choice').nth(1).waitFor();
   await p.waitForTimeout(350);
   await p.locator('.choice').nth(1).tap();
+  await pastLevelNote(p);
   await p.locator('.nar').first().waitFor();
   await p.waitForTimeout(600);
   await p.reload();
@@ -164,6 +173,7 @@ test('保存が使えないブラウザーでも、断りを出して遊べる',
   await p.locator('.choice').nth(1).waitFor();
   await p.waitForTimeout(350);
   await p.locator('.choice').nth(1).tap();
+  await pastLevelNote(p);
   await p.locator('.nar-skip').tap();
   await p.locator('.talk-text').waitFor({ timeout: 20_000 });
   await tapUntil(p, 'walk');

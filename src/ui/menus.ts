@@ -3,20 +3,23 @@ import type { Level } from '../chess/profiles';
 import { CITIES, type City, mapSvg } from '../data/cities';
 import { LESSONS, type LessonDef } from '../data/lessons';
 import { PUZZLE_TOWNS, puzzleLesson, puzzlesOf } from '../data/puzzles';
-import { furOf, storyLevel, touchFirst, type MatchOptions, type OpponentId, type Settings } from '../core/save';
+import { earnestOpen, furOf, secondLap, storyLevel, touchFirst, type MatchOptions, type OpponentId, type Settings } from '../core/save';
 import { CITY, cityName, findsOf, ROUTE } from '../cities';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
 import { STOPS } from '../data/town';
+import { DAWN_FRANK, DAWN_VOICE } from '../data/finale';
+import { heard, MEMORIES } from '../match/memories';
+import { PIECES } from '../world/gate';
 import type { App } from '../game/app';
 import { CHECKING, type Chapter, type Milestone } from '../game/milestones';
 import { type LiftLevel, TARGET } from '../lifting/core';
 import { button, fresh, h, icon, type IconName, leave, note, uiSound } from './dom';
 import { modelOf } from '../characters/coat';
 import type { Find } from '../cities/types';
-import type { StreetMap } from './streetmap';
+import type { Jump, StreetMap } from './streetmap';
 import { phrase } from './phrase';
-import { faceUrl } from './talk';
+import { faceUrl, NAMES } from './talk';
 
 export interface Sheet {
   el: HTMLElement;
@@ -177,6 +180,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
       app.save.soon();
     }, 'つぎに始める一局から変わります'),
     segRow('盤の見え方', [['3d', '立体'], ['2d', '真上から']], s.view, (v) => set('view', v), '対局中のボタンでも切り替えられます'),
+    app.save.data.flags.beat_ex ? segRow('盤と駒', [['walnut', '木'], ['silver', '銀']], app.save.data.cosmetics.board, (v) => ((app.save.data.cosmetics.board = v), app.save.soon()), '次に盤を出したときから変わります') : '',
     switchRow('指す前に、もう一度押して決める', s.confirm, (v) => set('confirm', v), '押しまちがいが気になるときに'),
     h('h3', null, '読みやすさ・操作'),
     segRow('会話の速さ', [[0, 'ゆっくり'], [1, 'ふつう'], [2, 'はやい'], [3, '一度に']], s.text, (v) => set('text', v)),
@@ -191,7 +195,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     segRow('毛の細かさ', [['low', '軽い'], ['mid', 'ふつう'], ['high', 'きれい']], furOf(s), (v) => (set('fur', v), heavy()), '会話とリフティングの間は、どれを選んでも「軽い」で描きます'),
     warn,
     segRow('絵の細かさ', [['auto', '自動'], ['high', 'きれい'], ['mid', 'ふつう'], ['low', '軽い']], s.quality, (v) => set('quality', v), '自動は、重いときだけ細かさを下げます。「軽い」は毛も軽くし、次に開いたときから絵も小さくなります'),
-    switchRow('表示の速さ(fps)を出す', s.fps, (v) => set('fps', v)),
+    switchRow('表示の速さ(fps)を出す', s.fps, (v) => set('fps', v), '「30fps上限」と出るのは、iPhone の低電力モードなどで、端末が速さを抑えているときです'),
   );
   if (o.onBench) {
     const run = o.onBench;
@@ -260,12 +264,14 @@ function openTransfer(app: App): void {
 // ---------------------------------------------------------------- 節目へ飛ぶ（確認用）
 
 export function openCheck(app: App, l: Chapter[], go: (m: Milestone) => void): void {
-  const sh = sheet(app, '場面をえらぶ', { full: true });
+  const sh = sheet(app, '場面をえらぶ', { full: true }), heads = l.map((c) => h('h3', null, c.title));
   sh.foot.remove();
   sh.body.append(
     note('確認用です。どの場面へ飛んでも、あなたの記録は変わりません。タイトルへもどると、いつもの記録にもどります。'),
-    h('div', { class: 'class-list' }, ...l.flatMap((c) => [
-      h('h3', null, c.title),
+    // 街が多いので、名前を押すと、そこまで送る
+    h('div', { class: 'to-chapter' }, ...l.map((c, i) => button(c.title, { class: 'chip', onTap: () => heads[i].scrollIntoView({ behavior: app.save.data.settings.calm ? 'auto' : 'smooth' }) }))),
+    h('div', { class: 'class-list' }, ...l.flatMap((c, i) => [
+      heads[i],
       ...c.list.map((m, i) => h('button', { class: 'lesson', type: 'button', data: { id: m.id }, on: { click: () => { uiSound('ui_tap'); sh.close(); go(m); } } }, h('span', { class: 'mk' }, i + 1), h('span', null, h('b', null, m.name), h('small', null, m.about)))),
     ])),
   );
@@ -273,10 +279,15 @@ export function openCheck(app: App, l: Chapter[], go: (m: Milestone) => void): v
 
 // ---------------------------------------------------------------- 街の地図
 
-export function openStreets(app: App, city: string, map: StreetMap): void {
+export function openStreets(app: App, city: string, map: StreetMap, jumps: readonly Jump[] = []): void {
   const sh = sheet(app, `${cityName(city)}の街`, { full: true });
   sh.foot.remove();
-  sh.body.append(map.el, note('オレンジの三角がフランク、赤い肉球がつぎの行き先です。地面に光る足あとをたどっても、たどり着けます。', { marginTop: '12px' }));
+  for (const j of jumps) map.jump(j, () => (uiSound('ui_ok'), sh.close(), j.run()));
+  sh.body.append(
+    map.el,
+    jumps.length ? note('顔のしるしを押すと、そこへすぐに行けます。', { marginTop: '12px' }) : '',
+    note('オレンジの三角がフランク、赤い肉球がつぎの行き先です。地面に光る足あとをたどっても、たどり着けます。', { marginTop: jumps.length ? '8px' : '12px' }),
+  );
 }
 
 // ---------------------------------------------------------------- 手帳
@@ -311,7 +322,9 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
           h('h3', null, `${FOES[id].name}との対局`),
           h('div', { class: 'nums' }, n(m.win, '勝ち'), n(m.loss, '負け'), n(m.draw, '引き分け')),
           h('p', null, m.best ? `いちばん早い勝ち: ${m.best}手` : 'まだ勝ちはありません。'),
+          m.ex ? h('p', null, `本気との勝負: ${m.ex.win}勝${m.ex.loss}敗${m.ex.draw ? `${m.ex.draw}分け` : ''}`) : '',
         );
+        if (id === 'daniele' && d.flags.notes !== undefined) body.append(notesOf(d.flags.notes));
       }
       for (const id of friendsOf().filter((x) => met(app, x))) {
         const l = d.lift[id] ?? { win: 0, loss: 0, rally: 0, perfect: 0 };
@@ -339,6 +352,8 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
             on ? [...r.voice.map(([v]) => h('p', null, flat(v))), h('p', { class: 'mine' }, flat(`フランク「${r.frank.text}」`))] : h('p', null, been ? `ザー……。手がかり: ${r.hint}` : 'まだ行っていない街'))),
         );
       }
+      // 旅を終えた朝の、さいごの1枚
+      if (d.flags.home) body.append(h('div', { class: 'find heard', data: { radio: 'dawn' } }, h('div', { class: 'pic' }, h('img', { src: faceUrl('radio', 'smile'), alt: '' })), h('div', null, h('b', null, 'つぎの朝、庭で'), h('p', null, phrase(DAWN_VOICE.replace(/\n/g, ''))), h('p', { class: 'mine' }, phrase(`フランク「${DAWN_FRANK.replace(/\n/g, '')}」`)))));
       if (stops.every((c) => heard(c.id))) body.append(note('七つの街の声が、そろいました。上からつなげて読むと、ひとつの夏になります。', { marginTop: '14px' }));
     } else {
       const towns = [d.city, ...d.visited.filter((c) => c !== d.city)];
@@ -354,6 +369,14 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
   sh.head.after(tabs);
   sh.foot.remove();
   show(tab);
+}
+
+/** 城の上の一局で鳴った音。まだの友だちは影のままで、つぎの目あてになる */
+function notesOf(mask: number): HTMLElement {
+  const on = heard(mask);
+  return h('div', { class: 'notes', id: 'notes' }, h('b', null, `この一局で鳴った音 ${on.length}/${MEMORIES.length}`),
+    h('div', null, MEMORIES.map((m, i) => h('span', { class: on.includes(m) ? 'on' : '', data: { who: m }, style: { '--c': PIECES[i][1] } }, h('img', { src: faceUrl(m, 'smile'), alt: `${NAMES[m]}${on.includes(m) ? '' : '（まだ）'}` })))),
+    h('p', null, '旅の友だちの、とくいな手を使うと、音がひとつ鳴ります。'));
 }
 
 // ---------------------------------------------------------------- 相手えらび
@@ -392,11 +415,25 @@ function cast(app: App, all: readonly OpponentId[], now: OpponentId, pick: (id: 
   return h('div', { class: 'cast', role: 'radiogroup', 'aria-label': '相手' }, mine, open ? [] : CITIES.filter((c) => c.id !== 'roma' && !CITY.has(c.id)).map((c) => shade(c.shade, c.name)));
 }
 
+/** 鍵のかかった「本気」。どうすれば開くかは、わざと書かない。押してみた人にだけ、相手がひとこと */
+function notYet(foe: OpponentId, id: string): [HTMLElement, () => void] {
+  const how = note(`${foe === 'daniele' ? '兄' : nameOf(foe)}「……まだ、その時じゃないな」`, { marginTop: '10px' });
+  how.id = id;
+  how.setAttribute('role', 'status');
+  how.hidden = true;
+  return [how, () => {
+    how.hidden = false;
+    how.classList.remove('nudge');
+    void how.offsetWidth;
+    how.classList.add('nudge');
+  }];
+}
+
 export type PlayTab = 'foe' | 'puzzle';
 /** 対局。相手をえらぶか、街で解いた詰めチェスをもう一度。solve が無ければ、相手えらびだけ */
 export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => void, solve?: (p: ClassPick) => void, tab: PlayTab = 'foe', who: OpponentId = 'daniele'): void {
-  const p: MatchOptions = { ...app.save.data.prefs.match };
-  const sh = sheet(app, '対局', { full: true }), foes = h('div'), shelf = h('div', { class: 'class-list' });
+  const d = app.save.data, p: MatchOptions = { ...d.prefs.match };
+  const sh = sheet(app, '対局', { full: true }), foes = h('div'), shelf = h('div', { class: 'class-list' }), power = h('div'), alone = note('城の上の一局です。先生モードも、ヒントも、待ったもありません。', { marginTop: '12px' });
   const shut = foesOf().filter((id) => met(app, id) && !playable(app, id));
   let side: Color | 'r' = p.side, foe = who;
   const clock = `${p.base}+${p.inc}`;
@@ -412,16 +449,31 @@ export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => 
   }
   sh.body.append(foes, shelf);
   show();
-  foes.append(
-    cast(app, foesOf(), foe, (id) => (foe = id), false, shut),
-    shut.length ? note(`${shut.map(nameOf).join('・')}とは、その街の詰めチェスとねこの一局がすむと指せます。`, { marginTop: '8px' }) : '',
-    segRow<Level>('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], p.level, (v) => (p.level = v)),
-    segRow<string>('先手・後手', [['w', '先手（白）'], ['b', '後手（黒）'], ['r', 'おまかせ']], side, (v) => (side = v as Color | 'r')),
-    segRow('相手のハンデ', [['none', 'なし'], ['rook', 'ルーク落ち'], ['queen', 'クイーン落ち']], p.handicap, (v) => (p.handicap = v)),
-    segRow('持ち時間', [['0+0', 'なし'], ['900+5', '15分'], ['300+3', '5分'], ['180+2', '3分']], clock, (v) => ([p.base, p.inc] = v.split('+').map(Number)), '1手指すごとに、少しずつ増えます'),
+  const helps = [
     switchRow('先生モード', p.teacher, (v) => (p.teacher = v), '危ない手のとき、一度だけ待ってくれます'),
     switchRow('ヒント', p.hints, (v) => (p.hints = v)),
     switchRow('待った', p.undo, (v) => (p.undo = v)),
+  ];
+  /** 強さは、相手しだい。「本気」は、二周目にだけ並ぶ。本気の兄との一局では、だれも助けてくれない */
+  const levels = () => {
+    const open = earnestOpen(d, foe), [how, nudge] = notYet(foe, 'match-how'), solo = () => {
+      alone.hidden = !(foe === 'daniele' && p.level === 'ex');
+      for (const x of helps) x.hidden = !alone.hidden;
+    };
+    if (p.level === 'ex' && !open) p.level = 'hard';
+    power.replaceChildren(segRow<Level>('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい'], ...(secondLap(d) && FRIENDS[foe] ? [['ex', '本気', !open] as [Level, string, boolean]] : [])], p.level, (v) => ((p.level = v), solo()), undefined, nudge), how);
+    solo();
+  };
+  levels();
+  foes.append(
+    cast(app, foesOf(), foe, (id) => ((foe = id), levels()), false, shut),
+    shut.length ? note(`${shut.map(nameOf).join('・')}とは、その街の詰めチェスとねこの一局がすむと指せます。`, { marginTop: '8px' }) : '',
+    power,
+    segRow<string>('先手・後手', [['w', '先手（白）'], ['b', '後手（黒）'], ['r', 'おまかせ']], side, (v) => (side = v as Color | 'r')),
+    segRow('相手のハンデ', [['none', 'なし'], ['rook', 'ルーク落ち'], ['queen', 'クイーン落ち']], p.handicap, (v) => (p.handicap = v)),
+    segRow('持ち時間', [['0+0', 'なし'], ['900+5', '15分'], ['300+3', '5分'], ['180+2', '3分']], clock, (v) => ([p.base, p.inc] = v.split('+').map(Number)), '1手指すごとに、少しずつ増えます'),
+    ...helps,
+    alone,
   );
   sh.foot.append(
     button('対局をはじめる', {
@@ -429,7 +481,7 @@ export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => 
       icon: 'pawn',
       onTap: () => {
         p.side = side === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
-        app.save.data.prefs.match = { ...p };
+        d.prefs.match = { ...p };
         app.save.save();
         sh.close();
         start(p, foe);
@@ -444,20 +496,11 @@ export function openLift(app: App, foe: OpponentId, start: (level: LiftLevel, fo
   const sh = sheet(app, 'リフティング対決');
   // はじめから遊び直すと、選んだ強さは残っても、本気は閉じている
   if (!open) d.prefs.lift = 'normal';
-  // 「本気」がどうすれば開くかは、わざと書かない。押してみた人にだけ、兄がひとこと
-  const how = note(`${foe === 'daniele' ? '兄' : FRIENDS[foe].name}「……まだ、その時じゃないな」`, { marginTop: '10px' });
-  how.id = 'lift-how';
-  how.setAttribute('role', 'status');
-  how.hidden = true;
+  const [how, nudge] = notYet(foe, 'lift-how');
   sh.body.append(
     cast(app, who === 'all' ? Object.keys(FRIENDS) : who === 'met' ? friendsOf() : [foe], foe, (id) => (sh.close(), openLift(app, id, start, who)), who === 'all'),
     who === 'met' && CHECKING ? button('先の街の友だちも出す（試作版）', { class: 'paper wide lift-all', icon: 'eye', id: 'lift-all', onTap: () => (sh.close(), openLift(app, foe, start, 'all')) }) : '',
-    segRow<LiftLevel>('強さ', [['normal', 'ふつう'], ['ex', '本気', !open]], d.prefs.lift, (v) => (d.prefs.lift = v), open ? '本気では、タイミングを知らせる「縮む輪」が出ません' : undefined, () => {
-      how.hidden = false;
-      how.classList.remove('nudge');
-      void how.offsetWidth;
-      how.classList.add('nudge');
-    }),
+    segRow<LiftLevel>('強さ', [['normal', 'ふつう'], ['ex', '本気', !open]], d.prefs.lift, (v) => (d.prefs.lift = v), open ? '本気では、タイミングを知らせる「縮む輪」が出ません' : undefined, nudge),
     open ? '' : how,
     note(`落とした側の相手に1点。先に${TARGET}点で勝ち。画面のどこを押しても蹴れます。`, { marginTop: '12px' }),
     note('ラリーが続くほど、落ちる場所がゆれます。早めに蹴ると奥へ、遅めに蹴ると手前へ。相手のいない側をねらって、走らせるのがコツです。', { marginTop: '8px' }),

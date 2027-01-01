@@ -585,7 +585,7 @@ export class LiftMode implements Mode {
         this.crowd.gather(2 + Math.floor(e.rally * 0.9));
         audio.ambience('crowd_loop_small', clamp((e.rally - 2) / 6, 0, 0.9));
         audio.ambience('crowd_loop_big', clamp((e.rally - 8) / 8, 0, 1));
-        if (e.rally === 10 || e.rally === 20) {
+        if (e.rally % 10 === 0) {
           audio.sfx('cheer', { gain: 0.8 });
           this.crowd.cheer(1);
         }

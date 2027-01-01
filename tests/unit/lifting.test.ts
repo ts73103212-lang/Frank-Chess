@@ -209,17 +209,43 @@ describe('リフティングの判定', () => {
     expect(FLIGHT.perfect).toBeGreaterThan(0.68);
   });
 
-  it('1試合はおおむね30〜90秒に収まる', () => {
+  /** 秒の、短いほうから 5%・まん中・95% */
+  const spread = (t: number[]) => [0.05, 0.5, 0.95].map((k) => [...t].sort((p, q) => p - q)[Math.floor(t.length * k)]);
+  it('「ふつう」の1試合は、おおむね30〜90秒に収まる', () => {
     const times: number[] = [], by: Record<string, string> = {};
-    for (const [level, sigma, aim] of [['normal', 0.1, false], ['normal', 0.08, false], ['normal', 0.065, true], ['ex', 0.06, false], ['ex', 0.05, true], ['ex', 0.04, true]] as const) {
-      const a = Array.from({ length: 60 }, (_, i) => play({ level, sigma, aim, seed: i + 1 })), t = a.map((x) => x.time).sort((p, q) => p - q);
+    for (const [sigma, aim] of [[0.1, false], [0.08, false], [0.065, true]] as const) {
+      const a = Array.from({ length: 120 }, (_, i) => play({ sigma, aim, seed: i + 1 })), t = a.map((x) => x.time);
       times.push(...t);
-      by[`${level} σ${sigma}${aim ? ' ねらう' : ''}`] = `${t[3].toFixed(0)}/${t[30].toFixed(0)}/${t[56].toFixed(0)}秒 最長ラリーの平均${(a.reduce((x, y) => x + y.m.stats.bestRally, 0) / 60).toFixed(0)}`;
+      by[`σ${sigma}${aim ? ' ねらう' : ''}`] = `${spread(t).map((x) => x.toFixed(0)).join('/')}秒 最長ラリーの平均${(a.reduce((x, y) => x + y.m.stats.bestRally, 0) / a.length).toFixed(0)}`;
     }
     console.info(by);
     const inside = times.filter((t) => t >= 30 && t <= 90).length / times.length;
     console.info('試合時間の範囲内', (inside * 100).toFixed(0) + '%');
     expect(inside).toBeGreaterThan(0.92);
+  });
+
+  it('「本気」の相手は、30〜60回つづけてくる。1試合は3分ほどまでに決まる', () => {
+    for (const [sigma, aim] of [[0.05, true], [0.04, false], [0.04, true], [0.03, false]] as const) {
+      const a = Array.from({ length: 120 }, (_, i) => play({ level: 'ex', sigma, aim, seed: i + 1 })), t = spread(a.map((x) => x.time));
+      // 相手が落とすまでに、何回つづいたか
+      const drop = a.flatMap((x) => x.ev.flatMap((e) => (e.type === 'point' && e.side === 'player' ? [e.rally] : []))), mid = spread(drop);
+      const inside = drop.filter((n) => n >= 30 && n <= 60).length / drop.length;
+      console.info(`本気 σ${sigma}${aim ? ' ねらう' : ''} 相手が落とすまで ${mid.join('/')}回（30〜60回は${(inside * 100).toFixed(0)}%） ${t.map((x) => x.toFixed(0)).join('/')}秒`);
+      expect(inside).toBeGreaterThan(0.88);
+      expect(mid[1]).toBeGreaterThanOrEqual(41);
+      expect(mid[1]).toBeLessThanOrEqual(50);
+      expect(t[0]).toBeGreaterThan(75);
+      expect(t[2]).toBeLessThan(210);
+    }
+  });
+
+  it('「本気」でも、うまい腕なら、自分から30回近くつづけられる。相手の強さを見る前に、終わらない', () => {
+    const own = (sigma: number): number[] => Array.from({ length: 200 }, (_, i) => play({ level: 'ex', sigma, seed: i + 1 })).flatMap((x) => x.ev.flatMap((e) => (e.type === 'point' && e.side === 'rival' ? [e.rally] : [])));
+    const mid = [0.09, 0.065, 0.05].map((k) => spread(own(k))[1]);
+    console.info(`本気 自分が落とすまで 慣れた${mid[0]} うまい${mid[1]} 上手${mid[2]}回`);
+    expect(mid[0]).toBeGreaterThan(14);
+    expect(mid[1]).toBeGreaterThan(25);
+    expect(mid[2]).toBeGreaterThan(32);
   });
 
   it('腕前どおりに勝率が変わり、「本気」は「ふつう」よりずっと手ごわい', () => {

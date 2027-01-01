@@ -522,6 +522,7 @@ export function growFur(skin: THREE.SkinnedMesh, o: FurOptions): Fur {
       ig.dispose();
       a.dispose();
       b.dispose();
+      o.tufts.dispose(); // もとの描き方からは外してあるので、ここで手放さないと、だれも手放さない
     },
   };
 }

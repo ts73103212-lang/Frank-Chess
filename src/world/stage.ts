@@ -11,8 +11,9 @@ import { dogLook } from '../characters/materials';
 import { BALL_R, ballTexture } from './ball';
 import { CameraRig, FollowCamera } from './camera';
 import { NavGrid } from './nav';
-import { type Pick, World } from './world';
+import { type Ahead, type Pick, World } from './world';
 import { floorShared, shared } from './shaders';
+import { Monocle } from './monocle';
 import { DropShadow } from './shadow';
 import { LIGHTS } from './lights';
 import { type AreaName, islands, type LightName, type Venue, type VenueId } from './townmap';
@@ -28,6 +29,23 @@ export const furFor = (f: Fur, k: number, plain = false): number => (plain ? FUR
 
 
 /** 街・犬・光をまとめ、毎こま描く舞台。場面ごとの処理(歩く・指す・蹴る)は外から操作する */
+/** 一番星。兄のうしろ、北の空の高い所に、ひとつだけ */
+function firstStar(): THREE.Points {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, '#ffffff');
+  r.addColorStop(0.16, '#fff6dcee');
+  r.addColorStop(0.36, '#dfe8ff44');
+  r.addColorStop(1, '#dfe8ff00');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  const p = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-8, 17, -46], 3)), new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 15, sizeAttenuation: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  p.frustumCulled = false;
+  p.renderOrder = -8;
+  return p;
+}
+
 export class Stage {
   readonly scene = new THREE.Scene();
   readonly rig = new CameraRig();
@@ -40,6 +58,8 @@ export class Stage {
   world!: World;
   frank!: Dog;
   daniele!: Dog;
+  /** 兄の銀のモノクル。かけるまでは、どこにも出ない */
+  readonly lens = new Monocle();
   /** 場所を読みこんだ・手放した。置き物が、よける物を足し引きする所（道の地図は、このあと作り直す） */
   onTown: (() => void) | null = null;
   /** 街の道。歩いてつながっていない場所（城の上のテラスなど）は、別の地図 */
@@ -224,17 +244,22 @@ export class Stage {
     return this.frank ? [this.frank, this.daniele, ...this.cast.values()] : [];
   }
 
-  /** 別の街へ行く。同じ街なら、場所だけを移る */
-  async go(city: string, pick: Pick): Promise<void> {
-    if (this.world.city === city) return this.travel(typeof pick === 'string' ? pick : pick(this.world.town));
+  /** 別の街へ行く。同じ街なら、場所だけを移る。ahead は、着いた先で、どこまで先に読むか */
+  async go(city: string, pick: Pick, ahead: Ahead = 'near'): Promise<void> {
+    if (this.world.city === city) {
+      this.world.look(ahead);
+      return this.travel(typeof pick === 'string' ? pick : pick(this.world.town));
+    }
     this.casting.clear();
-    await this.world.go(city, pick);
-    this.lit = null;
-    this.relight();
+    await this.world.go(city, pick, ahead);
+    this.evening(0);
   }
   /** 別の場所へ移る。用意ができるまで待ってから、犬たちを置く */
   async travel(area: AreaName): Promise<void> {
-    if (this.world.area !== area || !this.world.isOpen(area)) await this.world.travel(area);
+    if (this.world.area !== area || !this.world.isOpen(area)) {
+      await this.world.travel(area);
+      this.evening(0);
+    }
     this.relight();
   }
   /** 幕を上げる前に、まだ一度も描いていない物を、隠してある物も描いておく。遊んでいる最中に初めて映ると、そのたびに引っかかる */
@@ -249,10 +274,13 @@ export class Stage {
   async gather(who?: DogId): Promise<void> {
     const done = hurry(), pal = who ? this.bring(who) : Promise.resolve(null), end = performance.now() + 10_000;
     pal.catch(() => undefined); // 失敗は、下の await で受けとる
-    await this.world.gather();
-    await pal;
-    while ((this.casting.size || this.furnish?.()) && performance.now() < end) await new Promise((r) => setTimeout(r, 30));
-    done();
+    try {
+      await this.world.gather();
+      await pal;
+      while ((this.casting.size || this.furnish?.()) && performance.now() < end) await new Promise((r) => setTimeout(r, 30));
+    } finally {
+      done(); // 友だちを読めなかったときも。急ぎっぱなしだと、画質の調整が止まり、遊んでいる間も、うしろの仕事が休まない
+    }
   }
   private relight(): void {
     if (this.lit === this.world.light) return;
@@ -266,6 +294,27 @@ export class Stage {
     this.sun.position.copy(this.world.sun).multiplyScalar(10);
     dogLook.rimColor.value.set(l.rim);
     if (this.motes) ((this.motes.material as THREE.ShaderMaterial).uniforms.uColor.value as THREE.Color).set(l.motes);
+  }
+
+  private star: THREE.Points | null = null;
+  /** 夕焼けから、青い時間へ。k は 0..1。空と街と、犬に当たる光の色だけが変わる（盤と駒の明るさは、そのまま） */
+  evening(k: number): void {
+    const a = LIGHTS.sunset, b = LIGHTS.dusk, mix = (x: string, y: string, c: THREE.Color) => c.set(x).lerp(new THREE.Color(y), k);
+    shared.uTint.value.setRGB(1 - 0.5 * k, 1 - 0.36 * k, 1 - 0.06 * k);
+    if (k > 0.8 && !this.star) this.scene.add((this.star = firstStar()));
+    if (this.star) {
+      this.star.visible = k > 0.8;
+      this.star.position.copy(this.rig.cam.position);
+      (this.star.material as THREE.PointsMaterial).opacity = Math.min(1, (k - 0.8) * 6);
+    }
+    this.lit = null;
+    if (!k) return this.relight();
+    mix(a.sky, b.sky, this.hemi.color);
+    mix(a.ground, b.ground, this.hemi.groundColor);
+    mix(a.sun, b.sun, this.sun.color);
+    this.sun.intensity = a.power + (b.power - a.power) * k;
+    mix(a.rim, b.rim, dogLook.rimColor.value);
+    this.lit = this.world.light;
   }
 
   /** 日なたに浮かぶ細かな光の粒。1回の描画で済む */
@@ -337,6 +386,7 @@ export class Stage {
     this.settleGround(dt);
     shared.uTime.value = this.time % 3600;
     shared.uShake.value.w *= Math.exp(-3.4 * dt);
+    this.lens.update(dt);
     this.relight();
     const blobs = floorShared.uBlob.value, me = this.frank.root.position, far = (d: Dog) => (d.root.visible ? d.root.position.distanceToSquared(me) : Infinity);
     for (const d of this.actors) {

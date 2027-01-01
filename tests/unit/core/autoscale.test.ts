@@ -71,6 +71,14 @@ describe('画質「自動」の細かさ', () => {
     expect(a.scale).toBe(0.5);
   });
 
+  it('目標に届かなくても、はっきり速くなるなら、軽いままにする。ほとんど変わらないなら、元へ戻す', () => {
+    // 21fps が 28fps になる端末と、20fps が 22fps にしかならない端末
+    const gain = new AutoScale(), none = new AutoScale();
+    run(gain, (s) => 15 * s * s + 32, 30, 45);
+    run(none, (s) => 6 * s * s + 44, 30, 45);
+    expect([gain.scale, none.scale]).toEqual([0.5, 1]);
+  });
+
   it('毛の層は、標準で24枚。重いときは画素より速く減らし、いちばん軽いところで6枚', () => {
     expect([1, 0.86, 0.74, 0.62, 0.5].map((k) => furFor('high', k))).toEqual([24, 19, 15, 10, 6]);
     expect([furFor('high', 1), furFor('mid', 1), furFor('low', 1)]).toEqual([24, 12, 0]);
@@ -181,6 +189,44 @@ describe('場面ごとの細かさ', () => {
     }
   });
 
+  /** はじめの sec 秒だけ、うしろの仕事で遅い（細かさを下げても効かない）。そのあとは、画素の多さで遅い */
+  const busy = (sec: number): ((k: number) => number) => {
+    let now = 0;
+    return (k) => {
+      const ms = now < sec ? 27 : k > 0.7 ? 27 : 16.7;
+      now += ms / 1000;
+      return ms;
+    };
+  };
+  it('下げても効かなかったのが、うしろの仕事のせいなら、落ちついたころにもう一度試す。1試合ずっと重いままにしない', () => {
+    const t = new Tuners(memo(), true), d = busy(12);
+    play(t, 'lift', d, 12, 60);
+    play(t, 'lift', d, 50, 60);
+    expect(t.of('lift').scale).toBeLessThan(0.7);
+  });
+
+  it('何度も効かなくても、場面が替われば、はじめから見直す', () => {
+    const t = new Tuners(memo(), true), d = busy(300);
+    play(t, 'lift', d, 300, 60);
+    t.of('lift').renew();
+    play(t, 'lift', d, 6, 60);
+    expect(t.of('lift').scale).toBeLessThan(0.7);
+  });
+
+  it('30fpsに抑えられた端末では、場面が替わっても、むだにぼかさない', () => {
+    const t = new Tuners(memo(), false), d = (): number => 1000 / 30;
+    play(t, 'lift', d, 20, 60);
+    let blurred = 0;
+    for (let n = 0; n < 5; n++) {
+      t.of('lift').renew();
+      for (let i = 0; i < 300; i++) {
+        t.of('lift').feed(d(), 60);
+        if (t.of('lift').scale < 1) blurred++;
+      }
+    }
+    expect(blurred).toBe(0);
+  });
+
   it('会話でちょうどよかった段は、次に開いたときの、1行目から使う', () => {
     const m = memo(), slow = (k: number): number => (k > 0.55 ? 59 : 16.7), a = new Tuners(m, true);
     expect(play(a, 'talk', slow, 20)).toBeLessThan(2);
@@ -232,6 +278,139 @@ describe('場面ごとの細かさ', () => {
     t.clear();
     expect(m.m.size).toBe(0);
     expect(t.of('lift').level).toBe(0);
+  });
+});
+
+describe('端末が、こまを30fpsに抑えているとき（iPhone の低電力モードなど）', () => {
+  const memo = (m = new Map<string, number>()) => ({ m, get: (k: string) => m.get(k) ?? null, set: (k: string, v: number | null) => void (v === null ? m.delete(k) : m.set(k, v)) });
+  /** くり返しても同じになる、でたらめな数 */
+  const dice = (seed: number): (() => number) => {
+    let a = (seed * 2654435761) >>> 0;
+    return () => {
+      a = (a + 0x6d2b79f5) >>> 0;
+      let x = Math.imul(a ^ (a >>> 15), 1 | a);
+      x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  /**
+   * 画面の書きかえに合わせて呼ばれる端末のまね。low: 抑えられていて、1回おきにしか呼ばれない。
+   * cost: その細かさで描くのにかかる時間(ms)。描かないこまは、計算の分だけ。late: ほかの仕事でおくれるこまの割合
+   */
+  class Phone {
+    /** 細かさを変えた回数、ぼかした時間(ms)、描くのを休んだこまの数 */
+    turns = 0;
+    blurred = 0;
+    blank = 0;
+    now = 0;
+    private roll: () => number;
+    constructor(readonly t: Tuners, public low: boolean, public cost: (k: number) => number, public late = 0, seed = 1) {
+      this.roll = dice(seed);
+    }
+    play(s: Scene, sec: number, fps = 45, hold = false): this {
+      for (const end = this.now + sec * 1000; this.now < end; ) {
+        const drew = !this.t.throttle.asking, beat = 1000 / (this.low ? 30 : 60);
+        const ms = Math.max(1, Math.ceil((drew ? this.cost(this.t.of(s).scale) : 3) / beat - 0.02) + (this.roll() < this.late ? 1 : 0)) * beat;
+        if (!drew) this.blank++;
+        if (this.t.of(s).scale < 1) this.blurred += ms;
+        this.now += ms;
+        if (this.t.feed(s, ms, fps, hold)) this.turns++;
+      }
+      return this;
+    }
+  }
+  const light = (): number => 9;
+
+  /** 歩く・盤・リフティングを20秒ずつ、4回まわる（4分）。場面が替わるたびに、見直す */
+  const tour = (p: Phone): Phone => {
+    for (let n = 0; n < 4; n++) {
+      for (const [s, fps] of [['walk', 45], ['board', 45], ['lift', 60]] as const) {
+        p.t.of(s).renew();
+        p.play(s, 20, fps);
+      }
+    }
+    return p;
+  };
+  /** 200台ぶんの平均。変えた回数と、ぼかした時間の割合 */
+  const mean = (low: boolean, late: number): { turns: number; blurred: number } => {
+    const n = 200, all = Array.from({ length: n }, (_, i) => tour(new Phone(new Tuners(memo(), false), low, light, late, i + 1)));
+    return { turns: all.reduce((a, p) => a + p.turns, 0) / n, blurred: all.reduce((a, p) => a + p.blurred / p.now, 0) / n };
+  };
+
+  it('細かさを、一度も変えない。場面が何度替わっても', () => {
+    for (const late of [0, 0.03]) {
+      for (let seed = 1; seed <= 20; seed++) {
+        const t = new Tuners(memo(), false), p = tour(new Phone(t, true, light, late, seed));
+        expect([p.turns, p.blurred, t.throttle.on], `おくれ ${late}・${seed}`).toEqual([0, 0, true]);
+      }
+    }
+  });
+
+  it('ほかの仕事でこまがおくれるだけなら、むだに上げ下げしない。抑えられていても、いなくても', () => {
+    // 4分で変える回数。直す前は、30fpsの端末で19回ほど変え、7割の間ぼやけていた。60fpsの端末でも、おくれが15%なら3回
+    expect(mean(true, 0.08).turns).toBeLessThan(0.3);
+    const low = mean(true, 0.15);
+    expect(low.turns).toBeLessThan(2.5);
+    expect(low.blurred).toBeLessThan(0.1);
+    expect(mean(false, 0.08).turns).toBeLessThan(0.1);
+    expect(mean(false, 0.15).turns).toBeLessThan(0.8);
+  });
+
+  it('画素の多さで重いときは、こまがときどきおくれても、3秒で見つけて下げる', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const t = new Tuners(memo(), false), cost = (k: number): number => 26 * k * k + 2;
+      new Phone(t, false, cost, 0.08, seed).play('lift', 3, 60);
+      expect(cost(t.of('lift').scale), `${seed}`).toBeLessThan(17);
+    }
+  });
+
+  it('確かめるのに描くのを休むのは、はじめの一度、0.2秒まで', () => {
+    const p = new Phone(new Tuners(memo(), false), true, light).play('walk', 600);
+    expect(p.blank).toBeGreaterThan(0);
+    expect((p.blank * 1000) / 30).toBeLessThanOrEqual(200);
+  });
+
+  it('さくさく動いている間は、描くのを休まない。読みこみの引っかかりが混ざっても', () => {
+    for (let seed = 1; seed <= 20; seed++) expect(new Phone(new Tuners(memo(), false), false, light, 0.15, seed).play('walk', 120).blank, `${seed}`).toBe(0);
+  });
+
+  it('抑えられていなくて、重くて30fpsの端末では、これまでどおり、細かさを下げて60fpsにする', () => {
+    // 1こま28ms。画面の書きかえに合わせると、ぴったり33msおきになり、間隔だけでは見分けられない
+    const t = new Tuners(memo(), false), p = new Phone(t, false, (k) => 26 * k * k + 2).play('lift', 4, 60);
+    expect(t.throttle.on).toBe(false);
+    expect(t.of('lift').scale).toBeLessThan(0.8);
+    expect(p.blank).toBeLessThan(8);
+  });
+
+  it('抑えられているうえに重い端末では、30fpsに届く所まで下げる', () => {
+    const cost = (k: number): number => 50 * k * k, t = new Tuners(memo(), false);
+    new Phone(t, true, cost).play('walk', 20);
+    expect(t.throttle.on).toBe(true);
+    expect(cost(t.of('walk').scale)).toBeLessThan(1000 / 30);
+    expect(t.of('walk').scale).toBeGreaterThan(0.7);
+  });
+
+  it('とちゅうで低電力モードを入れても、切っても、ぼかさない。切れば、また60fpsをねらう', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const t = new Tuners(memo(), false), p = new Phone(t, false, light, 0.02, seed).play('lift', 10 + seed / 7, 60);
+      p.low = true;
+      p.play('lift', 30, 60);
+      expect([p.turns, p.blurred, t.throttle.on], `入れる ${seed}`).toEqual([0, 0, true]);
+      p.low = false;
+      p.play('lift', 2, 60);
+      expect([p.turns, t.throttle.on], `切る ${seed}`).toEqual([0, false]);
+    }
+  });
+
+  it('幕の裏で読みこんでいる間は、確かめない。ほかの仕事で遅いだけのことがある', () => {
+    const t = new Tuners(memo(), false), p = new Phone(t, false, () => 28).play('walk', 5, 45, true);
+    expect([p.blank, p.turns, t.throttle.on]).toEqual([0, 0, false]);
+  });
+
+  it('抑えられている間に見つけた段は、次に開いたときの目安にしない', () => {
+    const m = memo();
+    new Phone(new Tuners(m, true), true, (k) => 60 * k * k).play('lift', 20, 60).play('talk', 200);
+    expect(m.m.size).toBe(0);
   });
 });
 

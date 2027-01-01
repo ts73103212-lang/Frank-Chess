@@ -76,24 +76,21 @@ export class Pads {
 }
 
 /** くぼみに入る駒と、その色。友だちに会う順（tools/world/areas/castle.py の SOCKETS と同じ並び） */
-const PIECES: readonly [string, string][] = [['r', '#c8342b'], ['r', '#c9ced6'], ['n', '#7a4fb0'], ['b', '#8e1f3a'], ['p', '#3f8f4f'], ['k', '#2f5fae'], ['q', '#e3b23c']];
-/** 1つはめるのにかかる時間と、つぎまでの間(秒) */
-const SET = 0.42, GAP = 0.5;
+export const PIECES: readonly [string, string][] = [['r', '#c8342b'], ['r', '#c9ced6'], ['n', '#7a4fb0'], ['b', '#8e1f3a'], ['p', '#3f8f4f'], ['k', '#2f5fae'], ['q', '#e3b23c']];
+/** 1つはめるのにかかる時間(秒) */
+const SET = 0.42;
 
 /** 駒のナイトの鼻先（+z）を、くぼみと同じ左へ向ける */
 const NOSE = -Math.PI / 2;
 
-/** 七つのくぼみに、駒をはめる */
+/** 七つのくぼみに、駒をはめる。1つずつ、フランクの手で */
 export class Hollows {
   readonly group = new THREE.Group();
   private men: { m: THREE.Mesh; z: number }[] = [];
-  private t = -1;
-  private put = 0;
-  private done: (() => void) | null = null;
-  private on: (i: number) => void = () => undefined;
+  private going: { i: number; t: number; done: () => void } | null = null;
 
-  /** at は [くぼみの中心, 高さの半分] */
-  fill(pieces: GLTF, at: readonly [THREE.Vector3, number][], on: (i: number) => void): Promise<void> {
+  /** 駒を手もとに用意する。at は [くぼみの中心, 高さの半分] */
+  ready(pieces: GLTF, at: readonly [THREE.Vector3, number][]): void {
     this.clear();
     PIECES.forEach(([type, color], i) => {
       const src = pieces.scene.getObjectByName(type) as THREE.Mesh, [c, half] = at[i];
@@ -109,25 +106,30 @@ export class Hollows {
       this.group.add(m);
       this.men.push({ m, z: c.z });
     });
-    this.on = on;
-    this.t = this.put = 0;
-    return new Promise((r) => (this.done = r));
+  }
+  /** i 番目の駒を、くぼみへ押しこむ。はまったら終わる */
+  put(i: number): Promise<void> {
+    if (!this.men[i]) return Promise.resolve();
+    return new Promise((done) => (this.going = { i, t: 0, done }));
   }
   update(dt: number): void {
-    if (this.t < 0) return;
-    this.t += dt;
-    this.men.forEach(({ m, z }, i) => {
-      const k = clamp((this.t - i * GAP) / SET, 0, 1);
-      m.visible = k > 0;
-      m.position.z = z + 0.7 * (1 - k * k);
-      if (k === 1 && this.put === i) this.on(this.put++);
-    });
-    if (this.put < this.men.length) return;
-    this.t = -1;
-    this.done?.();
-    this.done = null;
+    const g = this.going;
+    if (!g) return;
+    g.t += dt;
+    const { m, z } = this.men[g.i], k = clamp(g.t / SET, 0, 1);
+    m.visible = true;
+    m.position.z = z + 0.7 * (1 - k * k);
+    if (k < 1) return;
+    this.going = null;
+    g.done();
+  }
+  /** 八つの音がそろったとき、駒がいっせいに明るくなる。k は 0..1 */
+  shine(k: number): void {
+    for (const { m } of this.men) (m.material as THREE.MeshStandardMaterial).emissiveIntensity = 0.22 + 0.9 * k;
   }
   private clear(): void {
+    this.going?.done();
+    this.going = null;
     for (const { m } of this.men) {
       m.removeFromParent();
       (m.material as THREE.Material).dispose();

@@ -1,3 +1,4 @@
+import { furl } from './flags';
 import * as THREE from 'three';
 import { AssetScope } from '../core/assets';
 import { smooth } from '../core/math';
@@ -54,6 +55,13 @@ class SunMap {
 
 /** 街の素材の名前のはじめ。ローマだけは、街が1つだったころの名前のまま */
 export const filePrefix = (city: string): string => (city === 'roma' || city === '_sample' ? 'rome' : city);
+/**
+ * 先に読んでおく広さ。
+ * here: いまいる所だけ。題名画面から呼ばれた先は、歩かずに、もどる。となりもねこも写らないので、読まない
+ * near: となりまで。all: 歩いて行ける所をみんな（絵の持ち分に入るかぎり）
+ */
+export type Ahead = 'here' | 'near' | 'all';
+const WIDE: readonly Ahead[] = ['here', 'near', 'all'];
 /** 行き先の場所。見取り図を読んでから決めるなら、関数で */
 export type Pick = AreaName | ((t: TownMap) => AreaName);
 /** となりの場所の遠景へ溶かし替える時間(秒) */
@@ -147,12 +155,18 @@ export class World {
     this.resting = on;
     restPictures(on);
   }
-  /** 街を歩いているか。そうでなければ、となりより先は読まない（歩き出すときに、幕の裏でそろえる） */
-  private roaming = false;
+  /** どこまで先に読むか。題名画面が、どこへ続くかを決めるまでは、いまいる所だけ */
+  ahead: Ahead = 'here';
+  /** 先に読む広さを決める。広がったら、読み足す */
+  look(a: Ahead): void {
+    const more = WIDE.indexOf(a) > WIDE.indexOf(this.ahead);
+    this.ahead = a;
+    if (more && this.town && this.places.has(this.area)) void this.around(this.area);
+  }
+  /** 街を歩いているか。歩き終えたら、となりまでにもどす（また歩き出すときに、幕の裏でそろえる） */
   roam(on: boolean): void {
-    if (on === this.roaming) return;
-    this.roaming = on;
-    if (on && this.town && this.places.has(this.area)) void this.around(this.area);
+    if (on) this.look('all');
+    else if (this.ahead === 'all') this.look('near');
   }
   private clock = 0;
   /** 離れた場所へ移るとちゅう。元の場所の光や遠景を、用意ができるまで変えない */
@@ -193,6 +207,7 @@ export class World {
       this.drawing.clear();
       window.clearTimeout(this.again);
       for (const n of [...this.places.keys()]) this.close(n);
+      for (const k of [...this.panos.keys()]) this.lower(k); // 読みこみの途中だった場所の遠景だけ、先に開いていることがある
       this.tiles.dispose();
       this.tiles = new AssetScope('tiles', this.lowRes);
     }
@@ -205,15 +220,17 @@ export class World {
     return area;
   }
 
-  /** 別の街へ行く（幕の裏で使う）。見取り図が読めなければ、前の街のまま失敗する */
-  async go(city: string, pick: Pick): Promise<void> {
+  /** 別の街へ行く（幕の裏で使う）。見取り図が読めなければ、前の街のまま失敗する。ahead は、着いた先で、どこまで先に読むか */
+  async go(city: string, pick: Pick, ahead: Ahead = 'near'): Promise<void> {
     if (city === this.city) return this.travel(typeof pick === 'string' ? pick : pick(this.town));
     this.rest(false);
     this.leaving++;
     this.bound = city;
     let area: AreaName;
     try {
+      this.ahead = 'here'; // 出ていく街の分は、もう読み足さない
       area = await this.start(city, pick);
+      this.ahead = ahead;
     } catch (e) {
       this.bound = null;
       throw e;
@@ -241,6 +258,16 @@ export class World {
   }
   hasPoint(name: string): boolean {
     return Object.values(this.town.areas).some((a) => a.points[name]);
+  }
+  /** 夏のおわり。旗をしまう（ひもと、忘れられた何枚かだけが残る） */
+  furl(on: boolean): void {
+    if (on === this.furled) return;
+    this.furled = on;
+    for (const p of this.places.values()) this.flags(p.group);
+  }
+  private furled = false;
+  private flags(g: THREE.Group): void {
+    for (const m of g.children as THREE.Mesh[]) if (m.name.endsWith('_cloth')) furl(m.geometry, this.furled);
   }
   /** 動く物。まだ読みこんでいなければ空 */
   part(name: string): THREE.Object3D[] {
@@ -288,10 +315,10 @@ export class World {
     let left = false;
     const era = this.era, here = () => this.era === era && this.area === name, { near } = this.town.areas[name];
     // となりを読む前に、もう遠い所を手放しておく。読んでからだと、その間だけ余分に持つことになる
-    this.trim(near.filter((n) => !this.places.has(n)));
+    this.trim(this.ahead === 'here' ? [] : near.filter((n) => !this.places.has(n)));
     for (const n of this.reach(name)) {
       while (this.resting && here()) await new Promise((r) => setTimeout(r, 200));
-      if (here() && (near.includes(n) || (this.roaming && this.fits([n])))) await this.open(n).catch(() => (left = true));
+      if (here() && ((this.ahead !== 'here' && near.includes(n)) || (this.ahead === 'all' && this.fits([n])))) await this.open(n).catch(() => (left = true));
     }
     if (this.era !== era) return;
     this.trim();
@@ -318,6 +345,7 @@ export class World {
    */
   async gather(): Promise<void> {
     this.rest(false);
+    this.look('all');
     const done = hurry(), era = this.era, l = this.reach(this.area);
     let on = true;
     const all = async () => {
@@ -375,13 +403,16 @@ export class World {
     for (let i = this.colliders.length - 1; i >= 0; i--) if (mine.has(this.colliders[i])) this.colliders.splice(i, 1);
     const pano = this.panos.get(p.def.pano.tex);
     pano?.users.delete(name);
-    if (pano && !pano.users.size) {
-      pano.mesh.removeFromParent();
-      pano.near?.removeFromParent();
-      pano.scope.dispose();
-      this.panos.delete(p.def.pano.tex);
-    }
+    if (pano && !pano.users.size) this.lower(p.def.pano.tex);
     this.fence();
+  }
+  /** 遠景を1枚、手放す */
+  private lower(key: string): void {
+    const p = this.panos.get(key)!;
+    p.mesh.removeFromParent();
+    p.near?.removeFromParent();
+    p.scope.dispose();
+    this.panos.delete(key);
   }
   /** 読みこんである場所の範囲だけを、町割りの順に並べる */
   private fence(): void {
@@ -464,6 +495,7 @@ export class World {
       const map: [number, number, number, number] = r && !f.tile ? [r[0], r[2], 1 / (r[1] - r[0]), 1 / (r[3] - r[2])] : [0, 0, k, k];
       g.add(this.floor(s, f, floorMaterial({ ...base, hill: this.town.ground.length > 0, albedo: tex, gloss, map, ...(f.glow ? { glow: this.glow, board: [FLOOR_BOARD.x0, FLOOR_BOARD.z0, 1 / 6.8, 1 / 6.8] as [number, number, number, number] } : {}) })));
     }
+    if (this.furled) this.flags(g);
     g.updateMatrixWorld(true);
     const own = [ta, tb, sun, amb, ...floors.flatMap(({ f, tex, gloss }) => [...(f.tile ? [] : [tex]), ...(gloss ? [gloss] : [])])];
     await Promise.all([this.send([...new Set([...own, ...floors.map((q) => q.tex), leaf, pano.tex])]), this.places.size ? this.prepare?.(g) : null]);

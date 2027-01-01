@@ -5,6 +5,7 @@ interface BgmDef {
   src: string;
   loopLength: number;
   gain: number;
+  bpm?: number;
 }
 interface JingleDef {
   src: string;
@@ -225,6 +226,47 @@ export class GameAudio {
     for (const t of this.tracks) if (!t.stopped) t.gain.gain.setTargetAtTime(this.levelOf(t.name), this.ctx.currentTime, 1.1);
   }
 
+  /** 重ねる曲。長さも小節も同じ曲をいっしょに始めて、下から n 段だけ聞かせる（はじめは 0 段 = 何も聞こえない） */
+  stems(names: readonly BgmName[]): void {
+    this.stack = [...names];
+    this.depth_ = 0;
+    this.setBgm(this.stack, 0.4);
+  }
+  /**
+   * 下から何段めまで聞かせるか。上がるときは、つぎの小節の頭から入る。下がるときは、ゆっくり遠のく。
+   * はじめて聞かせるときは、曲も頭から始める（それまでは、聞こえないまま流れている）
+   */
+  depth(n: number): void {
+    const was = this.depth_, c = this.ctx, t = this.stemTime;
+    if (n === was) return;
+    this.depth_ = n;
+    if (!c) return;
+    const now = c.currentTime, bar = 240 / (this.man?.bgm[this.stack[0]]?.bpm ?? 120), wait = t === null ? 0 : (((-t % bar) + bar) % bar);
+    for (const k of this.tracks.filter((x) => !x.stopped && this.stack.includes(x.name))) {
+      const v = this.levelOf(k.name);
+      if (!was && t !== null) {
+        this.stopTrack(k, 0);
+        this.runTrack({ ...k, gain: this.gainAt(v), next: now + wait, stopped: false });
+        continue;
+      }
+      k.gain.gain.cancelScheduledValues(now);
+      k.gain.gain.setTargetAtTime(v, n > was ? now + Math.max(0, wait - 0.1) : now, n > was ? 0.25 : 1.6);
+    }
+  }
+  private gainAt(v: number): GainNode {
+    const g = this.ctx!.createGain();
+    g.gain.value = v;
+    g.connect(this.bgmBus);
+    return g;
+  }
+  private stack: string[] = [];
+  private depth_ = 0;
+  private began: number | null = null;
+  /** 重ねる曲が始まってからの秒。まだ鳴っていなければ null。効果音を、曲の拍に合わせるのに使う */
+  get stemTime(): number | null {
+    return this.ctx && this.began !== null ? this.ctx.currentTime - this.began : null;
+  }
+
   private setBgm(names: string[], fade: number): void {
     // まだ鳴らせないうちは、最後に頼まれた曲を覚えておく
     if (!this.ctx || !this.man) {
@@ -241,7 +283,8 @@ export class GameAudio {
   }
 
   private levelOf(name: string): number {
-    const g = this.man?.bgm[name]?.gain ?? 0.5;
+    const g = this.man?.bgm[name]?.gain ?? 0.5, floor = this.stack.indexOf(name);
+    if (floor >= 0) return floor < this.depth_ ? g : 0;
     if (name === 'match_calm') return g * Math.cos((this.tension * Math.PI) / 2);
     if (name === 'match_tense' || name.endsWith('_hot')) return g * Math.sin((this.tension * Math.PI) / 2);
     return g;
@@ -253,6 +296,7 @@ export class GameAudio {
     const live = this.tracks.filter((t) => !t.stopped).map((t) => t.name), want = this.layers(names);
     if (want.length === live.length && want.every((n) => live.includes(n))) return;
     this.bgmToken++;
+    this.began = null;
     const token = this.bgmToken;
     for (const t of this.tracks) this.stopTrack(t, fade);
     if (!names.length) return;
@@ -269,6 +313,7 @@ export class GameAudio {
           g.connect(this.bgmBus);
           this.runTrack({ name: n, gain: g, next: at, loop: this.man!.bgm[n].loopLength, timer: 0, buffer: bufs[i], stopped: false });
         });
+        if (all.every((n) => this.stack.includes(n))) this.began = at;
         // 使わなくなった曲の展開データを手放す（1曲で20MBを超えるため）
         for (const k of [...this.bgmBuf.keys()]) if (!all.includes(k)) this.bgmBuf.delete(k);
       })

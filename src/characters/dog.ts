@@ -134,6 +134,11 @@ export abstract class Dog {
     return this.stand.position.y;
   }
 
+  /** 目の玉のまん中と向き。めがねをかける所。頭の骨の中の座標 */
+  eyeAt(_side: 'L' | 'R'): { head: THREE.Object3D; p: THREE.Vector3; q: THREE.Quaternion } | null {
+    return null;
+  }
+
   /** 4本足になっている割合(0..1)。立っていれば 0 */
   get fours(): number {
     return 0;
@@ -303,6 +308,7 @@ export abstract class Dog {
       const x = m.material as THREE.Material & { map?: THREE.Texture | null };
       x.map?.dispose();
       x.dispose();
+      (m as Partial<THREE.SkinnedMesh>).skeleton?.dispose();
     }
     this.root.removeFromParent();
   }

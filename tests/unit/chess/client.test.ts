@@ -67,6 +67,29 @@ describe('EngineClient', () => {
     await expect(second).resolves.toEqual([]);
   });
 
+  it('warm は、依頼の前に Worker を1つだけ起こしておき、次の依頼で使う', async () => {
+    const client = newClient();
+    client.warm();
+    client.warm();
+    expect(FakeWorker.all).toHaveLength(1);
+    expect(last().inbox).toHaveLength(0);
+    client.cancel(); // 依頼が無いときの取り消しでは、捨てない
+    const p = client.evaluate(ref);
+    expect(FakeWorker.all).toHaveLength(1);
+    last().answer({ scoreCp: 3 });
+    await expect(p).resolves.toEqual({ scoreCp: 3 });
+  });
+
+  it('warm で起こした Worker が読みこめなくても、次の依頼で作り直す。電波がもどれば、指せる', async () => {
+    const client = newClient();
+    client.warm();
+    last().onerror?.({ message: '読めません' });
+    const p = client.evaluate(ref);
+    expect(FakeWorker.all).toHaveLength(2);
+    last().answer({ scoreCp: 4 });
+    await expect(p).resolves.toEqual({ scoreCp: 4 });
+  });
+
   it('知らない番号の返事は無視する', async () => {
     const client = newClient();
     const p = client.evaluate(ref);

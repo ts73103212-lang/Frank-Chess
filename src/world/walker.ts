@@ -26,6 +26,7 @@ export class Walker {
   private path: P2[] = [];
   private onArrive: (() => void) | null = null;
   private stop = 0.06;
+  private pace = 1;
   private stuck = 0;
   private r = { x: 0, z: 0, hit: false };
   private c = { x: 0, z: 0, hit: false };
@@ -44,13 +45,14 @@ export class Walker {
     return this.path.length > 0;
   }
 
-  goTo(x: number, z: number, o: { stop?: number; onArrive?: () => void } = {}): boolean {
+  goTo(x: number, z: number, o: { stop?: number; onArrive?: () => void; /** 1 は駆け足、0.6 なら歩いたまま */ pace?: number } = {}): boolean {
     const p = this.dog.root.position;
     const path = this.nav.path({ x: p.x, z: p.z }, { x, z });
     if (!path || !path.length) return false;
     this.path = path;
     this.target = path[path.length - 1];
     this.stop = o.stop ?? 0.06;
+    this.pace = o.pace ?? 1;
     this.onArrive = o.onArrive ?? null;
     this.stuck = 0;
     return true;
@@ -121,7 +123,7 @@ export class Walker {
         if (!this.path.length) this.arrive();
       } else {
         // 遠ければ駆け足、着く前にゆるめる
-        const want = left > 2.4 ? 1 : clamp(0.2 + (left - this.stop) * 0.42, 0.14, 0.62);
+        const want = Math.min(this.pace, left > 2.4 ? 1 : clamp(0.2 + (left - this.stop) * 0.42, 0.14, 0.62));
         dx = (ex / e) * want;
         dz = (ez / e) * want;
         m = want;

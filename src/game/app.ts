@@ -124,7 +124,7 @@ export class App {
     return this.common.model('models/pieces.glb');
   }
 
-  toast(text: string, o?: { gold?: boolean; sec?: number }): void {
+  toast(text: string, o?: { gold?: boolean; sec?: number; byMap?: boolean }): void {
     this.hud.root.hidden = false;
     this.hud.toast(text, o);
   }
@@ -155,8 +155,6 @@ export class App {
     // 題名画面に要らないものは、題名を出してから読む。遅い回線で待たせないため
     void this.audio.preload('title');
     preloadFaces(['frank', 'daniele']);
-    // となりの場所は、始まりの画面が出てから、そっと読み始める
-    window.setTimeout(() => void this.stage.world.enter(this.stage.world.area).catch(() => undefined), 900);
     this.warm();
     requestAnimationFrame((t) => {
       this.last = t;
@@ -245,7 +243,7 @@ export class App {
     }
     const r = this.gfx.renderer;
     r.info.reset();
-    this.stage.render(dt, this.shut && rushing());
+    this.stage.render(dt, this.gfx.resting || (this.shut && rushing()));
     this.hud.update(dt, this.stage.rig.cam, this.gfx.width, this.gfx.height);
     const cpu = performance.now() - c0;
     this.gfx.meter.add(raw, cpu, r.info.render.calls, r.info.render.triangles);
@@ -253,8 +251,8 @@ export class App {
       this.frames++;
       this.sinceFps += raw;
       this.longest = Math.max(this.longest, raw);
-      if (this.sinceFps > 500) {
-        this.fpsEl.textContent = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB 最長${this.longest.toFixed(0)}ms${this.losses ? ` 切${this.losses}` : ''}`;
+      if (this.sinceFps > 500 && !this.gfx.resting) {
+        this.fpsEl.textContent = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps${this.gfx.capped ? '上限' : ''} ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB 最長${this.longest.toFixed(0)}ms${this.losses ? ` 切${this.losses}` : ''}`;
         this.frames = 0;
         this.sinceFps = this.longest = 0;
       }

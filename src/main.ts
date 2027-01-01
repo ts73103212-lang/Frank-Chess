@@ -1,7 +1,7 @@
 import './styles/main.css';
 import { CITY, ROUTE } from './cities';
-import { newTrip } from './core/save';
 import { App } from './game/app';
+import { befriended, chapters, toured } from './game/milestones';
 import { Story } from './game/story';
 
 const bar = [...document.querySelectorAll('#boot .row i')];
@@ -15,11 +15,23 @@ const fonts = (): Promise<unknown> =>
 /** 街の見本。VITE_START=<街> を付けて組み立てると、はじめて開いたときに、ローマを終えた所（その街に着く所）から始まる */
 function fromCity(app: App): void {
   const id = import.meta.env.VITE_START as string | undefined, d = app.save.data;
+  if (id === 'finale') {
+    // 終章の見本。エンドロールを見終えた、つぎの朝から
+    const { data } = chapters()[0].list.find((m) => m.id === 'dawn')!;
+    if (!d.started) Object.assign(d, structuredClone(data));
+    else if (d.step === 'final' || d.step === 'done') {
+      // はじめの見本で進めた記録には、旅した街と、会った友だちの分が無い。会いに行けて、「対局」でも選べるように足す
+      d.visited = [...new Set([...d.visited, ...data.visited!])];
+      d.flags = { ...befriended(Object.keys(data.trips!)), ...d.flags };
+      for (const [c, t] of Object.entries(data.trips!)) if (!d.trips[c]?.flags.ticket) d.trips[c] = structuredClone(t);
+    }
+    app.save.save();
+    return;
+  }
   if (!id || d.started || !CITY.has(id)) return;
-  // それまでの街は通ってきて、ラジオも聞いたことにする（旅の終わりに、その声が出てくる）
+  // それまでの街は、ラジオも聞いて、通ってきたことにする（旅の終わりに、その声が出てくる）
   const visited = ROUTE.slice(0, ROUTE.indexOf(id) + 1);
-  const trips = Object.fromEntries(visited.slice(1, -1).map((c) => [c, { ...newTrip(), flags: { met: 1, radio: 1 } }]));
-  Object.assign(d, { started: true, exp: 'rules', step: 'after', city: id, visited, trips, flags: { ticket: 1, lifted: 1 } });
+  Object.assign(d, { started: true, exp: 'rules', step: 'after', city: id, visited, trips: toured(visited.slice(1, -1)), flags: { ticket: 1, lifted: 1 } });
   app.save.save();
 }
 
