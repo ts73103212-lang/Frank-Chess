@@ -155,8 +155,6 @@ export class App {
     // 題名画面に要らないものは、題名を出してから読む。遅い回線で待たせないため
     void this.audio.preload('title');
     preloadFaces(['frank', 'daniele']);
-    // となりの場所は、始まりの画面が出てから、そっと読み始める
-    window.setTimeout(() => void this.stage.world.enter(this.stage.world.area).catch(() => undefined), 900);
     this.warm();
     requestAnimationFrame((t) => {
       this.last = t;

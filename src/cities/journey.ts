@@ -84,19 +84,24 @@ export function propsOf(app: App, c: CityDef): PropsSetting {
 }
 
 export class Journey {
+  /** at は、街のしかけ（CityDef.parts）のためのもの。題名画面から友だちを呼ぶと、物語がいる街ではない街が舞台になる */
   constructor(
     readonly app: App,
     readonly host: JourneyHost,
+    private readonly at?: string,
   ) {}
   get d() {
     return this.app.save.data;
   }
-  /** いまいる街 */
+  private get id(): string {
+    return this.at ?? this.d.city;
+  }
+  /** 物語がいる街。しかけにとっては、そのしかけがある街 */
   get city(): CityDef {
-    return CITY.get(this.d.city)!;
+    return CITY.get(this.id)!;
   }
   get trip(): Trip {
-    return (this.d.trips[this.d.city] ??= newTrip());
+    return (this.d.trips[this.id] ??= newTrip());
   }
   /** 街歩きの場面。用事の中で、しかけから使う */
   get walking(): WalkMode {

@@ -161,7 +161,7 @@ export interface CityDef {
     /** くつろぐねこ。見取り図の点の名前 */
     strays?: { area: AreaName; cats: readonly { at: string; kind: AlleyKind; yaw: number }[] };
   };
-  /** 毎こま動かす物があるとき。街にいる間だけ生きている */
+  /** 毎こま動かす物があるとき。街にいる間だけ生きている。題名画面から友だちを呼んだときは、物語はほかの街にいる（j が見るのは、いつもこの街の記録） */
   parts?: (j: Journey) => { update(dt: number): void; dispose(): void };
 }
 export type { Odds };

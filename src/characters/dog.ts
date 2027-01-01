@@ -308,6 +308,7 @@ export abstract class Dog {
       const x = m.material as THREE.Material & { map?: THREE.Texture | null };
       x.map?.dispose();
       x.dispose();
+      (m as Partial<THREE.SkinnedMesh>).skeleton?.dispose();
     }
     this.root.removeFromParent();
   }

@@ -11,7 +11,7 @@ import { dogLook } from '../characters/materials';
 import { BALL_R, ballTexture } from './ball';
 import { CameraRig, FollowCamera } from './camera';
 import { NavGrid } from './nav';
-import { type Pick, World } from './world';
+import { type Ahead, type Pick, World } from './world';
 import { floorShared, shared } from './shaders';
 import { Monocle } from './monocle';
 import { DropShadow } from './shadow';
@@ -244,11 +244,14 @@ export class Stage {
     return this.frank ? [this.frank, this.daniele, ...this.cast.values()] : [];
   }
 
-  /** 別の街へ行く。同じ街なら、場所だけを移る */
-  async go(city: string, pick: Pick): Promise<void> {
-    if (this.world.city === city) return this.travel(typeof pick === 'string' ? pick : pick(this.world.town));
+  /** 別の街へ行く。同じ街なら、場所だけを移る。ahead は、着いた先で、どこまで先に読むか */
+  async go(city: string, pick: Pick, ahead: Ahead = 'near'): Promise<void> {
+    if (this.world.city === city) {
+      this.world.look(ahead);
+      return this.travel(typeof pick === 'string' ? pick : pick(this.world.town));
+    }
     this.casting.clear();
-    await this.world.go(city, pick);
+    await this.world.go(city, pick, ahead);
     this.evening(0);
   }
   /** 別の場所へ移る。用意ができるまで待ってから、犬たちを置く */
@@ -271,10 +274,13 @@ export class Stage {
   async gather(who?: DogId): Promise<void> {
     const done = hurry(), pal = who ? this.bring(who) : Promise.resolve(null), end = performance.now() + 10_000;
     pal.catch(() => undefined); // 失敗は、下の await で受けとる
-    await this.world.gather();
-    await pal;
-    while ((this.casting.size || this.furnish?.()) && performance.now() < end) await new Promise((r) => setTimeout(r, 30));
-    done();
+    try {
+      await this.world.gather();
+      await pal;
+      while ((this.casting.size || this.furnish?.()) && performance.now() < end) await new Promise((r) => setTimeout(r, 30));
+    } finally {
+      done(); // 友だちを読めなかったときも。急ぎっぱなしだと、画質の調整が止まり、遊んでいる間も、うしろの仕事が休まない
+    }
   }
   private relight(): void {
     if (this.lit === this.world.light) return;

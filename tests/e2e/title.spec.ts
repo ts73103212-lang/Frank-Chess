@@ -103,3 +103,43 @@ test('題名 › 友だちと遊んだあとは、その子の街で、フラン
   await p.locator('#continue').tap();
   await expect.poll(on, { timeout: 60_000 }).toEqual(['walk', 'roma', 'daniele']);
 });
+
+/** 旅で会う友だちと、その街 */
+const HOMES = { luca: 'bari', fabio: 'napoli', ale: 'firenze', marco: 'bologna', rino: 'venezia', gianluigi: 'torino', andrea: 'milano' };
+/** 旅を終えて、ローマにいる。全員と会っていて、どの子とも指せて、本気のリフティングも開いている */
+const HOME_AGAIN = {
+  started: true, exp: 'rules', step: 'done', city: 'roma', visited: ['roma', ...Object.values(HOMES)],
+  flags: { ticket: 1, marks: 31, lifted: 1, home: 1, sworn: 1, gate: 1, top: 1, met: 1, summer: 1, ...Object.fromEntries(Object.keys(HOMES).map((id) => [id, 1])) },
+  trips: Object.fromEntries(Object.values(HOMES).map((c) => [c, { done: { ball: 1, duel: 1 }, flags: { met: 1, ticket: 1 }, place: null, outcome: null }])),
+  lift: Object.fromEntries(Object.keys(HOMES).map((id) => [id, { win: 1, loss: 0, rally: 9, perfect: 0, ex: { win: 0, loss: 1 } }])),
+};
+/** 題名から呼んで、始まったら、やめてもどる。途中のエラーは、game の側が見つける */
+async function call(p: Page, tile: string, id: string): Promise<void> {
+  const name = tile === '対局' ? 'match' : 'lift';
+  await p.waitForTimeout(350);
+  await p.locator('.tile', { hasText: tile }).tap();
+  await p.locator(`.cast [data-id="${id}"]`).tap();
+  await p.waitForTimeout(350);
+  await p.locator('.sheet .btn.orange').tap();
+  await p.waitForFunction((n) => fc.mode?.name === n && !document.querySelector('.veil.on, .duel') && (n === 'match' ? fc.mode.table?.enabled : !fc.mode.behind), name, { timeout: 60_000 });
+  expect(await p.evaluate((n) => [fc.stage.world.city, fc.stage.actor(n)?.shown, fc.save.data.city], id), `${tile} ${id}`).toEqual([HOMES[id as keyof typeof HOMES], true, 'roma']);
+  // 歩かずに、もどる。写らない物（となりの場所・街のねこ）まで読むと、友だちの読みこみと取り合って、遅い電波では幕がなかなか開かない
+  expect(await p.evaluate(() => { const { world: w, actors } = fc.stage; return [[...w.places.keys(), ...w.pending.keys()].filter((a) => a !== w.area), actors.map((d: { id: string }) => d.id).sort()]; }), `${tile} ${id}`).toEqual([[], ['daniele', 'frank', id].sort()]);
+  await p.waitForTimeout(700);
+  await p.evaluate(() => fc.mode.o.onQuit());
+  await p.waitForFunction(() => fc.mode?.name === 'title' && !document.querySelector('.veil.on'), null, { timeout: 60_000 });
+}
+for (const who of [['fabio', 'luca', 'ale', 'marco'], ['rino', 'gianluigi', 'andrea']])
+  test(`題名 › ローマにいるときに ${who.join('・')} を呼んでも、始まって、もどれる`, async ({ game: p }) => {
+    test.setTimeout(180_000);
+    await seed(p, HOME_AGAIN);
+    for (const id of who) await call(p, 'リフティング', id);
+    await call(p, '対局', who[0]);
+    // 呼んだだけでは、物語の記録は変わらない
+    expect(await p.evaluate(() => [fc.save.data.city, Object.keys(fc.save.data.trips).sort()])).toEqual(['roma', Object.values(HOMES).sort()]);
+    // 待たせておいた物は、歩き始める前に、みんなそろう
+    await p.waitForTimeout(350);
+    await p.locator('#continue').tap();
+    await p.waitForFunction(() => fc.mode?.name === 'walk' && !document.querySelector('.veil.on'), null, { timeout: 60_000 });
+    expect(await p.evaluate(() => { const { world: w, actors } = fc.stage, { sets, cats } = fc.props; return [w.places.size > 1, sets.filter((s: { open: boolean; board: unknown }) => s.open && !s.board).length, Object.keys(cats).filter((c) => cats[c].open && !actors.some((d: { id: string }) => d.id === c))]; })).toEqual([true, 0, []]);
+  });

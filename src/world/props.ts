@@ -155,7 +155,7 @@ export class Props {
     this.sets = this.set.boards.map((b) => ({ v: stage.venue(b.venue), puzzle: PUZZLES.find((p) => p.id === b.puzzle) ?? null, done: b.done, open: false, solved: false, board: null, note: null, men: [] }));
     this.read();
     stage.onTown = () => this.sync();
-    stage.furnish = () => !!(this.jobs.length || this.making);
+    stage.furnish = () => this.wake() || !!(this.jobs.length || this.making);
     this.sync();
     stage.nav.rebuild();
   }
@@ -238,7 +238,9 @@ export class Props {
       s.open = open;
       if (open) {
         world.colliders.push(...s.men);
-        this.jobs.push(() => this.build(s));
+        const go = () => this.jobs.push(() => this.build(s));
+        if (s.v.kind === 'floor') go(); // 広場の大きな盤は、遠くからでも見える
+        else this.soon(go);
       } else {
         this.drop(s.men);
         s.board?.dispose();
@@ -253,14 +255,13 @@ export class Props {
       if (open) {
         if (own.r) c.box = [{ t: 'cyl', c: [v.x, v.z - GAP], r: own.r }];
         world.colliders.push(...c.box);
-        preloadFaces([id]);
-        this.call(id);
+        this.soon(() => c.open && (preloadFaces([id]), this.call(id)));
       } else {
         this.drop(c.box);
         stage.dismiss(id);
       }
     }
-    this.strays.sync();
+    this.soon(() => this.strays.sync());
     if (this.radio && world.isOpen(this.set.radio!.area)) this.radio.light(world.sunAt(...this.set.radio!.at));
     const at = this.set.fires.filter((f) => world.hasPoint(f.at) && world.isOpen(f.area)).map((f) => world.point(f.at));
     this.fires.at(at);
@@ -271,6 +272,18 @@ export class Props {
       this.nearGate = true;
     } else this.nearGate = false;
     this.guide.stale();
+  }
+  /** 街を歩くときにだけ要る支度。題名画面と、そこから呼ばれた先では、写らないので、歩き始めるまで待たせておく */
+  private later: (() => void)[] = [];
+  private soon(f: () => void): void {
+    if (this.app.stage.world.ahead === 'here') this.later.push(f);
+    else f();
+  }
+  /** 待たせておいた支度を始める。始めたら true */
+  private wake(): boolean {
+    if (!this.later.length || this.app.stage.world.ahead === 'here') return false;
+    for (const f of this.later.splice(0)) f();
+    return true;
   }
   /** ねこを呼ぶ。読めなければ、少しおいてもう一度 */
   private call(id: string): void {
@@ -409,6 +422,7 @@ export class Props {
   extra: { update(dt: number): void; dispose(): void } | null = null;
 
   update(dt: number): void {
+    this.wake();
     this.extra?.update(dt);
     const { stage } = this.app, { world, frank, rig } = stage, p = frank.root.position;
     this.jobs.shift()?.();
@@ -485,6 +499,7 @@ export class Props {
     this.app.stage.onTown = null;
     this.app.stage.furnish = null;
     this.jobs = [];
+    this.later = [];
     for (const s of this.sets) {
       if (s.open) this.drop(s.men);
       s.open = false;

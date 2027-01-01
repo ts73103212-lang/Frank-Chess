@@ -94,7 +94,7 @@ export class Story implements TownHost, JourneyHost {
       arrive: () => {
         const c = CITY.get(app.stage.world.city);
         app.props = new Props(app, c && propsOf(app, c));
-        app.props.extra = c?.parts?.(this.trip) ?? null;
+        app.props.extra = c?.parts?.(new Journey(app, this, c.id)) ?? null;
       },
     };
   }
@@ -160,7 +160,7 @@ export class Story implements TownHost, JourneyHost {
   /** who は、いま遊んできた相手。街のある友だちなら、その街の、リフティングをする所で並んで立つ。ねこと指したあとは、いつもの庭へ */
   async title(who = 'daniele'): Promise<void> {
     const { app } = this, city = who in FRIENDS ? FOES[who]?.city : undefined, at = city ? CITY.get(city)?.lift : undefined;
-    await app.stage.go(at ? city! : 'roma', at?.area ?? 'garden');
+    await app.stage.go(at ? city! : 'roma', at?.area ?? 'garden', 'here');
     if (at) await app.stage.bring(who);
     if (app.save.peeking) {
       app.setMode(() => new SceneMode()); // 前の場面の居場所を、本人の記録に書かせない
@@ -169,7 +169,7 @@ export class Story implements TownHost, JourneyHost {
     const { d } = this;
     this.finale.dress();
     app.props.read();
-    app.setMode(() => {
+    const m = app.setMode(() => {
       this.farewell(at && who);
       return new TitleMode(app, {
         guest: at && { id: who, x: at.x, z: at.z },
@@ -184,6 +184,8 @@ export class Story implements TownHost, JourneyHost {
         onCheck: this.check,
       });
     });
+    // この街から「つづきから」始まるなら、となりの場所も、画面が出てから、そっと読み始める
+    if (!this.unfinished && d.city === app.stage.world.city) void wait(900).then(() => app.mode === m && app.stage.world.look('near'));
   }
   /** 街のまだ無い友だちとは、ローマの庭で遊ぶ。街が替わらないので、遊び終えたら、ここで帰ってもらう */
   private farewell(keep?: string): void {
@@ -569,7 +571,9 @@ export class Story implements TownHost, JourneyHost {
     let raise!: () => void;
     try {
       // 場所は最後に。先に移ると、相手を待つ間に、まだ歩いている場面が元の場所を選びなおし、移った先が片づけられることがある
-      if (stage.world.city !== home) await stage.go(home, (t) => t.venues[venue].area);
+      const ahead = from === 'title' ? 'here' : 'near';
+      if (stage.world.city !== home) await stage.go(home, (t) => t.venues[venue].area, ahead);
+      else stage.world.look(ahead);
       await stage.bring(saved.opponent);
       await stage.travel(stage.venue(venue).area);
       this.d.last = saved.mode;
@@ -801,7 +805,7 @@ export class Story implements TownHost, JourneyHost {
     const { stage } = this.app, home = FOES[foe]?.city ?? 'roma', field = CITY.get(home)?.lift;
     this.app.audio.prime('lifting');
     preloadFaces([foe]);
-    await stage.go(home, field?.area ?? 'garden');
+    await stage.go(home, field?.area ?? 'garden', from === 'title' ? 'here' : 'near');
     await stage.bring(foe);
     this.app.setMode(() => new LiftMode(this.app, {
       level,
@@ -883,7 +887,7 @@ export class Story implements TownHost, JourneyHost {
   }
 
   private async klass(p: ClassPick): Promise<void> {
-    await this.app.stage.go('roma', 'garden');
+    await this.app.stage.go('roma', 'garden', 'here');
     const m = this.app.setMode(() => new LessonMode(this.app, {
       ...p,
       skipLabel: 'やめる',
