@@ -1,7 +1,7 @@
 import './styles/main.css';
 import { CITY, ROUTE } from './cities';
 import { App } from './game/app';
-import { befriended, chapters, toured } from './game/milestones';
+import { allOpen, befriended, chapters, toured } from './game/milestones';
 import { Story } from './game/story';
 
 const bar = [...document.querySelectorAll('#boot .row i')];
@@ -25,6 +25,12 @@ function fromCity(app: App): void {
       d.flags = { ...befriended(Object.keys(data.trips!)), ...d.flags };
       for (const [c, t] of Object.entries(data.trips!)) if (!d.trips[c]?.flags.ticket) d.trips[c] = structuredClone(t);
     }
+    app.save.save();
+    return;
+  }
+  if (id === 'check') {
+    // 場面チェックのページ。速さと場所を、はじめから画面の左下に出しておく（設定で消せる）
+    if (!d.started) Object.assign(d, structuredClone(allOpen())), (d.settings.fps = true);
     app.save.save();
     return;
   }

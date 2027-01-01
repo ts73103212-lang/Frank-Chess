@@ -55,11 +55,20 @@ const cupPage = (): Plugin => ({
       .replace(/(name="claude:search"\s+content=")[^"]*/, '$1コーギーのフランクが、友だちの犬とボールをリフティングで打ち合う、勝ち抜きの大会の見本です。画面をタップして返し、4試合勝つと優勝。「場面をえらぶ」から、とちゅうのラリーや決勝も、すぐに始められます。'),
 });
 
+/** 「場面チェック」のページ（VITE_START=check）の、題名と説明 */
+const checkPage = (): Plugin => ({
+  name: 'check-page',
+  transformIndexHtml: (html) =>
+    html
+      .replace(/<title>[^<]*<\/title>/, '<title>フランクチェス 場面チェック</title>')
+      .replace(/(name="claude:search"\s+content=")[^"]*/, '$1「フランクチェス」の確認用のページです。中身は遊ぶためのページと同じで、「場面をえらぶ」から、街・対局・リフティング・エンディングなど、どの場面へもすぐに飛べます。画面の左下に、速さと場所が出ます。遊ぶためのページの記録には、さわりません。'),
+});
+
 // base を相対にして、どの階層に置いても（静的ホスティングでもローカルでも）動くようにする
 export default defineConfig(({ mode }) => ({
   base: './',
   worker: { format: 'es' },
-  plugins: [...(mode === 'artifact' ? [modelsAsJson(), noHomeScreen()] : []), ...(process.env.VITE_START === 'speed' ? [speedPage()] : []), ...(process.env.VITE_START === 'cup' ? [cupPage()] : [])],
+  plugins: [...(mode === 'artifact' ? [modelsAsJson(), noHomeScreen()] : []), ...(process.env.VITE_START === 'speed' ? [speedPage()] : []), ...(process.env.VITE_START === 'cup' ? [cupPage()] : []), ...(process.env.VITE_START === 'check' ? [checkPage()] : [])],
   build: {
     // iOS 15 と、2021年ごろの Android の Chrome でも、書き方の古さで止まらないようにする
     target: ['es2021', 'safari15', 'chrome94', 'firefox98'],

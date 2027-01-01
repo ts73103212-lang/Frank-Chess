@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-artifact/
+dist-check/
 dist-viewer/
 *.log
 .DS_Store

@@ -5,7 +5,8 @@ import { newSave, normalize, SaveManager, type Store } from '../../src/core/save
 import { ROME_SKETCH } from '../../src/data/romeMap';
 import { BROTHER_AT } from '../../src/data/places';
 import { STOPS } from '../../src/data/town';
-import { chapters } from '../../src/game/milestones';
+import { FRIENDS } from '../../src/data/friends';
+import { allOpen, chapters } from '../../src/game/milestones';
 import { plainMarks, streets } from '../../src/ui/streetmap';
 import { inZones, type RawTown, readTown } from '../../src/world/townmap';
 
@@ -46,6 +47,18 @@ describe('節目へ飛ぶ（確認用）', () => {
     const g = last[1].data.game!, b = Game.fromMoves(g.startFen, g.moves);
     expect(b.legalMoves().find((m) => m.uci === 'h5f7')?.mate).toBe(true);
     expect(last.map((m) => m.act)).toEqual([undefined, undefined, 'finale', 'finale']);
+  });
+  it('×の印の盤では、キングもルークも、行けないマスがある', () => {
+    const g = all.find((m) => m.id === 'barred')!.data.game!, b = Game.fromMoves(g.startFen, g.moves), to = (sq: string) => b.legalMoves().filter((m) => m.uci.startsWith(sq)).map((m) => m.uci.slice(2, 4));
+    expect(b.turn).toBe('w');
+    expect(to('e1')).toEqual(expect.arrayContaining(['d1', 'd2', 'f1']));
+    expect(to('e1')).not.toContain('f2');
+    expect(to('e2').every((s) => s[0] === 'e')).toBe(true);
+  });
+  it('場面チェックのページの、はじめの記録では、どの友だちとも本気で遊べて、大会も開いている', () => {
+    const d = normalize(JSON.parse(JSON.stringify({ ...newSave(), ...allOpen() })))!;
+    expect(d.started && d.step === 'done' && !!d.flags.cup && !!d.flags.summer).toBe(true);
+    for (const id of Object.keys(FRIENDS)) expect([id, !!d.lift[id]?.ex?.win]).toEqual([id, true]);
   });
   it('どの節目の記録も、保存できる形になっていて、立つ所は歩いてよい範囲の中', () => {
     expect(new Set(all.map((m) => m.id)).size).toBe(all.length);

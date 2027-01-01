@@ -1,6 +1,7 @@
-// 節目まで飛んで、大事な場面と演出を確かめるための一覧。作っている間だけの、確認用の機能。
+// 節目まで飛んで、大事な場面と演出を確かめるための一覧。
+// 「場面チェック」のページ（VITE_START=check）では、いつも出る。遊ぶためのページに出すのは、作っている間だけ。
 // 飛んでいる間は何も保存しないので、本人の記録は変わらない（core/save.ts の peek）。
-// 完成したら CHECKING を false にする。ボタンも一覧も消える。
+// 完成したら IN_GAME を false にする。遊ぶためのページから、ボタンも一覧も消える。
 import { CITY, cityName, ROUTE } from '../cities';
 import type { CityDef } from '../cities/types';
 import { newTrip, type SaveData, type SavedGame } from '../core/save';
@@ -12,7 +13,13 @@ import { drawCup, settle } from './cup';
 import type { LiftStart } from './lift';
 import { rng } from '../core/math';
 
-export const CHECKING = true;
+/** 遊ぶためのページにも出すか */
+const IN_GAME = true;
+/** 場面チェックのページか。場所と版も、画面の左下に出す */
+export const CHECK_PAGE = import.meta.env.VITE_START === 'check';
+/** 場面チェックのページの版（日付と、コミットの番号） */
+export const EDITION = (import.meta.env.VITE_TAG as string | undefined) ?? '';
+export const CHECKING = CHECK_PAGE || IN_GAME;
 
 export interface Milestone {
   id: string;
@@ -49,6 +56,9 @@ const town = (n: number, place: SaveData['place'], flags: Record<string, number>
 /** 白の次の一手（クイーンで f7 をとる）で、チェックメイトになる盤 */
 const almost = (foe = 'tito', venue = 'tito'): SavedGame => ({ ...newGame(foe, 'story', { level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 }, 1), venue, moves: 'e2e4 e7e5 d1h5 b8c6 f1c4 g8f6'.split(' ') });
 
+/** キングは f2 へ行けず（ビショップ）、ルークは横へ動けない（うしろのキングが取られる）盤 */
+const barred = (): SavedGame => ({ ...almost(), startFen: '4r1k1/5ppp/8/2b5/8/8/P3R1PP/4K3 w - - 0 1', moves: [] });
+
 function rome(): Milestone[] {
   const n = STOPS.length, end = { ticket: 1, marks: paws(n), tito: 1, adriano: 1, beat_tito: 1, beat_adriano: 1, home: 1, sworn: 1, ...befriended(abroads()) };
   const last = (o: Partial<SaveData>): Partial<SaveData> => base({ step: 'final', visited: [...ROUTE], trips: toured(abroads()), ...o });
@@ -61,6 +71,7 @@ function rome(): Milestone[] {
     { id: 'arena', name: 'コロッセオ前の大きな盤', about: '床の盤で、詰めチェス', data: town(1, { x: 19.6, z: -20.2, yaw: 3.1 }) },
     { id: 'tito', name: 'ねこのティトと一局', about: 'ハンデを選んで対局', data: town(2, { x: 31.6, z: -25.2, yaw: 2.4 }) },
     { id: 'mate', name: 'あと一手でチェックメイト', about: 'h5 のクイーンで f7 をとると、勝ちの演出', data: { ...town(2, { x: 31.6, z: -25.2, yaw: 2.4 }, { tito: 1 }), game: almost() } },
+    { id: 'barred', name: '行けないマスの、×の印', about: 'キングかルークを押すと×が出る。×を押すと、わけが出る', data: { ...town(2, { x: 31.6, z: -25.2, yaw: 2.4 }, { tito: 1 }), game: barred() } },
     { id: 'bridge', name: '天使の橋の盤', about: '橋のまんなかで、詰めチェス', data: town(3, { x: -12, z: -30.4, yaw: 3.1 }) },
     { id: 'gate', name: '門番のアドリアーノ', about: '石の像が、目をあける', data: town(4, { x: -10.6, z: -46, yaw: 3.5 }) },
     { id: 'paws', name: '足あとが、五つそろう', about: '門番に勝ったところ。門の肉球が光る', data: town(4, { x: -10.6, z: -47.4, yaw: 3.5 }, { adriano: 1, tries_adriano: 1, beat_adriano: 1, outcome: 21 }) },
@@ -144,6 +155,12 @@ function worlds(): Milestone[] {
     { id: 'cup-lost', name: '準決勝で負けたあと', about: '残りの試合も決まる', act: 'crown', data: at({ cup: cup(2, true) }) },
   ];
 }
+
+/** 場面チェックのページの、はじめの記録。旅を終えて、対局もリフティングも大会も、どの相手・どの強さでも選べる */
+export const allOpen = (): Partial<SaveData> => {
+  const s = summer()[0].data, c = worlds().find((m) => m.id === 'cup-1')!.data;
+  return { ...s, lift: c.lift, flags: { ...s.flags, cup: 1 } };
+};
 
 export function chapters(): Chapter[] {
   const lift = Object.fromEntries(Object.keys(FRIENDS).map((k) => [k, { win: 0, loss: 0, rally: 0, perfect: 0, ex: { win: 0, loss: 0 } }]));

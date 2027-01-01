@@ -186,6 +186,7 @@ export class Story implements TownHost, JourneyHost {
     if (app.save.peeking && !peek) {
       app.setMode(() => new SceneMode()); // 前の場面の居場所を、本人の記録に書かせない
       app.save.unpeek();
+      app.spot = '';
     }
     const { d } = this;
     app.applySettings();
@@ -228,6 +229,7 @@ export class Story implements TownHost, JourneyHost {
     await app.veil(true, 320);
     app.setMode(() => new SceneMode());
     app.save.peek(m.data);
+    app.spot = m.id;
     app.props.read();
     if (m.act === 'duel') return void (await this.must(() => this.match(this.storyGame('daniele'), false)));
     if (m.act === 'gather') return void (await this.must(async () => (await app.stage.go('roma', 'garden'), void app.setMode(() => new GatherMode(app, () => void this.go(() => this.title()))))));

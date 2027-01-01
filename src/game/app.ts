@@ -9,6 +9,7 @@ import { Hud } from '../ui/hud';
 import { phrase } from '../ui/phrase';
 import { preloadFaces, Talk, type Line } from '../ui/talk';
 import { isFree } from '../world/collision';
+import { CHECK_PAGE, EDITION } from './milestones';
 import { shot, type ShotFn } from '../world/camera';
 import { Props } from '../world/props';
 import { Stage } from '../world/stage';
@@ -49,6 +50,8 @@ export class App {
   private last = 0;
   private hidden = false;
   private sinceFps = 0;
+  /** 「場面をえらぶ」で飛んだ場面。場面チェックのページで、画面写真に写す */
+  spot = '';
   /** 表示の合間で、いちばん長かったこま(ms)。ずっと重いのか、一度つまずいただけかを見分ける */
   private longest = 0;
   private frames = 0;
@@ -266,7 +269,9 @@ export class App {
       this.sinceFps += raw;
       this.longest = Math.max(this.longest, raw);
       if (this.sinceFps > 500 && !this.gfx.resting) {
-        this.fpsEl.textContent = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps${this.gfx.capped ? '上限' : ''} ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB 最長${this.longest.toFixed(0)}ms${this.losses ? ` 切${this.losses}` : ''}`;
+        // 場面チェックのページでは、画面写真だけで、版と場面と場所が分かるように出す
+        const { city, area } = this.stage.world, where = CHECK_PAGE ? `${EDITION} ${this.spot || this.mode?.name || ''} ${city}/${area}\n` : '', much = CHECK_PAGE ? '' : ` ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k`;
+        this.fpsEl.textContent = `${where}${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps${this.gfx.capped ? '上限' : ''}${much} x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB 最長${this.longest.toFixed(0)}ms${this.losses ? ` 切${this.losses}` : ''}`;
         this.frames = 0;
         this.sinceFps = this.longest = 0;
       }

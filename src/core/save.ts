@@ -236,7 +236,8 @@ export interface Store {
   removeItem(k: string): void;
 }
 
-const KEY = 'frankchess.save';
+/** 場面チェックのページ（VITE_START=check）の記録は、遊ぶためのページの記録と、名前から分ける */
+const KEY = import.meta.env.VITE_START === 'check' ? 'frankchess.check' : 'frankchess.save';
 const SLOTS = ['.a', '.b'] as const;
 
 /** FNV-1a。改ざん防止ではなく、書きかけ・欠けの検出用 */
