@@ -178,6 +178,7 @@ describe('棋風は実力の範囲を超えない', () => {
 });
 
 describe('人間らしい弱さ', () => {
+  // 「やさしい」は物語と同じで、大差がつくと、わざと詰ませずに待つ。手加減のない相手の中では、ルカの「ふつう」がいちばん弱い
   it('弱い相手も、1手詰めはほとんど見逃さない', () => {
     const puzzles = [
       '6k1/5ppp/8/8/8/8/8/R3K3 w - - 0 1',
@@ -187,7 +188,7 @@ describe('人間らしい弱さ', () => {
     let found = 0;
     for (const startFen of puzzles) {
       for (let seed = 0; seed < 20; seed++) {
-        const r = engine.think({ startFen, moves: [], profile: profileFor('luca', 'easy'), seed });
+        const r = engine.think({ startFen, moves: [], profile: profileFor('luca', 'normal'), seed });
         if (Game.fromMoves(startFen, [r.uci]).status().reason === 'checkmate') found++;
       }
     }

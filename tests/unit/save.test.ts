@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newSave, normalize, SaveManager, type SavedGame, type Store } from '../../src/core/save';
+import { newSave, normalize, SaveManager, type SavedGame, type Store, storyLevel } from '../../src/core/save';
 
 class Mem implements Store {
   m = new Map<string, string>();
@@ -64,6 +64,9 @@ describe('自動保存', () => {
   });
 
   it('リフティングの強さが3段階だったころの記録は「ふつう」になり、戦績は残る。「本気」を開いた印と戦績も残る', () => {
+    expect(storyLevel(normalize({ v: 1, exp: 'skilled' })!)).toBe('normal');
+    expect(storyLevel(normalize({ v: 1, exp: 'new', prefs: { story: 'max' } })!)).toBe('easy');
+    expect(storyLevel(normalize({ v: 1, exp: 'new', prefs: { story: 'hard' } })!)).toBe('hard');
     for (const lift of ['easy', 'normal', 'hard', undefined]) expect(normalize({ v: 1, prefs: { lift } })!.prefs.lift).toBe('normal');
     const old = normalize({ v: 1, lift: { daniele: { win: 3, loss: 1, rally: 12, perfect: 20 } } })!;
     expect(old.lift.daniele).toEqual({ win: 3, loss: 1, rally: 12, perfect: 20 });

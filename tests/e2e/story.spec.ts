@@ -24,10 +24,17 @@ test('はじめから: 導入 → 庭を歩く → 兄に話す → 入門 → �
   await p.locator('.choice', { hasText: 'はじめて' }).waitFor();
   await p.waitForTimeout(350);
   await p.locator('.choice', { hasText: 'はじめて' }).tap();
+  // 強さは、あとから設定で変えられると、はじめに知らせる
+  await expect.poll(() => p.evaluate(() => (document.querySelector('.talk-text')?.textContent ?? '').replace(/[\u200b\u2060]/g, ''))).toContain('「設定」で変えられます');
+  for (let i = 0; i < 20 && !(await p.locator('.nar-skip').count()); i++) {
+    await p.touchscreen.tap(195, 700);
+    await p.waitForTimeout(300);
+  }
   await p.locator('.nar-skip').tap();
   await p.locator('.talk-text').waitFor({ timeout: 20_000 });
   await tapUntil(p, 'walk');
   expect(await p.evaluate(() => [fc.save.data.exp, fc.save.data.step])).toEqual(['new', 'meet']);
+  expect(await p.evaluate(() => fc.save.data.prefs.story)).toBe('easy');
 
   // 庭で閉じる → 庭から
   await reopen(p);

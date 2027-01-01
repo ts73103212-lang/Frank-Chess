@@ -13,6 +13,15 @@ describe('対局相手の設定', () => {
     for (const [key, p] of Object.entries(PROFILES)) expect(p.id).toBe(key);
   });
 
+  it('「やさしい」は物語と同じ強さ。「ふつう」「つよい」「本気」と、上ほど深く読む', () => {
+    for (const c of characters) {
+      const story = PROFILES[c === 'daniele' ? 'daniele-first' : `${c}-story`], [a, b, d] = (['easy', 'normal', 'hard'] as const).map((l) => profileFor(c, l).strength);
+      expect(a, c).toEqual(story.strength);
+      expect(d.nodes, c).toBeGreaterThan(b.nodes!);
+      if (c !== 'daniele') expect(PROFILES[`${c}-ex`].strength.nodes, c).toBeGreaterThan(d.nodes!);
+    }
+  });
+
   it('完成したIDをそのまま渡せ、知らない相手はエラーにする', () => {
     expect(profileFor('daniele-first').strength.mercyLeadCp).toBeGreaterThan(0);
     expect(profileFor('daniele-ex', 'easy').id).toBe('daniele-ex');

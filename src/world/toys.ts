@@ -58,7 +58,6 @@ const FLOCKS: readonly [number, number][] = [
 /** これより遠い群れは、動かさず描かない(m) */
 const FLOCK_SEEN = 26;
 
-/** 街の遊び。どれも本編には関わらず、歩くと勝手に反応する */
 /**
  * 街に置いた音の大きさ。同じ名前の音が何か所にあっても、名前ごとに1つだけ、いちばん大きいものを返す（fire は、燃えている物の分）。
  * 同じこまで「鳴らす」と「止める」を続けて頼むと、音のファイルを毎こま開き直し、しかも鳴らない。岸の波や大聖堂の火で、画面までカクついた
@@ -73,6 +72,7 @@ export function murmurs(sounds: Life['sounds'], light: string, x: number, z: num
   return out;
 }
 
+/** 街の遊び。どれも本編には関わらず、歩くと勝手に反応する */
 export class Toys {
   readonly group = new THREE.Group();
   readonly ball: FreeBall;

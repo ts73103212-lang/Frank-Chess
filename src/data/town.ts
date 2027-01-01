@@ -100,6 +100,10 @@ export const LESSON_END: Line[] = [
   { who: 'frank', face: 'in-check', text: 'え、もう？' },
   { who: 'daniele', face: 'check', text: 'おぼえることは少ない。\n考えることが、いっぱいあるだけだ。' },
 ];
+/** はじめの問いに答えたあと */
+export const LEVEL_LATER: Line[] = [
+  { who: null, text: '相手の強さは、旅のとちゅうでも\n「設定」で変えられます。' },
+];
 /** ルールを知っているとき */
 export const KNOWS_RULES: Line[] = [
   { who: 'daniele', face: 'smile', text: '来たな。\n駒の動かし方は、もう知ってるんだったな。' },

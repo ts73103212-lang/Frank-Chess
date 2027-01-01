@@ -138,7 +138,7 @@ export interface SaveData {
   goals: number;
   cosmetics: { board: string; ball: string };
   /** フリーバトルとリフティングで最後に選んだ条件 */
-  prefs: { match: MatchOptions; lift: LiftLevel };
+  prefs: { match: MatchOptions; lift: LiftLevel; /** 物語の一局の強さ。設定で変えられる。null は、まだ決めていない記録（storyLevel） */ story: Level | null };
   /** 指しかけの一局。物語とフリーバトルで別に持ち、片方を始めてももう片方は消えない */
   game: SavedGame | null;
   free: SavedGame | null;
@@ -158,6 +158,9 @@ export const furOf = (s: Settings, touch = touchFirst()): Fur => s.fur ?? (touch
 
 export const defaultMatch = (): MatchOptions => ({ level: 'easy', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 });
 
+/** 物語の一局の強さ。決めていない古い記録は、はじめの答えから */
+export const storyLevel = (d: SaveData): Level => d.prefs.story ?? (d.exp === 'skilled' ? 'normal' : 'easy');
+
 /** 旅のおわりまで見た。題名の上に、星がともる。わけは、画面のどこにも書かない */
 export const crowned = (d: SaveData): boolean => d.step === 'final' || !!d.flags.summer;
 /** 二周目「もうひとつの夏」に入っているか。ミラノができるまでは、ローマの駅まで来たら二周目とみなす */
@@ -175,7 +178,7 @@ export function setPlace(d: SaveData, city: string, p: { x: number; z: number; y
 export const newSave = (now = Date.now()): SaveData => ({
   v: SAVE_VERSION, createdAt: now, updatedAt: now, playSec: 0, started: false, chapter: 0, step: 'opening', exp: null, visited: ['roma'], city: 'roma', trips: {}, place: null,
   lessons: {}, tally: {}, lift: {}, found: {}, flags: {}, goals: 0, cosmetics: { board: 'walnut', ball: 'classic' },
-  prefs: { match: defaultMatch(), lift: 'normal' }, game: null, free: null, last: 'story', settings: defaultSettings(),
+  prefs: { match: defaultMatch(), lift: 'normal', story: null }, game: null, free: null, last: 'story', settings: defaultSettings(),
 });
 
 /** 記録の置き場。ふだんはブラウザーの localStorage。アプリにするときは、アプリ専用の置き場をここに差しかえる（docs/DESIGN.md「保存」） */
@@ -242,6 +245,7 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   if (d.exp && !EXPERIENCES.includes(d.exp)) d.exp = null;
   // 強さが3段階だったころの記録
   if (d.prefs.lift !== 'ex') d.prefs.lift = 'normal';
+  if (!['easy', 'normal', 'hard'].includes(d.prefs.story as string)) d.prefs.story = null;
   // 置き場が1つだったころの記録
   if (d.game?.mode === 'free') [d.free, d.game, d.last] = [d.free ?? d.game, null, 'free'];
   if (!KNOWN.cities.has(d.city)) d.city = 'roma';

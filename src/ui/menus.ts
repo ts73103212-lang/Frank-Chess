@@ -3,7 +3,7 @@ import type { Level } from '../chess/profiles';
 import { CITIES, type City, mapSvg } from '../data/cities';
 import { LESSONS, type LessonDef } from '../data/lessons';
 import { PUZZLE_TOWNS, puzzleLesson, puzzlesOf } from '../data/puzzles';
-import { earnestOpen, furOf, secondLap, touchFirst, type MatchOptions, type OpponentId, type Settings } from '../core/save';
+import { earnestOpen, furOf, secondLap, storyLevel, touchFirst, type MatchOptions, type OpponentId, type Settings } from '../core/save';
 import { CITY, cityName, findsOf, ROUTE } from '../cities';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
@@ -175,6 +175,10 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
       if (end) app.audio.sfx('kick_perfect');
     }),
     h('h3', null, '対局'),
+    segRow<Level>('物語の一局の強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], storyLevel(app.save.data), (v) => {
+      app.save.data.prefs.story = v;
+      app.save.soon();
+    }, 'つぎに始める一局から変わります'),
     segRow('盤の見え方', [['3d', '立体'], ['2d', '真上から']], s.view, (v) => set('view', v), '対局中のボタンでも切り替えられます'),
     app.save.data.flags.beat_ex ? segRow('盤と駒', [['walnut', '木'], ['silver', '銀']], app.save.data.cosmetics.board, (v) => ((app.save.data.cosmetics.board = v), app.save.soon()), '次に盤を出したときから変わります') : '',
     switchRow('指す前に、もう一度押して決める', s.confirm, (v) => set('confirm', v), '押しまちがいが気になるときに'),

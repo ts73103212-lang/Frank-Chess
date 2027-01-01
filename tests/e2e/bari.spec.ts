@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, moves, myTurn, pick, play, seed, talkOut, test, walking } from './helpers';
+import { expect, moves, myTurn, pick, play, savedGame, seed, talkOut, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -166,4 +166,44 @@ test('ルカとの一局は「バーリの勝負」の幕から。街だけの�
   expect(await p.evaluate(() => fc.audio.tracks.map((t: { name: string }) => t.name).sort())).toEqual(['bari_duel', 'bari_duel_hot']);
   await play(p, 'e2', 'e4');
   await expect.poll(() => moves(p)).toMatch(/^e2e4/);
+});
+
+test('ルカに3回負けると、クイーン落ちを選べる。強さは設定で変えられ、つぎの一局から効く', async ({ game: p }) => {
+  test.setTimeout(180_000);
+  const at = begin(ALL.slice(0, -1));
+  await seed(p, { ...at, flags: { ...at.flags, luca: 1, lost_luca: 1, tries_luca: 1 }, last: 'story', game: savedGame('e2e4 e7e5', {}, { opponent: 'luca', venue: 'molo' }) });
+  const lose = async (): Promise<void> => {
+    await p.locator('#resign').tap();
+    await p.waitForTimeout(400);
+    await p.locator('.dialog .btn.red').tap();
+    await p.locator('#result-next').waitFor({ timeout: 25_000 });
+    await p.waitForTimeout(350);
+  };
+  const again = async (label: string): Promise<[number, string]> => {
+    await p.locator('.result .btn', { hasText: label }).tap();
+    for (let i = 0; i < 60 && !(await p.evaluate(() => fc.mode?.name === 'match' && fc.mode.s.phase === 'mine')); i++) {
+      if (await p.locator('#duel').count()) await p.locator('#duel').tap({ timeout: 1000 }).catch(() => undefined);
+      await p.waitForTimeout(500);
+    }
+    await myTurn(p);
+    return p.evaluate(() => [fc.mode.s.game.material().b.q, fc.save.data.game.options.level]);
+  };
+  const queenless = p.locator('.result .btn', { hasText: 'クイーン落ちで' });
+  await p.locator('#continue').tap();
+  await myTurn(p, 2);
+  // 2回めの負け。まだ選べず、かってにクイーン落ちにもならない。強さだけ、設定で上げておく
+  await p.locator('#match-menu').tap();
+  await p.locator('.sheet .btn', { hasText: '設定' }).tap();
+  await p.getByRole('radiogroup', { name: '物語の一局の強さ' }).getByRole('radio', { name: 'ふつう' }).tap();
+  await p.locator('.sheet').last().locator('[aria-label="閉じる"]').tap();
+  await p.waitForTimeout(400);
+  await p.locator('.sheet .btn', { hasText: '対局にもどる' }).tap();
+  await p.waitForTimeout(400);
+  await lose();
+  await expect(queenless).toHaveCount(0);
+  expect(await again('もう一局')).toEqual([1, 'normal']);
+  // 3回め。選べる
+  await lose();
+  await expect(queenless).toBeVisible();
+  expect(await again('クイーン落ちで')).toEqual([0, 'normal']);
 });
