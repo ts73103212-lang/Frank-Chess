@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CASTER_LAYER, type Dog } from '../characters/dog';
 import { clamp, damp, lerp, smooth } from '../core/math';
-import { ballPose, HOME, LiftMatch, REACH, STREAK, suggestOffset, TARGET, type Flight, type Grade, type LiftEvent, type LiftLevel, type Side, type Spot } from '../lifting/core';
+import { ballPose, HOME, LiftMatch, REACH, STREAK, suggestOffset, WINDOW, type Flight, type Grade, type LiftEvent, type LiftLevel, type LiftOptions, type Side, type Spot } from '../lifting/core';
 import { button, h, leave, note } from '../ui/dom';
 import { confirmBox, openSettings, sheet } from '../ui/menus';
 import { phrase } from '../ui/phrase';
@@ -33,6 +33,12 @@ export interface LiftOptionsUi {
   rival?: string;
   field?: LiftField;
   tutorial?: boolean;
+  /** 決まりの一部を変える: 先取の点・相手の回数・速さ。省くと、いつもの1対1 */
+  rules?: Partial<Pick<LiftOptions, 'target' | 'keep' | 'power' | 'from' | 'steady' | 'drill'>>;
+  /** 始まりの大きな文字と、終わりの大きな文字。省くと、いつもの言葉 */
+  words?: { open?: [string, string | null]; over?: string };
+  /** 球が弟へ飛んできたとき・指が触れたときに、時刻を知らせる（速さテスト） */
+  watch?: { ball(b: { at: number; dur: number; wide: number; rally: number; special: boolean }): void; tap(t: number): void };
   onEnd: (r: LiftEnd) => void;
   onQuit: () => void;
   /** 計測用: 自動で蹴る。ずれ(秒)を返す */
@@ -106,7 +112,7 @@ export class LiftMode implements Mode {
   private num: Record<Side, HTMLElement>;
   private face: Record<Side, HTMLImageElement>;
   private dots: Record<Side, HTMLElement>;
-  private rallyEl = h('span', null, `${TARGET}点先取`);
+  private rallyEl = h('span');
   private hint = h('div', { class: 'lf-hint', hidden: true });
   private hintKey = '';
   private big: HTMLElement | null = null;
@@ -164,7 +170,8 @@ export class LiftMode implements Mode {
     const C = this.C.set(this.field.x, 0, this.field.z), at = (s: Side) => ({ ...STAND[s], x: C.x + STAND[s].x, z: C.z + STAND[s].z });
     this.SPOT = { player: at('player'), rival: at('rival') };
     this.crowd = new Crowd((this.field.seats ?? SEATS).map(([x, z]) => [C.x + x, C.z + z]));
-    this.match = new LiftMatch({ level: o.level, rivalSpecial: this.pal.trick, keep: this.pal.keep, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off) });
+    this.match = new LiftMatch({ level: o.level, rivalSpecial: this.pal.trick, keep: this.pal.keep, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off), ...o.rules });
+    this.rallyEl.textContent = o.rules?.drill ? `のこり ${o.rules.drill}球` : `${this.match.target}点先取`;
     this.app.gfx.targetFps = 60;
     this.app.gfx.meter.reset();
     const mk = (s: Side, who: string, label: string) => {
@@ -226,8 +233,9 @@ export class LiftMode implements Mode {
     // 試合の間は、となりの場所の先読みを休む
     this.app.stage.world.rest(true);
     this.app.gfx.meter.reset();
-    if (this.o.level === 'ex') this.setBig(`本気の${this.pal.name}`, '縮む輪は出ない。影と高さで読もう', 2300);
-    else this.setBig(`${TARGET}点先取`, '画面のどこかを、ワンタップで蹴る', 1900);
+    if (this.o.words?.open) this.setBig(...this.o.words.open, 2300);
+    else if (this.o.level === 'ex') this.setBig(`本気の${this.pal.name}`, '縮む輪は出ない。影と高さで読もう', 2300);
+    else this.setBig(`${this.match.target}点先取`, '画面のどこかを、ワンタップで蹴る', 1900);
     this.app.audio.sfx('whistle_start', { delay: 0.5 });
   }
   /** 幕の裏の下ごしらえ。試合のとちゅうで初めて出る物（輪・尾・火花）も、一度描いておく。初めて描くこまは、用意に時間がかかるため */
@@ -288,6 +296,7 @@ export class LiftMode implements Mode {
     const now = performance.now(), at = Math.abs(now - stamp) < 700 ? stamp : now;
     if (this.clock < 0.9) return; // 始まりの合図の間は受け付けない
     const t = this.clock + ((at - this.anchor) / 1000) * this.app.timeScale - LAG - this.app.save.data.settings.offset / 1000;
+    this.o.watch?.tap(t);
     this.handle(this.match.tap(t));
   }
 
@@ -436,6 +445,7 @@ export class LiftMode implements Mode {
 
   private launch(f: Flight): void {
     this.cur = f;
+    if (f.to === 'player') this.o.watch?.ball({ at: f.t0 + f.dur, dur: f.dur, wide: WINDOW.bad * this.match.tight, rally: this.match.rally, special: !!f.special });
     this.loose = false;
     this.toss = null;
     this.from.copy(this.pos);
@@ -540,7 +550,7 @@ export class LiftMode implements Mode {
         audio.sfx('kick_good', { pan: e.side === 'player' ? -0.3 : 0.3 });
         this.trail.color.set('#fff3cf');
         this.trail.strength = 0.35;
-        this.rallyEl.textContent = 'ラリー 0';
+        this.count(0);
         break;
       }
       case 'kick': {
@@ -575,7 +585,7 @@ export class LiftMode implements Mode {
           this.crowd.cheer(0.5);
         } else if (e.grade === 'great') this.sparks.burst(this.pos, 6, ['#bfe8ff', '#ffffff'], { speed: 1.5, size: 0.14 });
         if (e.special) this.special(e.side);
-        this.rallyEl.textContent = `ラリー ${e.rally}`;
+        this.count(e.rally);
         this.refreshDots();
         if (!this.told && m.sway > 0 && this.o.level !== 'ex' && (this.app.save.data.flags.liftOpen ?? 0) < LEARNED) {
           this.told = true;
@@ -641,12 +651,12 @@ export class LiftMode implements Mode {
         w.play(e.side === 'player' ? 'cheer' : 'wave1');
         this.crowd.cheer(me ? 1 : 0.3);
         const last = Math.max(e.player, e.rival);
-        if (this.o.level === 'ex' && me && !this.roused && e.player - e.rival >= 2 && last < TARGET) {
+        if (this.o.level === 'ex' && me && !this.roused && e.player - e.rival >= 2 && last < m.target) {
           // 負けているほど、取りこぼさなくなる（core.ts の TENSION）。その合図
           this.roused = true;
           setTimeout(() => !this.gone && this.say(this.pal.roused), 1500);
         }
-        if (last < TARGET) this.setBig(me ? 'フランクに 1点！' : `${this.pal.name}に 1点`, last === TARGET - 1 ? 'あと1点で決着' : `ラリー ${e.rally}`, 1250);
+        if (last < m.target && !this.o.rules?.drill) this.setBig(me ? 'フランクに 1点！' : `${this.pal.name}に 1点`, last === m.target - 1 ? 'あと1点で決着' : `ラリー ${e.rally}`, 1250);
         break;
       }
       case 'ready': {
@@ -658,7 +668,8 @@ export class LiftMode implements Mode {
         for (const s of ['player', 'rival'] as const) this.dog(s).mood = s === 'player' ? 'smile' : 'smile';
         this.face.player.src = faceUrl('frank', 'smile');
         this.face.rival.src = faceUrl(this.rival, 'smile');
-        this.rallyEl.textContent = m.score.player === TARGET - 1 || m.score.rival === TARGET - 1 ? 'マッチポイント' : `${TARGET}点先取`;
+        if (this.o.rules?.drill) this.count(0);
+        else this.rallyEl.textContent = m.score.player === m.target - 1 || m.score.rival === m.target - 1 ? 'マッチポイント' : `${m.target}点先取`;
         break;
       }
       case 'over':
@@ -685,7 +696,8 @@ export class LiftMode implements Mode {
     const { audio } = this.app, m = this.match, f = this.dog('player'), d = this.dog('rival');
     audio.bgm(null, 0.5);
     this.setHint('', '');
-    this.setBig(win ? 'フランクの\n勝ち！' : `${this.pal.name}の\n勝ち`, `${m.score.player} - ${m.score.rival}`, 2600);
+    if (this.o.words?.over) this.setBig(this.o.words.over, null, 2600);
+    else this.setBig(win ? 'フランクの\n勝ち！' : `${this.pal.name}の\n勝ち`, `${m.score.player} - ${m.score.rival}`, 2600);
     setTimeout(() => {
       audio.jingle(win ? 'lift_win' : 'lift_lose');
       if (win) this.sparks.burst(_a.copy(this.C).setY(2.6), 60, ['#ee7f1a', '#f4b63f', '#1d9b63', '#ffffff', '#d33d2c'], { speed: 1.6, up: 1.8, gravity: 2.2, life: 1.8, size: 0.16, spread: 2.2 });
@@ -704,6 +716,12 @@ export class LiftMode implements Mode {
   }
 
   // ---------------------------------------------------------------- 表示
+
+  private count(rally: number): void {
+    const { drill } = this.o.rules ?? {};
+    if (drill) this.num.player.textContent = String(this.match.taken - this.match.score.rival);
+    this.rallyEl.textContent = drill ? `のこり ${drill - this.match.taken}球` : `ラリー ${rally}`;
+  }
 
   private refreshDots(): void {
     for (const s of ['player', 'rival'] as const) {
@@ -753,7 +771,7 @@ export class LiftMode implements Mode {
         if (next === 'quit') this.o.onQuit();
       },
     });
-    sh.body.append(note(`いま ${this.match.score.player} - ${this.match.score.rival}。落とした側の相手に1点、先に${TARGET}点で勝ちです。`));
+    sh.body.append(note(`いま ${this.match.score.player} - ${this.match.score.rival}。落とした側の相手に1点、先に${this.match.target}点で勝ちです。`));
     sh.foot.append(
       button('つづける', { class: 'orange', icon: 'play', onTap: () => sh.close() }),
       button('設定', { class: 'paper', icon: 'gear', onTap: () => openSettings(this.app) }),

@@ -37,11 +37,20 @@ const noHomeScreen = (): Plugin => {
   };
 };
 
+/** 「100回の速さテスト」だけのページ（VITE_START=speed）の、題名と説明 */
+const speedPage = (): Plugin => ({
+  name: 'speed-page',
+  transformIndexHtml: (html) =>
+    html
+      .replace(/<title>[^<]*<\/title>/, '<title>100回の速さテスト</title>')
+      .replace(/(name="claude:search"\s+content=")[^"]*/, '$1コーギーのフランクと、ボールをリフティングで打ち合う、反射神経のテストです。つづくまで・40球・もっと速い40球の3つから選び、画面をタップして返します。終わると、押す時刻のずれと、100回つづく見こみが出ます。'),
+});
+
 // base を相対にして、どの階層に置いても（静的ホスティングでもローカルでも）動くようにする
 export default defineConfig(({ mode }) => ({
   base: './',
   worker: { format: 'es' },
-  plugins: mode === 'artifact' ? [modelsAsJson(), noHomeScreen()] : [],
+  plugins: [...(mode === 'artifact' ? [modelsAsJson(), noHomeScreen()] : []), ...(process.env.VITE_START === 'speed' ? [speedPage()] : [])],
   build: {
     // iOS 15 と、2021年ごろの Android の Chrome でも、書き方の古さで止まらないようにする
     target: ['es2021', 'safari15', 'chrome94', 'firefox98'],

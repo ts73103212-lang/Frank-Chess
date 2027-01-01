@@ -40,9 +40,17 @@ async function start(): Promise<void> {
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) (window as unknown as { fc: App }).fc = app;
   fromCity(app);
   await Promise.all([app.load(progress), fonts()]);
+  if (import.meta.env.VITE_START === 'speed') {
+    // 「100回の速さテスト」だけのページ（src/game/speed.ts）
+    await new (await import('./game/speed')).SpeedTest(app).home(true);
+    return opened();
+  }
   const story = new Story(app);
   (window as unknown as { fcStory?: Story }).fcStory = import.meta.env.DEV ? story : undefined;
   await story.title();
+  opened();
+}
+function opened(): void {
   boot.classList.add('done');
   setTimeout(() => boot.remove(), 600);
 }
