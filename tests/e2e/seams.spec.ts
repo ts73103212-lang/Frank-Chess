@@ -63,6 +63,39 @@ test('相手が手を伸ばしている間に「待った」や、すばやい�
   expect(await p.evaluate(() => { const { b3 } = fc.mode.table, m = b3.men.find((x: { sq: number; dead: boolean }) => x.sq === b3.__to && !x.dead); return m && [Math.round(m.x + 3.5) + Math.round(3.5 - m.z) * 8, Math.abs(m.y) < 0.01]; })).toEqual([await p.evaluate(() => fc.mode.table.b3.__to), true]);
 });
 
+test('遊びから街へもどる幕が上がりきる前に、つづけて押しても、済んだ用事がやり直しにならない', async ({ game: p }) => {
+  test.setTimeout(120_000);
+  await seed(p, { started: true, exp: 'rules', step: 'after', city: 'bari', visited: ['roma', 'bari'], flags: { ticket: 1, lifted: 1, marks: 31 }, trips: { bari: { ...trip(), flags: { met: 1, seen_ball: 1 } } } });
+  await p.locator('#continue').tap();
+  await walking(p);
+  const s = await p.evaluate(() => { const x = fc.mode.spots.find((q: { goal?: boolean }) => q.goal); return [x.x, x.z]; });
+  await p.evaluate(([x, z]) => fc.mode.walker.goTo(x, z), s);
+  await p.locator('#action', { hasText: '話す' }).tap({ timeout: 30_000 });
+  await p.getByRole('button', { name: 'リフティングで勝負！' }).tap({ timeout: 20_000 });
+  await p.waitForFunction(() => fc.mode?.name === 'lift' && !fc.veiled, null, { timeout: 60_000 });
+  // 勝ったことにして、札のボタンを押す。そのあと、ボタンが出しだい、こまごとに押しつづける
+  await p.evaluate(() => void fc.mode.o.onEnd({ win: true, me: 3, foe: 0, rally: 9, perfect: 3, specials: 0, sec: 40, offset: 0 }));
+  await p.locator('#result-next').waitFor({ timeout: 20_000 });
+  await p.waitForTimeout(700);
+  await p.evaluate(() => {
+    const f = (): void => {
+      if (fc.talk.open) return;
+      document.querySelector<HTMLElement>('#action')?.click();
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e' }));
+      requestAnimationFrame(f);
+    };
+    document.querySelector<HTMLElement>('#result-next')!.click();
+    requestAnimationFrame(f);
+  });
+  await p.waitForFunction(() => fc.talk.open, null, { timeout: 40_000 });
+  await p.waitForTimeout(700);
+  expect(await p.locator('.choice').count(), '終わったあとの会話に、はじめの選択肢が重なる').toBe(0);
+  await talkOut(p);
+  await walking(p);
+  const d = await data(p);
+  expect([!!d.trips.bari.done.ball, d.lift.luca.win]).toEqual([true, 1]);
+});
+
 test('時計は、指せるようになってから進む。メニューを開いたまま決着がついたら、メニューは閉じて結果の札だけが出る', async ({ game: p }) => {
   await seed(p, { started: true, exp: 'rules', step: 'done', flags: { ticket: 1, lifted: 1 }, free: savedGame('', { base: 300 }, { mode: 'free', clock: { w: 300_000, b: 300_000 } }), last: 'free' });
   await p.locator('#continue').tap();

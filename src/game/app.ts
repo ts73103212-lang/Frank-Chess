@@ -309,7 +309,7 @@ export class App {
   }
 
   /** 幕が見えているか。上がりきるまで */
-  private veiled = false;
+  veiled = false;
   /** 幕が下りきって、街がまったく見えないか */
   private shut = false;
   async veil(on: boolean, ms = 400, dark = false): Promise<void> {

@@ -395,7 +395,7 @@ export class WalkMode implements Mode {
   }
 
   private async use(s: Spot): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || this.app.veiled) return;
     this.walker.halt();
     const p = this.app.stage.frank.root.position, to = s.face ?? s;
     this.walker.turnTo(Math.atan2(to.x - p.x, to.z - p.z));
@@ -594,9 +594,10 @@ export class WalkMode implements Mode {
       this.showMap();
     }
 
-    // 近くにある調べられる物。会話の窓と同じ所にボタンが出るので、窓が消えた直後は出さない
+    // 近くにある調べられる物。会話の窓と同じ所にボタンが出るので、窓が消えた直後は出さない。
+    // 幕が上がりきるまでも出さない。上がったところで、対局や遊びのあとの会話が始まることがある
     let near: Spot | null = null, nd = 1e9;
-    if (!this.busy && !this.input.settling)
+    if (!this.busy && !this.input.settling && !this.app.veiled)
       for (const q of this.spots) {
         if (q.when && !q.when()) continue;
         const d = Math.hypot(q.x - p.x, q.z - p.z), k = d - (q.goal ? 0.9 : q.id === this.palId ? 0.5 : 0); // めあてが先。門の前では、兄のとなりにねこもいる

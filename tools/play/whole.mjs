@@ -241,7 +241,7 @@ function target(s) {
   const k = (q) => `${s.city}/${s.step}/${q.goal ? `${s.done}/${s.marks}/` : ''}${q.id}`, far = (q) => Math.hypot(q.x - s.at[0], q.z - s.at[1]);
   const side = s.spots.filter((q) => !q.goal && !tried.has(k(q)) && !/^(menu|station)$/.test(q.id)).sort((a, c) => far(a) - far(c));
   const goal = s.spots.filter((q) => q.goal && (fails.get(k(q)) ?? 0) < 4).sort((a, c) => /^do-/.test(c.id) - /^do-/.test(a.id) || far(a) - far(c));
-  const go = /駅/.test(s.goal) && s.spots.find((q) => q.id === 'station'), t = (TOUR && side[0]) || (go && (fails.get(k(go)) ?? 0) < 4 && go) || goal[0] || side[0] || s.spots.find((q) => q.id === 'station');
+  const go = /駅/.test(s.goal) && s.spots.find((q) => q.id === 'station'), up = s.area === 'tetto' && s.spots.find((q) => q.id === 'finestrella'), t = (TOUR && side[0]) || up || (go && (fails.get(k(go)) ?? 0) < 4 && go) || goal[0] || side[0] || s.spots.find((q) => q.id === 'station');
   return t && { ...t, k: k(t) };
 }
 async function walk(s) {
@@ -279,8 +279,8 @@ const MESS = ['reload', 'crash', 'hide', 'menu', 'lose', 'offline', 'tap'];
 async function mess(s) {
   const k = (E.MESS ?? MESS.join(',')).split(','), m = k[Math.floor(rnd() * k.length)];
   say(`  〜乱す ${m}（${s.mode} ${s.city}/${s.area} ${s.talk ? '会話' : ''}${s.veil ? '幕' : ''}${s.gim ?? ''}）`);
-  if (m === 'reload') { await p.reload(); await ready(); }
-  else if (m === 'crash') { const was = p; await cdp.send('Page.crash').catch(() => undefined); await page(); await was.close().catch(() => undefined); }
+  if (m === 'reload') { await ctx.setOffline(false); await p.reload(); await ready(); }
+  else if (m === 'crash') { const was = p; await Promise.race([cdp.send('Page.crash').catch(() => undefined), p.waitForTimeout(1500).catch(() => undefined)]); await page(); await was.close().catch(() => undefined); }
   else if (m === 'hide') { await p.evaluate(async (ms) => { let on = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => on }); Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (on ? 'hidden' : 'visible') }); document.dispatchEvent(new Event('visibilitychange')); await new Promise((r) => setTimeout(r, ms)); on = false; document.dispatchEvent(new Event('visibilitychange')); }, 300 + rnd() * 2500); }
   else if (m === 'menu') { const e = p.locator('#menu, #match-menu, #lift-menu').first(); if (await e.count()) { await e.tap({ timeout: 1500 }).catch(() => undefined); await p.waitForTimeout(500); const c = p.locator('.sheet [aria-label="閉じる"]').first(); if (await c.count()) await c.tap({ timeout: 2500 }).catch(() => undefined); } }
   else if (m === 'lose') { await p.evaluate(async (ms) => { const g = fc.gfx.renderer.getContext().getExtension('WEBGL_lose_context'); g.loseContext(); await new Promise((r) => setTimeout(r, ms)); g.restoreContext(); }, 50 + rnd() * 900); await p.waitForTimeout(1500); }
