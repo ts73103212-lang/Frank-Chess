@@ -959,7 +959,7 @@ export class Story implements TownHost, JourneyHost {
           h('div', { class: 'nums' }, h('div', null, h('b', null, r.rally), '最長ラリー'), h('div', null, h('b', null, r.perfect), 'PERFECT'), h('div', null, h('b', null, r.specials), '得意技')),
           r.offset === null ? null : this.tune(r.offset),
           opened ? h('div', { class: 'opened', role: 'status' }, icon('ball'), h('p', null, phrase(`${ex ? 'タイトルの「リフティング」でも、' : ''}${name}の「本気」が選べるようになりました。`))) : null,
-          h('div', { class: 'two' }, opened && !ex ? button('本気に挑む', { class: 'paper', onTap: () => done('ex'), id: 'lift-ex' }) : button('もう一回', { class: 'paper', onTap: () => done(level) }), button(from === 'walk' ? (lap && this.abroad ? '街にもどる' : '庭にもどる') : 'おわる', { class: 'orange', onTap: () => done(null), id: 'result-next' })),
+          h('div', { class: 'two' }, opened && !ex ? button('本気に挑む', { class: 'paper', onTap: () => done('ex'), id: 'lift-ex' }) : button('もう一回', { class: 'paper', onTap: () => done(level) }), button(from === 'walk' ? (this.abroad ? '街にもどる' : '庭にもどる') : 'おわる', { class: 'orange', onTap: () => done(null), id: 'result-next' })),
         ),
       );
       app.ui.append(card);
