@@ -59,6 +59,9 @@ export async function passa(j: Journey, kind: Kind, move: () => Promise<unknown>
     cam.layers.mask = 0; // 絵のうしろの街は描かない
     const go = move();
     await Promise.all([go, wait(least - (performance.now() - t0))]);
+  } catch (e) {
+    void leave(el, 420); // 裏の用意をやめても、絵を画面に残さない
+    throw e;
   } finally {
     cam.layers.mask = mask;
     later.forEach(clearTimeout);

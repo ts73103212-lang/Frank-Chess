@@ -7,12 +7,22 @@ const stem = (src: string) => ({ ...song(src), loopLength: 64, bpm: 120 });
 const MAN = { bgm: { match_calm: song('calm.mp3'), match_tense: song('tense.mp3'), cats: song('cats.mp3'), low: stem('low.mp3'), mid: stem('mid.mp3'), top: stem('top.mp3') }, jingle: {}, sfx: {} };
 const TOWN = { bgm: { bari_duel: song('duel.mp3'), bari_duel_hot: song('hot.mp3') } };
 
-let on: Map<string, { value: number; at: number }>, starts: Map<string, number>, letTown: () => void, now: number;
+/** 鳴らし始めた音源。つなぎを先に外した物（cut）は、Safari では終わりにならず、曲のデータが残る */
+interface Source { buffer: null | { name: string }; to: { off: boolean }; ends: number | null; ended: boolean; cut: boolean; onended?: () => void }
+let on: Map<string, { value: number; at: number }>, starts: Map<string, number>, letTown: () => void, now: number, sources: Source[];
+/** 時計を進め、止める時刻の来た音源に「終わり」を知らせる */
+const pass = (sec: number) => {
+  now += sec;
+  for (const s of sources) if (!s.ended && s.ends !== null && s.ends <= now) {
+    if (s.to.off) s.cut = true;
+    else (s.ended = true), s.onended?.();
+  }
+};
 const param = () => {
   const p = { value: 0, at: 0, setTargetAtTime: (v: number, at: number) => void ((p.value = v), (p.at = at)), setValueAtTime: () => undefined, linearRampToValueAtTime: (v: number) => void (p.value = v), cancelScheduledValues: () => undefined };
   return p;
 };
-const node = () => ({ gain: param(), connect: (to: unknown) => to, disconnect: () => undefined });
+const node = () => ({ gain: param(), off: false, connect: (to: unknown) => to, disconnect() { this.off = true; } });
 class Ctx {
   get currentTime() {
     return now;
@@ -23,7 +33,13 @@ class Ctx {
   createDynamicsCompressor = () => ({ ...node(), threshold: param(), ratio: param(), attack: param(), release: param() });
   createBufferSource = () => {
     let gain: { value: number; at: number };
-    const s = { buffer: null as null | { name: string }, connect: (to: { gain: { value: number; at: number } }) => ((gain = to.gain), to), start: (at: number) => (on.set(s.buffer!.name, gain), starts.set(s.buffer!.name, at)) };
+    const s = {
+      buffer: null as null | { name: string }, to: { off: false }, ends: null as number | null, ended: false, cut: false,
+      connect: (to: { gain: { value: number; at: number }; off: boolean }) => ((gain = to.gain), (s.to = to), to),
+      disconnect: () => undefined,
+      start: (at: number) => (on.set(s.buffer!.name, gain), starts.set(s.buffer!.name, at), sources.push(s)),
+      stop: (at: number) => void (s.ends = at),
+    };
     return s;
   };
   resume = () => Promise.resolve();
@@ -39,6 +55,7 @@ describe('対局の曲', () => {
     vi.useFakeTimers();
     on = new Map();
     starts = new Map();
+    sources = [];
     now = 0;
     vi.stubGlobal('window', { AudioContext: Ctx, setTimeout, clearTimeout });
     const wait = new Promise<void>((r) => (letTown = r));
@@ -64,6 +81,19 @@ describe('対局の曲', () => {
     a.setTension(1);
     expect(on.get('calm.mp3')!.value).toBeCloseTo(0);
     expect(on.get('tense.mp3')!.value).toBeCloseTo(0.7);
+  });
+
+  it('曲が替わったら、前の曲の音源を止める。つなぎを外すのは、止まったあと（先に外すと、iPhone で曲のデータが残りつづける）', async () => {
+    a.bgm('cats');
+    await settle();
+    const old = [...sources];
+    expect(old).toHaveLength(1);
+    a.matchBgm();
+    await settle();
+    await vi.advanceTimersByTimeAsync(5000); // 画面の時計だけが進み、音の時計は止まっている（裏へ回した）間も、外さない
+    expect(old[0].to.off).toBe(false);
+    pass(5);
+    expect(old.map((s) => [s.ended, s.cut, s.buffer, s.to.off])).toEqual([[true, false, null, true]]);
   });
 
   it('_hot のある曲は、もとの曲を鳴らしたまま、緊張するほど _hot を重ねる。2つは同時に始まる', async () => {
@@ -134,4 +164,31 @@ describe('対局の曲', () => {
     a.bgm(null);
     expect(a.stemTime).toBeNull();
   });
+});
+
+it('目録を読みそこねても、つぎにタップしたときに取り直して、待たせていた曲を始める', async () => {
+  vi.useFakeTimers();
+  on = new Map();
+  starts = new Map();
+  sources = [];
+  now = 0;
+  let down = true, asked = 0;
+  vi.stubGlobal('window', { AudioContext: Ctx, setTimeout, clearTimeout });
+  vi.stubGlobal('fetch', async (u: string) => {
+    if (u.endsWith('manifest.json')) asked++;
+    if (down) throw new TypeError('Load failed');
+    return { ok: true, json: async () => structuredClone(MAN), arrayBuffer: async () => new TextEncoder().encode(u.split('/').pop()!).buffer };
+  });
+  const a = new GameAudio();
+  void a.init();
+  a.bgm('cats');
+  a.unlock();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect([asked, on.size]).toEqual([3, 0]);
+  down = false;
+  a.unlock();
+  await settle();
+  expect([...on.keys()]).toEqual(['cats.mp3']);
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
 });

@@ -156,7 +156,8 @@ export class Town {
         await app.converse(s.before);
         d.flags[key] = 1;
       }
-      await this.host.go(() => {
+      await this.host.go(async () => {
+        await app.pieces();
         void app.setMode(() => new LessonMode(app, {
           lessons: [puzzleLesson(p)],
           note: s.venue,

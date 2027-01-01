@@ -583,7 +583,7 @@ export class Board3D implements BoardView {
     const inv = this.group.matrixWorld.clone().invert(), o = r.ray.origin.clone().applyMatrix4(inv), d = r.ray.direction.clone().transformDirection(inv);
     const k = (0.45 - o.y) / d.y;
     if (!(k > 0)) return;
-    this.tweens = [];
+    this.finishTweens(); // 相手の駒がまだ動いていれば、着いた所まで進めてから
     man.x = clamp(o.x + d.x * k, -4.6, 4.6);
     man.z = clamp(o.z + d.z * k, -4.6, 4.6);
     man.y = 0.45;

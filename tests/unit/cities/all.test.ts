@@ -185,6 +185,7 @@ describe.each([...CITY.values()].map((c) => [c.id, c] as const))('%s', (id, c: C
   it('記録に書いても、読み直せる', () => {
     const s = newSave(1);
     s.city = id;
+    s.visited.push(id);
     s.trips[id] = { done: { [c.tasks[0].id]: 5 }, flags: { met: 1 }, place: { x: 1, z: 2, yaw: 0 }, outcome: { foe: c.friend, result: 'win' } };
     expect(normalize(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
