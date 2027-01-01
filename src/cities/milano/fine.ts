@@ -232,7 +232,6 @@ export async function finale(j: Journey, seated = false): Promise<void> {
       const text = h('p'), el = h('div', { class: 'milano-onde', role: 'status' }, h('img', { src: faceUrl('radio', 'smile'), alt: '' }), text);
       app.ui.append(el);
       kill.push(() => el.remove());
-      app.audio.sfx('radio_murmur', { gain: 0.5 });
       await nap(700);
       for (const v of all) {
         text.replaceChildren(phrase(v ? v[0] : 'ザー……'));

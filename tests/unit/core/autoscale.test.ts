@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AutoScale, Tuners } from '../../../src/core/autoscale';
+import { AutoScale, type Scene, Tuners } from '../../../src/core/autoscale';
 import { calm } from '../../../src/core/gfx';
 import { defaultSettings, furOf } from '../../../src/core/save';
 import { furFor } from '../../../src/world/stage';
@@ -138,7 +138,7 @@ describe('場面ごとの細かさ', () => {
   /** 端末に置く覚え書きのまね */
   const memo = (m = new Map<string, number>()) => ({ m, get: (k: string) => m.get(k) ?? null, set: (k: string, v: number | null) => void (v === null ? m.delete(k) : m.set(k, v)) });
   /** 1こまずつ渡して sec 秒。重い（30fps に届かない）こまの合計(秒)を返す */
-  const play = (t: Tuners, s: 'walk' | 'talk' | 'lift', d: (k: number) => number, sec: number, fps = 45): number => {
+  const play = (t: Tuners, s: Scene, d: (k: number) => number, sec: number, fps = 45): number => {
     let heavy = 0;
     for (let now = 0; now < sec; ) {
       const a = t.of(s), ms = d(a.scale);
@@ -156,6 +156,29 @@ describe('場面ごとの細かさ', () => {
     play(t, 'walk', stroll, 20);
     expect(play(t, 'talk', talk, 20)).toBe(0);
     expect(t.of('walk').scale).toBe(1);
+  });
+
+  it('軽い対局の間に細かさが上がっても、もどった街は、歩いていたときの細かさのまま。出だしがカクつかない', () => {
+    // 大聖堂の中のような重い所を歩き、3分の軽い対局をして、もどる
+    const t = new Tuners(memo(), true), heavy = (k: number): number => (k > 0.8 ? 35 : 16.7), board = (): number => 16.7;
+    expect(play(t, 'walk', heavy, 12)).toBeGreaterThan(0);
+    const own = t.of('walk').scale;
+    expect(own).toBeLessThan(0.8);
+    play(t, 'board', board, 180);
+    expect(t.of('board').scale).toBe(1);
+    expect(t.of('walk').scale).toBe(own);
+    expect(play(t, 'walk', heavy, 5)).toBe(0);
+  });
+
+  it('見え始めた直後には、細かさを上げてみない。どれだけ歩いてから場面をはさんでも', () => {
+    const heavy = (k: number): number => (k > 0.8 ? 35 : 16.7);
+    for (let sec = 10; sec < 120; sec++) {
+      const t = new Tuners(memo(), true);
+      play(t, 'walk', heavy, sec);
+      if (t.of('walk').scale > 0.8) continue; // ちょうど試している最中
+      t.of('walk').fresh();
+      expect(play(t, 'walk', heavy, 7), `${sec}秒歩いたあと`).toBe(0);
+    }
   });
 
   it('会話でちょうどよかった段は、次に開いたときの、1行目から使う', () => {

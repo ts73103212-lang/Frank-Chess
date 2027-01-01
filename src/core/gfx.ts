@@ -117,6 +117,7 @@ export class Gfx {
   private fps = 45;
   private tuners: Tuners;
   private near = false;
+  private seated = false;
   private dirty = false;
   onResize?: (w: number, h: number) => void;
 
@@ -167,8 +168,15 @@ export class Gfx {
     this.auto.fresh();
     this.dirty = true;
   }
+  /** 盤に向かっているか。対局も、街歩きとは別の細かさで描く */
+  set board(on: boolean) {
+    if (on === this.seated) return;
+    this.seated = on;
+    this.auto.fresh();
+    this.dirty = true;
+  }
   private get scene(): Scene {
-    return this.fps > 45 ? 'lift' : this.near ? 'talk' : 'walk';
+    return this.fps > 45 ? 'lift' : this.near ? 'talk' : this.seated ? 'board' : 'walk';
   }
   private get auto(): AutoScale {
     return this.tuners.of(this.scene);

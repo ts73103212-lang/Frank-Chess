@@ -173,7 +173,7 @@ export class WalkMode implements Mode {
     const { city } = this.o;
     if (city) {
       const own = city.areas[a], key = `at_${city.id}_${a}`, { flags } = this.app.save.data;
-      this.app.audio.bgm(own?.bgm ?? 'rome_walk');
+      this.app.audio.bgm(own ? own.bgm : 'rome_walk');
       if (own && (first ? !flags[key] : was !== null && t - this.named > 20)) {
         this.named = t;
         flags[key] = 1;

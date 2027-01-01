@@ -17,8 +17,9 @@ import numpy as np
 from .. import mallets, motifs, perc, strings, winds
 from ..arrange import low_line, voicings
 from ..catalog import Track
-from ..core import SR, TAU, colored, eq, fades, hz, modal, pan, place, rms, rng, secs, smoothstep
-from ..mixer import Mix
+from ..core import SR, TAU, colored, db, eq, fades, hz, modal, pan, place, rms, rng, secs, smoothstep
+from ..mixer import Mix, fold
+from ..room import reverb
 from ..score import Changes, Event, Note, Tempo, melody, perform
 from ..sfx import air, sfx
 from ..sfx.vocal import person, shout
@@ -386,6 +387,22 @@ def wall(k):
     """石のかべのむこうの歓声。低い所だけが届く"""
     x = _folla(secs(3.6), "mi_wall", 24, 2.0, su=0.2, giu=1.0).mean(axis=1)
     return fades(air(eq(x, ("lp", 520, 0.7), ("lp", 900, 0.7), ("pk", 240, 4, 0.8)), -6), 0.02, 0.9)
+
+
+# 街の曲の、はじめの8小節
+GIRO = secs(32 * 60 / 76)
+
+
+@sfx("milano_fuori", -36, loop=GIRO / SR, out_sr=16000, quality=6)
+def fuori(k):
+    """厚い石の壁のむこうで鳴っている、街の曲。大聖堂の、とびらのそばでだけ聞こえる。高い所は壁に消えて、広い天井に、ぼんやり響く"""
+    s = walk()
+    x = fold(s.master(), s.loop_samples).mean(axis=1)
+    m = secs(1.5)
+    w = smoothstep(np.arange(m) / m)
+    x[:m] = x[:m] * w**0.5 + x[GIRO : GIRO + m] * (1 - w) ** 0.5  # 8小節めの終わりから、頭へつなぐ
+    x = eq(np.tile(x[:GIRO], 3), ("lp", 1000, 0.6), ("lp", 1800, 0.6), ("pk", 260, 2, 0.8))
+    return (x + reverb(x, "far")[:, 0] * db(-5))[GIRO : 2 * GIRO]
 
 
 @sfx("milano_sigh", -22, out_sr=16000, quality=7)

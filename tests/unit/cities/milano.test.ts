@@ -11,6 +11,7 @@ import { FERMATE, NOMI } from '../../../src/cities/milano/titoli';
 import { newSave, secondLap } from '../../../src/core/save';
 import { CITIES } from '../../../src/data/cities';
 import { PUZZLES } from '../../../src/data/puzzles';
+import { murmurs } from '../../../src/world/toys';
 
 const city = CITY.get('milano')!;
 
@@ -62,6 +63,19 @@ describe('絵の前の一局', () => {
     const n = FUORI.map((f) => f.n);
     expect(n).toEqual([...n].sort((a, b) => a - b));
     expect(new Set(n).size).toBe(n.length);
+  });
+});
+
+describe('大聖堂の中の音', () => {
+  const at = (z: number) => murmurs(city.life!.sounds, 'candele', 120, z, 0);
+  it('曲は流さない。とびらのそばでは、外の曲が壁ごしに。奥へ進むほど遠のいて、絵の前では、ろうそくの火の音だけ', () => {
+    // 書き忘れて、ローマの散歩の、のどかな曲が鳴っていたことがある
+    expect(city.areas.navata.bgm).toBeNull();
+    const walk = [-113.6, -117, -120, -123, -126.4].map((z) => at(z).get('milano_fuori')!);
+    expect(walk[0]).toBeGreaterThan(0.5);
+    expect(walk).toEqual([...walk].sort((a, b) => b - a));
+    expect(walk[4]).toBeLessThan(0.01);
+    expect([...at(-126.4)].filter(([, v]) => v > 0.01).map(([n]) => n)).toEqual(['fire']);
   });
 });
 

@@ -7,7 +7,7 @@ import type { Journey } from '../journey';
 import { carta } from './carte';
 import { LIGHTS } from '../../world/lights';
 import { finale } from './fine';
-import { Notte, notte } from './notte';
+import { FUOCO, Notte, notte } from './notte';
 import { vai } from './passaggi';
 import { PEZZI, PITTURA, QUADRO, prologo } from './prologo';
 import { MILANO_SKETCH } from './sketch';
@@ -66,6 +66,8 @@ const guarda = async (j: Journey): Promise<boolean> => {
   ]);
   return false;
 };
+/** 食卓での会話の構図 */
+const tavola = (): void => notte?.tavola();
 /** 床の牛の上で、くるりと3回 */
 const gira = async (j: Journey): Promise<boolean> => {
   const { frank } = j.app.stage;
@@ -84,13 +86,15 @@ const gira = async (j: Journey): Promise<boolean> => {
   });
   return true;
 };
-/** 窓のむこうの声を聞く。街じゅうが、同じ試合を見ている */
+/** 窓のむこうの声の大きさ */
+let voce = 0.4;
+/** 窓のむこうの声を聞く。街じゅうが、同じ試合を見ている。耳をすますと近くなり、みんなが息を止めると、聞こえなくなる */
 const finestre = async (j: Journey): Promise<boolean> => {
-  j.app.audio.sfx('radio_murmur', { gain: 0.8 });
   await j.walking.speak([
-    { who: 'frank', face: 'thinking', text: 'どの窓からも、\n同じ声がするよ。' },
-    { who: 'frank', face: 'in-check', text: 'あっ、しずかになった。\n……みんな、息を止めてる。' },
+    { who: 'frank', face: 'thinking', text: 'どの窓からも、\n同じ声がするよ。', act: () => (voce = 1) },
+    { who: 'frank', face: 'in-check', text: 'あっ、しずかになった。\n……みんな、息を止めてる。', act: () => (voce = 0) },
   ]);
+  voce = 0.4;
   return false;
 };
 
@@ -102,8 +106,9 @@ export const city: CityDef = {
     navigli: { name: ['路面電車の通り', 'Navigli'], bgm: 'milano_walk' },
     duomo: { name: ['決勝の夜の広場', 'Piazza del Duomo'], bgm: 'milano_walk' },
     tetto: { name: ['大聖堂の屋上', 'Le Terrazze'], bgm: 'milano_walk' },
-    navata: { name: ['大聖堂の中', 'La Navata'] },
-    alba: { name: ['大聖堂の屋上', 'Le Terrazze'] },
+    // 曲なし。外の曲が、壁ごしにかすかに聞こえるだけ（下の life.sounds）
+    navata: { name: ['大聖堂の中', 'La Navata'], bgm: null },
+    alba: { name: ['大聖堂の屋上', 'Le Terrazze'], bgm: null },
   },
   map: MILANO_SKETCH,
   lights: {
@@ -135,7 +140,7 @@ export const city: CityDef = {
     { who: 'frank', face: 'smile', text: 'ねえ、きょうは決勝だよ！\nどきどき、しないの？' },
     { who: 'andrea', face: 'thinking', text: '……昼は、寝ていた。' },
   ],
-  idle: { who: 'andrea', face: 'thinking', text: '……来ると、思っていた。' },
+  idle: { who: 'andrea', face: 'thinking', text: '……来ると、思っていた。', act: tavola },
   early: [
     { who: 'andrea', face: 'thinking', text: '……まだだ。\nみんなが、待っている。' },
     { who: 'andrea', face: 'check', text: '友だちの盤を6つ。\n電車のねこに、一局。' },
@@ -263,14 +268,14 @@ export const city: CityDef = {
       id: 'duel', kind: 'match', goal: '絵の前で、一局', needs: ['cena'], run: prologo,
       before: [{ who: 'andrea', face: 'check', text: '……始めよう。\n最後の一局だ。' }],
       after: {
-        win: [{ who: 'andrea', face: 'smile', text: '……いい一局だった。' }],
+        win: [{ who: 'andrea', face: 'smile', text: '……いい一局だった。', act: tavola }],
         loss: [
-          { who: 'andrea', face: 'thinking', text: '……読んだとおりに、\nなってしまった。' },
+          { who: 'andrea', face: 'thinking', text: '……読んだとおりに、\nなってしまった。', act: tavola },
           { who: 'andrea', face: 'smile', text: 'もう一局。\n知らない手を、見せてほしい。' },
         ],
-        draw: [{ who: 'andrea', face: 'thinking', text: '……引き分け。\nそれも、1つの答えだ。' }],
+        draw: [{ who: 'andrea', face: 'thinking', text: '……引き分け。\nそれも、1つの答えだ。', act: tavola }],
         give: [
-          { who: 'andrea', face: 'thinking', text: '三度も、わたしを\n考えさせた。' },
+          { who: 'andrea', face: 'thinking', text: '三度も、わたしを\n考えさせた。', act: tavola },
           { who: 'andrea', face: 'smile', text: '……こんな夜は、\nはじめてだ。' },
         ],
       },
@@ -396,9 +401,11 @@ export const city: CityDef = {
   life: {
     flocks: [[70, -1.4]],
     sounds: [
-      { name: 'radio_murmur', level: 0.25, at: [17.2, -9.4], near: 4, far: 13, light: 'dusk' },
+      { name: 'radio_murmur', get level() { return voce; }, at: [17.2, -9.4], near: 4, far: 13, light: 'dusk' },
       { name: 'crowd_loop_small', level: 0.32, at: [67, -10], near: 6, far: 26, light: 'night' },
-      { name: 'fire', level: 0.3, light: 'candele' },
+      // 大聖堂の中。とびらのそばでは、外の曲が厚い壁ごしに、ごく小さく。奥へ進むほど遠のいて、絵の前では、ろうそくの火の音だけ。時間が止まると、それも消える
+      { name: 'milano_fuori', get level() { return notte?.frozen ? 0 : 0.7; }, at: [120, -113.2], near: 1.5, far: 12.5, light: 'candele' },
+      { name: 'fire', get level() { return notte?.frozen ? 0 : FUOCO; }, light: 'candele' },
     ],
   },
   parts: (j) => new Notte(j),

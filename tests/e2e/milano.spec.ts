@@ -30,6 +30,10 @@ const soli = (p: Page): Promise<string[]> => p.evaluate(() => [
   ...['luca', 'marco', 'ale', 'fabio', 'rino', 'gianluigi'].filter((id) => fc.stage.actor(id)),
   ...performance.getEntriesByType('resource').map((e) => e.name).filter((n) => /\/(luca|marco|ale|fabio|rino|gianluigi)[^/]*\.glb/.test(n)),
 ]);
+/** いま鳴っている曲 */
+const tunes = (p: Page) => p.evaluate(() => fc.audio.tracks.filter((t: { stopped: boolean }) => !t.stopped).map((t: { name: string }) => t.name).sort());
+/** いま聞こえている環境音 */
+const sounds = (p: Page) => p.evaluate(() => [...fc.audio.ambient].filter(([, a]) => a.want && a.track).map(([n]) => n).sort());
 /** 「場面をえらぶ」から飛ぶ */
 async function jump(p: Page, id: string): Promise<void> {
   await seed(p, begin(['ball']));
@@ -55,6 +59,9 @@ test('屋上へは、階段の絵のあいだに着く。石段をのぼって�
   await go(p, 82, -15.2, '入る');
   await poll(p, async () => (await area(p)) === 'navata' && (await done(p, 'cena')));
   await talkOut(p);
+  // 中は、曲なし。とびらのそばで、外の曲が壁ごしに聞こえる（のどかな曲が鳴っていたことがある）
+  await expect.poll(() => sounds(p)).toEqual(['fire', 'milano_fuori']);
+  expect(await tunes(p)).toEqual([]);
   await expect.poll(() => goal(p)).toContain('絵の前で');
   // アンドレアは、近づいても声をかけてこない。絵は、すぐ前まで行って見られる
   await p.evaluate(() => {
@@ -114,6 +121,38 @@ test('絵の前: 封をした札と、止まった時間の長い話のあと、
   expect(await p.evaluate(() => fc.audio.tracks.map((t: { name: string }) => t.name).sort())).toEqual(['milano_duel', 'milano_duel_hot']);
   await play(p, 'e2', 'e4');
   await expect.poll(() => moves(p), { timeout: 40_000 }).toMatch(/^e2e4 \w{4}/);
+  // 負けて「もう一局」でも、アンドレアは手を読んで、ひとこと言う（2局目からだまってしまったことがある）
+  const reads = () => p.evaluate(() => typeof fc.mode.s?.pace);
+  expect(await reads()).toBe('function');
+  await p.locator('#resign').tap();
+  await p.getByRole('button', { name: '投了する' }).tap();
+  await p.locator('#result-next').waitFor({ timeout: 30_000 });
+  await p.waitForTimeout(350);
+  await p.locator('.result .btn', { hasText: 'もう一局' }).tap();
+  await p.locator('#duel').tap({ timeout: 40_000 });
+  await myTurn(p, 0, 60_000);
+  await expect.poll(reads).toBe('function');
+  // また投了して、もどる。2匹とも画面の中で話し、そのあと、音のファイルを開き直し続けない（もどった画面がカクついたことがある）
+  await p.locator('#resign').tap();
+  await p.getByRole('button', { name: '投了する' }).tap();
+  await p.locator('#result-next').waitFor({ timeout: 30_000 });
+  await p.waitForTimeout(350);
+  await p.locator('#result-next').tap();
+  await expect.poll(() => p.evaluate(() => fc.talk.open && !fc.stage.rig.moving), { timeout: 60_000 }).toBe(true);
+  const inside = await p.evaluate(() => ['frank', 'andrea'].map((id) => fc.stage.actor(id).headPosition().project(fc.stage.rig.cam)).map((v) => Math.max(Math.abs(v.x), Math.abs(v.y))));
+  for (const v of inside) expect(v).toBeLessThan(0.95);
+  await talkOut(p);
+  await expect.poll(() => sounds(p)).toEqual(['fire']);
+  expect(await tunes(p)).toEqual([]);
+  const opened = await p.evaluate(async () => {
+    const P = BaseAudioContext.prototype, was = P.decodeAudioData;
+    let n = 0;
+    P.decodeAudioData = function (this: BaseAudioContext, ...a: Parameters<typeof was>) { return n++, was.apply(this, a); } as typeof was;
+    await new Promise((r) => setTimeout(r, 2500));
+    P.decodeAudioData = was;
+    return n;
+  });
+  expect(opened).toBe(0);
 });
 
 test('勝つと、結果の札は出ずに旅のおわりへ。よろこぶのはフランクだけ。列車と名前を飛ばすと、つぎの朝の庭', async ({ game: p }) => {

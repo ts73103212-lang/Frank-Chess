@@ -43,6 +43,14 @@
       ],
       "gain": 0.339
     },
+    "milano_fuori": {
+      "src": [
+        "milano/milano_fuori.mp3"
+      ],
+      "gain": 0.087,
+      "loop": true,
+      "loopLength": 25.26315192743764
+    },
     "milano_sigh": {
       "src": [
         "milano/milano_sigh.mp3"

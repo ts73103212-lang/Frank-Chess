@@ -8,6 +8,7 @@ import { parseUci } from '../../chess/rules';
 import { h, leave, wait } from '../../ui/dom';
 import { phrase } from '../../ui/phrase';
 import { faceUrl, preloadFaces } from '../../ui/talk';
+import { shot } from '../../world/camera';
 import { bind } from './carte';
 
 /** 大聖堂の中のまん中（x）、奥の壁（z）、食卓 */
@@ -19,6 +20,8 @@ const REGINA: readonly (readonly [number, number, number])[] = [[80, 15.2, -142]
 export const FUORI: readonly { n: number; who?: string; clang?: boolean }[] = [{ n: 5, who: 'andrea' }, { n: 9, who: 'marco' }, { n: 11, clang: true }, { n: 14, who: 'daniele' }, { n: 19, who: 'ale' }];
 /** 読みどおりの手に、すぐ返す回数の上限 */
 export const LETTI = 4;
+/** 大聖堂の中の、ろうそくの火の音の大きさ */
+export const FUOCO = 0.5;
 /** 読みの外の手か。わるい手なら、何も言わない（before と after は、フランクから見た形勢） */
 export const surprise = (uci: string, foreseen: string | null, before: number, after: number): boolean => !!foreseen && uci !== foreseen && after >= before - 40;
 
@@ -88,6 +91,7 @@ export class Notte {
   fire = 0;
   /** 場面の側が、食卓の犬を動かしている間は、手を出さない */
   staged = false;
+  private solo = false;
   private boom = 0;
   private boomC = new THREE.Color('#ffffff');
   private screen: { c: CanvasRenderingContext2D; t: THREE.CanvasTexture; m: THREE.Mesh; next: number };
@@ -201,14 +205,15 @@ export class Notte {
 
   // ---------------------------------------------------------------- 一局の間
 
-  private game: { ply: number; mine: number; pv: string | null; read: number; wow: number; last: boolean; fired: number } | null = null;
+  /** of は、どの一局のものか。「もう一局」では、はじめから数えなおす */
+  private game: { of: MatchMode; ply: number; mine: number; pv: string | null; read: number; wow: number; last: boolean; fired: number } | null = null;
 
   private play(m: MatchMode): void {
     const { s } = m, moves = s.game.uciMoves(), n = Math.ceil(moves.length / 2);
-    if (!this.game) {
+    if (this.game?.of !== m) {
       // 旅のあとの「本気」の一局では、壁のむこうの夜は、もう終わっている
       const dopo = (s.saved.options.level as string) === 'ex';
-      this.game = { ply: moves.length, mine: s.mine, pv: null, read: 0, wow: 0, last: false, fired: dopo ? FUORI.length : FUORI.filter((f) => f.n <= n).length };
+      this.game = { of: m, ply: moves.length, mine: s.mine, pv: null, read: 0, wow: 0, last: false, fired: dopo ? FUORI.length : FUORI.filter((f) => f.n <= n).length };
       void this.quadro();
       preloadFaces([...FUORI.flatMap((f) => f.who ?? []), 'frank']);
       s.pace = (r) => this.pace(m, -r.scoreCp);
@@ -281,6 +286,16 @@ export class Notte {
     await leave(el, 300);
   }
 
+  /** 食卓の2匹を、フランクの肩ごしに。いつもの横からの構図だと、間に大きな盤があるので、フランクが画面の外に出る */
+  tavola(): void {
+    const { stage } = this.j.app;
+    if (stage.world.area !== 'navata') return;
+    const a = stage.frank.root.position, b = stage.actor('andrea')!.root.position;
+    const l = Math.hypot(b.x - a.x, b.z - a.z), x = (b.x - a.x) / l, z = (b.z - a.z) / l, k = b.x < a.x - 0.05 ? -1 : 1;
+    const from = (back: number, side: number, y: number, fov: number) => shot(a.x - x * back - z * k * side, y, a.z - z * back + x * k * side, a.x + x * l * 0.46, 0.75, a.z + z * l * 0.46, fov);
+    stage.rig.to((tall) => (tall ? from(2.9, 1.35, 1.9, 50) : from(2.6, 1.6, 1.6, 38)), 0.8);
+  }
+
   // ---------------------------------------------------------------- 毎こま
 
   update(dt: number): void {
@@ -293,6 +308,10 @@ export class Notte {
     const g = app.save.data.game;
     if (match?.table && inside && g?.opponent === 'andrea' && match.s.saved === g && match.s.phase !== 'over') this.play(match);
     else if (!match) this.game = null;
+    // 追いつめて曲が消えたら、のこるのは、ろうそくの火の音だけ
+    const solo = !!match && !!this.game?.last;
+    if (solo || this.solo) app.audio.ambience('fire', solo ? FUOCO : 0);
+    this.solo = solo;
     // アンドレアは、だまって待つ。友だちに共通の「フランク！」と手ふりを出さない
     if (mode?.name === 'walk') (mode as unknown as { greeted: boolean }).greeted = true;
     // 街歩きの間、絵の前で待っている
@@ -331,7 +350,11 @@ export class Notte {
     const was = this.wasArea, f = this.j.trip.flags, { app } = this.j;
     this.wasArea = a;
     if (was === 'navata' && a !== 'navata') this.staccaQuadro();
-    if (a === 'navata') void this.quadro();
+    if (a === 'navata') {
+      void this.quadro();
+      // 一局とエンドロールの曲を、いまのうちに取り寄せる。電波が弱くても、出だしに間に合うように
+      void app.audio.town('milano').then(() => app.audio.prefetch('milano_duel', 'milano_duel_hot', 'milano_fine'));
+    }
     // 外の夜の、はじめの音
     if (a === 'navigli' && !f.fuori1 && app.mode?.name === 'walk') {
       f.fuori1 = 1;
