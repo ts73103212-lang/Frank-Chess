@@ -12,6 +12,13 @@ const SETTLE = 300;
 const HITCH = 250;
 /** これより長い間隔は、ほかの画面へ移っていた間の空白(ms) */
 const AWAY = 1500;
+/** 省電力などで、端末が30fpsに抑えているときの間隔(ms)。ほぼこの通りにそろう */
+const CAPPED = 1000 / 30;
+/**
+ * 下げても効かなかったとき、次に下げてみるまで（約0.9秒が1）。端末が抑えているなら、待っても変わらない。
+ * まちまちに遅いなら、うしろの仕事や熱のせいで、そのうち事情が変わる
+ */
+const LONG = 240, SHORT = 40;
 
 /**
  * 画質「自動」の判断。約0.9秒ごとの平均のこま間隔から、描く細かさを決める。
@@ -29,8 +36,10 @@ export class AutoScale {
   private rest = 0;
   /** 上げ直して失敗するたびに、次に上げるまでを延ばす */
   private patience = 24;
-  /** 下げても効かなかったたびに、次に下げてみるまでを延ばす */
-  private giveUp = 240;
+  /** 下げても効かなかったたびに、次に下げてみるまでを、倍に延ばす */
+  private vain = 1;
+  /** 下げても効かなかったのは、端末が30fpsに抑えているからか */
+  private capped = false;
   private probe: { from: number; base: number } | null = null;
   private sum = 0;
   private count = 0;
@@ -55,6 +64,14 @@ export class AutoScale {
   /** 幕の裏の引っかかりを数えない。場面が見え始めた所から、はかり直す。細かさを上げてみるのも、しばらくあとで */
   fresh(): void {
     this.sum = this.count = this.slow = this.calm = 0;
+  }
+
+  /** 幕が上がって、新しい場面になった。重さの事情も変わるので、前にあきらめていても、見直してよい */
+  renew(): void {
+    this.fresh();
+    if (this.capped) return;
+    this.rest = 0;
+    this.vain = 1;
   }
 
   /** こまの間隔を1つずつ受け取る。細かさを変えたら true */
@@ -109,8 +126,9 @@ export class AutoScale {
     if (heavy && avgMs > p.base * 0.94) {
       // 画素の多さが原因ではない。ぼかし損なので元へ戻す
       this.go(p.from);
-      this.rest = this.giveUp;
-      this.giveUp = Math.min(4000, this.giveUp * 2);
+      this.capped = Math.abs(avgMs - CAPPED) < 1.5;
+      this.rest = Math.min(4000, (this.capped ? LONG : SHORT) * this.vain);
+      this.vain *= 2;
     }
   }
   /** 次に下げる段 */

@@ -181,6 +181,44 @@ describe('場面ごとの細かさ', () => {
     }
   });
 
+  /** はじめの sec 秒だけ、うしろの仕事で遅い（細かさを下げても効かない）。そのあとは、画素の多さで遅い */
+  const busy = (sec: number): ((k: number) => number) => {
+    let now = 0;
+    return (k) => {
+      const ms = now < sec ? 27 : k > 0.7 ? 27 : 16.7;
+      now += ms / 1000;
+      return ms;
+    };
+  };
+  it('下げても効かなかったのが、うしろの仕事のせいなら、落ちついたころにもう一度試す。1試合ずっと重いままにしない', () => {
+    const t = new Tuners(memo(), true), d = busy(12);
+    play(t, 'lift', d, 12, 60);
+    play(t, 'lift', d, 50, 60);
+    expect(t.of('lift').scale).toBeLessThan(0.7);
+  });
+
+  it('何度も効かなくても、場面が替われば、はじめから見直す', () => {
+    const t = new Tuners(memo(), true), d = busy(300);
+    play(t, 'lift', d, 300, 60);
+    t.of('lift').renew();
+    play(t, 'lift', d, 6, 60);
+    expect(t.of('lift').scale).toBeLessThan(0.7);
+  });
+
+  it('30fpsに抑えられた端末では、場面が替わっても、むだにぼかさない', () => {
+    const t = new Tuners(memo(), false), d = (): number => 1000 / 30;
+    play(t, 'lift', d, 20, 60);
+    let blurred = 0;
+    for (let n = 0; n < 5; n++) {
+      t.of('lift').renew();
+      for (let i = 0; i < 300; i++) {
+        t.of('lift').feed(d(), 60);
+        if (t.of('lift').scale < 1) blurred++;
+      }
+    }
+    expect(blurred).toBe(0);
+  });
+
   it('会話でちょうどよかった段は、次に開いたときの、1行目から使う', () => {
     const m = memo(), slow = (k: number): number => (k > 0.55 ? 59 : 16.7), a = new Tuners(m, true);
     expect(play(a, 'talk', slow, 20)).toBeLessThan(2);

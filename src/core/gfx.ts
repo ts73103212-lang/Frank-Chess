@@ -191,9 +191,9 @@ export class Gfx {
     return this.quality === 'auto' ? this.auto.scale : 1;
   }
 
-  /** 場面が見え始めた。ここからの速さで、細かさを決める */
+  /** 新しい場面が見え始めた。ここからの速さで、細かさを決める */
   fresh(): void {
-    this.auto.fresh();
+    this.auto.renew();
   }
 
   setQuality(q: Quality): void {
