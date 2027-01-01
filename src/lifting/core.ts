@@ -117,8 +117,8 @@ export interface Power {
 }
 export const POWER: Record<LiftLevel, Power> = {
   normal: { sigma: 0.052, slip: 0.0058, tire: (n) => 1 + n * 0.13 + Math.max(0, n - 8) * 0.3 + Math.max(0, n - 18) ** 2 * 0.05, awe: () => 0.3, wit: 0, ease: 1.03, shrink: 0.034, floor: 0.446, haste: [0.02, 0.32], sway: [2, 9] },
-  // 本気の相手は、20〜40回つづけてくる。20回をこえるまでは、まず落とさない。長くつづくぶん、判定が細くなるのも、球が速くなるのも、ゆっくり
-  ex: { sigma: 0.02, slip: 0.001, tire: (n) => 1 + Math.max(0, n - 21) ** 2 * 0.4, awe: (n) => lerp(0.01, 0.36, clamp((n - 18) / 18, 0, 1)), wit: 0.55, ease: 0.88, shrink: 0.021, floor: 0.3, haste: [0.014, 0.36], sway: [2, 15] },
+  // 本気の相手は、30〜60回つづけてくる。30回をこえるまでは、まず落とさない。長くつづくぶん、判定が細くなるのも、球が速くなるのも、落ちる所がゆれるのも、ゆっくり
+  ex: { sigma: 0.02, slip: 0.0003, tire: (n) => 1 + Math.max(0, n - 30) ** 2 * 0.2, awe: (n) => lerp(0.01, 0.55, clamp((n - 34) / 16, 0, 1)), wit: 0.48, ease: 1, shrink: 0.0128, floor: 0.34, haste: [0.0085, 0.36], sway: [4, 28] },
 };
 /** 走って1秒に進める距離(m)。楽に走る速さと、いちばん急いだときの速さ */
 const DASH = 1.3, SPRINT = 4;
