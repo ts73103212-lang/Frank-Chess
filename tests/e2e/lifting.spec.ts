@@ -264,3 +264,24 @@ test('試合で初めて出る物も、幕の裏で一度描いてある。幕�
   await expect.poll(() => p.evaluate(() => fc.stage.world.resting)).toBe(false);
   await expect.poll(() => p.evaluate(() => fc.stage.world.town.areas.garden.near.every((n: string) => fc.stage.world.isOpen(n))), { timeout: 60_000 }).toBe(true);
 });
+
+test('勝つと、顔の隅の星が灯る。本気の席は、旅のおわりを見た人だけ', async ({ game: p }) => {
+  const lift = { daniele: { win: 1, loss: 0, rally: 20, perfect: 3 } };
+  await seed(p, { started: true, exp: 'rules', step: 'after', lift });
+  await p.waitForTimeout(350);
+  await p.locator('.tile', { hasText: '手帳' }).tap();
+  await p.waitForTimeout(350);
+  await p.locator('[data-t=pals]').tap();
+  const seats = p.locator('.pal', { hasText: 'ダニエレ' }).locator('.seat');
+  await expect(seats).toHaveCount(2);
+  await expect(p.locator('.sheet')).not.toContainText('本気');
+  const won = { win: 2, loss: 0, rally: 20, perfect: 3, ex: { win: 0, loss: 1 } };
+  await seed(p, { step: 'done', flags: { summer: 1, lifted: 1, met: 1 }, lift: { daniele: won } });
+  await start(p, '本気');
+  await p.waitForFunction(() => !fc.mode.behind);
+  await p.evaluate(() => { fc.mode.match.score = { player: 3, rival: 1 }; fc.mode.finish(true, 5); });
+  await p.locator('#result-next').waitFor({ timeout: 15_000 });
+  await expect(p.locator('#gained')).toContainText('本気のリフティング');
+  await expect(p.locator('#gained .seat.on')).toHaveCount(2);
+  expect(await p.evaluate(() => fc.save.data.lift.daniele.ex.win)).toBe(1);
+});

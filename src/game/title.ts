@@ -5,6 +5,7 @@ import { crowned } from '../core/save';
 import { button, h, icon, leave, type IconName } from '../ui/dom';
 import { NOT_KEPT } from '../ui/menus';
 import { phrase } from '../ui/phrase';
+import { STAR } from '../ui/stars';
 import { shot, type ShotFn } from '../world/camera';
 import type { App, Mode } from './app';
 
@@ -17,11 +18,7 @@ export interface TitleGuest {
 /** 朝の庭で、兄と並ぶときの、2匹のまん中 */
 const HOME = { x: -0.25, z: -1.6 };
 /** 旅のおわりまで見た人の、題名の上の四つ星。四つ目は、ひと息おいてともる */
-const POINTS = Array.from({ length: 10 }, (_, i) => {
-  const a = ((i * 36 - 90) * Math.PI) / 180, r = i % 2 ? 4.7 : 10;
-  return `${(12 + r * Math.cos(a)).toFixed(1)},${(12.6 + r * Math.sin(a)).toFixed(1)}`;
-}).join(' ');
-const stars = (calm: boolean): HTMLElement => h('div', { class: `stelle${calm ? ' calm' : ''}`, 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24">${`<polygon points="${POINTS}"/>`.repeat(2)}</svg>`.repeat(4) });
+const stars = (calm: boolean): HTMLElement => h('div', { class: `stelle${calm ? ' calm' : ''}`, 'aria-hidden': 'true', html: STAR.repeat(4) });
 
 export interface TitleActions {
   /** 兄のほかの友だちと並ぶとき。先に stage.bring で呼んでおく */

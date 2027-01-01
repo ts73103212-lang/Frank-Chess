@@ -7,6 +7,7 @@ import { earnestOpen, furOf, secondLap, storyLevel, touchFirst, type MatchOption
 import { CITY, cityName, findsOf, ROUTE } from '../cities';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
+import { complete, litOf, type Seat, seatsOf } from '../data/stars';
 import { LEVEL_NAMES, temperOf } from '../data/temper';
 import { STOPS } from '../data/town';
 import { DAWN_FRANK, DAWN_VOICE } from '../data/finale';
@@ -22,6 +23,7 @@ import type { Find } from '../cities/types';
 import type { Jump, StreetMap } from './streetmap';
 import { gaugeOf, roundsOf } from './gauge';
 import { phrase } from './phrase';
+import { star, starsFor } from './stars';
 import { faceUrl, NAMES } from './talk';
 
 export interface Sheet {
@@ -298,11 +300,11 @@ export function openStreets(app: App, city: string, map: StreetMap, jumps: reado
 const FIND_ICON: Record<'gourmet' | 'story' | 'play', IconName> = { gourmet: 'paw', story: 'eye', play: 'ball' };
 
 /** onTravel があれば、行ったことのある街へ、地図から移れる */
-export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' = 'trip', onTravel?: (city: string) => void): void {
+export function openNotebook(app: App, tab: 'trip' | 'pals' | 'score' | 'find' | 'radio' = 'trip', onTravel?: (city: string) => void): void {
   const d = app.save.data;
   const sh = sheet(app, '旅の手帳', { full: true });
   // ラジオの頁は、ラジオのある街に着いてから
-  const radios = d.visited.some((c) => CITY.has(c)), names = { trip: '旅', score: '戦績', find: '見つけた物', radio: 'ラジオ' } as const;
+  const radios = d.visited.some((c) => CITY.has(c)), names = { trip: '旅', pals: 'なかま', score: '戦績', find: '見つけた物', radio: 'ラジオ' } as const;
   const body = sh.body, face = (c: City) => h('img', { class: 'mini', src: faceUrl(CITY.get(c.id)?.friend ?? 'daniele', 'smile'), alt: c.friend });
   const show = (t: keyof typeof names) => {
     body.replaceChildren();
@@ -316,6 +318,8 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
           h('div', { class: `city ${on ? 'on' : 'off'}` }, h('span', { class: 'no' }, c.no), h('div', null, c.name, h('small', null, on ? `${c.friend}のいる街${paws}` : '？？？')), !on ? icon('lock') : here || !onTravel ? face(c) : h('button', { type: 'button', class: 'fly', 'aria-label': `${c.name}へ行く`, on: { click: () => (sh.close(), onTravel(c.id)) } }, face(c), '行く')),
         );
       }
+    } else if (t === 'pals') {
+      body.append(...palsPage(app));
     } else if (t === 'score') {
       const n = (v: number | string, s: string) => h('div', null, h('b', null, v), s);
       const hr = Math.floor(d.playSec / 3600), mi = Math.floor((d.playSec % 3600) / 60);
@@ -376,6 +380,23 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
   show(tab);
 }
 
+/** なかまの頁。友だちの大きな顔と、勝ち星の席 */
+function palsPage(app: App): HTMLElement[] {
+  const d = app.save.data, cats = foesOf().filter((id) => isCat(id) && met(app, id)), tiers = seatsOf(d, 'daniele').length > 2;
+  const seat = (id: string, s: Seat, name: string) => {
+    const on = litOf(d, id).includes(s);
+    return h('span', { class: on ? 'on' : '', role: 'img', 'aria-label': `${name}、${on ? '勝った' : 'まだ'}` }, star(on), name);
+  };
+  const pal = (id: string) => h('div', { class: `pal ${complete(d, id) ? 'all' : ''}`, data: { id } }, h('img', { src: faceUrl(id, complete(d, id) ? 'win' : 'smile'), alt: '' }),
+    h('div', null, h('b', null, FRIENDS[id].name), ([['旅', 'match', 'lift'], ['本気', 'match-ex', 'lift-ex']] as [string, Seat, Seat][]).slice(0, tiers ? 2 : 1).map(([name, a, b]) => h('p', null, tiers ? h('em', null, name) : null, seat(id, a, '対局'), seat(id, b, 'リフティング')))));
+  const shade = () => h('div', { class: 'pal off' }, icon('paw'), h('div', null, h('b', null, '？？？'), h('small', null, '旅のどこかで、会える')));
+  return [
+    note('勝つと、星がひとつ灯ります。'),
+    ...friendsOf().map((id) => (met(app, id) ? pal(id) : shade())),
+    ...(cats.length ? [h('h3', null, '街のねこ'), h('div', { class: 'cast still' }, cats.map((id) => h('div', { data: { id } }, h('img', { src: faceUrl(id, 'smile'), alt: '' }), nameOf(id), starsFor(d, id))))] : []),
+  ];
+}
+
 /** 城の上の一局で鳴った音。まだの友だちは影のままで、つぎの目あてになる */
 function notesOf(mask: number): HTMLElement {
   const on = heard(mask);
@@ -404,7 +425,7 @@ const playable = (app: App, id: OpponentId): boolean => {
 const met = (app: App, id: OpponentId): boolean => id === 'daniele' || !!app.save.data.flags[id];
 
 /** 相手の顔ならべ。まだ会っていない相手は、影だけ。open なら、全員の顔を出す。shut の相手は、顔は見えても選べない */
-function cast(app: App, all: readonly OpponentId[], now: OpponentId, pick: (id: OpponentId) => void, open = false, shut: readonly OpponentId[] = []): HTMLElement {
+function cast(app: App, all: readonly OpponentId[], now: OpponentId, pick: (id: OpponentId) => void, of: 'match' | 'lift', open = false, shut: readonly OpponentId[] = []): HTMLElement {
   const shade = (id: string, where: string) => h('button', { type: 'button', disabled: true, 'aria-label': `${where}でまだ会っていない相手` }, h('span', { class: 'shade', style: { '--m': `url("${new URL(`./assets/portraits/${id}_shade.webp`, document.baseURI).href}")` } }), '？？？');
   const mine = all.map((id) => {
     if (!open && !met(app, id)) return shade(modelOf(id), cityName(FOES[id].city ?? 'roma'));
@@ -414,7 +435,7 @@ function cast(app: App, all: readonly OpponentId[], now: OpponentId, pick: (id: 
       uiSound('ui_toggle');
       mine.forEach((x) => x.hasAttribute('aria-checked') && x.setAttribute('aria-checked', String(x === b)));
       pick(id);
-    } } }, h('img', { src: faceUrl(id, 'smile'), alt: '' }), nameOf(id));
+    } } }, h('img', { src: faceUrl(id, 'smile'), alt: '' }), nameOf(id), starsFor(app.save.data, id, of));
     return b;
   });
   return h('div', { class: 'cast', role: 'radiogroup', 'aria-label': '相手' }, mine, open ? [] : CITIES.filter((c) => c.id !== 'roma' && !CITY.has(c.id)).map((c) => shade(c.shade, c.name)));
@@ -514,7 +535,7 @@ export function openFree(app: App, { start, solve, series, tab = 'foe', who = 'd
   };
   levels();
   foes.append(
-    cast(app, foesOf(), foe, (id) => ((foe = id), levels()), false, shut),
+    cast(app, foesOf(), foe, (id) => ((foe = id), levels()), 'match', false, shut),
     shut.length ? note(`${shut.map(nameOf).join('・')}とは、その街の詰めチェスとねこの一局がすむと指せます。`, { marginTop: '8px' }) : '',
     about,
     power,
@@ -559,7 +580,7 @@ export function openLift(app: App, foe: OpponentId, start: (level: LiftLevel, fo
   if (!open) d.prefs.lift = 'normal';
   const [how, nudge] = notYet(foe, 'lift-how');
   sh.body.append(
-    cast(app, who === 'all' ? Object.keys(FRIENDS) : who === 'met' ? friendsOf() : [foe], foe, (id) => (sh.close(), openLift(app, id, start, who)), who === 'all'),
+    cast(app, who === 'all' ? Object.keys(FRIENDS) : who === 'met' ? friendsOf() : [foe], foe, (id) => (sh.close(), openLift(app, id, start, who)), 'lift', who === 'all'),
     segRow<LiftLevel>('強さ', [['normal', 'ふつう'], ['ex', '本気', !open]], d.prefs.lift, (v) => (d.prefs.lift = v), open ? '本気では、タイミングを知らせる「縮む輪」が出ません' : undefined, nudge),
     open ? '' : how,
     note(`落とした側の相手に1点。先に${TARGET}点で勝ち。画面のどこを押しても蹴れます。`, { marginTop: '12px' }),

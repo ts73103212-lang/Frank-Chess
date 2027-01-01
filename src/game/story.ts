@@ -43,6 +43,8 @@ import { BenchMode } from './bench';
 import { FAR, Finale, FIRST } from './finale';
 import { GatherMode } from './gather';
 import { LiftMode, type LiftEnd } from './lift';
+import { litOf, newStar, type Seat } from '../data/stars';
+import { gained } from '../ui/stars';
 import { chapters, CHECKING, type Milestone } from './milestones';
 import { SceneMode } from './scene';
 import { TitleMode } from './title';
@@ -629,15 +631,19 @@ export class Story implements TownHost, JourneyHost {
     }
     if (g.run) this.score(r.result);
     this.d.last = 'story';
-    const t: Tally = (this.d.tally[g.opponent] ??= { win: 0, loss: 0, draw: 0 });
+    const was = litOf(this.d, g.opponent), t: Tally = (this.d.tally[g.opponent] ??= { win: 0, loss: 0, draw: 0 });
     t[r.result]++;
     if (inEarnest(g)) (t.ex ??= { win: 0, loss: 0, draw: 0 })[r.result]++;
+    this.got = newStar(this.d, g.opponent, was);
     if (r.result === 'win') {
       const n = Math.ceil(r.moves.length / 2);
       t.best = Math.min(t.best ?? 999, n);
     }
     this.app.save.save();
   }
+
+  /** さっきの一局で、はじめて灯った星 */
+  private got: Seat | null = null;
 
   private async result(saved: SavedGame, r: MatchEnd, from: Place): Promise<void> {
     if (saved.mode === 'story' && r.result === 'win' && this.abroad && this.trip.ends(saved.opponent)) return this.trip.triumph();
@@ -671,6 +677,7 @@ export class Story implements TownHost, JourneyHost {
           'div',
           { class: 'card' },
           h('div', { class: 'top' }, h('img', { src: faceUrl('frank', r.result === 'win' ? 'win' : r.result === 'loss' ? 'loss' : 'smile'), alt: '' }), h('div', null, h('h2', null, head), h('p', null, `${why}・${n}手`))),
+          this.got ? gained(this.d, saved.opponent, this.got) : null,
           opened ? h('div', { class: 'opened', role: 'status' }, icon('pawn'), h('p', null, phrase(`タイトルの「対局」でも、${FOES[saved.opponent].name}の「本気」が選べるようになりました。`))) : null,
           owes ? h('p', { class: 'odds', id: 'owes' }, phrase(`${FOES[saved.opponent].name}に勝つと、旅の先へ進めます。何度でも指せます。`)) : null,
           easier && odds === 'queen' ? h('p', { class: 'odds' }, phrase(`${FOES[saved.opponent].name}が、クイーンなしでも指してくれます。`)) : null,
@@ -933,7 +940,7 @@ export class Story implements TownHost, JourneyHost {
   }
   private async liftEnd(r: LiftEnd, level: LiftLevel, from: Place, foe: string): Promise<void> {
     const { app, d } = this, { name } = FRIENDS[foe], ex = level === 'ex', lap = secondLap(d);
-    const t = (d.lift[foe] ??= { win: 0, loss: 0, rally: 0, perfect: 0 });
+    const was = litOf(d, foe), t = (d.lift[foe] ??= { win: 0, loss: 0, rally: 0, perfect: 0 });
     t[r.win ? 'win' : 'loss']++;
     t.rally = Math.max(t.rally, r.rally);
     t.perfect += r.perfect;
@@ -941,7 +948,7 @@ export class Story implements TownHost, JourneyHost {
     const opened = !t.ex && lap;
     if (opened) t.ex = { win: 0, loss: 0 };
     if (ex && t.ex) t.ex[r.win ? 'win' : 'loss']++;
-    const first = !d.flags.lifted && from === 'walk';
+    const first = !d.flags.lifted && from === 'walk', got = newStar(d, foe, was);
     if (from === 'walk') d.flags.lifted = 1;
     app.save.save();
     const again = await new Promise<LiftLevel | null>((resolve) => {
@@ -957,6 +964,7 @@ export class Story implements TownHost, JourneyHost {
           { class: 'card' },
           h('div', { class: 'top' }, h('img', { src: faceUrl('frank', r.win ? 'win' : 'loss'), alt: '' }), h('div', null, h('h2', null, r.win ? 'フランクの勝ち！' : `${name}の勝ち`), h('p', null, `${ex ? '本気・' : ''}${r.me} - ${r.foe}・${Math.round(r.sec)}秒`))),
           h('div', { class: 'nums' }, h('div', null, h('b', null, r.rally), '最長ラリー'), h('div', null, h('b', null, r.perfect), 'PERFECT'), h('div', null, h('b', null, r.specials), '得意技')),
+          got ? gained(d, foe, got) : null,
           r.offset === null ? null : this.tune(r.offset),
           opened ? h('div', { class: 'opened', role: 'status' }, icon('ball'), h('p', null, phrase(`${ex ? 'タイトルの「リフティング」でも、' : ''}${name}の「本気」が選べるようになりました。`))) : null,
           h('div', { class: 'two' }, opened && !ex ? button('本気に挑む', { class: 'paper', onTap: () => done('ex'), id: 'lift-ex' }) : button('もう一回', { class: 'paper', onTap: () => done(level) }), button(from === 'walk' ? (this.abroad ? '街にもどる' : '庭にもどる') : 'おわる', { class: 'orange', onTap: () => done(null), id: 'result-next' })),

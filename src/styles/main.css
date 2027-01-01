@@ -444,6 +444,40 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .steps i.on { background: var(--gold); }
 .steps i.ok, .coach .steps i.ok { background: #35c07f; }
 
+/* ---------------------------------------------------------------- 勝ち星。灯った星は金、まだの席は輪かくだけ */
+.seats { display: inline-flex; gap: 1px; }
+.seat { display: block; width: 20px; height: 20px; }
+.seat svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.seat polygon { fill: #fffaf0; stroke: #fffaf0; stroke-width: 1; stroke-linejoin: round; }
+.seat polygon:first-child { stroke: #a8946b; stroke-width: 4; }
+.seat.on polygon { fill: #ffc62e; stroke: #ffc62e; }
+.seat.on polygon:first-child { stroke: #6e4300; stroke-width: 4.6; }
+.cast .seats { position: absolute; top: 2px; right: 2px; }
+.cast .seat:not(.on) { opacity: 0.72; transform: scale(0.82); }
+.cast .seats.all { filter: drop-shadow(0 0 3px #ffb300); }
+.cast button:has(.seats.all), .cast.still div:has(.seats.all) { box-shadow: 0 0 0 2px var(--gold); }
+.cast.still div { position: relative; display: grid; justify-items: center; padding: 6px 0 8px; border-radius: 18px; background: var(--cream); font-size: 12px; font-weight: 900; line-height: 1.3; }
+.pal { display: grid; grid-template-columns: 78px 1fr; align-items: center; gap: 10px; margin-top: 9px; padding: 8px 10px; border: 3px solid transparent; border-radius: 20px; background: var(--cream); }
+.pal img { width: 78px; height: 78px; object-fit: contain; }
+.pal b { display: block; font-size: 17px; font-weight: 900; line-height: 1.3; }
+.pal p { display: flex; align-items: center; gap: 9px; margin: 3px 0 0; font-size: 13px; line-height: 1.3; white-space: nowrap; }
+.pal em { flex: none; width: 30px; font-style: normal; font-weight: 900; color: var(--green); }
+.pal p span { display: inline-flex; align-items: center; gap: 3px; color: var(--sub); }
+.pal p span.on { color: var(--ink); font-weight: 900; }
+.pal .seat { width: 23px; height: 23px; }
+.pal.all { border-color: var(--gold); background: linear-gradient(120deg, #fff3cd, #ffe08f 45%, #fff3cd 70%); }
+.pal.off { min-height: 62px; color: var(--sub); }
+.pal.off .ic { justify-self: center; opacity: 0.4; }
+.pal small { font-size: 12.5px; }
+.gained { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 10px; padding: 7px 12px; border: 3px solid transparent; border-radius: 18px; background: var(--cream); }
+.gained img { width: 62px; height: 62px; object-fit: contain; }
+.gained .seat { width: 27px; height: 27px; }
+.gained p { margin: 1px 0 0; font-size: 14.5px; font-weight: 900; line-height: 1.35; }
+.gained .new { animation: star-in 0.7s 0.55s cubic-bezier(0.3, 1.7, 0.5, 1) both; }
+.gained.calm .new { animation: none; }
+.gained.all { border-color: var(--gold); background: #fff0bf; }
+@keyframes star-in { from { transform: scale(3) rotate(-70deg); opacity: 0; } 40% { opacity: 1; } }
+
 /* ---------------------------------------------------------------- リフティング */
 .lf-top { position: absolute; top: calc(10px + var(--t)); left: calc(12px + var(--l)); right: calc(12px + var(--r)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 6px; pointer-events: none; }
 .lf-side { display: flex; align-items: center; gap: 6px; }
