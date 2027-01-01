@@ -7,6 +7,7 @@ import { confirmBox, openSettings, sheet } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl } from '../ui/talk';
 import { voiceOf } from '../audio/voice';
+import { CHEERS } from '../data/cup';
 import { type Friend, FRIENDS, TRICK_TIPS } from '../data/friends';
 import type { AreaName } from '../world/townmap';
 import { BALL_R } from '../world/ball';
@@ -15,6 +16,7 @@ import { Crowd } from '../world/crowd';
 import { Sparks, TimingMark, Trail } from '../world/fx';
 import { floorSquare } from '../world/world';
 import type { App, Mode } from './app';
+import { Gallery, type GalleryOptions } from './gallery';
 
 export interface LiftEnd {
   win: boolean;
@@ -47,6 +49,8 @@ export interface LiftOptionsUi {
   /** 始まりの大きな文字と、終わりの大きな文字。省くと、いつもの言葉 */
   words?: { open?: [string, string | null]; over?: string; quit?: string };
   start?: LiftStart;
+  /** 大会の観客と曲。省くと、いつもの鳩と曲 */
+  gallery?: GalleryOptions;
   /** 球が弟へ飛んできたとき・指が触れたときに、時刻を知らせる（速さテスト） */
   watch?: { ball(b: { at: number; dur: number; wide: number; rally: number; special: boolean }): void; tap(t: number): void };
   onEnd: (r: LiftEnd) => void;
@@ -150,6 +154,7 @@ export class LiftMode implements Mode {
   private trail = new Trail();
   private sparks = new Sparks(110);
   private crowd: Crowd;
+  private show: Gallery | null = null;
   private readonly rival: string;
   private readonly pal: Friend;
   private readonly field: LiftField;
@@ -230,7 +235,8 @@ export class LiftMode implements Mode {
     app.hud.setGoal(null);
     app.hud.clearPins();
     app.hud.show(true);
-    app.audio.bgm('lifting', 0.6);
+    if (o.gallery) this.show = new Gallery(app, C, o.gallery, (who) => this.shout(who));
+    else app.audio.bgm('lifting', 0.6);
     window.addEventListener('pointerdown', this.onDown);
     window.addEventListener('keydown', this.onKey);
     this.sparks.burst(this.pos, 8, ['#ffffff']);
@@ -242,6 +248,7 @@ export class LiftMode implements Mode {
     this.behind = false;
     this.trail.clear();
     this.sparks.clear();
+    this.show?.hide();
     this.anchor = performance.now();
     // 試合の間は、となりの場所の先読みを休む
     this.app.stage.world.rest(true);
@@ -266,8 +273,10 @@ export class LiftMode implements Mode {
   private effects(dt: number, at: THREE.Vector3): void {
     const { stage, gfx } = this.app;
     this.trail.update(dt, at, stage.rig.cam.position);
-    this.sparks.update(dt, (gfx.height * gfx.scale) / (2 * Math.tan((stage.rig.cam.fov * Math.PI) / 360)));
+    const px = (gfx.height * gfx.scale) / (2 * Math.tan((stage.rig.cam.fov * Math.PI) / 360));
+    this.sparks.update(dt, px);
     this.crowd.update(dt, this.pos);
+    this.show?.update(dt, this.pos, px);
     this.field.tick?.(dt, this.pos);
   }
 
@@ -605,13 +614,14 @@ export class LiftMode implements Mode {
           this.swayTip = 2.6;
         }
         // ラリーが続くほど、見物の鳩と歓声が増える
-        this.crowd.gather(2 + Math.floor(e.rally * 0.9));
-        audio.ambience('crowd_loop_small', clamp((e.rally - 2) / 6, 0, 0.9));
-        audio.ambience('crowd_loop_big', clamp((e.rally - 8) / 8, 0, 1));
-        if (e.rally % 10 === 0) {
-          audio.sfx('cheer', { gain: 0.8 });
-          this.crowd.cheer(1);
+        if (this.show) this.show.rally(e.rally, me);
+        else {
+          audio.ambience('crowd_loop_small', clamp((e.rally - 2) / 6, 0, 0.9));
+          audio.ambience('crowd_loop_big', clamp((e.rally - 8) / 8, 0, 1));
+          if (e.rally % 10 === 0) audio.sfx('cheer', { gain: 0.8 });
         }
+        this.crowd.gather(this.show?.birds ?? 2 + Math.floor(e.rally * 0.9));
+        if (e.rally % 10 === 0) this.crowd.cheer(1);
         break;
       }
       case 'armed':
@@ -644,6 +654,7 @@ export class LiftMode implements Mode {
         }
         audio.ambience('crowd_loop_small', 0);
         audio.ambience('crowd_loop_big', 0);
+        this.show?.drop();
         break;
       }
       case 'point': {
@@ -769,6 +780,14 @@ export class LiftMode implements Mode {
     this.app.hud.bubble(text, () => d.headPosition().add(new THREE.Vector3(0, 0.45, 0)), 1.5);
   }
 
+  /** 大会で負けた友だちの声援。案内と同じ、影の動かない下のほうに、顔とひとこと */
+  private shout(who: string): void {
+    const el = h('div', { class: 'lf-hint lf-call', role: 'status' }, h('img', { src: faceUrl(who, 'smile'), alt: FRIENDS[who].name }), h('span', null, phrase(CHEERS[who])));
+    this.app.audio.sfx('blip_frank', { gain: 0.7, rate: voiceOf(who).rate });
+    this.ui.append(el);
+    setTimeout(() => void leave(el, 200), 1900);
+  }
+
   // ---------------------------------------------------------------- 中断
 
   private pause(): void {
@@ -825,6 +844,7 @@ export class LiftMode implements Mode {
     this.trail.dispose();
     this.sparks.dispose();
     this.crowd.dispose();
+    this.show?.dispose();
     hud.show(false);
     void leave(this.ui, 0);
   }

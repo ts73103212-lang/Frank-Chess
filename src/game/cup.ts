@@ -7,12 +7,17 @@ import type { LiftOptions } from '../lifting/core';
 
 export const CUP_NAME = 'ムンディアリート', CUP_SUB = '小さな世界大会';
 export const ME = 'frank';
-/** 4つの試合。相手が落とす回のはばと、先取の点（本人の希望） */
+/**
+ * 4つの試合。相手が落とす回のはばと、先取の点（本人の希望）。
+ * power は、大会だけの速さと判定（友だちとの1対1は変えない）。本人の速さテスト（1本 0.40秒で 40球中40球、ずれ17ミリ秒。0.30秒でも大丈夫そう）から決めた:
+ * least は1本の球のいちばん短い時間(秒)。haste は、10回をこえてから1回ごとに速くなる量で、その試合の終わりごろに least へ届く（決勝は100回すぎに 0.30秒）。
+ * 速さだけでは差がつかないので、判定も本気より少し細い。勝てる割合の計算は docs/CUP.md
+ */
 export const ROUNDS = [
-  { name: '一回戦', lo: 40, hi: 60, target: 3 },
-  { name: '二回戦', lo: 50, hi: 70, target: 3 },
-  { name: '準決勝', lo: 70, hi: 90, target: 3 },
-  { name: '決勝', lo: 80, hi: 110, target: 5 },
+  { name: '一回戦', lo: 40, hi: 60, target: 3, power: { least: 0.5, haste: [0.009, 0.6, 10], shrink: 0.016, floor: 0.3 } },
+  { name: '二回戦', lo: 50, hi: 70, target: 3, power: { least: 0.45, haste: [0.0085, 0.6, 10], shrink: 0.014, floor: 0.27 } },
+  { name: '準決勝', lo: 70, hi: 90, target: 3, power: { least: 0.4, haste: [0.007, 0.6, 10], shrink: 0.011, floor: 0.24 } },
+  { name: '決勝', lo: 90, hi: 120, target: 5, power: { least: 0.3, haste: [0.0066, 0.7, 10], shrink: 0.009, floor: 0.25 } },
 ] as const;
 /** リフティングをする所のある街。会場は、ここからくじで決める */
 export const GROUNDS = ['roma', 'bari', 'napoli', 'firenze', 'bologna', 'venezia', 'torino', 'milano'] as const;
@@ -43,6 +48,8 @@ export function nextMatch(c: Cup): { round: number; foe: string; ground: string 
   const round = c.scores.length;
   return { round, foe: round ? entrants(c, round)[1] : c.first, ground: c.grounds[round] };
 }
+/** フランクがこの大会で勝った相手。新しい順 */
+export const beaten = (c: Cup): string[] => c.scores.flatMap(([me, foe], round) => (me > foe ? [round ? entrants(c, round)[1] : c.first] : [])).reverse();
 /** a が b に勝つ割合。本気のチェスの強さの差から。ルカがダニエレに勝つのは、5回に1回 */
 export const chance = (a: string, b: string): number => 1 / (1 + 10 ** ((FRIENDS[b].keep - FRIENDS[a].keep) / 48.5));
 
@@ -77,15 +84,10 @@ export function newsOf(c: Cup, round: number): News[] {
   });
 }
 
-/**
- * 判定の幅と速さ。本人の腕前に合わせて、大会だけで変えるところ（友だちとの1対1は変えない）。
- * いまは「本気」と同じ。速さテストの結果で決める。
- */
-export const TUNING: Partial<NonNullable<LiftOptions['power']>> = {};
 /** その試合の決まり。同じ試合でも、強い子は少し長くつづく */
 export function rulesOf(round: number, foe: string): Pick<LiftOptions, 'target' | 'keep' | 'power'> {
   const r = ROUNDS[round], s = clamp((FRIENDS[foe].keep - 40) / 30, 0, 1);
-  return { target: r.target, keep: r.lo + (r.hi - r.lo) * (0.25 + 0.5 * s), power: TUNING };
+  return { target: r.target, keep: r.lo + (r.hi - r.lo) * (0.25 + 0.5 * s), power: r.power };
 }
 
 /** 大会がすんだ。歴代に書きのこして、片づける */

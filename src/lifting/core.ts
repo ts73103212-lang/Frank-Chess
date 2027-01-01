@@ -289,7 +289,11 @@ export class LiftMatch {
   /** 落ちる場所のゆれ幅。はじめは定位置(0)、ラリーが続くと広がっていく(1) */
   get sway(): number {
     const [from, full] = this.power.sway;
-    return clamp((this.rally - from) / (full - from), 0, 1);
+    return clamp((this.rally - from) / (full - from), 0, 1) * this.near;
+  }
+  /** SHORTEST より速い球は、そのぶん近くに落ちる。走る大変さを、速さで増やさないため（大会・速さテスト） */
+  private get near(): number {
+    return Math.min(1, Math.max(this.least, FLIGHT.perfect * this.pace) / SHORTEST);
   }
 
   get arrival(): number {

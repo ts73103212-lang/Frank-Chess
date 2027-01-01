@@ -8,7 +8,8 @@ import { button, fresh, h, leave } from '../ui/dom';
 import { phrase } from '../ui/phrase';
 import { faceUrl, preloadFaces } from '../ui/talk';
 import type { App } from './app';
-import { champion, closeCup, CUP_NAME, drawCup, ME, nextMatch, ROUNDS, rulesOf, settle } from './cup';
+import { beaten, champion, closeCup, CUP_NAME, drawCup, ME, nextMatch, ROUNDS, rulesOf, settle } from './cup';
+import { Gallery } from './gallery';
 import { LiftMode, type LiftEnd, type LiftStart } from './lift';
 import { SceneMode } from './scene';
 
@@ -19,6 +20,8 @@ export interface CupHost {
   tune(offset: number): HTMLElement;
 }
 type Match = NonNullable<ReturnType<typeof nextMatch>>;
+/** 試合の曲。1戦に1曲（tools/audio/fcaudio/cities/cup.py） */
+const song = (m: Match): string => `cup_${m.round + 1}`;
 
 export class CupDay {
   constructor(
@@ -60,7 +63,7 @@ export class CupDay {
         await this.host.title(m.foe);
       } else {
         await ready;
-        this.kickOff(m, start);
+        await this.kickOff(m, start);
       }
       await app.settle();
       await card.close();
@@ -69,19 +72,21 @@ export class CupDay {
   private async prepare(m: Match): Promise<void> {
     const { stage, audio } = this.app, city = CITY.get(m.ground);
     if (city?.audio) void audio.town(m.ground);
-    audio.prime('lifting');
+    void audio.town('cup');
+    audio.prime(song(m));
     await stage.go(m.ground, city?.lift.area ?? 'garden', 'here');
     for (const id of Object.keys(FRIENDS)) if (id !== m.foe) stage.dismiss(id);
     await stage.bring(m.foe);
   }
-  private kickOff(m: Match, start?: LiftStart): void {
-    const r = ROUNDS[m.round];
+  private async kickOff(m: Match, start?: LiftStart): Promise<void> {
+    const r = ROUNDS[m.round], cats = await Gallery.cats();
     this.app.setMode(() => new LiftMode(this.app, {
       level: 'ex',
       rival: m.foe,
       field: CITY.get(m.ground)?.lift,
       rules: rulesOf(m.round, m.foe),
       start,
+      gallery: { bgm: song(m), cheers: beaten(this.d.cup!), cats },
       words: { open: [r.name, `${r.target}点先取。相手は${FRIENDS[m.foe].name}`], quit: 'この試合は、はじめからになります。大会は、つぎに開いたときに続けられます。' },
       onEnd: (x) => void this.ended(x, m),
       onQuit: () => void this.host.must(() => this.host.title(m.foe)),

@@ -1,0 +1,89 @@
+{
+  "bgm": {
+    "cup_1": {
+      "src": "cup/cup_1.mp3",
+      "loopLength": 68.57142857142857,
+      "gain": 0.68,
+      "bpm": 112,
+      "key": "C"
+    },
+    "cup_1_hot": {
+      "src": "cup/cup_1_hot.mp3",
+      "loopLength": 68.57142857142857,
+      "gain": 0.68,
+      "bpm": 112,
+      "key": "C"
+    },
+    "cup_2": {
+      "src": "cup/cup_2.mp3",
+      "loopLength": 73.84614512471656,
+      "gain": 0.66,
+      "bpm": 156,
+      "key": "Am"
+    },
+    "cup_2_hot": {
+      "src": "cup/cup_2_hot.mp3",
+      "loopLength": 73.84614512471656,
+      "gain": 0.66,
+      "bpm": 156,
+      "key": "Am"
+    },
+    "cup_3": {
+      "src": "cup/cup_3.mp3",
+      "loopLength": 73.84614512471656,
+      "gain": 0.7,
+      "bpm": 104,
+      "key": "Dm"
+    },
+    "cup_3_hot": {
+      "src": "cup/cup_3_hot.mp3",
+      "loopLength": 73.84614512471656,
+      "gain": 0.7,
+      "bpm": 104,
+      "key": "Dm"
+    },
+    "cup_4": {
+      "src": "cup/cup_4.mp3",
+      "loopLength": 58.18181405895692,
+      "gain": 0.66,
+      "bpm": 132,
+      "key": "Em"
+    },
+    "cup_4_hot": {
+      "src": "cup/cup_4_hot.mp3",
+      "loopLength": 58.18181405895692,
+      "gain": 0.66,
+      "bpm": 132,
+      "key": "Em"
+    }
+  },
+  "jingle": {},
+  "sfx": {
+    "cup_clap": {
+      "src": [
+        "cup/cup_clap_1.mp3",
+        "cup/cup_clap_2.mp3",
+        "cup/cup_clap_3.mp3"
+      ],
+      "gain": 0.358
+    },
+    "cup_wave": {
+      "src": [
+        "cup/cup_wave.mp3"
+      ],
+      "gain": 0.512
+    },
+    "cup_gasp": {
+      "src": [
+        "cup/cup_gasp.mp3"
+      ],
+      "gain": 0.186
+    },
+    "cup_bells": {
+      "src": [
+        "cup/cup_bells.mp3"
+      ],
+      "gain": 0.605
+    }
+  }
+}

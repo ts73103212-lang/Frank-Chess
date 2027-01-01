@@ -600,6 +600,9 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .lf-big small { display: block; font-size: 19px; -webkit-text-stroke: 7px var(--ink); margin-top: 6px; }
 .lf-hint { position: absolute; left: 50%; bottom: calc(34px + var(--b)); translate: -50% 0; width: max-content; max-width: calc(100% - 32px); padding: 11px 22px; border-radius: 24px; background: #fffaf0f2; font-size: 16px; text-align: center; box-shadow: 0 4px 14px #20123a33; pointer-events: none; }
 .lf-pause { position: absolute; left: 50%; top: calc(52px + var(--t)); translate: -50% 0; width: 46px; height: 46px; }
+.lf-call { display: flex; align-items: center; gap: 8px; padding: 3px 18px 3px 6px; border-radius: 30px; font-weight: 900; animation: fade 0.25s; }
+.lf:has(.lf-call) .lf-hint:not(.lf-call) { visibility: hidden; }
+.lf-call img { width: 46px; height: 46px; }
 .lf-hint.go { background: var(--orange); color: #fff; font-weight: 900; font-size: 19px; animation: nudge2 1s infinite; }
 
 /* ---------------------------------------------------------------- 幕・終章 */
