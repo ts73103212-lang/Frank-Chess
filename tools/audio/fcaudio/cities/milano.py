@@ -22,7 +22,6 @@ from ..mixer import Mix, fold
 from ..room import reverb
 from ..score import Changes, Event, Note, Tempo, melody, perform
 from ..sfx import air, sfx
-from ..sfx.chess import _place
 from ..sfx.vocal import person, shout
 from ..songs import Song
 
@@ -485,8 +484,6 @@ def stella(k):
 # 5つのことばが、暗やみに1つずつともる所の音。スマホの小さなスピーカーは 450Hz より下をほとんど出せないので、高さが分かる所を、そこより上に置く
 # 1つずつ積み重なって、5つめで和音がそろう（シ・レ・ファ♯・ラ・ド♯）
 CORDE = (71, 74, 78, 81, 85)
-# 1段ずつ下がって、さいごは深いシ。一局の曲の、4つめのまとまりと同じ下り
-GRAVI = (59, 57, 55, 54, 47)
 
 
 def _corda(f0, n, r, ring=3.0, bright=1.0):
@@ -516,7 +513,7 @@ def _sotto(q, n):
 
 @sfx("milano_corda", -20, count=6, out_sr=32000)
 def corda(k):
-    """ことばの音 A。k 本めの糸が、ぴんと張られる。それまでの糸も、つられて小さく鳴る。6つめは、つなげた長いことば: 5本をつづけて"""
+    """ことばの音。k 本めの糸が、ぴんと張られる。それまでの糸も、つられて小さく鳴る。6つめは、つなげた長いことば: 5本をつづけて"""
     r = rng("mi_corda", k)
     if k == 5:
         n = secs(4.6)
@@ -529,38 +526,6 @@ def corda(k):
     for q in CORDE[:k]:
         x += 0.17 * _corda(float(hz(q)), n, r, 3.6, 0.2) * smoothstep(np.arange(n) / SR / 0.22)
     return fades(air(x, -5, "hall", 0.8), 0, 1.1)
-
-
-def _martello(q, n, r, ring=3.6):
-    """低い弦を、重い槌でたたく。倍音が多いので、スマホでも高さが分かる"""
-    t = np.arange(n) / SR
-    f0 = float(hz(q))
-    x = np.zeros(n)
-    for h in range(1, 26):
-        f = f0 * h * np.sqrt(1 + 0.00032 * h * h)
-        if f > 5200:
-            break
-        g = abs(np.sin(np.pi * h / 8.3)) / h**0.55 / (1 + (f / 1150) ** 1.7) * 10 ** (-3 * t / (ring / (1 + 0.20 * (h - 1))))
-        x += 0.5 * g * sum(np.sin(TAU * f * 2 ** (c / 1200) * t + r.uniform(0, 0.6)) for c in (-0.7, 0.9))
-    return x * smoothstep(t / 0.004)
-
-
-@sfx("milano_pezzo", -19, count=6, out_sr=32000)
-def pezzo(k):
-    """ことばの音 B。大きな駒が、静かな大聖堂の盤に置かれ、低い弦が1段ずつ下がる。6つめは、つなげた長いことば: 駒が5つ、つづけて並ぶ"""
-    r = rng("mi_pezzo", k)
-    top = lambda y: y / np.abs(y).max()
-    if k == 5:
-        n, a = secs(4.6), secs(0.46)
-        x = np.zeros(n)
-        for i in range(5):
-            place(x, top(_place(r, 1.34 - 0.07 * i, 0.55, 0.040)), secs(0.115 * i), 0.42 + 0.08 * i)
-        place(x, top(sum(g * _martello(q, n - a, r, 4.4) for q, g in ((47, 0.8), (54, 0.6), (59, 0.8), (62, 0.6), (66, 0.4)))), a)
-        return fades(air(x, -6, "hall", 1.0), 0, 1.4)
-    n = secs(3.3)
-    x = top(_martello(GRAVI[k], n, r) if k < 4 else sum(g * _martello(q, n, r, 4.2) for q, g in ((47, 0.8), (54, 0.5), (59, 0.8))))
-    place(x, top(_place(r, 1.3, 0.55, 0.040)), 0, 0.85)
-    return fades(air(x, -6, "hall", 0.8), 0, 1.1)
 
 
 @sfx("milano_filo", -20)

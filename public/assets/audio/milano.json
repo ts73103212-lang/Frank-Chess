@@ -105,17 +105,6 @@
       ],
       "gain": 0.338
     },
-    "milano_pezzo": {
-      "src": [
-        "milano/milano_pezzo_1.mp3",
-        "milano/milano_pezzo_2.mp3",
-        "milano/milano_pezzo_3.mp3",
-        "milano/milano_pezzo_4.mp3",
-        "milano/milano_pezzo_5.mp3",
-        "milano/milano_pezzo_6.mp3"
-      ],
-      "gain": 0.387
-    },
     "milano_filo": {
       "src": [
         "milano/milano_filo.mp3"

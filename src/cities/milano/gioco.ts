@@ -73,8 +73,6 @@ function albero(cv: HTMLCanvasElement, calm: boolean): { stop(): void; one(): vo
   return { stop: () => ((on = false), cancelAnimationFrame(raf)), one: () => (one = performance.now()) };
 }
 
-/** ことばの音と、いっしょに動く物。corda は、糸が1本ずつ張られる。pezzo は、駒が1つずつ置かれる */
-export type Modo = 'corda' | 'pezzo';
 /** ことばが出て、音が鳴ってから、アンドレアの一言まで（ミリ秒） */
 const RESPIRO = 480;
 
@@ -109,25 +107,25 @@ function corde(cv: HTMLCanvasElement, calm: boolean): { tendi(i: number): void; 
 }
 
 /** 止まった時間の中の、長い話。fine は、時間が動き出すとき */
-export async function gioco(app: Pick<App, 'ui' | 'save' | 'audio' | 'blip'>, fine: () => void, modo: Modo = 'corda'): Promise<void> {
+export async function gioco(app: Pick<App, 'ui' | 'save' | 'audio' | 'blip'>, fine: () => void): Promise<void> {
   const { calm } = app.save.data.settings;
   const word = h('div', { class: 'mg-word' }), say = h('p', { class: 'mg-say', role: 'status' }), row = h('div', { class: 'mg-row', 'aria-hidden': 'true' });
   const cv = h('canvas', { 'aria-hidden': 'true' }), num = h('div', { class: 'mg-num' }), face = h('img', { class: 'mg-face', src: faceUrl('andrea', 'check'), alt: '' });
-  const el = h('div', { class: `milano-gioco ${modo}${calm ? ' calm' : ''}`, id: 'gioco', data: fresh() }, cv, face, num, word, say, row);
+  const el = h('div', { class: `milano-gioco${calm ? ' calm' : ''}`, id: 'gioco', data: fresh() }, cv, face, num, word, say, row);
   app.ui.append(el);
   const speak = (t: string) => {
     say.replaceChildren(phrase(t));
     app.blip('andrea');
   };
-  const fili = modo === 'corda' ? corde(cv, calm) : null;
+  const fili = corde(cv, calm);
   /** ことばが1つ出て、音が鳴り、ひと呼吸おいて、一言。押されれば、次へ */
   const parola = async (i: number, kids: HTMLElement[], text: string, ms: number) => {
     say.replaceChildren();
-    word.replaceChildren(...kids, ...(modo === 'pezzo' ? [h('i', { class: 'onda' })] : []));
-    // 駒の音は、字が着いた瞬間に
-    app.audio.sfx(`milano_${modo}`, { index: i, gain: [0.84, 0.88, 0.92, 0.96, 1.04, 1.1][i], delay: modo === 'pezzo' ? 0.11 : 0 });
-    if (i < 5) fili?.tendi(i);
-    else for (let k = 0; k < 5; k++) setTimeout(() => fili?.tendi(k), 85 * k);
+    word.replaceChildren(...kids);
+    app.audio.sfx('milano_corda', { index: i, gain: [0.84, 0.88, 0.92, 0.96, 1.04, 1.1][i] });
+    // 長いことばでは、5本をつづけて（音も、同じ間でつづく）
+    if (i < 5) fili.tendi(i);
+    else for (let k = 0; k < 5; k++) setTimeout(() => fili.tendi(k), 85 * k);
     const t = window.setTimeout(speak, RESPIRO, text);
     await until(el, ms);
     clearTimeout(t);
@@ -139,9 +137,8 @@ export async function gioco(app: Pick<App, 'ui' | 'save' | 'audio' | 'blip'>, fi
     }
     await parola(5, [h('p', { class: 'long' }, phrase('二人・零和・有限・\n確定・完全情報\nゲーム'))], 'だから、この盤の答えは、\nはじめから、どこかにある。', LUNGO);
     // 糸
-    fili?.stop();
+    fili.stop();
     word.replaceChildren(), row.replaceChildren(), say.replaceChildren();
-    el.classList.add('fili');
     const a = albero(cv, calm);
     for (const [i, x] of NUMERI.entries()) {
       num.replaceChildren(h('small', null, `${i + 1}手先`), h('b', null, x), h('small', null, '通り'));

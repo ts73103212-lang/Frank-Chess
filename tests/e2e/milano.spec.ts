@@ -114,7 +114,7 @@ test('絵の前: 封をした札と、止まった時間の長い話のあと、
   await p.evaluate(() => {
     const was = fc.audio.sfx, w = window as unknown as { parole: string[] };
     w.parole = [];
-    fc.audio.sfx = function (this: unknown, n: string, o?: { index?: number }) { if (/^milano_(corda|pezzo)$/.test(n)) w.parole.push(`${document.querySelector('.mg-word .kan ruby')?.firstChild?.textContent ?? 'ゲーム'}${o?.index}`); return was.call(this, n, o); };
+    fc.audio.sfx = function (this: unknown, n: string, o?: { index?: number }) { if (n === 'milano_corda') w.parole.push(`${document.querySelector('.mg-word .kan ruby')?.firstChild?.textContent ?? 'ゲーム'}${o?.index}`); return was.call(this, n, o); };
   });
   await poll(p, async () => (await p.locator('#gioco').count()) > 0);
   await expect.poll(async () => { await p.touchscreen.tap(195, 700); return clean(await p.locator('#gioco').textContent()); }, { timeout: 60_000, intervals: [400] }).toContain('完全情報');
