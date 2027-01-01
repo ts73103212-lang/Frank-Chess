@@ -141,6 +141,7 @@ export class Stage {
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= uSunVis;');
     };
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 18), bm);
+    this.gild(this.golden);
     this.ball.name = 'ball';
     this.ball.layers.enable(CASTER_LAYER);
     this.scene.add(this.ball);
@@ -222,6 +223,14 @@ export class Stage {
       this.casting.set(id, p);
     }
     return p;
+  }
+  private golden = false;
+  /** 金のボール。大会で世界一になった、ごほうび */
+  gild(on: boolean): void {
+    this.golden = on;
+    const m = this.ball?.material as THREE.MeshLambertMaterial | undefined;
+    m?.color.set(on ? '#ffc02e' : '#ffffff');
+    m?.emissive.set(on ? '#4a2a00' : '#000000');
   }
   /** 帰ってもらう。形と絵を手放す */
   dismiss(id: DogId): void {

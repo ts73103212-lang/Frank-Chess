@@ -27,6 +27,15 @@ export interface LiftEnd {
   /** 判定の補正のおすすめ値(ミリ秒)。直すほどでなければ null */
   offset: number | null;
 }
+/** とちゅうから始める（確認用の「場面をえらぶ」） */
+export interface LiftStart {
+  /** 何回めのラリーから */
+  from?: number;
+  /** 点 [フランク, 相手] */
+  score?: [number, number];
+  /** 大会ではなく、この友だちとの本気の1対1 */
+  eighth?: string;
+}
 export interface LiftOptionsUi {
   level: LiftLevel;
   /** 相手と場所。省略すると、ローマの庭で兄と。相手は、先に stage.bring で呼んでおく */
@@ -36,7 +45,8 @@ export interface LiftOptionsUi {
   /** 決まりの一部を変える: 先取の点・相手の回数・速さ。省くと、いつもの1対1 */
   rules?: Partial<Pick<LiftOptions, 'target' | 'keep' | 'power' | 'from' | 'steady' | 'drill'>>;
   /** 始まりの大きな文字と、終わりの大きな文字。省くと、いつもの言葉 */
-  words?: { open?: [string, string | null]; over?: string };
+  words?: { open?: [string, string | null]; over?: string; quit?: string };
+  start?: LiftStart;
   /** 球が弟へ飛んできたとき・指が触れたときに、時刻を知らせる（速さテスト） */
   watch?: { ball(b: { at: number; dur: number; wide: number; rally: number; special: boolean }): void; tap(t: number): void };
   onEnd: (r: LiftEnd) => void;
@@ -170,7 +180,8 @@ export class LiftMode implements Mode {
     const C = this.C.set(this.field.x, 0, this.field.z), at = (s: Side) => ({ ...STAND[s], x: C.x + STAND[s].x, z: C.z + STAND[s].z });
     this.SPOT = { player: at('player'), rival: at('rival') };
     this.crowd = new Crowd((this.field.seats ?? SEATS).map(([x, z]) => [C.x + x, C.z + z]));
-    this.match = new LiftMatch({ level: o.level, rivalSpecial: this.pal.trick, keep: this.pal.keep, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off), ...o.rules });
+    this.match = new LiftMatch({ level: o.level, rivalSpecial: this.pal.trick, keep: this.pal.keep, seed: (Math.random() * 1e9) | 0, first: 'player', lag: Math.max(0, LAG + off), from: o.start?.from, ...o.rules });
+    if (o.start?.score) [this.match.score.player, this.match.score.rival] = o.start.score;
     this.rallyEl.textContent = o.rules?.drill ? `のこり ${o.rules.drill}球` : `${this.match.target}点先取`;
     this.app.gfx.targetFps = 60;
     this.app.gfx.meter.reset();
@@ -188,6 +199,8 @@ export class LiftMode implements Mode {
       this.hint,
       button(null, { class: 'paper round lf-pause', icon: 'menu', aria: '一時停止', onTap: () => this.pause(), id: 'lift-menu' }),
     );
+    this.num.player.textContent = String(this.match.score.player);
+    this.num.rival.textContent = String(this.match.score.rival);
     app.ui.prepend(this.ui);
 
     if (this.rival !== 'daniele') app.stage.daniele.setVisible(false);
@@ -779,7 +792,7 @@ export class LiftMode implements Mode {
         class: 'paper',
         icon: 'back',
         onTap: () =>
-          void confirmBox(this.app, { title: '勝負をやめますか？', text: 'この試合の得点は残りません。', yes: 'やめる', no: 'つづける', danger: true }).then((y) => {
+          void confirmBox(this.app, { title: '勝負をやめますか？', text: this.o.words?.quit ?? 'この試合の得点は残りません。', yes: 'やめる', no: 'つづける', danger: true }).then((y) => {
             if (!y) return;
             next = 'quit';
             sh.close();

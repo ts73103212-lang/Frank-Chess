@@ -90,6 +90,30 @@ export interface Run {
   options: MatchOptions;
 }
 
+/** リフティングの大会。1試合ごとに保存する。決まりは game/cup.ts */
+export interface Cup {
+  /** 一回戦の相手 */
+  first: string;
+  /** 二回戦の組み合わせ。となりどうしが戦う。フランクは、いつも先頭 */
+  seats: string[];
+  /** 4試合の会場（街の id） */
+  grounds: string[];
+  /** すんだ試合の点 [フランク, 相手] */
+  scores: [number, number][];
+  /** 二回戦・準決勝・決勝で勝ち上がった子 */
+  won: string[][];
+  /** 「もう一本」を、もう使った */
+  again?: true;
+  best: number;
+}
+/** 大会の成績。歴代の世界一と、大会だけの最長ラリー */
+export interface Cups {
+  n: number;
+  won: number;
+  rally: number;
+  hall: { n: number; who: string; at: number }[];
+}
+
 export type Quality = 'auto' | 'high' | 'mid' | 'low';
 export type Fur = 'low' | 'mid' | 'high';
 export interface Settings {
@@ -159,6 +183,8 @@ export interface SaveData {
   run: Run | null;
   /** ランダム連戦の成績。局数ごとに、遊んだ回数・いちばん多い勝ち・全勝した回数 */
   runs: Record<string, { played: number; best: number; full: number }>;
+  cup: Cup | null;
+  cups: Cups;
   /** 最後にいた所。フリーバトルの途中で閉じたら、「つづきから」はその盤へ戻す */
   last: 'story' | 'free';
   settings: Settings;
@@ -194,10 +220,11 @@ export function setPlace(d: SaveData, city: string, p: { x: number; z: number; y
   else (d.trips[city] ??= newTrip()).place = p;
 }
 
+const newCups = (): Cups => ({ n: 0, won: 0, rally: 0, hall: [] });
 export const newSave = (now = Date.now()): SaveData => ({
   v: SAVE_VERSION, createdAt: now, updatedAt: now, playSec: 0, started: false, chapter: 0, step: 'opening', exp: null, visited: ['roma'], city: 'roma', trips: {}, place: null,
   lessons: {}, tally: {}, lift: {}, found: {}, flags: {}, goals: 0, cosmetics: { board: 'walnut', ball: 'classic' },
-  prefs: { match: defaultMatch(), lift: 'normal', story: null }, game: null, free: null, run: null, runs: {}, last: 'story', settings: defaultSettings(),
+  prefs: { match: defaultMatch(), lift: 'normal', story: null }, game: null, free: null, run: null, runs: {}, cup: null, cups: newCups(), last: 'story', settings: defaultSettings(),
 });
 
 /** 記録の置き場。ふだんはブラウザーの localStorage。アプリにするときは、アプリ専用の置き場をここに差しかえる（docs/DESIGN.md「保存」） */
@@ -237,6 +264,15 @@ function closeGate(d: SaveData): void {
   if (step === 'match' || step === 'after') d.step = f.ticket ? 'after' : 'town';
 }
 
+/** 読めて、決まりどおりの大会か。決まった試合の数と、勝ち上がった子の数が合っている */
+function goodCup(c: unknown): boolean {
+  if (!isObj(c)) return false;
+  const dog = (x: unknown) => x === 'frank' || KNOWN.foes.has(x as string), { first, seats, grounds, scores, won } = c as unknown as Cup;
+  return dog(first) && Array.isArray(seats) && seats.length === 8 && seats.every(dog) && Array.isArray(grounds) && grounds.length === 4 && grounds.every((g) => KNOWN.cities.has(g))
+    && Array.isArray(scores) && scores.length < 4 && scores.every((s) => Array.isArray(s) && s.length === 2)
+    && Array.isArray(won) && won.length === Math.max(0, scores.length - 1) && won.every((w, i) => Array.isArray(w) && w.length === 4 >> i && w.every(dog)) && (won.at(-1) ?? seats)[0] === 'frank';
+}
+
 /** 足りない項目を既定値で埋め、型の合わない値は捨てる。古い版の記録もここで今の形になる */
 export function normalize(x: unknown, now = Date.now()): SaveData | null {
   if (!isObj(x) || typeof x.v !== 'number' || x.v < 1 || x.v > SAVE_VERSION) return null;
@@ -262,6 +298,12 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   if (!playable(d.free)) d.free = null;
   const run = d.run as unknown;
   if (!isObj(run) || !isObj(run.options) || !Array.isArray(run.foes) || !run.foes.every((f) => KNOWN.foes.has(f as string)) || !Array.isArray(run.marks) || run.marks.length >= run.foes.length) d.run = null;
+  if (!goodCup(d.cup)) d.cup = null;
+  else if (typeof d.cup!.best !== 'number') d.cup!.best = 0;
+  const cups = newCups();
+  fill(cups as unknown as Record<string, unknown>, d.cups as unknown as Record<string, unknown>);
+  cups.hall = cups.hall.filter((x) => isObj(x) && (x.who === 'frank' || KNOWN.foes.has(x.who)));
+  d.cups = cups;
   if (d.free?.run && !d.run) delete d.free.run;
   if (d.last !== 'free') d.last = 'story';
   if (d.exp && !EXPERIENCES.includes(d.exp)) d.exp = null;

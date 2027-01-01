@@ -22,6 +22,8 @@ import { isCat, modelOf } from '../characters/coat';
 import type { Find } from '../cities/types';
 import type { Jump, StreetMap } from './streetmap';
 import { gaugeOf, roundsOf } from './gauge';
+import { cupDoor, hallOf } from './cup';
+import { goldBall } from '../game/cup';
 import { phrase } from './phrase';
 import { star, starsFor } from './stars';
 import { faceUrl, NAMES } from './talk';
@@ -186,6 +188,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
     }, 'つぎに始める一局から変わります'),
     segRow('盤の見え方', [['3d', '立体'], ['2d', '真上から']], s.view, (v) => set('view', v), '対局中のボタンでも切り替えられます'),
     app.save.data.flags.beat_ex ? segRow('盤と駒', [['walnut', '木'], ['silver', '銀']], app.save.data.cosmetics.board, (v) => ((app.save.data.cosmetics.board = v), app.save.soon()), '次に盤を出したときから変わります') : '',
+    goldBall(app.save.data) ? segRow('ボール', [['classic', 'いつもの'], ['gold', '金']], app.save.data.cosmetics.ball, (v) => ((app.save.data.cosmetics.ball = v), app.applySettings(), app.save.soon())) : '',
     switchRow('指す前に、もう一度押して決める', s.confirm, (v) => set('confirm', v), '押しまちがいが気になるときに'),
     h('h3', null, '読みやすさ・操作'),
     segRow('会話の速さ', [[0, 'ゆっくり'], [1, 'ふつう'], [2, 'はやい'], [3, '一度に']], s.text, (v) => set('text', v)),
@@ -333,6 +336,7 @@ export function openNotebook(app: App, tab: 'trip' | 'pals' | 'score' | 'find' |
         );
         if (id === 'daniele' && d.flags.notes !== undefined) body.append(notesOf(d.flags.notes));
       }
+      body.append(...hallOf(d));
       const played = RUNS.filter((k) => d.runs[k]);
       if (played.length) body.append(h('h3', null, 'ランダム連戦'), ...played.map((k) => h('div', { class: 'nums' }, n(`${k}局`, `${d.runs[k].played}回`), n(d.runs[k].best, '最高の勝ち数'), n(d.runs[k].full, '全勝'))));
       for (const id of friendsOf().filter((x) => met(app, x))) {
@@ -573,14 +577,15 @@ export function openFree(app: App, { start, solve, series, tab = 'foe', who = 'd
 }
 
 /** who は、選べる相手。one はその場の相手だけ、met は会ったことのある相手、all は8匹ぜんぶ（確認用の「場面をえらぶ」から） */
-export function openLift(app: App, foe: OpponentId, start: (level: LiftLevel, foe: OpponentId) => void, who: 'one' | 'met' | 'all' = 'one'): void {
+export function openLift(app: App, foe: OpponentId, start: (level: LiftLevel, foe: OpponentId) => void, who: 'one' | 'met' | 'all' = 'one', cup?: () => void): void {
   const d = app.save.data, open = !!d.lift[foe]?.ex;
   const sh = sheet(app, 'リフティング対決');
   // はじめから遊び直すと、選んだ強さは残っても、本気は閉じている
   if (!open) d.prefs.lift = 'normal';
   const [how, nudge] = notYet(foe, 'lift-how');
   sh.body.append(
-    cast(app, who === 'all' ? Object.keys(FRIENDS) : who === 'met' ? friendsOf() : [foe], foe, (id) => (sh.close(), openLift(app, id, start, who)), 'lift', who === 'all'),
+    cup ? cupDoor(d, () => (sh.close(), cup())) : '',
+    cast(app, who === 'all' ? Object.keys(FRIENDS) : who === 'met' ? friendsOf() : [foe], foe, (id) => (sh.close(), openLift(app, id, start, who, cup)), 'lift', who === 'all'),
     segRow<LiftLevel>('強さ', [['normal', 'ふつう'], ['ex', '本気', !open]], d.prefs.lift, (v) => (d.prefs.lift = v), open ? '本気では、タイミングを知らせる「縮む輪」が出ません' : undefined, nudge),
     open ? '' : how,
     note(`落とした側の相手に1点。先に${TARGET}点で勝ち。画面のどこを押しても蹴れます。`, { marginTop: '12px' }),
