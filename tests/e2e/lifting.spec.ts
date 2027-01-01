@@ -264,3 +264,46 @@ test('試合で初めて出る物も、幕の裏で一度描いてある。幕�
   await expect.poll(() => p.evaluate(() => fc.stage.world.resting)).toBe(false);
   await expect.poll(() => p.evaluate(() => fc.stage.world.town.areas.garden.near.every((n: string) => fc.stage.world.isOpen(n))), { timeout: 60_000 }).toBe(true);
 });
+
+test('勝つと、顔の隅の星が灯る。本気の席は、旅のおわりを見た人だけ', async ({ game: p }) => {
+  const lift = { daniele: { win: 1, loss: 0, rally: 20, perfect: 3 } };
+  await seed(p, { started: true, exp: 'rules', step: 'after', lift });
+  await p.waitForTimeout(350);
+  await p.locator('.tile', { hasText: '手帳' }).tap();
+  await p.waitForTimeout(350);
+  await p.locator('[data-t=pals]').tap();
+  const seats = p.locator('.pal', { hasText: 'ダニエレ' }).locator('.seat');
+  await expect(seats).toHaveCount(2);
+  await expect(p.locator('.sheet')).not.toContainText('本気');
+  const won = { win: 2, loss: 0, rally: 20, perfect: 3, ex: { win: 0, loss: 1 } };
+  await seed(p, { step: 'done', flags: { summer: 1, lifted: 1, met: 1 }, lift: { daniele: won } });
+  await start(p, '本気');
+  await p.waitForFunction(() => !fc.mode.behind);
+  await p.evaluate(() => { fc.mode.match.score = { player: 3, rival: 1 }; fc.mode.finish(true, 5); });
+  await p.locator('#result-next').waitFor({ timeout: 15_000 });
+  await expect(p.locator('#gained')).toContainText('本気のリフティング');
+  await expect(p.locator('#gained .seat.on')).toHaveCount(2);
+  expect(await p.evaluate(() => fc.save.data.lift.daniele.ex.win)).toBe(1);
+});
+
+test('橋や坂のある街で友だちと遊んだあと、平らな街へ移っても、兄は床に立っている', async ({ game: p }) => {
+  test.setTimeout(130_000);
+  await seed(p, { started: true, exp: 'rules', step: 'done', flags: { summer: 1, lifted: 1, met: 1, rino: 1 } });
+  /** 足の裏の高さ(m)。画面では、どの街でも床が 0 */
+  const feet = () => p.evaluate(() => fc.stage.daniele.root.position.y + fc.stage.daniele.ground);
+  for (const who of ['rino', 'daniele']) {
+    await menu(p);
+    await p.locator(`.cast button[data-id="${who}"]`).tap();
+    await p.waitForTimeout(400);
+    await p.locator('.sheet .btn.orange').tap();
+    await p.waitForFunction(() => fc.mode?.name === 'lift' && !fc.mode.behind && !document.querySelector('.veil.on'), null, { timeout: 40_000 });
+    if (who === 'daniele') break;
+    // リーノの街では、見えない所にいる兄の足もとが、橋の上になる
+    expect(await p.evaluate(() => [fc.stage.world.city, fc.stage.daniele.root.visible])).toEqual(['venezia', false]);
+    await expect.poll(feet).toBeGreaterThan(0.5);
+    await p.evaluate(() => fc.mode.o.onQuit());
+    await p.waitForFunction(() => fc.mode?.name === 'title' && !document.querySelector('.veil.on'), null, { timeout: 40_000 });
+  }
+  expect(await p.evaluate(() => [fc.stage.world.city, fc.stage.daniele.root.visible])).toEqual(['roma', true]);
+  expect(Math.abs(await feet())).toBeLessThan(0.01);
+});

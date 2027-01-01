@@ -28,6 +28,12 @@ function fromCity(app: App): void {
     app.save.save();
     return;
   }
+  if (id === 'cup') {
+    // 大会の見本。8匹に本気で勝って、招待状が届く所から
+    if (!d.started) Object.assign(d, structuredClone(chapters().flatMap((c) => c.list).find((m) => m.id === 'cup-invite')!.data));
+    app.save.save();
+    return;
+  }
   if (!id || d.started || !CITY.has(id)) return;
   // それまでの街は、ラジオも聞いて、通ってきたことにする（旅の終わりに、その声が出てくる）
   const visited = ROUTE.slice(0, ROUTE.indexOf(id) + 1);
@@ -40,9 +46,17 @@ async function start(): Promise<void> {
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) (window as unknown as { fc: App }).fc = app;
   fromCity(app);
   await Promise.all([app.load(progress), fonts()]);
+  if (import.meta.env.VITE_START === 'speed') {
+    // 「100回の速さテスト」だけのページ（src/game/speed.ts）
+    await new (await import('./game/speed')).SpeedTest(app).home(true);
+    return opened();
+  }
   const story = new Story(app);
   (window as unknown as { fcStory?: Story }).fcStory = import.meta.env.DEV ? story : undefined;
   await story.title();
+  opened();
+}
+function opened(): void {
   boot.classList.add('done');
   setTimeout(() => boot.remove(), 600);
 }

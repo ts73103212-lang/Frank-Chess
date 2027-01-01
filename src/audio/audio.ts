@@ -69,6 +69,8 @@ export class GameAudio {
   private master!: GainNode;
   private bgmBus!: GainNode;
   private duck!: GainNode;
+  /** 曲だけを引く（quiet） */
+  private soft!: GainNode;
   private sfxBus!: GainNode;
   private man: Manifest | null = null;
   private raw = new Map<string, Promise<ArrayBuffer>>();
@@ -164,7 +166,8 @@ export class GameAudio {
       this.bgmBus = c.createGain();
       this.duck = c.createGain();
       this.sfxBus = c.createGain();
-      this.bgmBus.connect(this.duck).connect(this.master);
+      this.soft = c.createGain();
+      this.bgmBus.connect(this.duck).connect(this.soft).connect(this.master);
       this.sfxBus.connect(this.master);
       this.applyVolumes(0);
       void c.resume().catch(() => undefined);
@@ -232,6 +235,11 @@ export class GameAudio {
     this.tension = clamp(k, 0, 1);
     if (!this.ctx) return;
     for (const t of this.tracks) if (!t.stopped) t.gain.gain.setTargetAtTime(this.levelOf(t.name), this.ctx.currentTime, 1.1);
+  }
+
+  /** 曲だけを k 倍の大きさにする（1 でもとどおり）。sec は、うつる速さ。効果音はそのまま */
+  quiet(k: number, sec = 0.5): void {
+    if (this.ctx) this.soft.gain.setTargetAtTime(k, this.ctx.currentTime, sec);
   }
 
   /** 重ねる曲。長さも小節も同じ曲をいっしょに始めて、下から n 段だけ聞かせる（はじめは 0 段 = 何も聞こえない） */

@@ -5,6 +5,7 @@ import { crowned } from '../core/save';
 import { button, h, icon, leave, type IconName } from '../ui/dom';
 import { NOT_KEPT } from '../ui/menus';
 import { phrase } from '../ui/phrase';
+import { STAR } from '../ui/stars';
 import { shot, type ShotFn } from '../world/camera';
 import type { App, Mode } from './app';
 
@@ -17,11 +18,7 @@ export interface TitleGuest {
 /** 朝の庭で、兄と並ぶときの、2匹のまん中 */
 const HOME = { x: -0.25, z: -1.6 };
 /** 旅のおわりまで見た人の、題名の上の四つ星。四つ目は、ひと息おいてともる */
-const POINTS = Array.from({ length: 10 }, (_, i) => {
-  const a = ((i * 36 - 90) * Math.PI) / 180, r = i % 2 ? 4.7 : 10;
-  return `${(12 + r * Math.cos(a)).toFixed(1)},${(12.6 + r * Math.sin(a)).toFixed(1)}`;
-}).join(' ');
-const stars = (calm: boolean): HTMLElement => h('div', { class: `stelle${calm ? ' calm' : ''}`, 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24">${`<polygon points="${POINTS}"/>`.repeat(2)}</svg>`.repeat(4) });
+const stars = (calm: boolean): HTMLElement => h('div', { class: `stelle${calm ? ' calm' : ''}`, 'aria-hidden': 'true', html: STAR.repeat(4) });
 
 export interface TitleActions {
   /** 兄のほかの友だちと並ぶとき。先に stage.bring で呼んでおく */
@@ -38,6 +35,9 @@ export interface TitleActions {
   /** 節目へ飛ぶ、確認用のボタン。無ければ出さない */
   onCheck?: () => void;
 }
+
+/** 「大会の見本」のページでは、リフティングに関わる物だけを出す（街や対局のファイルは、送っていない） */
+const CUP = import.meta.env.VITE_START === 'cup';
 
 /** 題名画面。朝の庭で、兄弟がこちらを見ている。友だちと遊んだすぐあとは、その子の街で、その子と */
 export class TitleMode implements Mode {
@@ -94,9 +94,9 @@ export class TitleMode implements Mode {
       h(
         'div',
         { class: 'title-menu' },
-        a.onContinue ? button([h('b', null, 'つづきから'), a.where ? h('small', null, a.where) : null], { class: 'orange go', onTap: a.onContinue, id: 'continue' }) : null,
-        button('はじめから', { class: a.onContinue ? 'paper' : 'orange', onTap: a.onNew, id: 'new-game' }),
-        h('div', { class: 'sub' }, tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
+        CUP ? null : a.onContinue ? button([h('b', null, 'つづきから'), a.where ? h('small', null, a.where) : null], { class: 'orange go', onTap: a.onContinue, id: 'continue' }) : null,
+        CUP ? null : button('はじめから', { class: a.onContinue ? 'paper' : 'orange', onTap: a.onNew, id: 'new-game' }),
+        h('div', { class: 'sub', style: CUP ? { gridTemplateColumns: 'repeat(3, 1fr)' } : {} }, CUP ? null : tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), CUP ? null : tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
         app.save.status === 'ok' ? null : h('p', { class: 'title-foot warn', role: 'status' }, phrase(NOT_KEPT)),
         a.onCheck ? h('div', { class: 'title-foot pick' }, button('場面をえらぶ（確認用）', { class: 'chip', icon: 'skip', onTap: a.onCheck, id: 'check' })) : null,
       ),

@@ -42,7 +42,10 @@ import type { App } from './app';
 import { BenchMode } from './bench';
 import { FAR, Finale, FIRST } from './finale';
 import { GatherMode } from './gather';
-import { LiftMode, type LiftEnd } from './lift';
+import { LiftMode, type LiftEnd, type LiftStart } from './lift';
+import { litOf, newStar, type Seat } from '../data/stars';
+import { gained } from '../ui/stars';
+import { CupDay } from './cupday';
 import { chapters, CHECKING, type Milestone } from './milestones';
 import { SceneMode } from './scene';
 import { TitleMode } from './title';
@@ -87,11 +90,14 @@ export class Story implements TownHost, JourneyHost {
   readonly trip: Journey;
   /** 旅を終えたあとの、朝と一局 */
   readonly finale: Finale;
+  /** リフティングの大会 */
+  readonly cup: CupDay;
   constructor(private app: App) {
     app.toTitle = () => void this.must(() => this.title());
     this.town = new Town(app, this);
     this.trip = new Journey(app, this);
     this.finale = new Finale(app);
+    this.cup = new CupDay(app, this);
     // 街を替える瞬間に、前の街の場面と置き物を片づけ、新しい街の置き物を用意する
     app.stage.onCity = {
       leave: () => {
@@ -173,15 +179,16 @@ export class Story implements TownHost, JourneyHost {
   // ---------------------------------------------------------------- 題名
 
   /** who は、いま遊んできた相手。街のある友だちなら、その街の、リフティングをする所で並んで立つ。ねこと指したあとは、いつもの庭へ */
-  async title(who = 'daniele'): Promise<void> {
+  async title(who = 'daniele', peek = false): Promise<void> {
     const { app } = this, city = who in FRIENDS ? FOES[who]?.city : undefined, at = city ? CITY.get(city)?.lift : undefined;
     await app.stage.go(at ? city! : 'roma', at?.area ?? 'garden', 'here');
     if (at) await app.stage.bring(who);
-    if (app.save.peeking) {
+    if (app.save.peeking && !peek) {
       app.setMode(() => new SceneMode()); // 前の場面の居場所を、本人の記録に書かせない
       app.save.unpeek();
     }
     const { d } = this;
+    app.applySettings();
     this.finale.dress();
     app.props.read();
     const m = app.setMode(() => {
@@ -192,7 +199,7 @@ export class Story implements TownHost, JourneyHost {
         where: this.where(),
         onNew: () => void this.newGame(),
         onFree: () => void this.free('title'),
-        onLift: () => openLift(app, at ? who : 'daniele', (lv, foe) => void this.go(() => this.lift(lv, 'title', foe)), 'met'),
+        onLift: () => void this.toLift(at ? who : 'daniele'),
         onClass: () => openClass(app, (p) => void this.go(() => this.klass(p))),
         onNotebook: () => openNotebook(app),
         onSettings: () => this.settings(),
@@ -202,13 +209,18 @@ export class Story implements TownHost, JourneyHost {
     // この街から「つづきから」始まるなら、となりの場所も、画面が出てから、そっと読み始める
     if (!this.unfinished && d.city === app.stage.world.city) void wait(900).then(() => app.mode === m && app.stage.world.look('near'));
   }
+  /** 題名の「リフティング」。前からの記録で、もう8匹に勝っていれば、先に招待状が届く */
+  private async toLift(foe: string): Promise<void> {
+    if (await this.cup.invite()) return this.cup.enter();
+    openLift(this.app, foe, (lv, who) => void this.go(() => this.lift(lv, 'title', who)), 'met', this.cup.open ? () => void this.cup.enter() : undefined);
+  }
   /** 街のまだ無い友だちとは、ローマの庭で遊ぶ。街が替わらないので、遊び終えたら、ここで帰ってもらう */
   private farewell(keep?: string): void {
     for (const id of Object.keys(FRIENDS)) if (id !== keep) this.app.stage.dismiss(id);
   }
   // ---------------------------------------------------------------- 節目へ飛ぶ（確認用）
 
-  private check = CHECKING ? () => openCheck(this.app, chapters(), (m) => void this.jump(m)) : undefined;
+  private check = CHECKING ? () => openCheck(this.app, import.meta.env.VITE_START === 'cup' ? chapters().filter((c) => c.list.some((m) => m.act === 'cup')) : chapters(), (m) => void this.jump(m)) : undefined;
   /** 本人の記録には触らず、その場面の直前から始める */
   private async jump(m: Milestone): Promise<void> {
     const { app } = this;
@@ -226,6 +238,13 @@ export class Story implements TownHost, JourneyHost {
     if (m.act === 'sendoff') {
       await this.must(() => this.pair('garden', BY_BOARD));
       return this.sendOff();
+    }
+    if (m.lift?.eighth) return void (await this.must(() => this.lift('ex', 'title', m.lift!.eighth, m.lift)));
+    if (m.act === 'cup') return this.cup.enter(m.lift);
+    if (m.act === 'crown') return this.cup.crown();
+    if (m.act === 'invite') {
+      await this.must(() => this.title('daniele', true));
+      return (await this.cup.invite()) ? this.cup.enter() : this.must(() => this.title());
     }
     if (m.act === 'lift') return void (await this.must(() => this.walk()), openLift(app, 'luca', (lv, foe) => void this.go(() => this.lift(lv, 'walk', foe)), 'all'));
     this.resume();
@@ -643,15 +662,19 @@ export class Story implements TownHost, JourneyHost {
     }
     if (g.run) this.score(r.result);
     this.d.last = 'story';
-    const t: Tally = (this.d.tally[g.opponent] ??= { win: 0, loss: 0, draw: 0 });
+    const was = litOf(this.d, g.opponent), t: Tally = (this.d.tally[g.opponent] ??= { win: 0, loss: 0, draw: 0 });
     t[r.result]++;
     if (inEarnest(g)) (t.ex ??= { win: 0, loss: 0, draw: 0 })[r.result]++;
+    this.got = newStar(this.d, g.opponent, was);
     if (r.result === 'win') {
       const n = Math.ceil(r.moves.length / 2);
       t.best = Math.min(t.best ?? 999, n);
     }
     this.app.save.save();
   }
+
+  /** さっきの一局で、はじめて灯った星 */
+  private got: Seat | null = null;
 
   private async result(saved: SavedGame, r: MatchEnd, from: Place): Promise<void> {
     if (saved.mode === 'story' && r.result === 'win' && this.abroad && this.trip.ends(saved.opponent)) return this.trip.triumph();
@@ -685,6 +708,7 @@ export class Story implements TownHost, JourneyHost {
           'div',
           { class: 'card' },
           h('div', { class: 'top' }, h('img', { src: faceUrl('frank', r.result === 'win' ? 'win' : r.result === 'loss' ? 'loss' : 'smile'), alt: '' }), h('div', null, h('h2', null, head), h('p', null, `${why}・${n}手`))),
+          this.got ? gained(this.d, saved.opponent, this.got) : null,
           opened ? h('div', { class: 'opened', role: 'status' }, icon('pawn'), h('p', null, phrase(`タイトルの「対局」でも、${FOES[saved.opponent].name}の「本気」が選べるようになりました。`))) : null,
           owes ? h('p', { class: 'odds', id: 'owes' }, phrase(`${FOES[saved.opponent].name}に勝つと、旅の先へ進めます。何度でも指せます。`)) : null,
           easier && odds === 'queen' ? h('p', { class: 'odds' }, phrase(`${FOES[saved.opponent].name}が、クイーンなしでも指してくれます。`)) : null,
@@ -912,7 +936,7 @@ export class Story implements TownHost, JourneyHost {
     return this.app.converse(l[n % l.length]);
   }
 
-  async lift(level: LiftLevel, from: Place, foe = 'daniele'): Promise<void> {
+  async lift(level: LiftLevel, from: Place, foe = 'daniele', start?: LiftStart): Promise<void> {
     const { stage } = this.app, home = FOES[foe]?.city ?? 'roma', field = CITY.get(home)?.lift;
     this.app.audio.prime('lifting');
     preloadFaces([foe]);
@@ -922,6 +946,7 @@ export class Story implements TownHost, JourneyHost {
       level,
       rival: foe,
       field,
+      start,
       tutorial: !this.d.flags.lifted,
       onEnd: (r) => void this.liftEnd(r, level, from, foe),
       onQuit: () => this.back(from, foe),
@@ -932,7 +957,7 @@ export class Story implements TownHost, JourneyHost {
     await this.go(() => this.lift('ex', 'walk', foe));
   }
   /** いつも遅め（早め）に押していたら、判定のほうを合わせられるようにする */
-  private tune(offset: number): HTMLElement {
+  tune(offset: number): HTMLElement {
     const { app } = this, s = app.save.data.settings, late = offset > s.offset;
     const text = h('p', null, phrase(`いつも少し${late ? '遅' : '早'}めに押していました。`));
     const b = button('判定を合わせる', {
@@ -947,7 +972,7 @@ export class Story implements TownHost, JourneyHost {
   }
   private async liftEnd(r: LiftEnd, level: LiftLevel, from: Place, foe: string): Promise<void> {
     const { app, d } = this, { name } = FRIENDS[foe], ex = level === 'ex', lap = secondLap(d);
-    const t = (d.lift[foe] ??= { win: 0, loss: 0, rally: 0, perfect: 0 });
+    const was = litOf(d, foe), t = (d.lift[foe] ??= { win: 0, loss: 0, rally: 0, perfect: 0 });
     t[r.win ? 'win' : 'loss']++;
     t.rally = Math.max(t.rally, r.rally);
     t.perfect += r.perfect;
@@ -955,7 +980,7 @@ export class Story implements TownHost, JourneyHost {
     const opened = !t.ex && lap;
     if (opened) t.ex = { win: 0, loss: 0 };
     if (ex && t.ex) t.ex[r.win ? 'win' : 'loss']++;
-    const first = !d.flags.lifted && from === 'walk';
+    const first = !d.flags.lifted && from === 'walk', got = newStar(d, foe, was);
     if (from === 'walk') d.flags.lifted = 1;
     app.save.save();
     const again = await new Promise<LiftLevel | null>((resolve) => {
@@ -971,6 +996,7 @@ export class Story implements TownHost, JourneyHost {
           { class: 'card' },
           h('div', { class: 'top' }, h('img', { src: faceUrl('frank', r.win ? 'win' : 'loss'), alt: '' }), h('div', null, h('h2', null, r.win ? 'フランクの勝ち！' : `${name}の勝ち`), h('p', null, `${ex ? '本気・' : ''}${r.me} - ${r.foe}・${Math.round(r.sec)}秒`))),
           h('div', { class: 'nums' }, h('div', null, h('b', null, r.rally), '最長ラリー'), h('div', null, h('b', null, r.perfect), 'PERFECT'), h('div', null, h('b', null, r.specials), '得意技')),
+          got ? gained(d, foe, got) : null,
           r.offset === null ? null : this.tune(r.offset),
           opened ? h('div', { class: 'opened', role: 'status' }, icon('ball'), h('p', null, phrase(`${ex ? 'タイトルの「リフティング」でも、' : ''}${name}の「本気」が選べるようになりました。`))) : null,
           h('div', { class: 'two' }, opened && !ex ? button('本気に挑む', { class: 'paper', onTap: () => done('ex'), id: 'lift-ex' }) : button('もう一回', { class: 'paper', onTap: () => done(level) }), button(from === 'walk' ? (this.abroad ? '街にもどる' : '庭にもどる') : 'おわる', { class: 'orange', onTap: () => done(null), id: 'result-next' })),
@@ -982,6 +1008,8 @@ export class Story implements TownHost, JourneyHost {
       d.prefs.lift = again;
       return void this.go(() => this.lift(again, from, foe));
     }
+    // 8匹めに勝った、そのあとで
+    if (await this.cup.invite()) return this.cup.enter();
     if (from === 'title') return this.back('title', foe);
     if (this.abroad) return void (await this.must(() => this.walk()), await this.trip.afterLift(r.win));
     if (first) await app.converse(LIFT_AFTER[r.win ? 'win' : 'loss']);

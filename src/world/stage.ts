@@ -141,6 +141,7 @@ export class Stage {
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= uSunVis;');
     };
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 18), bm);
+    this.gild(this.golden);
     this.ball.name = 'ball';
     this.ball.layers.enable(CASTER_LAYER);
     this.scene.add(this.ball);
@@ -222,6 +223,14 @@ export class Stage {
       this.casting.set(id, p);
     }
     return p;
+  }
+  private golden = false;
+  /** 金のボール。大会で世界一になった、ごほうび */
+  gild(on: boolean): void {
+    this.golden = on;
+    const m = this.ball?.material as THREE.MeshLambertMaterial | undefined;
+    m?.color.set(on ? '#ffc02e' : '#ffffff');
+    m?.emissive.set(on ? '#4a2a00' : '#000000');
   }
   /** 帰ってもらう。形と絵を手放す */
   dismiss(id: DogId): void {
@@ -374,7 +383,7 @@ export class Stage {
     // 登り始めと登り終わりで、画面がかくっとしないように、少しだけ遅れて付いていく
     this.level = Math.abs(gap) < 0.002 || Math.abs(gap) > 1 ? to : this.level + gap * damp(10, dt);
     this.land.position.y = -this.level;
-    if (!world.town.ground.length) return;
+    // 平らな街でも、毎回合わせる。兄弟は街を替えても舞台に残るので、飛ばすと、前の街の橋や坂の高さのまま浮く
     for (const d of this.actors) {
       const { x, z } = d.root.position, y = world.ground(x, z), s = Math.sin(d.yaw) * 0.25, c = Math.cos(d.yaw) * 0.25;
       d.footing(y - this.level, (world.ground(x + s, z + c) - world.ground(x - s, z - c)) * 2, (world.ground(x + c, z - s) - world.ground(x - c, z + s)) * 2);

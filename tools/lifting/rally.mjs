@@ -2,7 +2,7 @@
 //
 //   node --experimental-transform-types --no-warnings --import ./tools/chess/ts-hooks.mjs tools/lifting/rally.mjs <何を> [回数]
 //     speed  相手が一度も落とさないとき、何回めに、球がどれだけ速く、判定がどれだけ細いか。腕前ごとに、何回まで届くか
-//     cup    大会の4戦を、いまの「本気」の作りのまま遊ぶと、相手が落とす回・1試合の長さ・勝てる割合はどうなるか
+//     cup    大会の4戦（src/game/cup.ts の決まり）で、相手が落とす回・1試合の長さ・勝てる割合はどうなるか
 //     draw   組み合わせの決め方ごとに、だれが、どの試合の相手になりやすいか
 //
 // 「ずれ」は、押す時刻のばらつき（標準偏差）。人の腕前の代わり。人がどれくらいずれるかは、ここでは分からない（速さテストのページではかる）。
@@ -53,40 +53,36 @@ function speed(N) {
   }
 }
 
-const ROUNDS = [['一回戦', 40, 60, 3], ['二回戦', 50, 70, 3], ['準決勝', 70, 90, 3], ['決勝', 80, 110, 5]];
-const C = (a, b) => { let c = 1; for (let i = 0; i < b; i++) c = (c * (a - i)) / (i + 1); return c; };
-/** 1点を取る割合 p から、n 点先取に勝つ割合と、試合の点の数 */
-const win = (p, n) => Array.from({ length: n }, (_, k) => C(n - 1 + k, k) * p ** n * (1 - p) ** k).reduce((a, b) => a + b);
-const points = (p, n) => Array.from({ length: n }, (_, k) => (n + k) * C(n - 1 + k, k) * (p ** n * (1 - p) ** k + (1 - p) ** n * p ** k)).reduce((a, b) => a + b);
-function cup(N) {
-  for (const floor of [undefined, 0.5]) {
-    console.log(floor ? `\n■ 判定を、もとの ${pct(floor)} より細くしないとき` : '■ 判定の細くなり方は、いまの「本気」のまま');
-    for (const [name, lo, hi, n] of ROUNDS) {
-      const keep = (lo + hi) / 2, out = [];
-      let drops;
-      for (const sigma of [0, 0.03, 0.035, 0.045, 0.055]) {
-        const pts = [];
-        let sec = 0;
-        for (let seed = 1; seed <= N; seed++) {
-          const m = new LiftMatch({ level: 'ex', seed, rivalSpecial: 'tempo', keep }), z = bell(seed);
-          if (floor) m.power.floor = floor;
-          for (let g = 0; m.state !== 'over' && g < 9000; g++) {
-            const ev = m.state === 'serve' && m.server === 'player' ? m.tap(m.t + 0.35) : m.state === 'rally' && m.flight.to === 'player' ? kick(m, z, sigma) : m.advance(m.t + 0.05);
-            pts.push(...ev.filter((e) => e.type === 'point'));
-          }
-          sec += m.t;
+/** 大会の4試合（src/game/cup.ts の決まりのまま）を、弱めの相手と強めの相手で */
+async function cup(N) {
+  const { ROUNDS, rulesOf } = await import('../../src/game/cup.ts');
+  const FOES = [['luca', 'gianluigi'], ['luca', 'gianluigi'], ['luca', 'andrea'], ['luca', 'daniele']];
+  for (const [i, r] of ROUNDS.entries()) for (const foe of FOES[i]) {
+    const rules = rulesOf(i, foe), out = [], wide = [];
+    let drops;
+    for (const sigma of [0, 0.017, 0.02, 0.0225, 0.025, 0.028, 0.035]) {
+      const mine = [];
+      let sec = 0, won = 0;
+      for (let seed = 1; seed <= N; seed++) {
+        const m = new LiftMatch({ level: 'ex', seed, rivalSpecial: FRIENDS[foe].trick, ...rules }), z = bell(seed);
+        for (let g = 0; m.state !== 'over' && g < 20000; g++) {
+          if (!sigma && m.state === 'rally' && m.flight.to === 'player' && m.rally >= r.lo) wide.push(WINDOW.bad * m.tight);
+          const ev = m.state === 'serve' && m.server === 'player' ? m.tap(m.t + 0.35) : m.state === 'rally' && m.flight.to === 'player' ? kick(m, z, sigma) : m.advance(m.t + 0.05);
+          mine.push(...ev.filter((e) => e.type === 'point' && e.side === 'player').map((e) => e.rally));
         }
-        const mine = pts.filter((e) => e.side === 'player'), p = mine.length / pts.length;
-        if (!sigma) drops = [0.05, 0.5, 0.95].map((k) => at(mine.map((e) => e.rally), k));
-        else out.push(`${ms(sigma)}: ${pct(win(p, n))}・${((sec / pts.length) * points(p, n) / 60).toFixed(1)}分`);
+        sec += m.t;
+        won += m.winner === 'player' ? 1 : 0;
       }
-      console.log(`${name}（${n}点・ねらい ${lo}〜${hi}回、keep ${keep}）  相手が落とす回 5%/中/95% ${drops.join('/')}  ずれごとの 勝てる割合・長さ  ${out.join('  ')}`);
+      if (!sigma) drops = [0.05, 0.5, 0.95].map((k) => at(mine, k));
+      else out.push(`${(sigma * 1000).toFixed(1)}: ${pct(won / N)}・${(sec / N / 60).toFixed(1)}分`);
     }
+    console.log(`${r.name} ${FRIENDS[foe].name}（${r.target}点・keep ${rules.keep.toFixed(0)}・最短 ${r.power.least}秒）  相手が落とす回 5%/中/95% ${drops.join('/')}  判定の幅 中 ±${ms(at(wide, 0.5))}  ずれごとの 勝てる割合・長さ  ${out.join('  ')}`);
   }
 }
 
 function draw(N) {
   // 本気のチェスの強さ（tools/chess/spar.mjs で数えた値）
+  const NAMES = ['一回戦', '二回戦', '準決勝', '決勝'];
   const R = { luca: 1615, ale: 1700, fabio: 1756, marco: 1931, rino: 2084, gianluigi: 2121, andrea: 2576, daniele: 2851 }, ids = Object.keys(R), names = (c) => ids.map((x) => `${FRIENDS[x].name}${pct((c[x] ?? 0) / N)}`).join(' ');
   const mix = (l) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   for (const [how, S] of [['くじだけ', 2000], ['強い2匹は奥の山', 2000], ['強い2匹は奥の山', 2400]]) {
@@ -104,7 +100,7 @@ function draw(N) {
       [first, o[0], beat(o[1], o[2]), beat(beat(o[3], o[4]), beat(o[5], o[6]))].forEach((x, k) => (c[k][x] = (c[k][x] ?? 0) + 1));
     }
     console.log(`\n${how}（差 ${S} で 10倍）  ルカがダニエレに勝つ ${pct(p('luca', 'daniele'))}`);
-    ROUNDS.forEach(([r], k) => console.log(`  ${r}の相手  ${names(c[k])}`));
+    NAMES.forEach((r, k) => console.log(`  ${r}の相手  ${names(c[k])}`));
   }
 }
 

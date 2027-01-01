@@ -8,6 +8,9 @@ import { BASIC } from '../data/lessons';
 import { FRIENDS } from '../data/friends';
 import { STOPS } from '../data/town';
 import { newGame } from '../match/session';
+import { drawCup, settle } from './cup';
+import type { LiftStart } from './lift';
+import { rng } from '../core/math';
 
 export const CHECKING = true;
 
@@ -18,7 +21,9 @@ export interface Milestone {
   /** その場面の直前の記録 */
   data: Partial<SaveData>;
   /** 記録だけでは始められない場面 */
-  act?: 'sendoff' | 'duel' | 'lift' | 'gather' | 'finale';
+  act?: 'sendoff' | 'duel' | 'lift' | 'gather' | 'finale' | 'cup' | 'crown' | 'invite';
+  /** 大会の試合を、とちゅうの点やラリーから始める */
+  lift?: LiftStart;
 }
 export interface Chapter {
   title: string;
@@ -114,12 +119,39 @@ function abroad(id: string): Milestone[] {
   ];
 }
 
+/** 大会。本人が100回つづけなくても、ぜんぶの演出を見られるように、とちゅうのラリーからも始められる */
+function worlds(): Milestone[] {
+  const won = (n: number) => Object.fromEntries(Object.keys(FRIENDS).map((k, i) => [k, { win: 2, loss: 0, rally: 52, perfect: 20, ex: { win: i < n ? 1 : 0, loss: 1 } }]));
+  const at = (o: Partial<SaveData>, flags: Record<string, number> = {}): Partial<SaveData> => base({ step: 'done', visited: [...ROUTE], lift: won(8), ...o, flags: { summer: 1, met: 1, cup: 1, ...befriended(abroads()), ...flags } });
+  const cup = (n: number, over = false) => {
+    const r = rng(12), c = drawCup(r);
+    for (let i = 0; i < n; i++) settle(c, true, [i === 3 ? 5 : 3, 1 + (i % 2)], r);
+    c.best = 64;
+    if (over) settle(c, false, [1, 3], r);
+    return c;
+  };
+  const last = { act: 'cup' as const, data: at({ cup: cup(3) }) };
+  return [
+    { id: 'cup-eighth', name: '8匹めに勝つ、あと1点', about: 'ジャンルイジと本気。1点とると、星と招待状', act: 'cup', lift: { eighth: 'gianluigi', score: [2, 0] }, data: at({ lift: { ...won(8), gianluigi: { win: 2, loss: 3, rally: 40, perfect: 9, ex: { win: 0, loss: 3 } } } }, { cup: 0 }) },
+    { id: 'cup-invite', name: '招待状', about: '鳩が、封筒をはこんでくる', act: 'invite', data: at({}, { cup: 0 }) },
+    ...['一回戦', '二回戦', '準決勝', '決勝'].map((name, i) => ({ id: `cup-${i + 1}`, name: `${name}の前`, about: ['はじめての組み合わせ表', '応援団長ができる。借りた技をえらぶ', '残り4匹。勝った子たちのひとことも', '5点先取。借りた技は、3つそろう'][i], act: 'cup' as const, data: at({ cup: cup(i) }) })),
+    { id: 'cup-r28', name: '28回めから', about: 'ギャラリーの旗と、手びょうしが始まる', lift: { from: 28 }, ...last },
+    { id: 'cup-r58', name: '58回めから', about: '紙ふぶき。曲も、いちばん熱く', lift: { from: 58 }, ...last },
+    { id: 'cup-r78', name: '78回めから', about: '負けた友だちの声援と、そのあとの静けさ', lift: { from: 78 }, ...last },
+    { id: 'cup-r98', name: '98回めから', about: '静けさから、100回の祝い', lift: { from: 98 }, ...last },
+    { id: 'cup-match', name: '決勝のあと1点', about: '4-3 から。1点とると、世界一', lift: { score: [4, 3] }, ...last },
+    { id: 'cup-crown', name: '世界一のあと', about: '杯の「コッペッタ」と、金のボール', act: 'crown', data: at({ cup: cup(4) }) },
+    { id: 'cup-lost', name: '準決勝で負けたあと', about: '残りの試合も決まる', act: 'crown', data: at({ cup: cup(2, true) }) },
+  ];
+}
+
 export function chapters(): Chapter[] {
   const lift = Object.fromEntries(Object.keys(FRIENDS).map((k) => [k, { win: 0, loss: 0, rally: 0, perfect: 0, ex: { win: 0, loss: 0 } }]));
   return [
     { title: 'ローマ', list: rome() },
     ...abroads().map((c) => ({ title: cityName(c), list: abroad(c) })),
     { title: 'もうひとつの夏', list: summer() },
+    { title: '小さな世界大会', list: worlds() },
     {
       title: 'メインキャラみんな', list: [
         { id: 'lift', name: 'みんなとリフティング', about: '相手と強さを、ぜんぶ選べる', data: base({ step: 'done', lift }), act: 'lift' },

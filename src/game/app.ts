@@ -148,6 +148,7 @@ export class App {
     this.talk.speed = s.text;
     this.stage.rig.calm = s.calm;
     this.stage.fur = furOf(s);
+    this.stage.gild(this.save.data.cosmetics.ball === 'gold');
     this.fpsEl.hidden = !s.fps;
     if (this.gfx.quality !== s.quality) this.gfx.setQuality(s.quality);
   }
