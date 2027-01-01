@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Game } from '../../../src/chess/rules';
 import { CITY } from '../../../src/cities';
 import { CARTE, foretell, REACT } from '../../../src/cities/milano/carte';
-import { FUORI, LETTI, surprise } from '../../../src/cities/milano/notte';
+import { FUORI, LETTI, stretto, surprise } from '../../../src/cities/milano/notte';
 import { voci } from '../../../src/cities/milano/fine';
 import { LEAST, SAY } from '../../../src/cities/milano/passaggi';
 import { LUNGO, NUMERI, PAROLE, PASSO } from '../../../src/cities/milano/gioco';
@@ -58,6 +58,14 @@ describe('絵の前の一局', () => {
     expect(surprise('e2e4', 'd2d4', 20, -300)).toBe(false);
     expect(surprise('e2e4', null, 20, 90)).toBe(false);
     expect(LETTI).toBeLessThan(6);
+  });
+  it('「ここから先は、わたしも知らない」は、はじめの差よりも、はっきり追いつめてから。そこで曲が消えるので、早すぎると残りがずっと無音になる', () => {
+    expect(stretto(600, 20, 'none')).toBe(true);
+    expect(stretto(300, 20, 'none')).toBe(false);
+    expect(stretto(600, 6, 'none')).toBe(false);
+    // クイーン落ちは、1手めから 900 ほどフランクがよい（5手めで、かならず出ていたことがある）
+    expect(stretto(975, 20, 'queen')).toBe(false);
+    expect(stretto(1500, 20, 'queen')).toBe(true);
   });
   it('壁のむこうの出来事は、手数の順', () => {
     const n = FUORI.map((f) => f.n);

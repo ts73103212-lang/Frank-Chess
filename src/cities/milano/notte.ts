@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Journey } from '../journey';
 import type { Dog } from '../../characters/dog';
+import type { MatchOptions } from '../../core/save';
 import type { MatchMode } from '../../match/match';
 import { parseUci } from '../../chess/rules';
 import { h, leave, wait } from '../../ui/dom';
@@ -24,6 +25,10 @@ export const LETTI = 4;
 export const FUOCO = 0.5;
 /** 読みの外の手か。わるい手なら、何も言わない（before と after は、フランクから見た形勢） */
 export const surprise = (uci: string, foreseen: string | null, before: number, after: number): boolean => !!foreseen && uci !== foreseen && after >= before - 40;
+/** はじめの差（落とした駒の分）。追いつめたかは、そこからどれだけ良くなったかで見る */
+const VANTAGGIO: Record<MatchOptions['handicap'], number> = { none: 0, rook: 500, queen: 900 };
+/** アンドレアを、追いつめたか。mine はフランクから見た形勢（100で、ポーン1つ）、ply は指した手の数 */
+export const stretto = (mine: number, ply: number, handicap: MatchOptions['handicap']): boolean => ply > 8 && mine > 480 + VANTAGGIO[handicap];
 
 const VETRI = ['#e2503c', '#3f77e0', '#f0a83a', '#3faf74'];
 /** 色ガラスの絵。1枚の絵を、窓ごとに色を替えて使う */
@@ -233,7 +238,7 @@ export class Notte {
     if (!g || !uci) return undefined;
     const was = g.mine, pv = g.pv;
     g.mine = mine;
-    if (!g.last && mine > 480 && moves.length > 8) {
+    if (!g.last && stretto(mine, moves.length, m.s.saved.options.handicap)) {
       g.last = true;
       this.j.app.audio.bgm(null, 1.8);
       m.remark('……ここから先は、\nわたしも知らない。', 3);
