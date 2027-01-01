@@ -102,8 +102,8 @@ export const city: CityDef = {
     navigli: { name: ['路面電車の通り', 'Navigli'], bgm: 'milano_walk' },
     duomo: { name: ['決勝の夜の広場', 'Piazza del Duomo'], bgm: 'milano_walk' },
     tetto: { name: ['大聖堂の屋上', 'Le Terrazze'], bgm: 'milano_walk' },
-    navata: { name: ['大聖堂の中', 'La Navata'] },
-    alba: { name: ['大聖堂の屋上', 'Le Terrazze'] },
+    navata: { name: ['大聖堂の中', 'La Navata'], bgm: null },
+    alba: { name: ['大聖堂の屋上', 'Le Terrazze'], bgm: null },
   },
   map: MILANO_SKETCH,
   lights: {

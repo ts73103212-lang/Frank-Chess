@@ -115,8 +115,8 @@ export interface CityDef {
   /** data/cities.ts の id */
   id: string;
   friend: DogId;
-  /** 名札（日本語、イタリア語）と曲 */
-  areas: Record<AreaName, { name: readonly [string, string]; bgm?: BgmName }>;
+  /** 名札（日本語、イタリア語）と曲。曲を流さない場所は、null と書く（書かずにおくと気づけない。ローマの散歩の曲が、大聖堂の中で鳴っていた） */
+  areas: Record<AreaName, { name: readonly [string, string]; bgm: BgmName | null }>;
   /** 小さな地図のかざり（川や海、目じるしの絵）。無ければ、場所の名前だけを書く */
   map?: Sketch;
   /** この街だけの光。無ければ world/lights.ts の表から */
