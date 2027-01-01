@@ -24,7 +24,7 @@ class Ctx {
   createGain = () => node();
   createDynamicsCompressor = () => node({ threshold: param(), ratio: param(), attack: param(), release: param() });
   createBufferSource = () => {
-    const s = node({ start() { live.add(this); }, stop() {} });
+    const s = node({ start() { live.add(this); }, stop() { live.delete(this); } });
     return s;
   };
   resume = () => Promise.resolve();
@@ -92,6 +92,7 @@ describe('環境音', () => {
     a.ambience('amb_river', 0);
     await vi.advanceTimersByTimeAsync(3500);
     expect(track()).toBeNull();
+    expect(live.size).toBe(0);
     await frames('amb_river', 0.4);
     expect(track()).not.toBeNull();
     expect(decoded.filter((x) => x === 'river.mp3')).toHaveLength(2);

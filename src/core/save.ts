@@ -325,6 +325,7 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
     d.trips[id] = n;
   }
   if (x.v < 2) closeGate(d);
+  for (const c of [d.city, ...Object.keys(d.trips)]) if (KNOWN.cities.has(c) && !d.visited.includes(c)) d.visited.push(c);
   return d;
 }
 

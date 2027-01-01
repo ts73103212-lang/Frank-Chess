@@ -46,6 +46,8 @@ interface Track {
   timer: number;
   buffer: AudioBuffer;
   stopped: boolean;
+  /** いま鳴っている（または、つぎに鳴る）音源 */
+  playing: Set<AudioBufferSourceNode>;
 }
 
 /** 環境音。近づいてから展開し、離れてしばらくしたら手放す（10秒で4MBほどになるため） */
@@ -88,13 +90,17 @@ export class GameAudio {
   /** 目録だけ先に読む。音源は preload で取り寄せ、最初の操作のあとに展開する */
   init(): Promise<void> {
     return (this.inited ??= (async () => {
-      try {
-        this.man = (await (await fetch(`${ASSET_BASE}audio/manifest.json`)).json()) as Manifest;
-      } catch {
-        this.man = null;
+      for (let n = 0; n < 3 && !this.man; n++) {
+        if (n) await new Promise((r) => setTimeout(r, 300 * n * n));
+        this.man = await fetch(`${ASSET_BASE}audio/manifest.json`).then((r) => r.json() as Promise<Manifest>).catch(() => null);
       }
+      // 読めなければ、つぎに音がいるとき（タップ、街の入口）に、もう一度取りに行く
+      if (!this.man) this.inited = null;
       // 目録より先に最初のタップが来ていたら、待たせていた曲をここで始める
-      if (this.ctx) this.startWanted();
+      else if (this.ctx) {
+        this.startWanted();
+        this.ready = this.decodeAll();
+      }
     })());
   }
   private towns = new Map<string, Promise<void>>();
@@ -142,6 +148,7 @@ export class GameAudio {
   unlock(): void {
     if (this.ctx) {
       if (this.ctx.state !== 'running' && !this.hidden) void this.ctx.resume().catch(() => undefined);
+      void this.init();
       return;
     }
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -164,16 +171,17 @@ export class GameAudio {
       this.sfxBus.connect(this.master);
       this.applyVolumes(0);
       void c.resume().catch(() => undefined);
-      this.ready = this.decodeAll();
+      if (this.man) this.ready = this.decodeAll();
+      else void this.init();
       this.startWanted();
     } catch {
       this.ctx = null;
     }
   }
 
-  private async decodeAll(): Promise<void> {
-    await this.init();
-    if (this.man) await this.decode(this.man.sfx);
+  private all: Promise<void> | null = null;
+  private decodeAll(): Promise<void> {
+    return (this.all ??= this.decode(this.man!.sfx));
   }
   private async decode(sfx: Manifest['sfx']): Promise<void> {
     const c = this.ctx;
@@ -254,7 +262,7 @@ export class GameAudio {
       const v = this.levelOf(k.name);
       if (!was && t !== null) {
         this.stopTrack(k, 0);
-        this.runTrack({ ...k, gain: this.gainAt(v), next: now + wait, stopped: false });
+        this.runTrack({ ...k, gain: this.gainAt(v), next: now + wait, stopped: false, playing: new Set() });
         continue;
       }
       k.gain.gain.cancelScheduledValues(now);
@@ -319,7 +327,7 @@ export class GameAudio {
           g.gain.setValueAtTime(0, at);
           g.gain.linearRampToValueAtTime(this.levelOf(n), at + Math.max(0.05, fade * 0.7));
           g.connect(this.bgmBus);
-          this.runTrack({ name: n, gain: g, next: at, loop: this.man!.bgm[n].loopLength, timer: 0, buffer: bufs[i], stopped: false });
+          this.runTrack({ name: n, gain: g, next: at, loop: this.man!.bgm[n].loopLength, timer: 0, buffer: bufs[i], stopped: false, playing: new Set() });
         });
         if (all.every((n) => this.stack.includes(n))) this.began = at;
         // 使わなくなった曲の展開データを手放す（1曲で20MBを超えるため）
@@ -362,6 +370,13 @@ export class GameAudio {
         const s = this.ctx.createBufferSource();
         s.buffer = t.buffer;
         s.connect(t.gain);
+        t.playing.add(s);
+        s.onended = () => {
+          t.playing.delete(s);
+          s.disconnect();
+          s.buffer = null;
+          if (t.stopped && !t.playing.size) t.gain.disconnect();
+        };
         s.start(Math.max(t.next, this.ctx.currentTime));
         t.next += t.loop;
       }
@@ -376,10 +391,15 @@ export class GameAudio {
     const now = this.ctx.currentTime;
     t.gain.gain.cancelScheduledValues(now);
     t.gain.gain.setTargetAtTime(0, now, Math.max(0.02, fade / 3));
-    window.setTimeout(() => {
-      t.gain.disconnect();
-      this.tracks = this.tracks.filter((x) => x !== t);
-    }, fade * 1000 + 400);
+    this.hush(t, fade + 0.35);
+    window.setTimeout(() => (this.tracks = this.tracks.filter((x) => x !== t)), fade * 1000 + 400);
+  }
+  /**
+   * 鳴っている音源を止める。つなぎを外すのは、止まったあと（onended）。
+   * 先に外すと、Safari では音源が終わったことにならず、開いた曲（1本 25〜37MB）が残りつづける
+   */
+  private hush(t: Track, sec: number): void {
+    for (const s of t.playing) s.stop(this.ctx!.currentTime + sec);
   }
 
   /** 短い節目の曲。鳴っている間は背景の曲を下げる */
@@ -471,7 +491,7 @@ export class GameAudio {
       if (!a.want) return; // 展開している間に離れた
       const g = c.createGain();
       g.connect(a.gain);
-      a.track = { name, gain: g, next: c.currentTime + 0.05, loop: d.loopLength ?? buffer.duration, timer: 0, buffer, stopped: false };
+      a.track = { name, gain: g, next: c.currentTime + 0.05, loop: d.loopLength ?? buffer.duration, timer: 0, buffer, stopped: false, playing: new Set() };
       this.runTrack2(a.track);
     } catch {
       window.setTimeout(() => (a.loading = false), 10_000); // 読めなければ、しばらく黙っておく
@@ -484,7 +504,7 @@ export class GameAudio {
     if (!t) return;
     t.stopped = true;
     clearTimeout(t.timer);
-    t.gain.disconnect();
+    this.hush(t, 0);
   }
   /** runTrack と同じくり返し。曲の一覧には入れない */
   private runTrack2(t: Track): void {

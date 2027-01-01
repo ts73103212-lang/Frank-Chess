@@ -91,6 +91,8 @@ export class MatchSession {
   clock: { w: number; b: number } | null;
   /** メニューを開いている間など、時計を止める */
   paused = false;
+  /** 場面の用意がすんで、一局が始まったか。それまで時計は進まない */
+  private begun = false;
   on: (e: SessionEvent) => void = () => undefined;
   /** 自分から見た最新の形勢 */
   mine = 0;
@@ -150,6 +152,7 @@ export class MatchSession {
   }
 
   start(): void {
+    this.begun = true;
     if (this.game.status().over) return this.finish();
     if (this.myTurn) this.setPhase('mine');
     else void this.foeTurn();
@@ -307,7 +310,7 @@ export class MatchSession {
   // ---------------------------------------------------------------- 時計
 
   tick(dt: number): void {
-    if (!this.clock || this.paused || (this.phase !== 'mine' && this.phase !== 'foe')) return;
+    if (!this.clock || !this.begun || this.paused || (this.phase !== 'mine' && this.phase !== 'foe')) return;
     const c = this.game.turn;
     this.clock[c] = Math.max(0, this.clock[c] - dt * 1000);
     this.saveAcc += dt;

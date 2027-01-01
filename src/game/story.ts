@@ -78,6 +78,8 @@ const NO_LOAD = '読みこめませんでした。電波のよい所で、もう
 
 /** 遊び終えたあとに戻る所 */
 type Place = 'walk' | 'title';
+/** その一局を指す街 */
+const homeOf = (g: SavedGame): string => FOES[g.opponent].city ?? 'roma';
 const upTo = (g: SavedGame): string => `${FOES[g.opponent].name}との対局・${Math.floor(g.moves.length / 2) + 1}手目`;
 
 /** 章の進み方と、題名画面からの行き先 */
@@ -140,14 +142,17 @@ export class Story implements TownHost, JourneyHost {
       since = performance.now();
     };
     let t = setTimeout(look, 60);
-    let ok = true;
+    let ok = true, gone = false;
+    const was = this.app.mode;
     try {
       await f();
       await this.app.settle();
     } catch (e) {
       ok = false;
       console.warn(e);
-      this.app.toast(NO_LOAD, { sec: 5 });
+      // 街を替える途中なら、前の場面はもう片づいていて、もどる所が無い
+      gone = this.app.mode !== was || !this.app.stage.world.alive;
+      if (!gone) this.app.toast(NO_LOAD, { sec: 5 });
     } finally {
       clearTimeout(t);
       this.turning = false;
@@ -158,12 +163,17 @@ export class Story implements TownHost, JourneyHost {
     }
     this.app.mode?.open?.();
     await this.app.veil(false, ms);
-    return ok;
+    if (!gone) return ok;
+    await this.offline();
+    return this.go(f, ms);
+  }
+  private offline(): Promise<void> {
+    return tellBox(this.app, { title: '読みこめませんでした', text: '電波のよい所で、もう一度ためしてください。', yes: 'もう一度' });
   }
 
   /** 先へ進むしかない場面替え。読みこめなければ、押してもらってから、もう一度 */
   async must(f: () => Promise<void> | void): Promise<void> {
-    while (!(await this.go(f)) && !this.turning) await tellBox(this.app, { title: '読みこめませんでした', text: '電波のよい所で、もう一度ためしてください。', yes: 'もう一度' });
+    while (!(await this.go(f)) && !this.turning) await this.offline();
   }
 
   // ---------------------------------------------------------------- 題名
@@ -258,7 +268,7 @@ export class Story implements TownHost, JourneyHost {
   }
   private where(): string {
     if (this.unfinished) return `フリーバトル ${upTo(this.unfinished)}`;
-    const at = `${secondLap(this.d) ? 'もうひとつの夏・' : ''}${cityName(this.d.city)}`;
+    const at = `${secondLap(this.d) ? 'もうひとつの夏・' : ''}${cityName(this.d.game ? homeOf(this.d.game) : this.d.city)}`;
     if (this.d.game) return `${at} ${upTo(this.d.game)}`;
     if (this.abroad && this.trip.next) return `${at} 金の足あと ${this.trip.count.join(' / ')}`;
     if (secondLap(this.d)) return at;
@@ -298,7 +308,7 @@ export class Story implements TownHost, JourneyHost {
       const o = this.trip.trip.outcome;
       return void (o ? this.trip.afterMatch(o.foe, o.result) : this.go(() => this.trip.walk()).then((ok) => (ok ? this.hello(city) : undefined)));
     }
-    if (d.flags.outcome) return void this.afterMatch(FOE_NO[Math.floor(d.flags.outcome / 10)] ?? 'daniele', OUTCOME[(d.flags.outcome % 10) - 1] ?? 'draw');
+    if (d.flags.outcome > 0) return void this.afterMatch(FOE_NO[Math.floor(d.flags.outcome / 10)] ?? 'daniele', OUTCOME[(d.flags.outcome % 10) - 1] ?? 'draw');
     if (d.step === 'opening') return void this.opening(); // 幕は opening が自分で引く
     if (d.step === 'final' && !d.flags.home && !d.flags.gate) return void this.dawn();
     void this.go(() => (d.step === 'lesson' ? this.lessons() : this.walk()));
@@ -482,6 +492,7 @@ export class Story implements TownHost, JourneyHost {
     await this.app.stage.go('roma', 'garden');
     const left = BASIC.filter((l) => !this.d.lessons[l.id]);
     if (!left.length) return this.afterLessons();
+    await this.app.pieces();
     void this.app.setMode(() => new LessonMode(this.app, { lessons: left, skipLabel: '入門をとばす', onDone: () => void this.go(() => this.afterLessons()) })).begin();
   }
   private afterLessons(): void {
@@ -588,7 +599,9 @@ export class Story implements TownHost, JourneyHost {
 
   /** from は、終わった後や中断した後に戻る所 */
   async match(saved: SavedGame, resumed: boolean, from: Place = saved.mode === 'story' ? 'walk' : 'title'): Promise<void> {
-    const { app } = this, { stage } = app, foe = FOES[saved.opponent], home = foe.city ?? 'roma', city = CITY.get(home), venue = saved.venue ?? foe.venue, duel = saved.opponent === 'daniele' && inEarnest(saved);
+    const { app } = this, { stage } = app, foe = FOES[saved.opponent], home = homeOf(saved), city = CITY.get(home), venue = saved.venue ?? foe.venue, duel = saved.opponent === 'daniele' && inEarnest(saved);
+    // 指しかけのまま、手帳の地図で別の街へ行っていることがある。決着のあとの話は、相手のいる街で続く
+    if (saved.mode === 'story') this.d.city = home;
     app.engine.warm();
     if (duel) rouse(app);
     if (city?.audio) void app.audio.town(home);
@@ -603,6 +616,7 @@ export class Story implements TownHost, JourneyHost {
       if (stage.world.city !== home) await stage.go(home, (t) => t.venues[venue].area, ahead);
       else stage.world.look(ahead);
       await stage.bring(saved.opponent);
+      await app.pieces(); // 駒が読めなければ、場面を替える前に知らせる
       await stage.travel(stage.venue(venue).area);
       this.d.last = saved.mode;
       if (duel) {
@@ -1013,6 +1027,7 @@ export class Story implements TownHost, JourneyHost {
 
   private async klass(p: ClassPick): Promise<void> {
     await this.app.stage.go('roma', 'garden', 'here');
+    await this.app.pieces();
     const m = this.app.setMode(() => new LessonMode(this.app, {
       ...p,
       skipLabel: 'やめる',
@@ -1057,6 +1072,7 @@ export class Story implements TownHost, JourneyHost {
     let told: Promise<unknown> | null = null;
     const abort = { skip: false }, skip = button('スキップ', { class: 'chip nar-skip', icon: 'skip', onTap: () => (abort.skip = true) });
     d.city = to;
+    if (first) d.visited.push(to); // 語りの途中で閉じても、来た街として残る
     await this.must(async () => {
       if (first && !told) {
         app.ui.append(skip);
@@ -1067,7 +1083,6 @@ export class Story implements TownHost, JourneyHost {
       skip.remove();
     });
     skip.remove();
-    if (first) d.visited.push(to);
     app.save.save();
     await this.hello(to);
   }
@@ -1105,7 +1120,7 @@ export class Story implements TownHost, JourneyHost {
   /** つぎの街へ。その街が入っていない版（1つの街だけの見本）では、ここまでの札 */
   async station(): Promise<void> {
     const { app, d } = this, to = nextStop(d.city);
-    if (this.arriving) return;
+    if (this.arriving || this.turning) return;
     // 旅を終えたあとと、線路の終わりの街では、行き先を手帳の地図で選ぶ
     if (!to || secondLap(d)) return this.notebook();
     if (CITY.has(to.id)) return this.ride(to.id);

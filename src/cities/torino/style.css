@@ -10,7 +10,7 @@
 .torino-dots i.on { background: #f0b429; box-shadow: inset 0 0 0 3px #ffe08a; }
 @keyframes torino-caught { 0% { opacity: 0; } 25% { opacity: 0.6; } 100% { opacity: 0; } }
 
-.torino-tram { position: absolute; inset: 0; z-index: 12; overflow: hidden; background: linear-gradient(#6aa7ea, #d7e8f4 58%, #cfd8c4 58%); animation: fade 0.25s; }
+.torino-tram { position: absolute; inset: 0; z-index: 9; overflow: hidden; background: linear-gradient(#6aa7ea, #d7e8f4 58%, #cfd8c4 58%); animation: fade 0.25s; }
 .torino-tram.leave { opacity: 0; transition: opacity 0.32s; }
 .tt-strip { position: absolute; left: 0; display: flex; width: max-content; animation: torino-pass linear infinite; will-change: transform; }
 .tt-strip svg { display: block; height: 100%; width: 100%; }

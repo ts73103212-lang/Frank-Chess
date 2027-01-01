@@ -8,7 +8,7 @@ import { isCat } from '../characters/coat';
 import { FOES, type Foe } from '../data/foes';
 import type { App, Mode } from '../game/app';
 import { button, h, icon, leave, uiSound, wait } from '../ui/dom';
-import { confirmBox, keptNote, openSettings, sheet } from '../ui/menus';
+import { confirmBox, keptNote, openSettings, sheet, type Sheet } from '../ui/menus';
 import { shot } from '../world/camera';
 import { PIECE_NAME } from './board2d';
 import { type Marks } from './board3d';
@@ -79,6 +79,7 @@ export class MatchMode implements Mode {
   private intro = true;
   private ticked = 99;
   private menuOpen = false;
+  private menu: Sheet | null = null;
   private frankOff = 0;
   /** 描画や計測のための、直近の思考 */
   lastThink: ThinkResult | null = null;
@@ -297,7 +298,10 @@ export class MatchMode implements Mode {
         this.hintFor = null;
         this.coach.hide();
         if (e.by === 'foe') this.foeMove(e.move, e.think);
-        else this.showMove(e.move);
+        else {
+          this.pendingLand?.(); // 相手の手がまだ届いていなければ、先にそれを盤へ
+          this.showMove(e.move);
+        }
         break;
       case 'warn':
         void this.warn(e.judge, e.move);
@@ -305,6 +309,7 @@ export class MatchMode implements Mode {
       case 'undo': {
         this.extra = {};
         this.hintFor = null;
+        this.pendingLand = null; // 伸ばしかけの相手の手も、なかったことに
         const l = this.s.game.history().at(-1);
         this.last = l ? [l.from, l.to] : null;
         this.table.set(this.s.game.board());
@@ -336,10 +341,9 @@ export class MatchMode implements Mode {
     this.thinkMs.push(performance.now() - this.foeSince);
     const { d } = this;
     watchBoard(this.app, d, this.table, m.to);
-    let done = false;
     const go = () => {
-      if (done || this.closed) return;
-      done = true;
+      if (this.pendingLand !== go || this.closed) return;
+      this.pendingLand = null;
       this.showMove(m);
     };
     this.pendingLand = go;
@@ -605,11 +609,12 @@ export class MatchMode implements Mode {
     this.menuOpen = true;
     this.s.paused = true;
     const close = () => {
+      this.menu = null;
       this.menuOpen = false;
       this.s.paused = false;
     };
     const draw = this.s.drawOffer();
-    const sh = sheet(this.app, '対局メニュー', { onClose: close });
+    const sh = (this.menu = sheet(this.app, '対局メニュー', { onClose: close }));
     sh.foot.append(
       button('対局にもどる', { onTap: () => sh.close() }),
       button('設定', { class: 'paper', icon: 'gear', onTap: () => openSettings(this.app) }),
@@ -646,6 +651,7 @@ export class MatchMode implements Mode {
   private async over(result: MatchResult, reason: EndReason, winner: Color | null): Promise<void> {
     const end: MatchEnd = { result, reason, moves: this.s.game.uciMoves(), startFen: this.s.saved.startFen, me: this.s.me, undos: this.s.saved.undos, hints: this.s.saved.hintsUsed };
     this.o.onOver?.(end);
+    this.menu?.close(); // 開いている間に決着がついたら、結果の札の上に残さない
     this.table.enabled = false;
     this.coach.hide();
     this.pendingLand?.();

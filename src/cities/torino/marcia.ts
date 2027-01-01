@@ -83,7 +83,7 @@ function spark(): { mesh: THREE.Sprite; dispose(): void } {
 /** 行進のはじめから、8つ目の敷石まで */
 export async function march(j: Journey): Promise<void> {
   const { app } = j, { stage } = app, { frank } = stage, guard = stage.actor('gianluigi')!, m = begin(), light = beam(), glow = spark();
-  const calm = app.save.data.settings.calm, old = guard.lookAt;
+  const calm = app.save.data.settings.calm, old = guard.lookAt, { x: gx, z: gz } = guard.root.position, gy = guard.yaw;
   const say = h('p', { class: 'torino-hint', role: 'status' }, phrase('番犬がよそを見ている間に、たたこう')), dots = h('div', { class: 'torino-dots', 'aria-hidden': 'true' }, Array.from({ length: SLABS }, () => h('i')));
   const el = h('div', { class: 'torino-march', role: 'button', tabindex: '0', 'aria-label': '1つ進む', data: fresh() }, dots, say);
   let busy = true, alive = true, z = frank.root.position.z, called = 0;
@@ -170,7 +170,7 @@ export async function march(j: Journey): Promise<void> {
     removeEventListener('keydown', key);
     guard.gaze = null;
     guard.lookAt = old;
-    guard.place(GUARD.x, GUARD.z, 0);
+    guard.place(gx, gz, gy); // もう一度遊んだときは、門の前ではなく、いつもの所に立っている
     light.dispose();
   }
   // 8つ目。胸の白いポーンが、朝もやの中で光る

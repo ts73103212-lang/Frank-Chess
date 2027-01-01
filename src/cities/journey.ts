@@ -290,7 +290,8 @@ export class Journey {
   }
   private async lesson(t: Got<'puzzle'>): Promise<void> {
     const { app } = this, had = this.has(t.id);
-    await this.host.go(() => {
+    await this.host.go(async () => {
+      await app.pieces();
       void app.setMode(() => new LessonMode(app, {
         lessons: [puzzleLesson(PUZZLES.find((p) => p.id === t.puzzle)!)],
         note: t.venue,
@@ -510,6 +511,7 @@ export class Journey {
     const { trip, city, app } = this;
     if (trip.flags.met) return;
     app.jingle('chapter');
+    this.walking.hold(); // あいさつが始まるまでに、用事の会話を始めさせない
     await wait(900);
     await this.walking.speak(city.hello, true);
     trip.flags.met = 1;

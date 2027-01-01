@@ -96,13 +96,26 @@ export class App {
       this.losses++;
       this.persist();
       this.hud.toast('画面を描き直しています…', { sec: 6 });
-      // 戻ってこない端末もある。保存はすんでいるので、開き直せば続きから遊べる
-      this.stuck = window.setTimeout(() => this.lost && this.stranded(), 8000);
+      // 戻ってこない端末もある。保存はすんでいるので、開き直せば続きから遊べる。裏へ回している間は数えない
+      let left = 17;
+      const count = () => {
+        if (!document.hidden) left--;
+        if (left > 0) this.stuck = window.setTimeout(count, 500);
+        else this.stranded();
+      };
+      window.clearTimeout(this.stuck);
+      count();
     });
     this.gfx.canvas.addEventListener('webglcontextrestored', () => {
       window.clearTimeout(this.stuck);
+      if (this.notice) {
+        this.notice.remove();
+        this.notice = null;
+        this.paused = false;
+      }
       // 絵を開き直してから描く。先に描くと、真っ黒な街が映る。くり返し切れるなら、絵を粗くして軽くする
-      void reviveAll(this.losses > 1).then(() => (this.lost = false));
+      const n = this.losses;
+      void reviveAll(n > 1).then(() => n === this.losses && (this.lost = false));
     });
     this.save.onStatus = (st) => {
       if (st === 'full') this.toast('端末の空きが足りず、保存できませんでした', { sec: 5 });
@@ -261,13 +274,14 @@ export class App {
   };
 
   /** 描画が切れたまま戻らないとき。保存した所から開き直してもらう */
+  private notice: HTMLElement | null = null;
   private stranded(): void {
-    this.halt('画面を描けなくなりました', 'ここまでの旅は保存してあります。開き直すと、つづきから遊べます。');
+    if (!this.swapped) this.notice = this.halt('画面を描けなくなりました', 'ここまでの旅は保存してあります。開き直すと、つづきから遊べます。');
   }
   /** ここでは先へ進めない。遊びを止めて、開き直してもらう */
-  private halt(title: string, text: string): void {
+  private halt(title: string, text: string): HTMLElement {
     this.paused = true;
-    this.ui.append(h('div', { class: 'sheet-back mid', role: 'alertdialog', 'aria-modal': 'true' }, h('div', { class: 'dialog' }, h('h2', null, phrase(title)), h('p', null, phrase(text)), button('開き直す', { onTap: () => location.reload() }))));
+    return this.ui.appendChild(h('div', { class: 'sheet-back mid', role: 'alertdialog', 'aria-modal': 'true' }, h('div', { class: 'dialog' }, h('h2', null, phrase(title)), h('p', null, phrase(text)), button('開き直す', { onTap: () => location.reload() }))));
   }
 
   /**
@@ -296,7 +310,7 @@ export class App {
   }
 
   /** 幕が見えているか。上がりきるまで */
-  private veiled = false;
+  veiled = false;
   /** 幕が下りきって、街がまったく見えないか */
   private shut = false;
   async veil(on: boolean, ms = 400, dark = false): Promise<void> {
