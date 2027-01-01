@@ -66,7 +66,7 @@
     "finale_low": {
       "src": "bgm/finale_low.mp3",
       "loopLength": 64.0,
-      "gain": 0.57,
+      "gain": 0.7,
       "bpm": 120,
       "key": "Am"
     },
