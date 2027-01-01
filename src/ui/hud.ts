@@ -100,9 +100,10 @@ export class Hud {
   }
 
   /** byMap は、右上の小さな地図のことを言うとき。地図にかぶせず、その左に出す */
-  toast(text: string, o: { gold?: boolean; sec?: number; byMap?: boolean } = {}): void {
+  /** low は、上の道具や説明の下のはし(px)。盤の上のひとことは、そのすぐ下に出す */
+  toast(text: string, o: { gold?: boolean; sec?: number; byMap?: boolean; low?: number } = {}): void {
     this.toastEl?.remove();
-    const el = h('div', { class: `toast through ${o.gold ? 'gold' : ''}${o.byMap ? 'by-map' : ''}`, role: 'status' }, phrase(text));
+    const el = h('div', { class: `toast through ${o.gold ? 'gold' : ''}${o.byMap ? 'by-map' : ''}${o.low ? 'by-board' : ''}`, role: 'status', style: o.low ? { top: `${o.low + 8}px` } : undefined }, phrase(text));
     this.toastEl = el;
     this.root.append(el);
     setTimeout(() => void leave(el, 260), (o.sec ?? 2.6) * 1000);

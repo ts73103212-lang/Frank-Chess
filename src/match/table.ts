@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Game } from '../chess/rules';
 import type { Move, Piece, Square } from '../chess/types';
 import type { App } from '../game/app';
 import { uiSound } from '../ui/dom';
@@ -6,7 +7,8 @@ import type { ShotFn } from '../world/camera';
 import type { Venue } from '../world/townmap';
 import { Board2D } from './board2d';
 import { Board3D, SQ, type BoardView, type Marks } from './board3d';
-import { pickPiece, pickTarget, type Spot } from './pick';
+import { gap, pickPiece, pickTarget, type Spot } from './pick';
+import { barredMoves, WHAT_IS_NO, whyNot, type Barred } from './why';
 
 export interface Target {
   to: Square;
@@ -22,7 +24,10 @@ export interface TableRules {
   onStuck?(sq: Square): void;
   /** どちらのマスか決めきれない押し方だった */
   onUnsure?(): void;
-  onSelect?(sq: Square | null): void;
+  /** no は、✕の印が出ているか */
+  onSelect?(sq: Square | null, no: boolean): void;
+  /** 行けるはずなのに行けないマスに✕を出し、押したらわけを話す局面。ヒントのない一局では、渡さない */
+  why?(): Game | null;
 }
 
 /** 盤の面の中心。石のテーブルの上か、床に組んだ大きな盤 */
@@ -85,10 +90,12 @@ export class Table {
   readonly b2 = new Board2D();
   private marks: Marks = {};
   sel: Square | null = null;
+  /** ✕を押したとき、キングをねらっている駒を指す矢印 */
+  private why: Marks['arrow'] = null;
   enabled = false;
   rules: TableRules | null = null;
   private view_: '3d' | '2d' = '3d';
-  private down: { id: number; x: number; y: number; from: Square | null; was: Square | null; drag: boolean } | null = null;
+  private down: { id: number; x: number; y: number; from: Square | null; was: Square | null; no: Square | null; drag: boolean } | null = null;
   private off: (() => void)[] = [];
   /** 画面の上下と右で、道具に使う幅(px)。横長の画面では右の欄に道具をまとめる */
   inset = { top: 60, bottom: 150, right: 0 };
@@ -160,19 +167,19 @@ export class Table {
   }
 
   set(board: readonly (Piece | null)[]): void {
-    this.sel = null;
+    this.sel = this.why = null;
     this.b3.set(board);
     this.b2.set(board);
     this.apply();
   }
   move(m: Move): number {
-    this.sel = null;
+    this.sel = this.why = null;
     const a = this.b3.move(m), b = this.b2.move(m);
     this.apply();
     return this.view_ === '3d' ? a : b;
   }
   hop(from: Square, to: Square, eat: boolean): number {
-    this.sel = null;
+    this.sel = this.why = null;
     const a = this.b3.hop(from, to, eat), b = this.b2.hop(from, to);
     this.apply();
     return this.view_ === '3d' ? a : b;
@@ -187,17 +194,41 @@ export class Table {
     this.marks = m;
     this.apply();
   }
+  private barred(from: Square | null): Barred[] {
+    const g = from !== null ? this.rules?.why?.() : null;
+    return g ? barredMoves(g, from!) : [];
+  }
+  /** ✕のマスを押した。どの駒にキングを取られるのかを、矢印とひとことで */
+  private explain(from: Square, to: Square): void {
+    const g = this.rules?.why?.(), b = this.barred(from).find((x) => x.to === to);
+    if (!g || !b) return;
+    const { text, arrow } = whyNot(g, from, b);
+    this.why = arrow;
+    this.apply();
+    uiSound('illegal');
+    this.tell(text, 3.4);
+  }
+  private tell(text: string, sec: number): void {
+    const low = Math.max(...[...this.app.ui.querySelectorAll('.mt-top, .coach')].map((e) => e.getBoundingClientRect().bottom), 0);
+    this.app.toast(text, { sec, low });
+  }
   private apply(): void {
     const t = this.sel !== null && this.rules ? this.rules.targets(this.sel) : [];
-    const m: Marks = this.sel === null ? this.marks : { ...this.marks, sel: this.sel, dots: t.filter((x) => !x.capture).map((x) => x.to), rings: t.filter((x) => x.capture).map((x) => x.to), arrow: null };
+    const m: Marks = this.sel === null ? this.marks : { ...this.marks, sel: this.sel, dots: t.filter((x) => !x.capture).map((x) => x.to), rings: t.filter((x) => x.capture).map((x) => x.to), no: this.barred(this.sel).filter((x) => x.mark).map((x) => x.to), arrow: this.why };
     this.b3.mark(m);
     this.b2.mark(m);
   }
   select(sq: Square | null): void {
     if (this.sel === sq) return;
     this.sel = sq;
+    this.why = null;
     this.apply();
-    this.rules?.onSelect?.(sq);
+    const no = this.barred(sq).some((b) => b.mark), f = this.app.save.data.flags;
+    this.rules?.onSelect?.(sq, no);
+    if (no && (f['tip.no'] ?? 0) < 2) {
+      f['tip.no'] = (f['tip.no'] ?? 0) + 1;
+      this.tell(WHAT_IS_NO, 4.5);
+    }
   }
 
   private spot(sq: Square, top: boolean): Spot {
@@ -231,12 +262,16 @@ export class Table {
     const was = this.sel;
     // 選んだ後は、動ける先を最優先に見る。重なった自分の駒を選び直してしまわない
     const t = was !== null ? this.target(x, y) : null;
-    const from = typeof t === 'number' ? null : this.piece(x, y);
-    this.down = { id: e.pointerId, x, y, from, was, drag: false };
+    const mine = typeof t === 'number' ? null : this.piece(x, y), no = typeof t === 'number' ? null : this.noEntry(x, y, mine);
+    const from = no === null ? mine : null;
+    this.down = { id: e.pointerId, x, y, from, was, no, drag: false };
     if (from !== null && from !== was) {
-      if (this.rules.targets(from).length) {
+      const open = this.rules.targets(from).length > 0, shut = open ? [] : this.barred(from).filter((b) => b.mark);
+      if (open || shut.length) {
         this.select(from);
         uiSound('piece_lift');
+        // 動くとキングが取られるので、1歩も動けない駒。押しただけで、わけを話す
+        if (!open && this.rules.why!()!.pieceAt(from)!.type !== 'k') this.explain(from, shut[0].to);
       } else {
         this.select(null);
         this.rules.onStuck?.(from);
@@ -250,6 +285,14 @@ export class Table {
   private target(x: number, y: number): Square | 'unsure' | null {
     if (this.sel === null || !this.rules) return null;
     return pickTarget(x, y, this.rules.targets(this.sel).map((t) => this.spot(t.to, t.capture)));
+  }
+  /** 押した所が✕のマスなら、そのマス。手前の自分の駒の頭が重なっていれば、近いほうをとる */
+  private noEntry(x: number, y: number, mine: Square | null): Square | null {
+    if (this.sel === null) return null;
+    const l = this.barred(this.sel).map((b) => this.spot(b.to, true)), sq = pickTarget(x, y, l);
+    if (typeof sq !== 'number') return null;
+    const d = gap(x, y, l.find((s) => s.sq === sq)!);
+    return mine === null || (mine === this.sel ? d < 0.5 : d < gap(x, y, this.spot(mine, true))) ? sq : null;
   }
   private onDrag(e: PointerEvent): void {
     const d = this.down;
@@ -271,6 +314,8 @@ export class Table {
         return;
       }
       this.v.drop(d.from!);
+      const no = this.noEntry(x, y, null);
+      if (no !== null) this.explain(d.from!, no);
       return;
     }
     // 押してから指が大きくずれたら、迷って離したとみなして何もしない
@@ -280,6 +325,7 @@ export class Table {
       return;
     }
     if (d.was === null) return;
+    if (d.no !== null) return this.explain(d.was, d.no);
     const t = this.target(d.x, d.y);
     if (typeof t === 'number') this.go(this.sel!, t);
     else if (t === 'unsure') this.rules.onUnsure?.();
