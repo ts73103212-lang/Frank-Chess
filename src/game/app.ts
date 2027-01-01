@@ -45,7 +45,7 @@ export class App {
   props!: Props;
   mode: Mode | null = null;
   private veilEl = h('div', { class: 'veil' });
-  private fpsEl = h('div', { class: 'fps', hidden: true });
+  private fpsEl = h('div', { class: CHECK_PAGE ? 'fps strip' : 'fps', hidden: true });
   private engine_: EngineClient | null = null;
   private last = 0;
   private hidden = false;
@@ -269,9 +269,10 @@ export class App {
       this.sinceFps += raw;
       this.longest = Math.max(this.longest, raw);
       if (this.sinceFps > 500 && !this.gfx.resting) {
-        // 場面チェックのページでは、画面写真だけで、版と場面と場所が分かるように出す
-        const { city, area } = this.stage.world, where = CHECK_PAGE ? `${EDITION} ${this.spot || this.mode?.name || ''} ${city}/${area}\n` : '', much = CHECK_PAGE ? '' : ` ${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k`;
-        this.fpsEl.textContent = `${where}${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps${this.gfx.capped ? '上限' : ''}${much} x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB 最長${this.longest.toFixed(0)}ms${this.losses ? ` 切${this.losses}` : ''}`;
+        const fps = `${((this.frames * 1000) / this.sinceFps).toFixed(0)}fps${this.gfx.capped ? '上限' : ''}`, rest = `x${this.gfx.scale.toFixed(2)} ${pictureMB().toFixed(0)}MB 最長${this.longest.toFixed(0)}ms${this.losses ? ` 切${this.losses}` : ''}`, { city, area } = this.stage.world;
+        // 場面チェックのページでは、画面写真だけで、版と場面と場所が分かるように、描く量のかわりに出す
+        const what = CHECK_PAGE ? `${EDITION.split('-').pop()} ${this.spot || this.mode?.name || ''} ${city}/${area}` : `${r.info.render.calls}draw ${(r.info.render.triangles / 1000).toFixed(0)}k`;
+        this.fpsEl.textContent = `${fps} ${what} ${rest}`;
         this.frames = 0;
         this.sinceFps = this.longest = 0;
       }

@@ -15,7 +15,7 @@ import { rng } from '../core/math';
 
 /** 遊ぶためのページにも出すか */
 const IN_GAME = true;
-/** 場面チェックのページか。場所と版も、画面の左下に出す */
+/** 場面チェックのページか。場所と版も、画面のいちばん上に出す */
 export const CHECK_PAGE = import.meta.env.VITE_START === 'check';
 /** 場面チェックのページの版（日付と、コミットの番号） */
 export const EDITION = (import.meta.env.VITE_TAG as string | undefined) ?? '';

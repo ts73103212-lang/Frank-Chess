@@ -29,7 +29,7 @@ function fromCity(app: App): void {
     return;
   }
   if (id === 'check') {
-    // 場面チェックのページ。速さと場所を、はじめから画面の左下に出しておく（設定で消せる）
+    // 場面チェックのページ。速さと場所を、はじめから画面のいちばん上に出しておく（設定で消せる）
     if (!d.started) Object.assign(d, structuredClone(allOpen())), (d.settings.fps = true);
     app.save.save();
     return;
