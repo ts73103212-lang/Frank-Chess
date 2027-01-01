@@ -52,9 +52,9 @@ export class AutoScale {
     return LEVELS[this.i];
   }
 
-  /** 幕の裏の引っかかりを数えない。場面が見え始めた所から、はかり直す */
+  /** 幕の裏の引っかかりを数えない。場面が見え始めた所から、はかり直す。細かさを上げてみるのも、しばらくあとで */
   fresh(): void {
-    this.sum = this.count = this.slow = 0;
+    this.sum = this.count = this.slow = this.calm = 0;
   }
 
   /** こまの間隔を1つずつ受け取る。細かさを変えたら true */
@@ -124,8 +124,8 @@ export class AutoScale {
   }
 }
 
-/** ちょうどよい細かさが違う場面。歩く（対局も）・犬に寄って話す・蹴る */
-export type Scene = 'walk' | 'talk' | 'lift';
+/** ちょうどよい細かさが違う場面。歩く・犬に寄って話す・盤に向かう・蹴る */
+export type Scene = 'walk' | 'talk' | 'board' | 'lift';
 /** 端末に置く覚え書き。旅の記録とは別 */
 export interface Memo {
   get(key: string): number | null;
@@ -139,7 +139,8 @@ const TALK_WAIT = 60;
 
 /**
  * 場面ごとの調整係。会話では犬が大きく映り、歩いているときと同じ細かさでは重い端末がある。
- * 別々に持てば、会話は軽く始まり、終わればすぐ、歩いていたときの細かさへもどる
+ * 別々に持てば、会話は軽く始まり、終わればすぐ、歩いていたときの細かさへもどる。
+ * 盤は軽いので、指している間に細かさが上がりきる。街と同じ物を使うと、重い所へもどった出だしの2秒ほどがカクつく
  */
 export class Tuners {
   private all = new Map<Scene, AutoScale>();
@@ -157,13 +158,14 @@ export class Tuners {
   private make(s: Scene): AutoScale {
     const walk = this.all.get('walk')?.level ?? 0;
     if (s === 'walk') return new AutoScale();
+    if (s === 'board') return new AutoScale(walk);
     // はじめてなら、会話で軽くした段も目安にする。リフティングは、いちばんこまを落としたくない
     if (s === 'lift') return new AutoScale(Math.max(walk, this.memo.get(KEYS.lift) ?? this.all.get('talk')?.level ?? 0));
     return new AutoScale(this.memo.get(KEYS.talk) ?? Math.max(walk, this.touch ? TALK : 0), TALK_WAIT);
   }
   /** いまの段を、次に開いたときのために覚える */
   keep(s: Scene): void {
-    if (s !== 'walk') this.memo.set(KEYS[s], this.of(s).level);
+    if (s === 'talk' || s === 'lift') this.memo.set(KEYS[s], this.of(s).level);
   }
   clear(): void {
     this.all.clear();
