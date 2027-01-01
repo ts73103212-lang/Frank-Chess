@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, moves, myTurn, pick, play, savedGame, seed, talkOut, test, walking } from './helpers';
+import { choices, expect, moves, myTurn, pick, play, savedGame, seed, talkOut, test, walking } from './helpers';
 
 declare const fc: any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -168,7 +168,7 @@ test('ルカとの一局は「バーリの勝負」の幕から。街だけの�
   await expect.poll(() => moves(p)).toMatch(/^e2e4/);
 });
 
-test('ルカに3回負けると、クイーン落ちを選べる。強さは設定で変えられ、つぎの一局から効く', async ({ game: p }) => {
+test('ルカには、勝つまで先へ進めない。3回負けると、クイーン落ちを選べる。強さは設定で変えられ、つぎの一局から効く', async ({ game: p }) => {
   test.setTimeout(180_000);
   const at = begin(ALL.slice(0, -1));
   await seed(p, { ...at, flags: { ...at.flags, luca: 1, lost_luca: 1, tries_luca: 1 }, last: 'story', game: savedGame('e2e4 e7e5', {}, { opponent: 'luca', venue: 'molo' }) });
@@ -194,7 +194,7 @@ test('ルカに3回負けると、クイーン落ちを選べる。強さは設�
   // 2回めの負け。まだ選べず、かってにクイーン落ちにもならない。強さだけ、設定で上げておく
   await p.locator('#match-menu').tap();
   await p.locator('.sheet .btn', { hasText: '設定' }).tap();
-  await p.getByRole('radiogroup', { name: '物語の一局の強さ' }).getByRole('radio', { name: 'ふつう' }).tap();
+  await p.getByRole('radiogroup', { name: '物語の一局の強さ' }).getByRole('radio', { name: 'チェスも楽しむ' }).tap();
   await p.locator('.sheet').last().locator('[aria-label="閉じる"]').tap();
   await p.waitForTimeout(400);
   await p.locator('.sheet .btn', { hasText: '対局にもどる' }).tap();
@@ -205,5 +205,23 @@ test('ルカに3回負けると、クイーン落ちを選べる。強さは設�
   // 3回め。選べる
   await lose();
   await expect(queenless).toBeVisible();
-  expect(await again('クイーン落ちで')).toEqual([0, 'normal']);
+  // 「つぎへ」は無い。街にもどっても、用事はすまない。話しかけると、クイーン落ちにさそってくれる
+  await expect(p.locator('.result #owes')).toContainText('何度でも');
+  await expect(p.locator('#result-next')).toContainText('街にもどる');
+  await p.locator('#result-next').tap();
+  await p.waitForFunction(() => fc.talk.open, null, { timeout: 30_000 });
+  await talkOut(p);
+  await walking(p);
+  expect(await p.evaluate(() => [fc.save.data.trips.bari.done.duel ?? null, fc.save.data.flags.lost_luca])).toEqual([null, 3]);
+  await go(p, 60.9, -0.6, '話す');
+  await choices(p);
+  expect(await p.locator('.choice').count()).toBe(2);
+  await pick(p, 'クイーン落ち');
+  await p.locator('#duel').tap({ timeout: 40_000 });
+  await myTurn(p);
+  expect(await p.evaluate(() => [fc.mode.s.game.material().b.q, fc.save.data.game.options.level])).toEqual([0, 'normal']);
+  // 負けても、もとの盤にもどせる
+  await lose();
+  await expect(queenless).toHaveCount(0);
+  expect(await again('ふつうの盤で')).toEqual([1, 'normal']);
 });

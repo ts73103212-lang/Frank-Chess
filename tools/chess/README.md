@@ -80,7 +80,7 @@ node --import ./tools/chess/ts-hooks.mjs tools/chess/<道具>.mjs <引数>
 
 ### 物語の相手の実測
 
-@@TABLE@@
+いちばん新しい数字は、`docs/VERIFICATION.md` の「強さの並び」にまとめてある。
 
 ## 道具
 

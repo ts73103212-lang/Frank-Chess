@@ -4,21 +4,20 @@ import { PROFILES, profileFor } from '../../../src/chess/profiles';
 describe('対局相手の設定', () => {
   const characters = ['daniele', 'luca', 'fabio', 'ale', 'marco', 'rino', 'gianluigi', 'andrea'];
 
-  it('全員に3つの難易度があり、IDがキーと一致する', () => {
+  it('全員に2つの難易度と「本気」があり、IDがキーと一致する', () => {
     for (const c of characters) {
-      for (const level of ['easy', 'normal', 'hard'] as const) expect(profileFor(c, level).id).toBe(`${c}-${level}`);
+      for (const level of ['easy', 'normal'] as const) expect(profileFor(c, level).id).toBe(`${c}-${level}`);
       expect(profileFor(c).id).toBe(`${c}-normal`);
       expect(PROFILES[`${c}-ex`].id).toBe(`${c}-ex`);
     }
     for (const [key, p] of Object.entries(PROFILES)) expect(p.id).toBe(key);
   });
 
-  it('「やさしい」は物語と同じ強さ。「ふつう」「つよい」「本気」と、上ほど深く読む', () => {
+  it('「物語を楽しむ」は物語と同じ強さ。「歯ごたえ」「本気」と、上ほど深く読む', () => {
     for (const c of characters) {
-      const story = PROFILES[c === 'daniele' ? 'daniele-first' : `${c}-story`], [a, b, d] = (['easy', 'normal', 'hard'] as const).map((l) => profileFor(c, l).strength);
+      const story = PROFILES[c === 'daniele' ? 'daniele-first' : `${c}-story`], [a, b] = (['easy', 'normal'] as const).map((l) => profileFor(c, l).strength);
       expect(a, c).toEqual(story.strength);
-      expect(d.nodes, c).toBeGreaterThan(b.nodes!);
-      if (c !== 'daniele') expect(PROFILES[`${c}-ex`].strength.nodes, c).toBeGreaterThan(d.nodes!);
+      if (c !== 'daniele') expect(PROFILES[`${c}-ex`].strength.nodes, c).toBeGreaterThan(b.nodes!);
     }
   });
 

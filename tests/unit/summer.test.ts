@@ -53,7 +53,7 @@ describe('もうひとつの夏', () => {
       const g = newGame(id, mode, ex, 1), p = strengthOf(g);
       expect([p.id, inEarnest(g)]).toEqual([`${id}-ex`, true]);
       // 旅のなかの一局より、ずっと深く読み、見落とさない
-      const was = strengthOf(newGame(id, 'free', { ...ex, level: 'hard' }, 1)).strength;
+      const was = strengthOf(newGame(id, 'free', { ...ex, level: 'normal' }, 1)).strength;
       expect(p.strength.nodes!, id).toBeGreaterThan(was.nodes! * 1.9);
       expect(p.strength.oversight, id).toBeLessThan(was.oversight);
     }

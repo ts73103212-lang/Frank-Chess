@@ -215,11 +215,8 @@ export const city: CityDef = {
           { who: 'luca', face: 'smile', text: 'キングのとなりを守られると、\nぼく、こまっちゃうんだ。もう一回！' },
         ],
         draw: [{ who: 'luca', face: 'smile', text: 'ひきわけ！？ 夕日も、\nびっくりしてるよ！ もう一回！' }],
-        give: [
-          { who: 'luca', face: 'smile', text: '三回も、つきあってくれた！\nそんな子、きみだけだよ！' },
-          { who: 'luca', face: 'win', text: 'すっごく、いい勝負だった！\nぼくたち、もう友だちだね！' },
-        ],
       },
+      offer: { who: 'luca', face: 'smile', text: '何度も来てくれて、うれしい！\nクイーンぬきでも、いいよ？' },
     },
   ],
   farewell: {

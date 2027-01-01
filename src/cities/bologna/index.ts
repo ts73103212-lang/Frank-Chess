@@ -247,11 +247,8 @@ export const city: CityDef = {
           { who: 'marco', face: 'smile', text: '取るまえに、あとの一手を見ろ。\nおかわり、あるぞ！' },
         ],
         draw: [{ who: 'marco', face: 'thinking', text: '引き分け！ 皿は、からっぽ。\nだが腹は、まだいけるな？' }],
-        give: [
-          { who: 'marco', face: 'thinking', text: '三局も、残さず食ったか。\nたいした腹だ。' },
-          { who: 'marco', face: 'win', text: '気に入った！ おまえはもう、\nうちの食卓の家族だ！' },
-        ],
       },
+      offer: { who: 'marco', face: 'smile', text: 'まだまだ、食う気だな！\nおれのクイーン、下げるか？' },
     },
   ],
   farewell: {

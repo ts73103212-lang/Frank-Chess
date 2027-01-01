@@ -121,7 +121,7 @@ function fakeWorker(engine, random) {
   return w;
 }
 
-const LEVELS = ['easy', 'normal', 'hard'];
+const LEVELS = ['easy', 'normal'];
 const strong = { id: 'soak', style: {}, strength: { maxDepth: 6, nodes: 6000, timeMs: 1e9, noiseCp: 0, oversight: 0, marginCp: 0, book: 'none' } };
 const weak = { id: 'soak-weak', style: {}, strength: { maxDepth: 1, nodes: 400, timeMs: 1e9, noiseCp: 150, oversight: 0.6, marginCp: 60, book: 'none' } };
 

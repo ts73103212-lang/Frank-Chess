@@ -243,11 +243,8 @@ export const city: CityDef = {
           { who: 'fabio', face: 'smile', text: '早めに城へ入れてみろ。\nさあ、もう一番だ！' },
         ],
         draw: [{ who: 'fabio', face: 'smile', text: '引き分けか。\nどっちの卵も、割れなかったな。' }],
-        give: [
-          { who: 'fabio', face: 'smile', text: '三回たおれて、三回立った。\nそれが、いちばん強えんだ。' },
-          { who: 'fabio', face: 'win', text: '胸をはれ、フランク。\nおまえは、おれたちの仲間だ！' },
-        ],
       },
+      offer: { who: 'fabio', face: 'smile', text: '何度たおれても、立つんだな。\nつぎは、クイーンぬきでいくか？' },
     },
   ],
   farewell: {

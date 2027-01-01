@@ -36,7 +36,7 @@ const lead = (fen: string): number =>
 describe('物語の対局', () => {
   it('どの相手にも、難易度では変わらない設定がある。手加減をしないのは、旅の終わりの兄だけ', () => {
     for (const [who, { profile }] of Object.entries(STORY_GAMES)) {
-      for (const level of ['easy', 'normal', 'hard'] as const) expect(profileFor(profile, level).id, who).toBe(profile);
+      for (const level of ['easy', 'normal'] as const) expect(profileFor(profile, level).id, who).toBe(profile);
       const { mercyLeadCp, oversight, noiseCp } = PROFILES[profile].strength;
       if (who === 'daniele') expect([mercyLeadCp, oversight, noiseCp]).toEqual([undefined, 0, 0]);
       else expect(mercyLeadCp, who).toBeGreaterThan(0);

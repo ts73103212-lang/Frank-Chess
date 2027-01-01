@@ -3,21 +3,24 @@ import type { Level } from '../chess/profiles';
 import { CITIES, type City, mapSvg } from '../data/cities';
 import { LESSONS, type LessonDef } from '../data/lessons';
 import { PUZZLE_TOWNS, puzzleLesson, puzzlesOf } from '../data/puzzles';
-import { earnestOpen, furOf, secondLap, storyLevel, touchFirst, type MatchOptions, type OpponentId, type Settings } from '../core/save';
+import { earnestOpen, furOf, secondLap, storyLevel, touchFirst, type MatchOptions, type OpponentId, type Run, type Settings } from '../core/save';
 import { CITY, cityName, findsOf, ROUTE } from '../cities';
 import { FOES } from '../data/foes';
 import { FRIENDS } from '../data/friends';
+import { LEVEL_NAMES, temperOf } from '../data/temper';
 import { STOPS } from '../data/town';
 import { DAWN_FRANK, DAWN_VOICE } from '../data/finale';
 import { heard, MEMORIES } from '../match/memories';
 import { PIECES } from '../world/gate';
 import type { App } from '../game/app';
 import { CHECKING, type Chapter, type Milestone } from '../game/milestones';
+import { type Entry, type RunLength, RUNS } from '../game/run';
 import { type LiftLevel, TARGET } from '../lifting/core';
 import { button, fresh, h, icon, type IconName, leave, note, uiSound } from './dom';
-import { modelOf } from '../characters/coat';
+import { isCat, modelOf } from '../characters/coat';
 import type { Find } from '../cities/types';
 import type { Jump, StreetMap } from './streetmap';
+import { gaugeOf, roundsOf } from './gauge';
 import { phrase } from './phrase';
 import { faceUrl, NAMES } from './talk';
 
@@ -113,7 +116,7 @@ export function segRow<T extends string | number | boolean>(label: string, opts:
       },
     }, locked ? icon('lock') : null, t),
   );
-  return h('div', { class: 'row col' }, h('span', null, label, note ? h('small', null, note) : null), h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, bs));
+  return h('div', { class: 'row col' }, h('span', null, label, note ? h('small', null, note) : null), h('div', { class: `seg ${opts.some(([, t]) => t.includes('\u200b')) ? 'long' : ''}`, role: 'radiogroup', 'aria-label': label }, bs));
 }
 export function switchRow(label: string, value: boolean, on: (v: boolean) => void, note?: string): HTMLElement {
   const b = h('button', {
@@ -175,7 +178,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
       if (end) app.audio.sfx('kick_perfect');
     }),
     h('h3', null, '対局'),
-    segRow<Level>('物語の一局の強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい']], storyLevel(app.save.data), (v) => {
+    segRow<Level>('物語の一局の強さ', LEVELS, storyLevel(app.save.data), (v) => {
       app.save.data.prefs.story = v;
       app.save.soon();
     }, 'つぎに始める一局から変わります'),
@@ -326,6 +329,8 @@ export function openNotebook(app: App, tab: 'trip' | 'score' | 'find' | 'radio' 
         );
         if (id === 'daniele' && d.flags.notes !== undefined) body.append(notesOf(d.flags.notes));
       }
+      const played = RUNS.filter((k) => d.runs[k]);
+      if (played.length) body.append(h('h3', null, 'ランダム連戦'), ...played.map((k) => h('div', { class: 'nums' }, n(`${k}局`, `${d.runs[k].played}回`), n(d.runs[k].best, '最高の勝ち数'), n(d.runs[k].full, '全勝'))));
       for (const id of friendsOf().filter((x) => met(app, x))) {
         const l = d.lift[id] ?? { win: 0, loss: 0, rally: 0, perfect: 0 };
         body.append(
@@ -429,65 +434,121 @@ function notYet(foe: OpponentId, id: string): [HTMLElement, () => void] {
   }];
 }
 
-export type PlayTab = 'foe' | 'puzzle';
-/** 対局。相手をえらぶか、街で解いた詰めチェスをもう一度。solve が無ければ、相手えらびだけ */
-export function openFree(app: App, start: (o: MatchOptions, foe: OpponentId) => void, solve?: (p: ClassPick) => void, tab: PlayTab = 'foe', who: OpponentId = 'daniele'): void {
+const LEVELS: [Level, string][] = [['easy', LEVEL_NAMES.easy], ['normal', LEVEL_NAMES.normal]];
+
+/** ランダム連戦の、くじの箱。会ったことがあって、盤の相手に選べる子みんな。ex なら、「本気」を選べる子だけ */
+export function entriesOf(app: App, ex = false): Entry[] {
+  const d = app.save.data;
+  return foesOf().filter((id) => met(app, id) && playable(app, id)).map((id) => {
+    const top = earnestOpen(d, id) && !isCat(id) ? temperOf(id, true).power : 0;
+    return { id, cat: isCat(id), power: ex ? top : temperOf(id).power, ex: ex ? 0 : top };
+  }).filter((e) => e.power);
+}
+
+export type PlayTab = 'foe' | 'run' | 'puzzle';
+export interface PlayOpts {
+  start(o: MatchOptions, foe: OpponentId): void;
+  /** 詰めチェス。無ければ、相手えらびだけ */
+  solve?(p: ClassPick): void;
+  /** ランダム連戦。n が null なら、とちゅうの連戦の続き */
+  series?(n: RunLength | null, o: MatchOptions, side: Run['side']): void;
+  tab?: PlayTab;
+  who?: OpponentId;
+}
+/** 対局。相手をえらぶか、くじで連戦するか、街で解いた詰めチェスをもう一度 */
+export function openFree(app: App, { start, solve, series, tab = 'foe', who = 'daniele' }: PlayOpts): void {
   const d = app.save.data, p: MatchOptions = { ...d.prefs.match };
-  const sh = sheet(app, '対局', { full: true }), foes = h('div'), shelf = h('div', { class: 'class-list' }), power = h('div'), alone = note('城の上の一局です。先生モードも、ヒントも、待ったもありません。', { marginTop: '12px' });
+  const sh = sheet(app, '対局', { full: true }), foes = h('div'), lots = h('div', { class: 'lots' }), rules = h('div'), shelf = h('div', { class: 'class-list' }), power = h('div'), about = h('div');
+  const alone = note('城の上の一局です。先生モードも、ヒントも、待ったもありません。', { marginTop: '12px' });
   const shut = foesOf().filter((id) => met(app, id) && !playable(app, id));
-  let side: Color | 'r' = p.side, foe = who;
-  const clock = `${p.base}+${p.inc}`;
-  const show = () => {
-    foes.hidden = sh.foot.hidden = tab !== 'foe';
-    shelf.hidden = tab !== 'puzzle';
-    sh.body.scrollTop = 0;
-  };
-  if (solve) {
-    sh.body.append(segRow<PlayTab>('対局の種類', [['foe', '相手と指す'], ['puzzle', '詰めチェス']], tab, (v) => ((tab = v), show())));
-    sh.body.firstElementChild!.classList.add('tabs');
-    fillShelf(app, shelf, (pick) => (sh.close(), solve(pick)));
-  }
-  sh.body.append(foes, shelf);
-  show();
+  let side: Color | 'r' = p.side, foe = who, rounds: RunLength = 3, chain: Level = p.level === 'normal' ? 'normal' : 'easy';
+  const clock = `${p.base}+${p.inc}`, enough = (n: number): boolean => entriesOf(app, chain === 'ex').length >= n;
+  const go = button('対局をはじめる', {
+    class: 'orange',
+    icon: 'pawn',
+    onTap: () => {
+      p.side = side === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
+      d.prefs.match = { ...p };
+      app.save.save();
+      sh.close();
+      if (tab === 'run') series!(rounds, { ...p, level: chain, handicap: 'none' }, side);
+      else start(p, foe);
+    },
+  });
   const helps = [
     switchRow('先生モード', p.teacher, (v) => (p.teacher = v), '危ない手のとき、一度だけ待ってくれます'),
     switchRow('ヒント', p.hints, (v) => (p.hints = v)),
     switchRow('待った', p.undo, (v) => (p.undo = v)),
   ];
-  /** 強さは、相手しだい。「本気」は、二周目にだけ並ぶ。本気の兄との一局では、だれも助けてくれない */
-  const levels = () => {
-    const open = earnestOpen(d, foe), [how, nudge] = notYet(foe, 'match-how'), solo = () => {
-      alone.hidden = !(foe === 'daniele' && p.level === 'ex');
-      for (const x of helps) x.hidden = !alone.hidden;
+  const show = () => {
+    foes.hidden = tab !== 'foe';
+    lots.hidden = tab !== 'run';
+    shelf.hidden = tab !== 'puzzle';
+    rules.hidden = tab === 'puzzle' || (tab === 'run' && !enough(RUNS[0]));
+    sh.foot.hidden = rules.hidden;
+    go.lastChild!.textContent = tab === 'run' ? `${rounds}局の連戦をはじめる` : '対局をはじめる';
+    // 本気の兄との一局では、だれも助けてくれない
+    alone.hidden = tab !== 'foe' || foe !== 'daniele' || p.level !== 'ex';
+    for (const x of helps) x.hidden = !alone.hidden;
+  };
+  if (solve) {
+    const turn = (v: PlayTab) => {
+      tab = v;
+      sh.body.scrollTop = 0;
+      show();
     };
-    if (p.level === 'ex' && !open) p.level = 'hard';
-    power.replaceChildren(segRow<Level>('強さ', [['easy', 'やさしい'], ['normal', 'ふつう'], ['hard', 'つよい'], ...(secondLap(d) && FRIENDS[foe] ? [['ex', '本気', !open] as [Level, string, boolean]] : [])], p.level, (v) => ((p.level = v), solo()), undefined, nudge), how);
-    solo();
+    sh.body.append(segRow<PlayTab>('対局の種類', [['foe', '相手をえらぶ'], ...(series ? [['run', 'ランダム連戦'] as [PlayTab, string]] : []), ['puzzle', '詰めチェス']], tab, turn));
+    sh.body.firstElementChild!.classList.add('tabs');
+    fillShelf(app, shelf, (pick) => (sh.close(), solve(pick)));
+  }
+  sh.body.append(foes, lots, rules, shelf);
+  /** 強さは、相手しだい。「本気」は、二周目にだけ並ぶ */
+  const levels = () => {
+    const open = earnestOpen(d, foe), [how, nudge] = notYet(foe, 'match-how'), tell = () => {
+      about.replaceChildren(gaugeOf(d, foe, p.level === 'ex', temperOf));
+      show();
+    };
+    if (p.level === 'ex' && !open) p.level = 'normal';
+    power.replaceChildren(segRow<Level>('強さ', [...LEVELS, ...(secondLap(d) && FRIENDS[foe] ? [['ex', LEVEL_NAMES.ex, !open] as [Level, string, boolean]] : [])], p.level, (v) => ((p.level = v), tell()), undefined, nudge), how);
+    tell();
   };
   levels();
   foes.append(
     cast(app, foesOf(), foe, (id) => ((foe = id), levels()), false, shut),
     shut.length ? note(`${shut.map(nameOf).join('・')}とは、その街の詰めチェスとねこの一局がすむと指せます。`, { marginTop: '8px' }) : '',
+    about,
     power,
-    segRow<string>('先手・後手', [['w', '先手（白）'], ['b', '後手（黒）'], ['r', 'おまかせ']], side, (v) => (side = v as Color | 'r')),
     segRow('相手のハンデ', [['none', 'なし'], ['rook', 'ルーク落ち'], ['queen', 'クイーン落ち']], p.handicap, (v) => (p.handicap = v)),
+  );
+  if (series) {
+    const size = h('div'), run = d.run;
+    const sizes = () => {
+      const few = note('いっしょに指せる相手が、まだ足りません。旅で会うと、ふえていきます。', { marginTop: '10px' });
+      if (!enough(rounds)) rounds = RUNS[0];
+      few.id = 'run-few';
+      few.hidden = enough(RUNS[0]);
+      size.replaceChildren(segRow<RunLength>('局数', RUNS.map((n) => [n, `${n}局`, !enough(n)]), rounds, (v) => ((rounds = v), show()), undefined, () => (few.hidden = false)), few);
+      show();
+    };
+    const records = RUNS.filter((n) => d.runs[n]).map((n) => `${n}局: 最高${d.runs[n].best}勝${d.runs[n].full ? `（全勝${d.runs[n].full}回）` : ''}`);
+    lots.append(
+      ...(run ? [h('section', { class: 'gauge going', id: 'run-going' }, h('div', { class: 'gg-top' }, h('b', null, 'とちゅうの連戦')), roundsOf(run), button('続きを指す', { class: 'paper', icon: 'next', onTap: () => (sh.close(), series(null, run.options, run.side)) }))] : []),
+      h('div', { class: 'lot-box', 'aria-hidden': 'true' }, Array.from({ length: 5 }, (_, i) => h('span', { style: { '--i': String(i) } }, '？'))),
+      h('p', { class: 'lead' }, phrase('だれが出てくるかは、盤の前にすわってのお楽しみ。負けても、さいごまで指せます。')),
+      records.length ? h('p', { class: 'best', id: 'run-best' }, records.join('　')) : '',
+      size,
+      segRow<Level>('強さ', [...LEVELS, ...(entriesOf(app, true).length >= RUNS[0] ? [['ex', LEVEL_NAMES.ex] as [Level, string]] : [])], chain, (v) => ((chain = v), sizes())),
+    );
+    sizes();
+  }
+  rules.append(
+    segRow<string>('先手・後手', [['w', '先手（白）'], ['b', '後手（黒）'], ['r', 'おまかせ']], side, (v) => (side = v as Color | 'r')),
     segRow('持ち時間', [['0+0', 'なし'], ['900+5', '15分'], ['300+3', '5分'], ['180+2', '3分']], clock, (v) => ([p.base, p.inc] = v.split('+').map(Number)), '1手指すごとに、少しずつ増えます'),
     ...helps,
     alone,
   );
-  sh.foot.append(
-    button('対局をはじめる', {
-      class: 'orange',
-      icon: 'pawn',
-      onTap: () => {
-        p.side = side === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : side;
-        d.prefs.match = { ...p };
-        app.save.save();
-        sh.close();
-        start(p, foe);
-      },
-    }),
-  );
+  sh.foot.append(go);
+  show();
 }
 
 /** who は、選べる相手。one はその場の相手だけ、met は会ったことのある相手、all は、まだ街のできていない友だちも（試作版だけ） */

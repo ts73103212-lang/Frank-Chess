@@ -274,11 +274,8 @@ export const city: CityDef = {
           { who: 'andrea', face: 'smile', text: 'もう一局。\n知らない手を、見せてほしい。' },
         ],
         draw: [{ who: 'andrea', face: 'thinking', text: '……引き分け。\nそれも、1つの答えだ。', act: tavola }],
-        give: [
-          { who: 'andrea', face: 'thinking', text: '三度も、わたしを\n考えさせた。', act: tavola },
-          { who: 'andrea', face: 'smile', text: '……こんな夜は、\nはじめてだ。' },
-        ],
       },
+      offer: { who: 'andrea', face: 'smile', text: '……つぎは、クイーンを、\n外して指そうか。' },
     },
   ],
   farewell: { before: [{ who: 'andrea', face: 'smile', text: '……いい一局だった。' }], after: [{ who: 'andrea', face: 'smile', text: '……また、指そう。' }] },

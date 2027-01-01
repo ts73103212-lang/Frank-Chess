@@ -142,7 +142,7 @@ describe('反則をしない・時間を守る・必ず答える', () => {
 describe('決定性', () => {
   it('局面数で強さを決める設定では、同じ局面・同じ種から同じ答えが返る', () => {
     const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', 'a7a6', 'b5a4', 'g8f6', 'd2d3'];
-    for (const id of ['luca-normal', 'marco-hard', 'daniele-first', 'andrea-ex']) {
+    for (const id of ['luca-normal', 'marco-normal', 'daniele-first', 'andrea-ex']) {
       const req = { moves, profile: PROFILES[id], seed: 42 };
       const first = engine.think(req);
       engine.think({ moves: moves.slice(0, 5), profile: PROFILES['rino-normal'], seed: 9 }); // 間に別の読みを挟む

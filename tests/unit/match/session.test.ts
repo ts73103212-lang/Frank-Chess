@@ -364,21 +364,20 @@ describe('終わり方', () => {
 
 describe('相手の強さ', () => {
   const foes = ['daniele', 'tito', 'adriano'] as const;
-  it('物語では、相手ごとに決めた強さ。「ふつう」「つよい」を選んだら、その強さ。旅の終わりの兄は、いつも本気', () => {
-    for (const level of ['easy', 'normal', 'hard'] as const) expect(strengthOf(newGame('daniele', 'story', opts({ level }), 1)).id).toBe('daniele-ex');
+  it('物語では、相手ごとに決めた強さ。「歯ごたえ」を選んだら、その強さ。旅の終わりの兄は、いつも本気', () => {
+    for (const level of ['easy', 'normal'] as const) expect(strengthOf(newGame('daniele', 'story', opts({ level }), 1)).id).toBe('daniele-ex');
     for (const foe of foes.slice(1)) {
       expect(strengthOf(newGame(foe, 'story', opts(), 1)).id).toBe(STORY_GAMES[foe].profile);
-      for (const level of ['normal', 'hard'] as const) expect(strengthOf(newGame(foe, 'story', opts({ level }), 1)).id).toBe(`${foe}-${level}`);
+      expect(strengthOf(newGame(foe, 'story', opts({ level: 'normal' }), 1)).id).toBe(`${foe}-normal`);
     }
   });
-  it('フリーバトルでは、だれが相手でも3段階から選べて、上ほど深く読む', () => {
+  it('フリーバトルでは、だれが相手でも2段階から選べて、上のほうが見落としが少ない', () => {
     for (const foe of foes) {
-      const [a, b, c] = (['easy', 'normal', 'hard'] as const).map((level) => strengthOf(newGame(foe, 'free', opts({ level }), 1)));
-      expect([a.id, b.id, c.id]).toEqual([`${foe}-easy`, `${foe}-normal`, `${foe}-hard`]);
-      const nodes = [a, b, c].map((q) => q.strength.nodes ?? 0);
-      expect(nodes[0]).toBeGreaterThan(0);
-      expect(nodes[1]).toBeGreaterThan(nodes[0]);
-      expect(nodes[2]).toBeGreaterThan(nodes[1]);
+      const [a, b] = (['easy', 'normal'] as const).map((level) => strengthOf(newGame(foe, 'free', opts({ level }), 1)));
+      expect([a.id, b.id]).toEqual([`${foe}-easy`, `${foe}-normal`]);
+      expect(a.strength.nodes).toBeGreaterThan(0);
+      expect(b.strength.nodes).toBeGreaterThanOrEqual(a.strength.nodes!);
+      expect(b.strength.oversight).toBeLessThan(a.strength.oversight);
     }
   });
 });

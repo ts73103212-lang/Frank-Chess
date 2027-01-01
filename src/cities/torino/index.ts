@@ -207,11 +207,8 @@ export const city: CityDef = {
           { who: 'gianluigi', face: 'smile', text: '終盤は、キングも歩け。\nもう一度、来い。' },
         ],
         draw: [{ who: 'gianluigi', face: 'thinking', text: '引き分け、か。\n……どちらも、門を守ったな。' }],
-        give: [
-          { who: 'gianluigi', face: 'thinking', text: '三度、たおれて、\n三度、すわったな。' },
-          { who: 'gianluigi', face: 'smile', text: 'それができる者を、\nわたしは、通すことにしている。' },
-        ],
       },
+      offer: { who: 'gianluigi', face: 'smile', text: '何度でも、すわるのだな。\nクイーンを、外してもいい。' },
     },
     {
       id: 'ball', kind: 'lift', goal: 'ゴールを破ろう', needs: ['duel'],

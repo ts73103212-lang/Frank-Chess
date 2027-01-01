@@ -103,7 +103,7 @@ export class BenchMode implements Mode {
     stage.rig.to(stage.follow.fn, 0);
     gfx.meter.reset();
     const ai: string[] = [];
-    for (const [name, lv] of [['やさしい', 'easy'], ['ふつう', 'normal'], ['つよい', 'hard']] as const) {
+    for (const [name, lv] of [['物語', 'easy'], ['歯ごたえ', 'normal']] as const) {
       const t0 = performance.now();
       try {
         const r = await app.engine.think({ moves: 'e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 c2c3 d7d6 e1g1 e8g8 h2h3 a7a6'.split(' '), profile: profileFor('daniele', lv), seed: 7 });

@@ -210,6 +210,8 @@ button { font: inherit; color: inherit; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 4px; border-radius: 16px; background: #f3e4c6; }
 .seg button { min-height: 44px; padding: 4px 10px; border: 0; border-radius: 12px; background: none; font-size: 14px; font-weight: 900; line-height: 1.25; cursor: pointer; color: var(--sub); white-space: nowrap; }
 .seg button[aria-checked="true"] { background: #fff; color: var(--green); box-shadow: 0 2px 6px #1a103026; }
+.seg.long { grid-auto-columns: auto; }
+.seg.long button { padding-inline: 6px; font-size: 13px; line-height: 1.35; white-space: normal; word-break: keep-all; }
 .seg button[aria-disabled="true"] { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .seg button[aria-disabled="true"] svg { width: 17px; height: 17px; }
 .note.nudge { animation: refuse .42s; }
@@ -237,6 +239,67 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 .cast .shut img { opacity: 0.45; }
 .cast img { width: 100%; aspect-ratio: 1; object-fit: contain; }
 .cast .shade { width: 86%; aspect-ratio: 1; background: #cdb88f; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }
+
+/* 相手の手ごたえ。首にさげた駒の数でしめす */
+.gauge { display: grid; gap: 5px; margin: 12px 0 4px; padding: 12px 14px 13px; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 2px #f0e2c6; }
+.gauge.ex { background: #2b2346; box-shadow: inset 0 0 0 2px #6b5aa8; color: #fff6e4; }
+.gg-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; }
+.gg-top b { color: var(--green); }
+.gg-top small { color: var(--sub); font-size: 13px; font-weight: 700; }
+.gauge.ex .gg-top b { color: #ffcb4d; }
+.gauge.ex .gg-top small { color: #c9bfe6; }
+.gauge strong { font-size: 17px; font-weight: 900; line-height: 1.35; }
+.gauge p { margin: 0; font-size: 14px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.gauge.yet strong, .gauge.yet p { color: var(--sub); }
+.pips { display: grid; grid-template-columns: repeat(10, 1fr); max-width: 330px; margin-inline: -3px; }
+.pips i { --p: url("/assets/ui/pieces.webp"); aspect-ratio: 1; background: #b9a57c var(--p) var(--x) 0 / 600% 200%; background-blend-mode: multiply; -webkit-mask: var(--p) var(--x) 0 / 600% 200%; mask: var(--p) var(--x) 0 / 600% 200%; opacity: 0.28; }
+.pips.fish i { --p: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill-rule='evenodd' fill='%23fff' d='M3 20C8 11 18 9 27 17l9-7c-2 7-2 13 0 20l-9-7C18 31 8 29 3 20zM11 17a2 2 0 1 0 .01 0z'/%3E%3C/svg%3E"); background-position: 0 0; background-size: 100%; -webkit-mask: var(--p) 0 0 / 100%; mask: var(--p) 0 0 / 100%; }
+.pips i.on { background-color: var(--c); opacity: 1; animation: pip 0.34s calc(var(--i) * 45ms) cubic-bezier(0.2, 1.5, 0.4, 1) both; }
+.gauge.ex .pips i { opacity: 0.34; }
+.gauge.ex .pips i.on { opacity: 1; }
+@keyframes pip { from { scale: 0; } }
+
+/* ランダム連戦 */
+.lot-box { display: flex; justify-content: center; gap: 8px; padding: 14px 0 2px; }
+.lot-box span { display: grid; place-items: center; width: 50px; height: 62px; border-radius: 14px; background: var(--green); color: #fff; font-size: 26px; font-weight: 900; box-shadow: 0 4px 0 #20123a2e; rotate: calc((var(--i) - 2) * 5deg); translate: 0 calc((var(--i) - 2) * (var(--i) - 2) * 3px); }
+.lot-box span:nth-child(even) { background: var(--orange); }
+.lots .lead { margin: 14px 2px 4px; font-size: 15px; line-height: 1.65; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
+.lots .best { margin: 0 0 4px; text-align: center; color: var(--green); font-size: 14px; font-weight: 900; }
+.going .rounds { justify-content: flex-start; }
+.rounds { display: flex; justify-content: center; gap: 10px; margin: 0; padding: 2px 0; list-style: none; }
+.rounds li { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; background: #efe0c2; color: #a08c64; font-size: 20px; font-weight: 900; }
+.rounds li.now { box-shadow: 0 0 0 3px var(--orange); color: #b5520a; }
+.rounds img { width: 50px; height: 50px; object-fit: contain; }
+.rounds b { position: absolute; right: -7px; bottom: -5px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #20123a; color: #fff; font-size: 14px; line-height: 1; }
+.rounds .win { background: #ffe3a8; }
+.rounds .win b { background: #d2460f; }
+.lot { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; margin: 0; padding: calc(16px + var(--t)) 20px calc(16px + var(--b)); border: 0; background: #1f4d3c repeating-conic-gradient(#ffffff0d 0 25%, #0000 0 50%) 0 0 / 56px 56px; color: #fff; overflow: hidden; z-index: 9; animation: fade 0.2s both; }
+.lot.last { background-color: #2b2346; }
+.lo-head { display: grid; gap: 2px; text-align: center; }
+.lo-head small { font-size: 14px; letter-spacing: 0.08em; opacity: 0.85; }
+.lo-head strong { font-size: clamp(25px, 8vw, 38px); font-weight: 900; line-height: 1.25; }
+.lot.last .lo-head strong { color: #ffcb4d; }
+.lo-win { --s: min(56vw, 34vh, 260px); position: relative; width: var(--s); height: var(--s); border-radius: 34px; background: #fff6e4; box-shadow: 0 0 0 6px #ffcb4d, 0 14px 34px #0006, inset 0 10px 22px #20123a40; overflow: hidden; contain: paint; transition: background 0.25s; }
+.lo-reel { will-change: transform; }
+.lo-reel img { display: block; width: var(--s); height: var(--s); object-fit: contain; }
+.lot.go .lo-reel { animation: reel var(--spin) cubic-bezier(0.16, 0.62, 0.16, 1) both; }
+.lot.hit .lo-win { background: var(--foe); animation: pop 0.3s; }
+.lo-name { display: grid; justify-items: center; gap: 3px; width: min(330px, 100%); visibility: hidden; }
+.lo-name b { font-size: 27px; font-weight: 900; line-height: 1.3; }
+.lo-name em { padding: 1px 16px 2px; border-radius: 12px; background: #d2460f; font-size: 16px; font-style: normal; font-weight: 900; }
+.lo-name p { margin: 0; font-size: 15px; font-weight: 700; word-break: keep-all; }
+.lo-name .pips { width: 100%; margin: 0; padding: 4px 8px; border-radius: 16px; background: #fff6e4; }
+.lot .rounds li { background: #ffffff26; color: #fff; }
+.lot .rounds .win { background: #ffe3a8; }
+.lot.hit .lo-name { visibility: visible; animation: rise 0.35s both; }
+.lot.calm .lo-reel, .lot.calm.hit .lo-win { animation: none; }
+.lot.leave { opacity: 0; transition: opacity 0.26s; }
+@media (max-height: 480px) {
+  .lot { display: grid; grid-template: auto auto auto / auto minmax(0, 340px); place-content: center; align-items: center; gap: 8px 30px; }
+  .lo-win { --s: min(64vh, 250px); grid-area: 1 / 1 / 4 / 2; }
+  .lot .rounds { margin-top: 2px; }
+}
+@keyframes reel { from { transform: translateY(0); } to { transform: translateY(calc(var(--s) * var(--n) * -1)); } }
 
 /* 手帳 */
 .tabs { display: flex; gap: 6px; padding: 0 22px 6px; }
@@ -376,7 +439,8 @@ textarea { width: 100%; min-height: 92px; padding: 10px 12px; border: 2px solid 
 #shelf-peek { margin-top: 18px; }
 /* 教室のタブ。下へ送っても見えたままにする */
 .class-list h3 small { margin-left: 10px; color: var(--sub); font-size: 13px; font-weight: 700; }
-.row.tabs { position: sticky; top: 0; z-index: 2; padding: 0 0 8px; border: 0; background: var(--paper); }
+.row.tabs { position: sticky; top: 0; z-index: 2; padding: 0 0 8px; border: 0; background: var(--paper); box-shadow: 0 -8px 0 var(--paper); }
+.row.tabs > .seg { flex: 1; }
 .row.tabs > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ls-name small { display: inline-block; margin-left: 10px; font-size: 13px; font-weight: 700; color: #ffe2a8; }
 .ls-head + .btn { flex: none; white-space: nowrap; }

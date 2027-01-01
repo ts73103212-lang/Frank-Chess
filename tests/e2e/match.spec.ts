@@ -70,8 +70,8 @@ test('先生モード: 大事な駒を失う手では一度止まり、指し直
   expect(await moves(p)).toBe('e2e4 e7e5 d1h5 b8c6');
 });
 
-test('AIが考えている間も画面は止まらず、「つよい」でも待ち時間は長すぎない', async ({ game: p }) => {
-  await seed(p, playing(savedGame('e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 c2c3 d7d6', { level: 'hard' })));
+test('AIが考えている間も画面は止まらず、「歯ごたえ」でも待ち時間は長すぎない', async ({ game: p }) => {
+  await seed(p, playing(savedGame('e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 d2d3 f8c5 c2c3 d7d6', { level: 'normal' })));
   await p.locator('#continue').tap();
   await myTurn(p);
   await p.evaluate(() => {

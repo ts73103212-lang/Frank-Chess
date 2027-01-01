@@ -148,8 +148,8 @@ test('旅のとちゅうの「対局」に、「本気」は出ない。旅の�
   await seed(p, begin({ step: 'after', prefs: { match: { level: 'ex', side: 'w', handicap: 'none', teacher: false, hints: true, undo: true, base: 0, inc: 0 }, lift: 'normal' } }, { summer: 0 }));
   await board(p);
   await p.locator('.cast [data-id="luca"]').tap();
-  await expect(p.getByRole('radiogroup', { name: '強さ' }).locator('button')).toHaveCount(3);
-  await expect(level(p, 'つよい')).toHaveAttribute('aria-checked', 'true');
+  await expect(p.getByRole('radiogroup', { name: '強さ' }).locator('button')).toHaveCount(2);
+  await expect(level(p, 'チェスも楽しむ')).toHaveAttribute('aria-checked', 'true');
   await expect(p.locator('.sheet')).not.toContainText('本気');
 
   await seed(p, begin());

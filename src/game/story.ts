@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { askToKeep, inEarnest, secondLap, storyLevel, type MatchOptions, type OpponentId, type SavedGame, type Tally } from '../core/save';
+import { askToKeep, inEarnest, secondLap, storyLevel, tired, type MatchOptions, type OpponentId, type Run, type SavedGame, type Tally } from '../core/save';
 import { CITY, cityName, nextStop, ROUTE } from '../cities';
 import { Journey, type JourneyHost, propsOf } from '../cities/journey';
 import { CITIES } from '../data/cities';
@@ -26,7 +26,11 @@ import { seatDogs, seatedShot } from '../match/seat';
 import { DRAW_TEXT, newGame } from '../match/session';
 import { button, fresh, h, icon, leave, note, wait } from '../ui/dom';
 import { duelCard } from '../ui/duel';
-import { type ClassPick, confirmBox, homeNote, keptNote, openCheck, openClass, openFree, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
+import { roundsOf } from '../ui/gauge';
+import { lotCard } from '../ui/lot';
+import { temperOf } from '../data/temper';
+import { encore, lineup, type RunLength } from './run';
+import { type ClassPick, confirmBox, entriesOf, homeNote, keptNote, openCheck, openClass, openFree, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
 import { phrase } from '../ui/phrase';
 import { faceUrl, type Line, preloadFaces } from '../ui/talk';
 import { after, trail } from '../ui/trail';
@@ -328,10 +332,10 @@ export class Story implements TownHost, JourneyHost {
       app.ui.append(pic);
       this.d.exp = await app.talk.choose({ who: null, text: '旅のまえに、ひとつだけ。\nチェスは、どのくらい\n知っていますか？' }, [
         { label: 'はじめて・久しぶり', sub: '駒の動かし方から、ゆっくり', value: 'new' as const },
-        { label: 'ルールは知っている', sub: '説明なしで、やさしい相手から', value: 'rules' as const },
-        { label: 'チェスは得意', sub: '手ごたえのある相手と', value: 'skilled' as const },
+        { label: 'ルールは知っている', sub: '説明なしで、物語を楽しむ', value: 'rules' as const },
+        { label: 'チェスは得意', sub: '歯ごたえのあるチェスも楽しむ', value: 'skilled' as const },
       ]);
-      this.d.prefs.story = this.d.prefs.match.level = this.d.exp === 'skilled' ? 'hard' : 'easy';
+      this.d.prefs.story = this.d.prefs.match.level = this.d.exp === 'skilled' ? 'normal' : 'easy';
       app.save.save();
       await app.converse(LEVEL_LATER);
       void leave(pic, 300);
@@ -569,9 +573,10 @@ export class Story implements TownHost, JourneyHost {
     app.engine.warm();
     if (duel) rouse(app);
     if (city?.audio) void app.audio.town(home);
-    // 街の友だちとの一局は、「〈街〉の勝負」の幕から。ねことの一局、指しかけの続き、ローマの兄とは、すぐ始める
-    const card = city?.friend === foe.id && !resumed ? duelCard(app.ui, foe, cityName(home), CITIES.find((c) => c.id === home)?.latin ?? '', app.save.data.settings.calm, inEarnest(saved) ? '本気の一局' : city.duel) : null;
-    if (card) app.audio.jingle('duel', { duck: 0.12 });
+    // ランダム連戦は、くじから。街の友だちとの一局は、「〈街〉の勝負」の幕から。ねことの一局、指しかけの続き、ローマの兄とは、すぐ始める
+    const run = saved.run && !resumed ? this.d.run : null;
+    const card = run ? lotCard(app.ui, run, foe.id, entriesOf(app).map((e) => e.id), temperOf(foe.id, inEarnest(saved)), app.save.data.settings.calm, () => void app.audio.jingle('duel', { duck: 0.12 })) : city?.friend === foe.id && !resumed ? duelCard(app.ui, foe, cityName(home), CITIES.find((c) => c.id === home)?.latin ?? '', app.save.data.settings.calm, inEarnest(saved) ? '本気の一局' : city.duel) : null;
+    if (card && !run) app.audio.jingle('duel', { duck: 0.12 });
     let raise!: () => void;
     try {
       // 場所は最後に。先に移ると、相手を待つ間に、まだ歩いている場面が元の場所を選びなおし、移った先が片づけられることがある
@@ -619,8 +624,10 @@ export class Story implements TownHost, JourneyHost {
       else flags.outcome = OUTCOME.indexOf(r.result) + 1 + 10 * FOE_NO.indexOf(g.opponent);
       flags[n] = (flags[n] ?? 0) + 1;
       if (r.result === 'win') flags[`beat_${g.opponent}`] = 1;
-      if (r.result === 'loss' && !inEarnest(g)) flags[`lost_${g.opponent}`] = (flags[`lost_${g.opponent}`] ?? 0) + 1;
+      // 引き分けも数える。勝つまで進めない相手と、いつまでも向かい合わずにすむように
+      if (r.result !== 'win' && !inEarnest(g)) flags[`lost_${g.opponent}`] = (flags[`lost_${g.opponent}`] ?? 0) + 1;
     }
+    if (g.run) this.score(r.result);
     this.d.last = 'story';
     const t: Tally = (this.d.tally[g.opponent] ??= { win: 0, loss: 0, draw: 0 });
     t[r.result]++;
@@ -634,6 +641,7 @@ export class Story implements TownHost, JourneyHost {
 
   private async result(saved: SavedGame, r: MatchEnd, from: Place): Promise<void> {
     if (saved.mode === 'story' && r.result === 'win' && this.abroad && this.trip.ends(saved.opponent)) return this.trip.triumph();
+    if (saved.run && this.d.run) return this.standing(saved, r);
     const { app } = this, story = saved.mode === 'story';
     // 城の上で勝ったら、札も音楽も出さない。倒れたキングの前から、そのまま話へ
     if (story && saved.opponent === 'daniele' && r.result === 'win') return this.afterMatch('daniele', 'win');
@@ -643,17 +651,19 @@ export class Story implements TownHost, JourneyHost {
     if (opened) flags[own] = 2;
     // 街の友だちに3回負けたら、つぎの一局は、クイーン落ちにするかを選べる。本気の一局では、選べない
     const odds = saved.options.handicap === 'queen' ? 'none' : 'queen';
-    const easier = story && !inEarnest(saved) && r.result !== 'win' && (flags[`lost_${saved.opponent}`] ?? 0) >= 3 && CITY.get(FOES[saved.opponent].city ?? '')?.friend === saved.opponent;
+    const easier = story && !inEarnest(saved) && r.result !== 'win' && tired(this.d, saved.opponent) && CITY.get(FOES[saved.opponent].city ?? '')?.friend === saved.opponent;
+    // はじめての旅では、街の友だちに勝つまで、つぎへは進めない
+    const owes = story && this.abroad && r.result !== 'win' && this.trip.owes(saved.opponent);
     const choice = await new Promise<'next' | 'again' | 'other' | 'review'>((resolve) => {
       const done = (v: 'next' | 'again' | 'other' | 'review') => {
         void leave(card, 200);
         resolve(v);
       };
       // 物語で勝ったら、まず話の続きへ。ここで指し直すと、しるしを受けとる場面がなくなる
-      const again = story && r.result === 'win' ? null : button('もう一局', { class: 'paper', onTap: () => done('again') });
+      const again = story && r.result === 'win' ? null : button('もう一局', { class: owes ? 'orange' : 'paper', onTap: () => done('again') });
       const review = r.moves.length > 5 && r.result !== 'win' ? button('分かれ道を見る', { class: r.result === 'loss' ? '' : 'paper', onTap: () => done('review') }) : null;
       const other = easier ? button(odds === 'queen' ? 'クイーン落ちで、もう一局' : 'ふつうの盤で、もう一局', { class: 'paper', onTap: () => done('other') }) : null;
-      const next = button(story ? 'つぎへ' : from === 'walk' ? '街にもどる' : 'おわる', { class: 'orange', onTap: () => done('next'), id: 'result-next' });
+      const next = button(owes || (!story && from === 'walk') ? '街にもどる' : story ? 'つぎへ' : 'おわる', { class: owes ? 'paper' : 'orange', onTap: () => done('next'), id: 'result-next' });
       const card = h(
         'div',
         { class: 'result', data: fresh() },
@@ -662,8 +672,9 @@ export class Story implements TownHost, JourneyHost {
           { class: 'card' },
           h('div', { class: 'top' }, h('img', { src: faceUrl('frank', r.result === 'win' ? 'win' : r.result === 'loss' ? 'loss' : 'smile'), alt: '' }), h('div', null, h('h2', null, head), h('p', null, `${why}・${n}手`))),
           opened ? h('div', { class: 'opened', role: 'status' }, icon('pawn'), h('p', null, phrase(`タイトルの「対局」でも、${FOES[saved.opponent].name}の「本気」が選べるようになりました。`))) : null,
+          owes ? h('p', { class: 'odds', id: 'owes' }, phrase(`${FOES[saved.opponent].name}に勝つと、旅の先へ進めます。何度でも指せます。`)) : null,
           easier && odds === 'queen' ? h('p', { class: 'odds' }, phrase(`${FOES[saved.opponent].name}が、クイーンなしでも指してくれます。`)) : null,
-          h('div', { class: 'btns' }, review, other, again ? h('div', { class: 'two' }, again, next) : next),
+          h('div', { class: 'btns' }, review, other, again ? h('div', { class: 'two' }, owes ? [next, again] : [again, next]) : next),
         ),
       );
       app.ui.append(card);
@@ -673,6 +684,82 @@ export class Story implements TownHost, JourneyHost {
     if (choice === 'again' || choice === 'other') return void this.go(() => this.match(this.rematch(saved, choice === 'other' ? odds : undefined), false, from));
     return story ? this.afterMatch(saved.opponent, r.result) : this.back(from, saved.opponent);
   }
+
+  // ---------------------------------------------------------------- ランダム連戦
+
+  /** くじを作って、1局めへ。n が null なら、とちゅうの連戦の続き */
+  private series(n: RunLength | null, options: MatchOptions, side: Run['side']): void {
+    const { app, d } = this;
+    if (n) {
+      const foes = lineup(entriesOf(app, options.level === 'ex'), n);
+      if (!foes.length) return;
+      d.run = { foes, marks: [], side, options };
+      if (d.free?.run) d.free = null;
+      app.save.save();
+    }
+    if (d.free?.run) return void this.must(() => this.match(d.free!, true));
+    this.round();
+  }
+  /** つぎの相手を迎える。さいごの一局の前に、全勝していたら、くじを引き直す */
+  private round(): void {
+    const { app, d } = this, { run } = d;
+    if (!run || run.marks.length >= run.foes.length) return this.back('title');
+    const i = run.marks.length;
+    if (!run.ex && run.options.level !== 'ex') {
+      const star = encore(entriesOf(app), run.foes, run.marks);
+      if (star) {
+        run.foes[i] = star;
+        run.ex = true;
+      }
+    }
+    const foe = run.foes[i], level = run.ex && i === run.foes.length - 1 ? 'ex' : run.options.level, side = run.side === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : run.side;
+    const g: SavedGame = { ...newGame(foe, 'free', { ...run.options, level, side }, (Math.random() * 1e9) | 0), run: true };
+    g.venue = foe === 'daniele' && inEarnest(g) ? 'terrace' : FOES[foe].venue;
+    app.save.save();
+    void this.must(() => this.match(g, false));
+  }
+  /** 星を1つつける。さいごの一局なら、成績も。決着と同じ瞬間に書く */
+  private score(r: MatchEnd['result']): void {
+    const { run, runs } = this.d;
+    if (!run || run.marks.length >= run.foes.length) return;
+    run.marks.push(r);
+    if (run.marks.length < run.foes.length) return;
+    const wins = run.marks.filter((m) => m === 'win').length, t = (runs[run.foes.length] ??= { played: 0, best: 0, full: 0 });
+    t.played++;
+    t.best = Math.max(t.best, wins);
+    if (wins === run.foes.length) t.full++;
+  }
+  /** 連戦のとちゅうと、おわりの札 */
+  private async standing(saved: SavedGame, r: MatchEnd): Promise<void> {
+    const { app, d } = this, run = d.run!, n = run.foes.length, over = run.marks.length >= n, count = (m: MatchEnd['result']) => run.marks.filter((x) => x === m).length, wins = count('win');
+    const one = { win: 'フランクの勝ち！', loss: `${FOES[saved.opponent].name}の勝ち`, draw: '引き分け' }[r.result], all = wins === n ? '全勝！' : wins * 2 > n ? '勝ちこし！' : wins ? 'いい連戦だった！' : 'つぎは、きっと！';
+    const mood = over ? (wins === n ? 'win' : wins * 2 > n ? 'smile' : wins ? 'smile' : 'thinking') : r.result === 'win' ? 'win' : r.result === 'loss' ? 'loss' : 'smile';
+    if (over && wins === n) app.jingle('chapter');
+    const choice = await new Promise<'next' | 'stop' | 'again' | 'review'>((resolve) => {
+      const on = (v: 'next' | 'stop' | 'again' | 'review') => () => {
+        void leave(card, 200);
+        resolve(v);
+      };
+      const card = h('div', { class: 'result', data: fresh() }, h('div', { class: 'card' },
+        h('div', { class: 'top' }, h('img', { src: faceUrl('frank', mood), alt: '' }), h('div', null, h('h2', null, over ? all : one), h('p', null, over ? `${n}局で ${wins}勝${count('loss')}敗${count('draw') ? `${count('draw')}分け` : ''}` : `${REASON[r.reason] ?? DRAW_TEXT[r.reason as keyof typeof DRAW_TEXT]}・${Math.ceil(r.moves.length / 2)}手`))),
+        roundsOf(run),
+        h('div', { class: 'btns' },
+          r.moves.length > 5 && r.result !== 'win' ? button('分かれ道を見る', { class: 'paper', onTap: on('review') }) : null,
+          h('div', { class: 'two' }, over ? [button('もう一度', { class: 'paper', onTap: on('again') }), button('おわる', { class: 'orange', onTap: on('stop'), id: 'run-end' })] : [button('ひと休み', { class: 'paper', onTap: on('stop') }), button(run.marks.length === n - 1 ? '最後の相手へ' : 'つぎの相手へ', { class: 'orange', onTap: on('next'), id: 'run-next' })]))));
+      app.ui.append(card);
+    });
+    if (r.result === 'win' && saved.opponent === 'daniele' && inEarnest(saved)) await this.silver();
+    if (over) {
+      d.run = null;
+      app.save.save();
+    }
+    if (choice === 'review') return void this.go(() => this.review(saved, r, 'title'));
+    if (choice === 'again') return this.series(n as RunLength, run.options, run.side);
+    if (choice === 'next') return this.round();
+    if (!over) app.toast('「対局」の「ランダム連戦」から、続きを指せます。', { sec: 4 });
+    this.back('title', saved.opponent);
+  }
+
   private rematch(s: SavedGame, odds?: 'queen' | 'none'): SavedGame {
     // 物語のもう一局は、選びなおさなければ同じ盤で。フリーバトルなら、物語のまだ見ていない結果には触らない
     if (s.mode === 'story') {
@@ -686,7 +773,7 @@ export class Story implements TownHost, JourneyHost {
 
   private async review(saved: SavedGame, r: MatchEnd, from: Place): Promise<void> {
     const where = { venue: saved.venue ?? 'garden', brother: saved.opponent === 'daniele', earnest: saved.opponent === 'daniele' && inEarnest(saved) };
-    void this.app.setMode(() => new ReviewMode(this.app, r, () => void (saved.mode === 'story' ? this.afterMatch(saved.opponent, r.result) : this.back(from, saved.opponent)), where)).begin();
+    void this.app.setMode(() => new ReviewMode(this.app, r, () => void (saved.mode === 'story' ? this.afterMatch(saved.opponent, r.result) : saved.run && this.d.run ? this.round() : this.back(from, saved.opponent)), where)).begin();
   }
 
   /** 物語の一局のあと。兄との物語の一局は、旅の終わりの一度だけ。勝っても負けても、つぎの朝が来る */
@@ -917,12 +1004,19 @@ export class Story implements TownHost, JourneyHost {
   /** 対局の画面。題名からなら、街で解いた詰めチェスも選べる */
   private play(from: Place, tab: PlayTab = 'foe'): void {
     const { app } = this;
-    openFree(app, (o, foe) => {
+    const title = from === 'title', start = (o: MatchOptions, foe: OpponentId) => {
       const g = newGame(foe, 'free', o, (Math.random() * 1e9) | 0);
       // 城の上で誘ったら、そのまま夕焼けの中で指す。本気の兄は、いつも城の上
       g.venue = foe === 'daniele' && (inEarnest(g) || (from === 'walk' && app.stage.world.area === 'terrace')) ? 'terrace' : FOES[foe].venue;
       void this.must(() => this.match(g, false, from));
-    }, from === 'title' ? (p) => void this.go(() => this.klass(p)) : undefined, tab, from === 'walk' && this.abroad ? this.trip.city.friend : 'daniele');
+    };
+    openFree(app, {
+      start,
+      solve: title ? (p) => void this.go(() => this.klass(p)) : undefined,
+      series: title ? (n, o, side) => this.series(n, o, side) : undefined,
+      tab,
+      who: !title && this.abroad ? this.trip.city.friend : 'daniele',
+    });
   }
 
   // ---------------------------------------------------------------- 駅

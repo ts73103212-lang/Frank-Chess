@@ -114,7 +114,7 @@ describe.each([...CITY.values()].map((c) => [c.id, c] as const))('%s', (id, c: C
     for (const f of c.foes) {
       const story = c.games[f.id]?.profile ?? (f.id === c.friend ? `${f.id}-story` : '');
       expect(PROFILES[story], `${f.id} の物語の強さ ${story}`).toBeDefined();
-      for (const l of ['easy', 'normal', 'hard']) expect(PROFILES[`${modelOf(f.id)}-${l}`], `${f.id} ${l}`).toBeDefined();
+      for (const l of ['easy', 'normal']) expect(PROFILES[`${modelOf(f.id)}-${l}`], `${f.id} ${l}`).toBeDefined();
     }
   });
 

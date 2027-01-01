@@ -87,8 +87,8 @@ export type Task = TaskBase &
     | { kind: 'puzzle'; venue: VenueId; puzzle: string; before: Line[]; after: Line[] }
     /** ねこと一局。勝つか、3局がんばればすむ */
     | { kind: 'cat'; cat: string; before: Line[]; after: Record<MatchResult, Line[]> & { /** 3局がんばったあと */ give: Line[] } }
-    /** 友だちと一局。勝つか、3局がんばればすむ */
-    | { kind: 'match'; before: Line[]; /** はじめて始めるとき、before のかわりに見せる場面 */ run?: (j: Journey) => Promise<void>; after: Record<MatchResult, Line[]> & { give: Line[] } }
+    /** 友だちと一局。勝つまで、すまない（本人の希望、2027-01-01）。3回負けると、クイーン落ちを選べる。offer は、そのときのさそい */
+    | { kind: 'match'; before: Line[]; /** はじめて始めるとき、before のかわりに見せる場面 */ run?: (j: Journey) => Promise<void>; after: Record<MatchResult, Line[]>; offer: Line }
     /** 友だちとリフティング。勝っても負けても、とばしてもすむ */
     | { kind: 'lift'; before: Line[]; ask: Line; after: { win: Line[]; loss: Line[]; skip: Line[] } }
     /** この街だけのしかけ。true を返すと、すんだことになる。場所を返すと、すんだうえで、幕をはさんでそこへ移る（歩いて行けない建物の中など） */

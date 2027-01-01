@@ -191,11 +191,8 @@ export const city: CityDef = {
           { who: 'ale', face: 'thinking', text: '1匹に、2つねらわれる前に。\n……もう一度、描いてみる？' },
         ],
         draw: [{ who: 'ale', face: 'smile', text: '引き分けか。左右がおなじ、\n静かな絵だ。……もう一局？' }],
-        give: [
-          { who: 'ale', face: 'smile', text: '三度も、描き直したね。\nぼくは、そういう絵が好きだ。' },
-          { who: 'ale', face: 'check', text: '見せたい景色がある。\n日がしずむ前に、丘の上へ。' },
-        ],
       },
+      offer: { who: 'ale', face: 'smile', text: '何度も、描き直したね。\nぼくのクイーンを、消そうか？' },
     },
     {
       id: 'ball', kind: 'lift', goal: '丘の上へ行こう', needs: ['duel'],

@@ -208,11 +208,8 @@ export const city: CityDef = {
           { who: 'rino', face: 'smile', text: 'チェックされたら、あわてない！\nにげ道を、数えるんだ。もう一回！' },
         ],
         draw: [{ who: 'rino', face: 'thinking', text: 'ひきわけ！？ ずるいなあ、\nどっちもにげきった！ もう一回！' }],
-        give: [
-          { who: 'rino', face: 'smile', text: '三回も追いかけてくるなんて、\nきみ、しつこいね！' },
-          { who: 'rino', face: 'win', text: '……うん、気に入った！\nおれの負けで、いいや！' },
-        ],
       },
+      offer: { who: 'rino', face: 'smile', text: 'きみ、しつこいね、気に入った！\nクイーンなしでも、いいよ？' },
     },
     {
       id: 'ball', kind: 'lift', goal: '船着き場でボール', needs: ['scala', 'cat'],

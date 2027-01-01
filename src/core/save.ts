@@ -71,9 +71,23 @@ export interface SavedGame {
   /** 残り時間(ミリ秒) */
   clock: { w: number; b: number } | null;
   seed: number;
+  /** ランダム連戦の一局。結果は SaveData.run へ */
+  run?: true;
   undos: number;
   hintsUsed: number;
   startedAt: number;
+}
+
+export type MatchResult = 'win' | 'loss' | 'draw';
+/** ランダム連戦。とちゅうで閉じても、続きから指せる */
+export interface Run {
+  /** 出てくる順。さいごの1匹は、そこまで全勝だと入れかわる（game/run.ts） */
+  foes: OpponentId[];
+  marks: MatchResult[];
+  /** さいごの相手が「本気」で来る */
+  ex?: true;
+  side: Color | 'r';
+  options: MatchOptions;
 }
 
 export type Quality = 'auto' | 'high' | 'mid' | 'low';
@@ -142,6 +156,9 @@ export interface SaveData {
   /** 指しかけの一局。物語とフリーバトルで別に持ち、片方を始めてももう片方は消えない */
   game: SavedGame | null;
   free: SavedGame | null;
+  run: Run | null;
+  /** ランダム連戦の成績。局数ごとに、遊んだ回数・いちばん多い勝ち・全勝した回数 */
+  runs: Record<string, { played: number; best: number; full: number }>;
   /** 最後にいた所。フリーバトルの途中で閉じたら、「つづきから」はその盤へ戻す */
   last: 'story' | 'free';
   settings: Settings;
@@ -161,6 +178,8 @@ export const defaultMatch = (): MatchOptions => ({ level: 'easy', side: 'w', han
 /** 物語の一局の強さ。決めていない古い記録は、はじめの答えから */
 export const storyLevel = (d: SaveData): Level => d.prefs.story ?? (d.exp === 'skilled' ? 'normal' : 'easy');
 
+/** 街の友だちに、3回勝てなかったか。つぎの一局は、クイーン落ちを選べる */
+export const tired = (d: SaveData, foe: OpponentId): boolean => (d.flags[`lost_${foe}`] ?? 0) >= 3;
 /** 旅のおわりまで見た。題名の上に、星がともる。わけは、画面のどこにも書かない */
 export const crowned = (d: SaveData): boolean => d.step === 'final' || !!d.flags.summer;
 /** 二周目「もうひとつの夏」に入っているか。ミラノができるまでは、ローマの駅まで来たら二周目とみなす */
@@ -178,7 +197,7 @@ export function setPlace(d: SaveData, city: string, p: { x: number; z: number; y
 export const newSave = (now = Date.now()): SaveData => ({
   v: SAVE_VERSION, createdAt: now, updatedAt: now, playSec: 0, started: false, chapter: 0, step: 'opening', exp: null, visited: ['roma'], city: 'roma', trips: {}, place: null,
   lessons: {}, tally: {}, lift: {}, found: {}, flags: {}, goals: 0, cosmetics: { board: 'walnut', ball: 'classic' },
-  prefs: { match: defaultMatch(), lift: 'normal', story: null }, game: null, free: null, last: 'story', settings: defaultSettings(),
+  prefs: { match: defaultMatch(), lift: 'normal', story: null }, game: null, free: null, run: null, runs: {}, last: 'story', settings: defaultSettings(),
 });
 
 /** 記録の置き場。ふだんはブラウザーの localStorage。アプリにするときは、アプリ専用の置き場をここに差しかえる（docs/DESIGN.md「保存」） */
@@ -241,11 +260,19 @@ export function normalize(x: unknown, now = Date.now()): SaveData | null {
   const playable = (g: unknown): boolean => isObj(g) && Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string') && isObj(g.options) && KNOWN.foes.has(g.opponent as string);
   if (!playable(d.game)) d.game = null;
   if (!playable(d.free)) d.free = null;
+  const run = d.run as unknown;
+  if (!isObj(run) || !isObj(run.options) || !Array.isArray(run.foes) || !run.foes.every((f) => KNOWN.foes.has(f as string)) || !Array.isArray(run.marks) || run.marks.length >= run.foes.length) d.run = null;
+  if (d.free?.run && !d.run) delete d.free.run;
   if (d.last !== 'free') d.last = 'story';
   if (d.exp && !EXPERIENCES.includes(d.exp)) d.exp = null;
   // 強さが3段階だったころの記録
   if (d.prefs.lift !== 'ex') d.prefs.lift = 'normal';
-  if (!['easy', 'normal', 'hard'].includes(d.prefs.story as string)) d.prefs.story = null;
+  // 「つよい」があったころの記録は、「歯ごたえも楽しむ」に読みかえる
+  const level = (l: unknown): Level => (l === 'easy' || l === 'ex' ? l : 'normal');
+  if (!isObj(d.prefs.match)) d.prefs.match = defaultMatch();
+  d.prefs.match.level = level(d.prefs.match.level);
+  for (const g of [d.game, d.free, d.run]) if (g) g.options.level = level(g.options.level);
+  d.prefs.story = ['easy', 'normal', 'hard'].includes(d.prefs.story as string) ? level(d.prefs.story) : null;
   // 置き場が1つだったころの記録
   if (d.game?.mode === 'free') [d.free, d.game, d.last] = [d.free ?? d.game, null, 'free'];
   if (!KNOWN.cities.has(d.city)) d.city = 'roma';

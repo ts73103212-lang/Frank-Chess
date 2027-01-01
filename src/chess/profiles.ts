@@ -5,7 +5,8 @@
 import type { AiProfile, StrengthConfig, StyleWeights } from './types';
 
 export type CharacterId = 'daniele' | 'luca' | 'fabio' | 'ale' | 'marco' | 'rino' | 'gianluigi' | 'andrea';
-export type Level = 'easy' | 'normal' | 'hard' | 'ex';
+/** easy は「物語を楽しむ」、normal は「歯ごたえも楽しむ」、ex は「本気」（画面に出すことばは data/temper.ts） */
+export type Level = 'easy' | 'normal' | 'ex';
 
 type Book = StrengthConfig['book'];
 
@@ -51,40 +52,16 @@ const GROWN: Record<Exclude<CharacterId, 'daniele'>, StyleWeights> = {
   andrea: { restriction: 1, center: 1, coordination: 0.6, solidity: 0.5, development: 0.6, kingSafety: 0.4, queenEarly: -0.5 },
 };
 
-/** 「ふつう」と「つよい」。「やさしい」は、物語でいちばんやさしく始めたときと同じ（下の STORY） */
-const LEVELS: Record<CharacterId, Record<'normal' | 'hard', StrengthConfig>> = {
-  daniele: {
-    normal: power(2, 2600, 62, 0.33, 50, 'simple'),
-    hard: power(4, 7000, 40, 0.15, 38, 'simple'),
-  },
-  luca: {
-    normal: power(1, 700, 140, 0.7, 110, 'none'),
-    hard: power(3, 3800, 49, 0.2, 62, 'simple'),
-  },
-  fabio: {
-    normal: power(2, 1200, 105, 0.53, 70, 'simple'),
-    hard: power(4, 4000, 48, 0.2, 48, 'simple'),
-  },
-  ale: {
-    normal: power(2, 1500, 85, 0.42, 65, 'simple'),
-    hard: power(5, 9000, 34, 0.12, 40, 'simple'),
-  },
-  marco: {
-    normal: power(3, 3000, 62, 0.28, 80, 'simple'),
-    hard: power(6, 16000, 25, 0.075, 55, 'full'),
-  },
-  rino: {
-    normal: power(4, 4200, 52, 0.22, 50, 'simple'),
-    hard: power(6, 17000, 24, 0.07, 35, 'full'),
-  },
-  gianluigi: {
-    normal: power(4, 6000, 46, 0.17, 38, 'simple'),
-    hard: power(7, 28000, 20, 0.05, 26, 'full', 1500),
-  },
-  andrea: {
-    normal: power(8, 32000, 19, 0.05, 26, 'full', 1500),
-    hard: power(9, 55000, 14, 0.025, 22, 'full', 2000),
-  },
+/** 「歯ごたえも楽しむ」。「物語を楽しむ」は、下の STORY */
+const NORMAL: Record<CharacterId, StrengthConfig> = {
+  daniele: power(2, 2600, 62, 0.33, 50, 'simple'),
+  luca: power(1, 700, 140, 0.7, 110, 'none'),
+  fabio: power(2, 1200, 105, 0.53, 70, 'simple'),
+  ale: power(2, 1500, 85, 0.42, 65, 'simple'),
+  marco: power(3, 3000, 62, 0.28, 80, 'simple'),
+  rino: power(4, 4200, 52, 0.22, 50, 'simple'),
+  gianluigi: power(4, 6000, 46, 0.17, 38, 'simple'),
+  andrea: power(8, 32000, 19, 0.05, 26, 'full', 1500),
 };
 
 const EX: Record<Exclude<CharacterId, 'daniele'>, StrengthConfig> = {
@@ -97,21 +74,17 @@ const EX: Record<Exclude<CharacterId, 'daniele'>, StrengthConfig> = {
   andrea: power(12, 150000, 7, 0.005, 18, 'full', 2500),
 };
 
-/** ローマのねこ。フリーバトルで選ぶときの強さと棋風（物語の一局は、下の STORY） */
-const CATS: Record<'tito' | 'adriano', { style: StyleWeights } & Record<'easy' | 'normal' | 'hard', StrengthConfig>> = {
+/** ねこの「歯ごたえも楽しむ」。「物語を楽しむ」は、下の STORY */
+const CATS: Record<'tito' | 'adriano', Pick<AiProfile, 'style' | 'strength'>> = {
   /** 取れる駒なら、何にでも飛びつく */
   tito: {
     style: { aggression: 0.9, threats: 0.7, checks: 0.5, knights: 0.4, development: 0.2, kingSafety: -0.2, solidity: -0.4 },
-    easy: power(1, 800, 115, 0.58, 100, 'none'),
-    normal: power(2, 1800, 70, 0.35, 85, 'none'),
-    hard: power(3, 3500, 50, 0.22, 65, 'simple'),
+    strength: power(2, 2500, 70, 0.35, 85, 'none'),
   },
   /** 守りを固めて、相手がくずれるのを待つ */
   adriano: {
     style: { solidity: 1, kingSafety: 1, coordination: 0.8, trades: 0.3, aggression: -0.5, sacrifice: -0.6, queenEarly: -0.6 },
-    easy: power(3, 3000, 58, 0.26, 45, 'simple'),
-    normal: power(4, 7000, 42, 0.17, 40, 'simple'),
-    hard: power(6, 16000, 26, 0.08, 32, 'full'),
+    strength: power(4, 7000, 42, 0.17, 40, 'simple'),
   },
 };
 
@@ -174,15 +147,14 @@ const FINAL: AiProfile = {
 
 const table: Record<string, AiProfile> = {};
 for (const p of [FIRST, ...STORY, FINAL]) table[p.id] = p;
-for (const id of Object.keys(LEVELS) as CharacterId[]) {
+for (const id of Object.keys(NORMAL) as CharacterId[]) {
   table[`${id}-easy`] = { ...table[id === 'daniele' ? 'daniele-first' : `${id}-story`], id: `${id}-easy` };
-  for (const level of ['normal', 'hard'] as const) {
-    table[`${id}-${level}`] = { id: `${id}-${level}`, strength: LEVELS[id][level], style: STYLES[id] };
-  }
+  table[`${id}-normal`] = { id: `${id}-normal`, strength: NORMAL[id], style: STYLES[id] };
   if (id !== 'daniele') table[`${id}-ex`] = { id: `${id}-ex`, strength: EX[id], style: GROWN[id] };
 }
-for (const [id, { style, ...level }] of Object.entries(CATS)) {
-  for (const [name, strength] of Object.entries(level)) table[`${id}-${name}`] = { id: `${id}-${name}`, strength, style };
+for (const [id, p] of Object.entries(CATS)) {
+  table[`${id}-easy`] = { ...table[id], id: `${id}-easy` };
+  table[`${id}-normal`] = { id: `${id}-normal`, ...p };
 }
 
 /** キーは `luca-normal`, `luca-ex`, `luca-story`, `daniele-first`, `daniele-ex`, `tito` など */
