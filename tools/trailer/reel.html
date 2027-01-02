@@ -9,6 +9,13 @@ body { background: #000; overflow: hidden; font-family: Z; font-weight: 900; col
 .shot { left: 0; top: 0; width: 1920px; height: 1080px; filter: saturate(1.07) contrast(1.04); }
 .shot.night { filter: contrast(1.10) saturate(.94) brightness(.96); }
 .vig { inset: 0; background: radial-gradient(ellipse 75% 75% at 50% 48%, transparent 55%, #0a0a2088 100%); }
+.sil { filter: url(#ink) drop-shadow(0 0 5px #ffe9c4); }
+.glow { inset: 0; background: radial-gradient(ellipse 60% 75% at 50% 55%, #fff6dcaa, transparent 70%); }
+.spot { width: 1800px; height: 1800px; top: -300px; }
+.glyph { top: -60px; font: 1150px/1 'DejaVu Sans'; color: #fff; }
+.deep { inset: 0; background: linear-gradient(#05060f, #0b0e24 58%, #07081a); }
+.halo { inset: 0; background: radial-gradient(ellipse 46% 62% at 50% 48%, #39458f 0%, #1f275e 38%, transparent 76%); }
+.dawn { inset: 0; background: radial-gradient(ellipse 62% 46% at 50% 56%, #7f8ae0 0%, #39458f 30%, #151a44 62%, transparent 82%); }
 .wash, .iris { inset: 0; }
 .bar { left: 0; right: 0; background: #000; }
 .ch { display: inline-block; white-space: pre; }
@@ -35,5 +42,6 @@ body { background: #000; overflow: hidden; font-family: Z; font-weight: 900; col
 .tag { left: 50%; top: 880px; padding: 8px 54px 14px; border-radius: 60px; background: #f0801f; border: 6px solid #fffaf0; font-size: 56px; white-space: nowrap; box-shadow: 0 9px 0 #1c2a5a, 0 20px 34px #0006; }
 .foot { left: 0; right: 0; top: 996px; text-align: center; font-size: 40px; letter-spacing: .06em; text-shadow: 0 3px 0 #1c2a5a, 0 0 12px #14122c, 0 0 12px #14122c; }
 </style>
+<svg width="0" height="0" style="position:absolute"><filter id="ink" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 .095  0 0 0 0 .12  0 0 0 0 .29  0 0 0 1 0"/></filter><filter id="night" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 .012  0 0 0 0 .016  0 0 0 0 .045  0 0 0 1 0"/></filter></svg>
 <div id="s"></div>
 <script type="module" src="reel.js"></script>

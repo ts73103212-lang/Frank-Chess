@@ -4,7 +4,7 @@ import { access, readFile, writeFile } from 'node:fs/promises';
 
 const [out, ...ids] = process.argv.slice(2), { STILL, FUR = 'high', DPR = '2' } = process.env, still = STILL?.split(',').map(Number);
 const { p, close } = await studio({ dpr: +DPR, fur: FUR, w: +(process.env.W ?? 960), h: +(process.env.H ?? 540) });
-for (const s of ['shots-walk.js', 'shots-play.js', 'shots-end.js']) await p.addScriptTag({ content: await readFile(new URL(s, import.meta.url), 'utf8').catch(() => '//') });
+for (const s of ['shots-walk.js', 'shots-play.js', 'shots-void.js', 'shots-end.js']) await p.addScriptTag({ content: await readFile(new URL(s, import.meta.url), 'utf8').catch(() => '//') });
 for (const id of ids) {
   if (!still && await access(`${out}/${id}/log.json`).then(() => true, () => false)) continue; // 撮れているカットは、飛ばす
   const t = Date.now();

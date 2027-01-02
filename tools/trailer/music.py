@@ -24,7 +24,7 @@ from fcaudio.score import Changes, Note, Tempo, melody, midi, perform  # noqa: E
 
 BPM = 112.5
 # 節の始まり（拍）と長さ
-PARTS = {"open": (0, 24), "trip": (24, 54), "play": (78, 36), "dark": (114, 16), "hush": (130, 7), "last": (137, 22)}
+PARTS = {"open": (0, 24), "trip": (24, 57), "play": (81, 33), "dark": (114, 16), "hush": (130, 7), "last": (137, 22)}
 
 
 class Stage:
@@ -136,11 +136,11 @@ def open_():
 
 
 def trip():
-    """地図 → 8つの街（1小節に1段ずつ） → 友だちが1小節ずつ歌う → フランク"""
-    s = Stage("trip", 54)
-    M, C, P = 0, 6, 30
-    ch_m, ch_c, ch_p = Changes.parse("C | G7", 3, M), Changes.parse("C | G/B | Am | F | C/E | Dm7 | G7 | C", 3, C), Changes.parse("F | C/E | Dm7 | Am7 | Dm/F | C/E | F | G7", 3, P)
-    ch = ch_m + ch_c + ch_p
+    """地図 → 8つの街（1小節に1段ずつ） → 影がならんで「だれ？」 → 友だちが1小節ずつ歌う → フランク"""
+    s = Stage("trip", 57)
+    M, C, Q, P = 0, 6, 30, 33
+    ch_m, ch_q, ch_c, ch_p = Changes.parse("C | G7", 3, M), Changes.parse("E7", 3, Q), Changes.parse("C | G/B | Am | F | C/E | Dm7 | G7 | C", 3, C), Changes.parse("Am7 | F | Dm/F | C/E | Dm7 | C/E | F | G7", 3, P)
+    ch = ch_m + ch_c + ch_q + ch_p
     grow = lambda b: 0.70 + 0.30 * float(smoothstep((b - C) / 21)) if b < P else 0.80
     # マンドリン（フランク）
     head = melody("C6:1.5_ B5:.5_ C6:1 | G4:.5 A4:.5 B4:.5 D5:.5 F5:.5 B4:.5", M, 0.70, 3)
@@ -177,10 +177,10 @@ def trip():
     s.add("glock", mallets.play("glock", s.p(gl, "gl", 0.003), s.N, center=86), -28.5, at=0.2, send=-6)
     # 打つ物
     dr, ta, sh, cl = [], [], [], []
-    for i in range(2, 18):
-        t0 = 3 * i - 3 + 3
-        b = t0 if i >= 2 else 0
-        full = C + 12 <= b < P
+    for b in range(C, P + 24, 3):
+        if b == Q:  # 影がならぶ間は、打つ物がみんな、だまる
+            continue
+        full = C + 12 <= b < Q
         dr += [Note(b, 1, 60, 0.74)] + ([Note(b + 1.5, 0.5, 60, 0.46), Note(b + 2.5, 0.4, 60, 0.40)] if full else [])
         if C + 6 <= b:
             ta += [Note(b + 1, 0.5, 60, 0.50, "s"), Note(b + 2, 0.5, 60, 0.54, "s")]
@@ -192,28 +192,36 @@ def trip():
     s.add("tambourine", perc.play("tambourine", s.p(ta, "ta", 0.003), s.N, -0.35), -31.0, send=-13)
     s.add("shaker", perc.play("shaker", s.p(sh, "sh", 0.003), s.N, 0.35), -33.0, send=-16)
     s.add("clap", perc.play("clap", s.p(cl, "cl", 0.004), s.N, 0.1), -30.0, send=-11)
-    roll = [Note(C + 18 + k / 4, 0.3, 60, 0.30 + 0.05 * k, "g") for k in range(12)] + [Note(C + 21, 2, 60, 0.9, "c"), Note(P, 1, 60, 0.6, "f")]
+    roll = [Note(C + 18 + k / 4, 0.3, 60, 0.30 + 0.05 * k, "g") for k in range(12)] + [Note(C + 21, 2, 60, 0.9, "c"), Note(P, 1, 60, 0.7, "a")]
     s.add("timpani", perc.play("timpani", s.p(roll, "ti", 0.002), s.N), -25.0, send=-12)
-    puts(s, "cymbal", [(C - swb(1.5), swell(1.5, 0.8, "a"), 0.8), (C, crash(0.8, "b"), 0.9), (C + 21 - swb(1.6), swell(1.6, 0.9, "c"), 0.9), (C + 21, crash(0.95, "d"), 1.0), (P + 24 - swb(1.0), swell(1.0, 0.8, "e"), 0.7)], -28.0)
+    puts(s, "cymbal", [(C - swb(1.5), swell(1.5, 0.8, "a"), 0.8), (C, crash(0.8, "b"), 0.9), (C + 21 - swb(1.6), swell(1.6, 0.9, "c"), 0.9), (C + 21, crash(0.95, "d"), 1.0), (P - swb(0.9), swell(0.9, 0.9, "q"), 0.8), (P + 24 - swb(1.0), swell(1.0, 0.8, "e"), 0.7)], -28.0)
 
-    # ---- 友だちの一節。歌は同じ下り坂、声だけが1小節ずつ変わる
+    # ---- 影が、ぴょこぴょこと7つ。さいごは、問いかけるように上がって止まる
+    who = [Note(Q + 0.09 + 0.1125 * k, 1.2, midi(q), 0.56 + 0.04 * k) for k, q in enumerate("E4 G#4 B4 D5 E5 G#5 B5".split())]
+    s.add("q_mar", mallets.play("marimba", s.p(who, "qm", 0.002), s.N), -21.0, at=0.1, send=-9)
+    s.add("q_harp", strings.play("harp", s.p(who, "qh", 0.002), s.N), -24.0, at=-0.2, send=-7)
+    ask = melody("r:1 G#4:.5' B4:.5' D5:1", Q, 0.74, 3)
+    s.add("q_cl", winds.line("clarinet", s.p(ask, "qc", 0.004), s.N), -20.5, at=-0.1, send=-8)
+    s.add("q_pz", strings.play("pizz", s.p([n.moved(semis=-12) for n in ask], "qp", 0.003), s.N), -22.0, at=0.15, send=-9)
+
+    # ---- 友だちの一節。声だけが1小節ずつ変わる。ならびは、絵と同じ（街の順ではない）
     b = [[n for n in theme_b(P, 0.80) if P + 3 * i <= n.at < P + 3 * i + 3] for i in range(8)]
-    up = lambda l, k: [n.moved(semis=k) for n in l]
-    ev = s.p(b[0], "luca")
-    s.add("f_luca", winds.line("to_tromba", ev, s.N, "a") + 0.6 * winds.line("to_tromba", ev, s.N, "b"), -22.0, at=-0.1, send=-10)
-    s.add("f_fabio", s.tremolo(melody("G5:2 E5:1", P + 3, 0.85, 3) + melody("E5:2 C5:1", P + 3, 0.7, 3), "fabio", over=0.9), -19.5, at=0.15, send=-10)
-    ale = up(b[2], 12)
-    s.add("f_ale", winds.line("recorder", s.p(ale, "ale"), s.N), -21.0, at=-0.15, send=-8)
-    harp = [Note(P + 6 + k / 4, 1.5, midi(q), 0.5 + 0.02 * k) for k, q in enumerate("D4 F4 A4 C5 D5 F5 A5 C6 D6".split())]
-    s.add("f_ale2", strings.play("harp", s.p(harp, "harp"), s.N), -25.0, at=0.3, send=-8)
-    mar = s.p(up(melody("E4:1' E4:.5' D4:.5' C4:1'", P + 9, 0.9, 3), -12), "marco")
+    bar = lambda i: P + 3 * i
+    mar = s.p(melody("E3:1' E3:.5' D3:.5' C3:1'", bar(0), 0.9, 3), "marco")
     s.add("f_marco", winds.line("to_trombone", mar, s.N, "a") + winds.line("to_tuba", mar, s.N, "b"), -20.5, at=0.1, send=-12)
-    rino = [Note(P + 12 + k / 4, 0.23, midi(q), 0.78 if k % 4 == 0 else 0.56) for k, q in enumerate("D5 C#5 D5 A5 E5 D5 E5 A5 F5 E5 F5 A5".split())]
-    s.add("f_rino", winds.ensemble(s.p(rino, "rino", 0.002), s.N, "tr.rino", players=3, attack=0.010, release=0.05, bright=1.5, width=0.4), -19.5, at=-0.12, send=-11)
-    ev = s.p(melody("E4:1.5_ D4:.5_ C4:1", P + 15, 0.85, 3), "gigi")
-    s.add("f_gigi", sum(winds.line("horn", ev, s.N, k) for k in "xyz"), -20.5, at=0.1, send=-7)
-    ev = s.p(melody("A3:1.5_ B3:.5_ C4:1_ | D4:1 r:2", P + 18, 0.8, 3), "andrea")
+    ev = s.p(melody("A3:1.5_ B3:.5_ C4:1_ | D4:1 r:2", bar(1), 0.8, 3), "andrea")
     s.add("f_andrea", winds.line("cello", ev, s.N, 1) + 0.7 * winds.line("cello", ev, s.N, 2), -20.5, at=-0.1, send=-6)
+    rino = [Note(bar(2) + k / 4, 0.23, midi(q), 0.78 if k % 4 == 0 else 0.56) for k, q in enumerate("D5 C#5 D5 A5 E5 D5 E5 A5 F5 E5 F5 A5".split())]
+    s.add("f_rino", winds.ensemble(s.p(rino, "rino", 0.002), s.N, "tr.rino", players=3, attack=0.010, release=0.05, bright=1.5, width=0.4), -19.5, at=-0.12, send=-11)
+    s.add("f_fabio", s.tremolo(melody("G5:2 E5:1", bar(3), 0.85, 3) + melody("E5:2 C5:1", bar(3), 0.7, 3), "fabio", over=0.9), -19.5, at=0.15, send=-10)
+    ale = [n.moved(beats=6, semis=12) for n in b[2]]
+    s.add("f_ale", winds.line("recorder", s.p(ale, "ale"), s.N), -21.0, at=-0.15, send=-8)
+    harp = [Note(bar(4) + k / 4, 1.5, midi(q), 0.5 + 0.02 * k) for k, q in enumerate("D4 F4 A4 C5 D5 F5 A5 C6 D6".split())]
+    s.add("f_ale2", strings.play("harp", s.p(harp, "harp"), s.N), -25.0, at=0.3, send=-8)
+    ev = s.p(melody("E4:1.5_ D4:.5_ C4:1", bar(5), 0.85, 3), "gigi")
+    s.add("f_gigi", sum(winds.line("horn", ev, s.N, k) for k in "xyz"), -20.5, at=0.1, send=-7)
+    ev = s.p([n.moved(beats=18) for n in b[0]], "luca")
+    s.add("f_luca", winds.line("to_tromba", ev, s.N, "a") + 0.6 * winds.line("to_tromba", ev, s.N, "b"), -22.0, at=-0.1, send=-10)
     return s.bus(-15.5, 0.5)
 
 
@@ -224,11 +232,11 @@ def swb(sec):
 
 def play_():
     """対局（3つずつはねる速い踊り）→ リフティング → 寄り道"""
-    s = Stage("play", 36)
+    s = Stage("play", 33)
     U = 1.5
     ch = Changes([(i * U, U, c) for i, c in enumerate(Changes.parse("Am Am E7 Am | Dm E7 F G7 | E7 C G7 C", 4).items) for c in [c[2]]])
     L = Changes.parse("C | F | G7", 3, 18)
-    D = Changes.parse("Am | Dm7 | G7", 3, 27)
+    D = Changes.parse("Am | G7", 3, 27)
     run = "A4 B4 C5 E5 D5 C5 B4 C5 D5 C5 D5 E5 F5 E5 D5 E5 D5 B4 A5 G5 F5 G5 F5 E5 E5 F5 G#5 C6 G5 E5 D6 B5 G5 C6".split()
     vn = [Note(k / 2, 0.46 if k < 33 else 1.4, midi(q), 0.84 if k % 3 == 0 else 0.60) for k, q in enumerate(run)]
     s.add("violins", winds.ensemble(s.p(vn, "vn", 0.003), s.N, "tr.vn", players=5, attack=0.012, release=0.06, bright=1.5, width=0.7), -19.5, at=0.1, send=-10)
@@ -262,11 +270,11 @@ def play_():
     wd = [Note(t0 + a, 0.2, 60, v, k) for t0, _, _ in L.items for a, v, k in ((0, 0.7, "l"), (0.75, 0.6, ""), (1.5, 0.7, ""), (2.25, 0.55, "l"))]
     s.add("wood", perc.play("wood", s.p(wd, "wd", 0.003), s.N, -0.3), -30.0, send=-12)
     # 寄り道。手回しのような、気ままな3拍子
-    ac = melody("E5:.5_ F5:.5_ E5:.5_ C5:.5_ A4:1_ | D5:.5_ E5:.5_ F5:.5_ A5:.5_ G5:1_ | F5:1.5_ D5:.5_ B4:1", 27, 0.80, 3)
+    ac = melody("E5:.5_ F5:.5_ E5:.5_ C5:.5_ A4:1_ | F5:1.5_ D5:.5_ B4:1", 27, 0.80, 3)
     ac += block(D, voicings(D, 55, 70, 3), [(1, 0.6, 1.0, "'"), (2, 0.6, 0.85, "'")], 0.46)
     s.add("accordion", winds.accordion(s.p(ac, "ac", 0.006), s.N), -20.5, at=0.1, send=-10)
-    dr = [Note(t0, 0.5, 60, 0.78) for t0, _, _ in ch.items] + [Note(t0 + a, 0.5, 60, v) for t0, _, _ in L.items for a, v in ((0, 0.8), (1.5, 0.64))] + [Note(27 + 3 * i, 0.5, 60, 0.6) for i in range(3)]
-    ta = [Note(k / 2, 0.3, 60, 0.66 if k % 3 == 0 else 0.34, "s") for k in range(33)] + [Note(28 + 3 * i + j, 0.3, 60, 0.42, "s") for i in range(3) for j in range(2)]
+    dr = [Note(t0, 0.5, 60, 0.78) for t0, _, _ in ch.items] + [Note(t0 + a, 0.5, 60, v) for t0, _, _ in L.items for a, v in ((0, 0.8), (1.5, 0.64))] + [Note(27 + 3 * i, 0.5, 60, 0.6) for i in range(2)]
+    ta = [Note(k / 2, 0.3, 60, 0.66 if k % 3 == 0 else 0.34, "s") for k in range(33)] + [Note(28 + 3 * i + j, 0.3, 60, 0.42, "s") for i in range(2) for j in range(2)]
     sh = [Note(18 + k / 4, 0.2, 60, 0.5 if k % 4 == 0 else 0.3, "b" if k % 2 else "") for k in range(36)]
     s.add("drum", perc.play("drum", s.p(dr, "dr", 0.003), s.N), -23.5, send=-15)
     s.add("tambourine", perc.play("tambourine", s.p(ta, "ta", 0.003), s.N, -0.35), -28.5, send=-13)
@@ -276,39 +284,40 @@ def play_():
 
 
 def dark():
-    """夜の大聖堂。時計と低い弦。1拍ごとに、相手の目"""
+    """暗い盤。時計と低い弦。H 拍めから、1拍ごとに、7匹の目"""
     s = Stage("dark", 16, tail=3.6)
+    H = 9
     bass = "A2 F2 D3 E2".split()
-    RISE = [midi(q) for q in "A2 A#2 B2 C3 C#3 E3".split()]  # 相手の目が1匹ずつ写るあいだ、みんなで半音ずつ登る
-    chug = [Note(4 * b + k / 2, 0.36, midi(q), 0.78 * v * (0.82 + 0.06 * b)) for b, q in enumerate(bass) for k, v in enumerate((1.0, 0.5, 0.55, 0.92, 0.5, 0.55, 0.9, 0.6)) if 4 * b + k / 2 < 10]
-    chug += [Note(10 + i + k / 2, 0.36, m, 0.86 if k == 0 else 0.62) for i, m in enumerate(RISE) for k in range(2)]
+    RISE = [midi(q) for q in "A2 A#2 B2 C3 C#3 D3 E3".split()]  # 相手の目が1匹ずつ写るあいだ、みんなで半音ずつ登る
+    chug = [Note(4 * b + k / 2, 0.36, midi(q), 0.78 * v * (0.82 + 0.06 * b)) for b, q in enumerate(bass) for k, v in enumerate((1.0, 0.5, 0.55, 0.92, 0.5, 0.55, 0.9, 0.6)) if 4 * b + k / 2 < H]
+    chug += [Note(H + i + k / 2, 0.36, m, 0.86 if k == 0 else 0.62) for i, m in enumerate(RISE) for k in range(2)]
     s.add("celli", winds.ensemble(s.p(chug, "ch", 0.003), s.N, "tr.ch", players=5, attack=0.014, release=0.06, bright=1.2, width=0.45, low=True), -19.0, send=-13)
-    bs = [Note(4 * b + a, d, midi(q) - (12 if midi(q) > 42 else 0), v) for b, q in enumerate(bass) for a, d, v in ((0, 1.3, 0.8), (1.5, 1.3, 0.6), (3, 0.9, 0.68)) if 4 * b + a < 10]
-    bs += [Note(10 + i, 0.9, m - 12 if m > 42 else m, 0.84) for i, m in enumerate(RISE)]
+    bs = [Note(4 * b + a, d, midi(q) - (12 if midi(q) > 42 else 0), v) for b, q in enumerate(bass) for a, d, v in ((0, 1.3, 0.8), (1.5, 1.3, 0.6), (3, 0.9, 0.68)) if 4 * b + a < H]
+    bs += [Note(H + i, 0.9, m - 12 if m > 42 else m, 0.84) for i, m in enumerate(RISE)]
     s.add("bass", strings.play("bass", s.p(bs, "bs"), s.N), -22.0, send=-20, bands=[("pk", 430, 4.0, 0.7)])
     run = []
     for b, t in enumerate("C5 A4 E4 A4|C5 A4 F4 C5|D5 A4 F4 D5|E5 D5 B4 G#4".split("|")):
         for i, q in enumerate(t.split()):
-            run += [Note(4 * b + i + k / 4, 0.23, midi(q) - (k == 2) + (12 if b == 3 else 0), (0.74 if k == 0 else 0.46) * (0.55 + 0.15 * b)) for k in range(4) if 4 * b + i < 10]
-    run += [Note(10 + i + k / 4, 0.23, m + (36, 31, 36, 31)[k], (0.84 if k == 0 else 0.62) * (0.86 + 0.03 * i)) for i, m in enumerate(RISE) for k in range(4)]
+            run += [Note(4 * b + i + k / 4, 0.23, midi(q) - (k == 2) + (12 if b == 3 else 0), (0.74 if k == 0 else 0.46) * (0.55 + 0.15 * b)) for k in range(4) if 4 * b + i < H]
+    run += [Note(H + i + k / 4, 0.23, m + (36, 31, 36, 31)[k], (0.84 if k == 0 else 0.62) * (0.86 + 0.03 * i)) for i, m in enumerate(RISE) for k in range(4)]
     s.add("violins", winds.ensemble(s.p(run, "vn", 0.0025), s.N, "tr.dv", players=5, attack=0.010, release=0.045, bright=1.5, width=0.75), -21.0, at=0.12, send=-10)
-    call = melody("A3:1.5' A3:.5' E4:2_ | F4:3_ E4:1 | D4:1.5' D4:.5'", 0, 0.78) + [Note(10 + i, 0.72, midi(q), 0.76 + 0.03 * i, ">'") for i, q in enumerate("E4 F4 F#4 G4 G#4 B4".split())]
+    call = melody("A3:1.5' A3:.5' E4:2_ | F4:3_ E4:1 | D4:.5' D4:.5'", 0, 0.78) + [Note(H + i, 0.72, midi(q), 0.76 + 0.03 * i, ">'") for i, q in enumerate("E4 F4 F#4 G4 G#4 A4 B4".split())]
     ev = s.p(call, "hn")
     s.add("horn", sum(winds.line("horn", ev, s.N, k) for k in "xyz"), -18.5, at=-0.15, send=-7)
-    hits = [Note(10 + i, 0.6, midi(q), 0.70 + 0.05 * i, "'>") for i, q in enumerate("A2 A#2 B2 C3 C#3 E3".split())]
+    hits = [Note(H + i, 0.6, midi(q), 0.70 + 0.05 * i, "'>") for i, q in enumerate("A2 A#2 B2 C3 C#3 D3 E3".split())]
     ev = s.p(hits, "tb")
     s.add("trombone", winds.line("to_trombone", ev, s.N, "a") + winds.line("to_tuba", ev, s.N, "b"), -20.5, at=0.1, send=-10)
-    tr = s.p([n.moved(semis=12) for n in call if n.at >= 10], "tr")
+    tr = s.p([n.moved(semis=12) for n in call if n.at >= H], "tr")
     s.add("tromba", winds.line("to_tromba", tr, s.N, "a"), -22.5, at=0.2, send=-9)
-    oo = [Note(4 * b, 3.9 if b < 2 else 1.95, midi(q), 0.5 + 0.08 * b, "_") for b, v in enumerate(("A3 E4", "A3 F4", "A3 F4")) for q in v.split()]
-    oo += [Note(10 + i, 0.98, m + d, 0.66 + 0.03 * i, "_") for i, m in enumerate(RISE) for d in (12, 19)]
+    oo = [Note(4 * b, 3.9 if b < 2 else 0.95, midi(q), 0.5 + 0.08 * b, "_") for b, v in enumerate(("A3 E4", "A3 F4", "A3 F4")) for q in v.split()]
+    oo += [Note(H + i, 0.98, m + d, 0.66 + 0.03 * i, "_") for i, m in enumerate(RISE) for d in (12, 19)]
     s.add("coro", sum(milano.coro("mi_oo", s.p(oo[i::2], f"co{i}", 0.01), s.N, 4, f"t{i}") for i in range(2)), -24.0, send=-4)
-    ti = [Note(4 * b + a, 1, 60, v, k) for b, k in enumerate("afde") for a, v in ((0, 0.9), (1.5, 0.62), (3, 0.72)) if 4 * b + a < 10]
-    ti += [Note(10 + i, 0.8, 60, 0.74 + 0.05 * i, k) for i, k in enumerate(("a", "bb", "bn", "c", "cs", "e"))] + [Note(14 + k / 4, 0.3, 60, 0.34 + 0.07 * k, "e") for k in range(8)]
+    ti = [Note(4 * b + a, 1, 60, v, k) for b, k in enumerate("afde") for a, v in ((0, 0.9), (1.5, 0.62), (3, 0.72)) if 4 * b + a < H]
+    ti += [Note(H + i, 0.8, 60, 0.74 + 0.05 * i, k) for i, k in enumerate(("a", "bb", "bn", "c", "cs", "d", "e"))] + [Note(14 + k / 4, 0.3, 60, 0.34 + 0.07 * k, "e") for k in range(8)]
     s.add("timpani", perc.play("timpani", s.p(ti, "ti", 0.002), s.N), -20.5, send=-11)
     tk = [Note(k, 0.2, 60, 0.7, "l" if k % 2 else "") for k in range(8)] + [Note(8 + k / 2, 0.2, 60, 0.6, "l" if k % 2 else "") for k in range(16)]
     s.add("ticks", perc.play("tick", s.p(tk, "tk", 0.001), s.N, 0.2), -28.0, send=-10)
-    puts(s, "hit", [(0, boom(1.0), 1.0), (10, boom(0.7), 0.7), (13, boom(0.8), 0.8)], -23.0)
+    puts(s, "hit", [(0, boom(1.0), 1.0), (H, boom(0.7), 0.7), (H + 3.5, boom(0.8), 0.8)], -23.0)
     puts(s, "bell", [(0, pan(mallets.bell(midi("A3"), 5.0, 0.8, rng("tr.bell")), 0) * 0.3, 1.0)], -26.0, -5)
     puts(s, "cymbal", [(16 - swb(2.4), swell(2.4, 1.0, "i"), 1.0)], -25.0)
     x = s.bus(-14.5, 0.8)

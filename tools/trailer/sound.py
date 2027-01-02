@@ -97,29 +97,28 @@ def main(seg, shots, out):
     bed(33 * B, 36 * B, "bari_wave", 2)
     bed(45 * B, 48 * B, "amb_river", 2)
     at(54 * B - 24, "floor_promote", -4, 0.4)
-    # ---- 友だち
-    for i, r in enumerate((0.92, 0.74, None, 0.60, 1.18, 0.56, None, 1.0)):
+    # ---- 友だち。影がならび、1匹ずつ色がつく
+    for i in range(7):
+        at(54 * B + 5 + 1.8 * i, "hop", -7 + 0.5 * i, -0.6 + 0.2 * i, 0.9 + 0.05 * i, 0)
+    for i, (r, side) in enumerate(((0.60, -1), (None, 1), (1.18, -1), (0.74, 1), (None, -1), (0.56, 1), (0.92, -1))):
+        at((57 + 3 * i) * B + 9, "stamp", -7, 0.3 * side)
         if r:
-            at((54 + 3 * i) * B + 5, "woof_frank", -4 if i < 7 else 0, (-0.3, 0.3)[i % 2] if i < 7 else 0, r, i % 2)
+            at((57 + 3 * i) * B + 10, "woof_frank", -4, 0.3 * side, r, i % 2)
+    at(78 * B + 5, "woof_frank", 0, 0, 1.0, 0)
     # ---- 対局
-    logged("../fp/g_move", 78 * B, 0, 72, 1)
-    at(78 * B + 10, "piece_lift", 2, 0.3)
-    at(78 * B + 72, "ui_open", 2, 0.3)
-    at(78 * B + 82, "idea", -6, 0.3)
-    logged("g_check", 87 * B, 0, 72, 1)
-    logged("g_mate", int(91.5 * B), 0, 72, -1.5)
+    logged("../fp/g_move", 81 * B, 0, 72, 1)
+    at(81 * B + 10, "piece_lift", 2, 0.3)
+    at(81 * B + 72, "ui_open", 2, 0.3)
+    at(81 * B + 82, "idea", -6, 0.3)
+    logged("g_check", 90 * B, 0, 72, 1)
+    logged("g_mate", int(94.5 * B), 0, 72, -1.5)
     # ---- リフティングと、寄り道
-    bed(96 * B, 105 * B, "bari_wave", 0)
-    logged("l_special", 96 * B, 41, 72, 1, ("pigeons", "cheer"))
-    at(int(100.5 * B) - 1, "kick_perfect", 1, -0.3)
-    at(int(100.5 * B) - 1, "special_frank", 3, -0.2)
-    logged("l_special", int(100.5 * B), 0, 72, 1, ("special_ready", "cheer"))
-    at(105 * B + 2, "bell_far", 0, -0.3, 1.5)
+    bed(99 * B, 108 * B, "birds_loop", -2)
+    logged("l_special", 99 * B, 7, 144, 1)  # 得意技は、103.5拍め
     at(108 * B + 4, "paper", 2, 0.2)
     at(111 * B + 8, "meow", 1, 0.1)
-    # ---- 夜の大聖堂
-    bed(114 * B, 135 * B, "fire", -12, 0.6, 0.3)
-    at(122 * B + 12, "piece_capture", 1)
+    # ---- 暗い盤
+    logged("t_move", 121 * B, 0, 32, 1)
     at(130 * B + 45, "idea", -9)
     at(135 * B + 32, "promotion", 2)
     at(135 * B + 33, "piece_place", 3)
@@ -140,7 +139,7 @@ def main(seg, shots, out):
     x = master_shot(x, -14.0, ceiling=-1.2, thr=-16.0, ratio=1.5, fade=0.25)
     wav.write(out, SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
     print(f"{len(x) / SR:.2f}秒 {lufs(x):.1f} LUFS 頂点 {true_peak(x):.1f} dB")
-    for k, a, b in (("始まり", 0, 24), ("街", 30, 54), ("友だち", 54, 78), ("対局", 78, 96), ("リフティング", 96, 114), ("大聖堂", 114, 130), ("静けさ", 130, 135), ("しめ", 137, 154), ("おまけ", 154, 160)):
+    for k, a, b in (("始まり", 0, 24), ("街", 30, 54), ("友だち", 54, 81), ("対局", 81, 99), ("リフティング", 99, 114), ("暗い盤", 114, 130), ("静けさ", 130, 135), ("しめ", 137, 154), ("おまけ", 154, 160)):
         y = x[secs(a * B / FPS) : secs(b * B / FPS)]
         e = fx[secs(a * B / FPS) : secs(b * B / FPS)]
         print(f"  {k}: {lufs(y):.1f} LUFS（場面の音だけ {lufs(e):.1f}）")

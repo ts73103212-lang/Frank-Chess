@@ -25,6 +25,7 @@ export async function studio({ w = 960, h = 540, dpr = 2, fur = 'high', query = 
 export async function film(p, out, sec, { ui = false, fps = FPS, each, still } = {}) {
   await mkdir(out.replace(/\/[^/]*$/, ''), { recursive: true });
   await p.evaluate(() => __v.hold());
+  const ext = (await p.evaluate(() => T.alpha)) && !ui ? 'webp' : 'jpg'; // すけた絵は webp
   for (let i = 0, n = Math.round(sec * fps); i < n; i++) {
     await each?.(i);
     let jpg;
@@ -33,6 +34,6 @@ export async function film(p, out, sec, { ui = false, fps = FPS, each, still } =
       await p.evaluate((d) => __v.step(d), 1 / fps);
       if (shoot) jpg = await p.screenshot({ type: 'jpeg', quality: 95 });
     } else jpg = Buffer.from(await p.evaluate(([d, s]) => T.snap(d, s), [1 / fps, shoot]), 'base64');
-    if (shoot) await writeFile(out.replace('%', String(i).padStart(4, '0')), jpg);
+    if (shoot) await writeFile(out.replace('%', String(i).padStart(4, '0')).replace(/jpg$/, ext), jpg);
   }
 }

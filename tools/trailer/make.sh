@@ -12,16 +12,16 @@ if on shoot; then
   xargs -P 4 -I{} bash -c 'set -- {}; d=$SHOTS; if [ "$1" = phone ]; then shift; d=$PHONE; export W=390 H=844; else unset W H; fi; node tools/trailer/film.mjs "$d" "$@"' <<'L'
 c_group s_radio
 phone g_move g_hint
-o_pawn o_ears t_frank
-l_special g_check
+o_pawn o_ears p_frank
+l_special g_check g_mate
 roma bari napoli firenze
-p_luca p_fabio p_ale p_marco
+p_line p_marco p_andrea p_rino
 bologna venezia torino milano
-p_rino p_gigi p_andrea p_frank
-g_mate c_promo o_bro o_walk
-t_night t_andrea t_move
-q_luca q_fabio q_ale q_marco q_rino q_gigi
-d_books d_tram d_cat
+p_fabio p_ale p_gigi p_luca
+t_frank c_promo o_bro o_walk
+t_walk t_move d_books d_cat
+q_gigi q_luca q_rino q_andrea
+q_marco q_ale q_fabio
 L
 fi
 if on music; then

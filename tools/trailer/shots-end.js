@@ -1,4 +1,4 @@
-// 始まり・寄り道・緊張・しめくくりの場面
+// 始まり・寄り道・しめくくりの場面
 (() => {
   const { go, dog, play, move, face, fly, clamp, ease, mix, match, v } = T, st = fc.stage, f = st.frank, GAP = 1.06, BAR = 1.6;
   const SQ = (n) => n.charCodeAt(0) - 97 + (n.charCodeAt(1) - 49) * 8;
@@ -49,41 +49,13 @@
   // ---- 寄り道
   const walkTo = (from, to, sp, also) => { const dx = to[0] - from[0], dz = to[1] - from[1], n = Math.hypot(dx, dz); f.place(from[0], from[1], Math.atan2(dx, dz)); f.setVisible(true); play((t, dt) => { move(f, (dx / n) * sp, (dz / n) * sp, dt); also?.(t, dt); }); };
   SHOTS.d_books = { sec: BAR + 0.2, pre: 0.4, async setup() { await go('venezia', 'libreria'); f.mood = 'joy'; walkTo([45.9, -2.6], [45.9, -8], 1.9); fly((t) => [47.4 - 0.3 * t, 0.9 + 0.5 * t, 0.9 - 0.9 * t, 45.7, 1.35 + 0.3 * t, -6, 46]); } };
-  SHOTS.d_tram = { sec: BAR + 0.2, pre: 0.4, async setup() { await go('milano', 'navigli'); f.mood = 'joy'; walkTo([18.4, -1.2], [27, -1.2], 3.4); fly((t) => [20.6 + 2.2 * t, 0.75, 3.4, 20.4 + 2.5 * t, 1.5, -5, 46]); } };
   SHOTS.d_cat = { sec: BAR + 0.2, pre: 0.5, async setup() {
     const m = await match('tito', W('e2e4 e7e5 g1f3 b8c6')); T.lock(); const { x, z } = m.table.venue, c = st.actor('tito');
     c.mood = 'grin'; play(cue([[0.3, () => c.play('sit_move', { speed: 1.1 })]]));
     fly((t) => [x + 0.5 - 0.1 * t, 1.25, z + 0.95 - 0.06 * t, x, 0.84, z - 0.75, 40]);
   } };
-  SHOTS.d_bridge = { sec: BAR + 0.2, pre: 0.4, async setup() { await go('venezia', 'calli'); f.mood = 'joy'; walkTo([-3.1, -0.6], [6, -0.6], 2.9); fly((t) => [-0.4 + 1.5 * t, 1.5, 4.2, -0.9 + 2.0 * t, 1.5, -4, 46]); } };
 
-  // ---- 緊張。夜の大聖堂
-  SHOTS.t_night = { sec: 2.5, pre: 0.5, async setup() { await go('milano', 'navata'); f.mood = 'think'; walkTo([120, -117.4], [120, -124], 0.9); fly((t) => [120.35 - 0.06 * t, 0.5 + 0.1 * t, -113.4 - 0.55 * t, 120, 1.7, -130, 46]); } };
-  const A = { moves: 'd2d4 g8f6 c2c4 e7e6 g1f3 b7b6 g2g3 c8b7 f1g2 f8e7 e1g1 e8g8' };
-  cine('t_andrea', 2.6, 'andrea', A, ({ x, z, foe }) => { foe.mood = 'normal'; face(foe, 0.8); fly((t) => [x + 0.34 - 0.06 * t, 1.22, z + 0.42 - 0.1 * t, x, 1.12, z - GAP, 30]); play(cue([[1.1, () => (foe.mood = 'bold')]])); });
-  cine('t_move', 1.6, 'andrea', A, ({ m, b, x, z, foe, at }) => {
-    foe.play('sit_move', { speed: 1.25, at: [[foe.contact.sit_move ?? 0.42, () => m.table.move({ from: SQ('b7'), to: SQ('g2'), piece: 'b', color: 'b', captured: 'b', capturedSquare: SQ('g2') })]] });
-    const p = at('f4', 0); fly((t) => [p.x + 0.5, p.y + 0.34 + 0.02 * t, p.z + 0.62, p.x + 0.02, p.y + 0.02, p.z - 0.1, 40, 0.03]);
-  });
-  const think = (id, foe, pose, mood, o = {}) => cine(id, 1.1, foe, { moves: o.moves ?? 'e2e4 e7e5 g1f3 b8c6' }, ({ x, z, foe: d }) => { d.setPose(pose, 0); d.mood = mood; face(d, 0.9); const y = o.y ?? 1.1, s = o.s ?? 1; fly((t) => [x + s * (0.42 - 0.12 * t), y + 0.08, z + 0.34 - 0.1 * t, x, y, z - GAP, 30]); });
-  think('q_luca', 'luca', 'sit_bold', 'bold', { s: -1, y: 1.12 });
-  think('q_fabio', 'fabio', 'sit_think', 'bold', { y: 0.97 });
-  think('q_ale', 'ale', 'sit_think', 'think', { s: -1, y: 0.84 });
-  think('q_marco', 'marco', 'sit_bold', 'bold', { s: 1.9, y: 1.15 });
-  think('q_rino', 'rino', 'sit_bold', 'bold', { s: -1, y: 1.04 });
-  think('q_gigi', 'gianluigi', 'sit_think', 'think', { y: 1.2 });
-  cine('t_frank', 3, 'andrea', A, ({ x, z, foe }) => {
-    swap(x, z, foe); f.mood = 'think'; f.lookAt = null; face(f, 0.5);
-    play(cue([[1.5, () => { f.perk(); f.mood = 'bold'; face(f, 1); }]]));
-    fly((t) => { const k = ease(clamp(t / 3)); return [x + 0.16 - 0.1 * k, 1.1, z + mix(0.62, 0.36, k), x, mix(1.03, 1.06, k), z - GAP, 30]; }); // 耳が立っても、上の黒い帯にかからない寄り
-  });
-
-  // ---- 8つめのマス
-  cine('c_promo', 3.2, 'andrea', {}, ({ m, b, x, z, foe, at }) => {
-    foe.setVisible(false); f.setVisible(false); lone(b, 'e7');
-    play(cue([[0.74, () => b.move({ from: SQ('e7'), to: SQ('e8'), piece: 'p', color: 'w', promotion: 'q' })]]));
-    const p = at('e8', 0); fly((t) => { const k = ease(clamp(t / 3)); return [p.x + mix(0.24, 0.1, k), p.y + 0.09, p.z + mix(0.46, 0.4, k), p.x, p.y + 0.075, p.z, 34, 0.03]; });
-  });
+  // ---- しめくくり
   SHOTS.c_group = { sec: 8.2, pre: 0.5, async setup() {
     await go('roma', 'garden');
     const C = { x: -1, z: -0.9 }, ids = ['frank', 'daniele', 'luca', 'fabio', 'ale', 'marco', 'rino', 'gianluigi', 'andrea'];

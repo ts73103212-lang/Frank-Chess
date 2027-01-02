@@ -18,7 +18,7 @@ const srv = http.createServer(async (q, r) => {
     if (p === 'reel.html') (body = (await readFile(path.join(here, p), 'utf8')).replaceAll('__FONT__', '/font')), (type = 'text/html; charset=utf-8');
     else if (p === 'reel.js') (body = await readFile(path.join(here, p))), (type = 'text/javascript');
     else if (p === 'city.js') (body = stripTypeScriptTypes(await readFile(path.join(root, 'src/data/cities.ts'), 'utf8'))), (type = 'text/javascript');
-    else if (roots[top] && !rest.includes('..')) (body = await readFile(path.join(roots[top], ...rest))), (type = top === 'font' ? 'font/ttf' : 'image/jpeg');
+    else if (roots[top] && !rest.includes('..')) (body = await readFile(path.join(roots[top], ...rest))), (type = top === 'font' ? 'font/ttf' : p.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
     else throw 0;
     r.writeHead(200, { 'content-type': type }).end(body);
   } catch { r.writeHead(404).end(); }
