@@ -69,13 +69,13 @@
   think('q_luca', 'luca', 'sit_bold', 'bold', { s: -1, y: 1.12 });
   think('q_fabio', 'fabio', 'sit_think', 'bold', { y: 0.97 });
   think('q_ale', 'ale', 'sit_think', 'think', { s: -1, y: 0.84 });
-  think('q_marco', 'marco', 'sit_bold', 'bold', { y: 1.13 });
+  think('q_marco', 'marco', 'sit_bold', 'bold', { s: 1.9, y: 1.15 });
   think('q_rino', 'rino', 'sit_bold', 'bold', { s: -1, y: 1.04 });
   think('q_gigi', 'gianluigi', 'sit_think', 'think', { y: 1.2 });
   cine('t_frank', 3, 'andrea', A, ({ x, z, foe }) => {
     swap(x, z, foe); f.mood = 'think'; f.lookAt = null; face(f, 0.5);
     play(cue([[1.5, () => { f.perk(); f.mood = 'bold'; face(f, 1); }]]));
-    fly((t) => { const k = ease(clamp(t / 3)); return [x + 0.16 - 0.1 * k, 1.02, z + mix(0.5, 0.1, k), x, 0.96, z - GAP, 30]; });
+    fly((t) => { const k = ease(clamp(t / 3)); return [x + 0.16 - 0.1 * k, 1.1, z + mix(0.62, 0.36, k), x, mix(1.03, 1.06, k), z - GAP, 30]; }); // 耳が立っても、上の黒い帯にかからない寄り
   });
 
   // ---- 8つめのマス

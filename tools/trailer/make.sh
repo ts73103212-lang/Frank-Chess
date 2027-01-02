@@ -31,7 +31,7 @@ if on reel; then
   $PY tools/trailer/sound.py "$W/m" "$W/f" "$W/sound.wav"
   printf '%s\n' "0 640" "640 1280" "1280 1920" "1920 2560" | xargs -P 4 -I{} bash -c "node --no-warnings tools/trailer/reel.mjs $W/reel {}"
   ffmpeg -v error -y -framerate 30 -i "$W/reel/%05d.jpg" -i "$W/sound.wav" -vf "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p" \
-    -c:v libx264 -preset slow -crf 18 -maxrate 9M -bufsize 18M -profile:v high -level 4.1 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
+    -c:v libx264 -preset slow -crf 20 -maxrate 5M -bufsize 10M -profile:v high -level 4.1 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
     -c:a aac -b:a 224k -movflags +faststart -shortest "$W/trailer.mp4"
   ls -la "$W/trailer.mp4"
 fi

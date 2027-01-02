@@ -107,7 +107,7 @@ def main(seg, shots, out):
     at(78 * B + 72, "ui_open", 2, 0.3)
     at(78 * B + 82, "idea", -6, 0.3)
     logged("g_check", 87 * B, 0, 72, 1)
-    logged("g_mate", int(91.5 * B), 0, 72, 1)
+    logged("g_mate", int(91.5 * B), 0, 72, -1.5)
     # ---- リフティングと、寄り道
     bed(96 * B, 105 * B, "bari_wave", 0)
     logged("l_special", 96 * B, 41, 72, 1, ("pigeons", "cheer"))
@@ -129,7 +129,7 @@ def main(seg, shots, out):
     at(139 * B + 30, "hop", 2)
     at(148 * B + 2, "stamp", -5)
     # ---- おまけ。窓のラジオ
-    bed(154 * B + 2, 160 * B - 6, "radio_murmur", 9, 0.25, 0.15)
+    bed(154 * B + 2, 160 * B - 6, "radio_murmur", 12, 0.25, 0.15)
     r, m = rng("tr.static"), secs(0.55)
     hiss = eq(r.standard_normal((m, 2)), ("bp", 2400, 0.6)) * (0.4 + 0.6 * (np.sin(np.arange(m) / SR * 2 * np.pi * 9) > 0))[:, None]
     place(fx, fades(hiss, 0.02, 0.2) * 0.035, secs((154 * B + 2) / FPS))

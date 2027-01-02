@@ -26,7 +26,14 @@ window.T = (() => {
       await st().gather().catch(() => undefined);
       st().ball.visible = false;
       st().daniele.setVisible(false); st().frank.setVisible(false);
+      await T.around();
       await st().ready();
+    },
+    /** 見える所が、みんな建つまで待つ。ゲームは待たせすぎない所で切り上げるので、そのままだと、撮っている途中で建物が現れる */
+    async around() {
+      const w = st().world, all = () => w.reach(w.area).every((n) => !w.fits([n]) || w.places.has(n)) && !w.jobs.length;
+      for (let i = 0; i < 8 && !all(); i++) await w.gather();
+      if (!all()) throw new Error('まわりの場所が、そろいません: ' + w.area);
     },
     get t() { return t; },
     /** 時計をまわし始める。pre 秒の助走のあと、写り始めが 0 になる */

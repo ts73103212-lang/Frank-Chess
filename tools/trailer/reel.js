@@ -74,7 +74,7 @@ function pal(n, i) {
   const a = (54 + 3 * i) * B, t = n - a, [, name, town, line, col, side] = PAL[i], k = out(t / 8), left = side > 0;
   const x = left ? 110 : 1810, al = left ? 'left' : 'right', from = (left ? -1 : 1) * (1 - k) * 900;
   const words = text(n, a + 7, a + 200, `「${line.replace('\n', '\n　')}」`.replace('\n　', '\n'), { cls: 'say', size: 62, gap: 0.7, leave: 1 });
-  return `<div class="band" style="background:${col};transform:translateX(${from}px) skewX(-9deg);${left ? 'left:-120px' : 'right:-120px'};width:${name.length > 5 ? 980 : 860}px"></div>`
+  return `<div class="band" style="background:${col};transform:translateX(${from}px) skewX(-9deg);${left ? 'left:-120px' : 'right:-120px'};width:${[0, 0, 820, 860, 900, 1000, 1130][name.length]}px"></div>`
     + `<div class="pal" style="${left ? `left:${x}px` : `right:${1920 - x}px`};text-align:${al};transform:translateX(${from * 0.7}px)"><small>${town}</small><b>${name}</b></div>`
     + at(x, 800, words, al);
 }
@@ -134,13 +134,13 @@ export function frame(n, img) {
     if (sec >= 30 && sec < 78) zoom = 1 + 0.07 * (1 - out(t / 8));
     if (sec >= 124 && sec < 130) zoom = 1.10 - 0.03 * (t / 16) + 0.06 * (1 - out(t / 4));
     if (c.src === 'c_promo' && t >= 32) zoom = 1 + 0.10 * Math.exp(-(t - 32) / 6);
-    html = `<img class="shot ${dark ? 'night' : ''}" src="${img(c.src, c.off + t)}" style="transform:scale(${zoom.toFixed(4)})">`;
+    html = `<img class="shot ${dark ? 'night' : ''}" src="${img(c.src, c.src === 's_radio' ? Math.min(t, 83) : c.off + t)}" style="transform:scale(${zoom.toFixed(4)})">`;
   }
   html += `<div class="vig" style="opacity:${dark ? 0.9 : 0.42}"></div>`;
 
   // 文字
   html += say(n, 26, 82, 'いちばん小さくて、', { gap: 1.6 }) + say(n, 86, 140, 'いちばん前を歩く。', { gap: 1.6 });
-  if (n >= 12 * B && n < 18 * B) html += say(n, 12 * B + 8, 18 * B - 2, '「世界でいちばん静かな勝負を、教える。」', { size: 62 });
+  if (n >= 12 * B && n < 18 * B) html += say(n, 12 * B + 8, 18 * B - 2, '「世界でいちばん静かな勝負を、教える。」', { size: 62 }) + at(1270, 470, text(n, 12 * B + 4, 18 * B - 2, '兄の、ダニエレ', { cls: 'say gold', size: 56 }), 'left');
   html += say(n, 18 * B + 2, 21.4 * B, 'ポーンは、8つのマスを歩いて、', { leave: 5 }) + say(n, 21.5 * B, 24 * B, 'べつの駒になる。', { leave: 4 });
   const ci = Math.floor((sec - 30) / 3);
   if (sec >= 30 && sec < 54) html += city(n, ci);
@@ -163,7 +163,7 @@ export function frame(n, img) {
   const white = (a, len, k = 1) => (n >= a && n < a + len ? k * (1 - ease((n - a) / len)) : 0);
   let w = 0, k = 0;
   for (let i = 0; i < 8; i++) w = Math.max(w, white((30 + 3 * i) * B, i ? 5 : 9, i ? 0.35 : 0.95));
-  w = Math.max(w, white(54 * B, 8, 0.7), white(78 * B, 5, 0.5), white(96 * B, 5, 0.5), white(137 * B, 30, 1), white(139 * B, 12, 0.5), ramp(n, 29.3 * B, 30 * B) * (sec < 30 ? 0.95 : 0));
+  w = Math.max(w, white(54 * B, 8, 0.7), white(78 * B, 5, 0.5), white(96 * B, 5, 0.5), white(137 * B, 20, 1), white(139 * B, 12, 0.5), ramp(n, 29.3 * B, 30 * B) * (sec < 30 ? 0.95 : 0));
   for (let i = 0; i < 6; i++) w = Math.max(w, white((124 + i) * B, 3, 0.22));
   k = Math.max(k, 1 - ease(ramp(n, 0, 20)), sec < 114 ? ease(ramp(n, 113.2 * B, 114 * B)) : 0, sec >= 114 && sec < 118 ? 1 - ease(ramp(n, 114 * B, 114 * B + 12)) : 0, sec < 154 ? ease(ramp(n, 153 * B, 154 * B)) : 1 - ease(ramp(n, 154 * B, 154 * B + 8)));
   if (w > 0.002) html += `<div class="wash" style="background:#fff;opacity:${w.toFixed(3)}"></div>`;
@@ -172,7 +172,7 @@ export function frame(n, img) {
   if (c.src === 's_radio' && t > 62) { const r = 1500 * (1 - ease(ramp(t, 62, 82))) ** 1.5 + (t < 86 ? 90 * (1 - ramp(t, 82, 86)) : 0); html += `<div class="iris" style="background:radial-gradient(circle at ${IRIS[0]}px ${IRIS[1]}px, transparent ${Math.max(0, r - 2)}px, #000 ${r + 1}px)"></div>`; }
   return html;
 }
-const IRIS = [820, 480];
+const IRIS = [715, 480];
 window.CUTS = CUTS;
 window.TOTAL = TOTAL;
 window.frameAt = async (n, { dir, phone: pdir, loose }) => {
