@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>reel</title>
+<style>
+@font-face { font-family: Z; font-weight: 700; src: url(__FONT__/ZenMaruGothic-Bold.ttf); }
+@font-face { font-family: Z; font-weight: 900; src: url(__FONT__/ZenMaruGothic-Black.ttf); }
+* { box-sizing: border-box; margin: 0; }
+body { background: #000; overflow: hidden; font-family: Z; font-weight: 900; color: #fffaf0; }
+#s { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+#s > *, .at, .paper > *, .track > *, .scr > *, .board > * { position: absolute; }
+.shot { left: 0; top: 0; width: 1920px; height: 1080px; filter: saturate(1.07) contrast(1.04); }
+.shot.night { filter: contrast(1.10) saturate(.94) brightness(.96); }
+.vig { inset: 0; background: radial-gradient(ellipse 75% 75% at 50% 48%, transparent 55%, #0a0a2088 100%); }
+.wash, .iris { inset: 0; }
+.bar { left: 0; right: 0; background: #000; }
+.ch { display: inline-block; white-space: pre; }
+.at { white-space: nowrap; line-height: 1.32; }
+.say { display: inline-block; letter-spacing: .03em; filter: drop-shadow(0 3px 2px #14122ccc) drop-shadow(0 0 14px #14122cb0) drop-shadow(0 0 30px #14122c70); }
+.gold { color: #ffd98a; }
+.track { border-radius: 14px; box-shadow: 0 0 0 7px #3a2416, 0 14px 30px #0007; }
+.track i { top: 0; display: grid; place-items: end start; padding: 2px 8px; font: 900 22px Z; color: #1c2a5a66; }
+.track i:first-child { border-radius: 8px 0 0 8px; } .track i:nth-child(8) { border-radius: 0 8px 8px 0; }
+.hopper { bottom: 10px; transform-origin: 50% 100%; } .pw { display: block; filter: drop-shadow(0 5px 3px #0006); }
+.city { left: 96px; top: 842px; display: flex; align-items: center; gap: 30px; }
+.num { width: 150px; height: 150px; border-radius: 30px; background: #f0801f; display: grid; place-items: center; font-size: 112px; line-height: 1; padding-bottom: 12px; box-shadow: 0 8px 0 #1c2a5a, 0 20px 34px #0006; border: 7px solid #fffaf0; }
+.nm { display: grid; } .nm small { font-size: 40px; letter-spacing: .12em; text-shadow: 0 3px 0 #1c2a5a, 0 0 18px #14122c; margin-bottom: -8px; }
+.nm b { font-size: 122px; line-height: 1.15; letter-spacing: .01em; filter: drop-shadow(0 7px 0 #1c2a5a) drop-shadow(0 12px 18px #14122c90); white-space: nowrap; }
+.band { top: 480px; height: 222px; box-shadow: 0 16px 40px #0005; }
+.pal { top: 490px; display: grid; } .pal small { font-size: 38px; letter-spacing: .14em; opacity: .95; } .pal b { font-size: 128px; line-height: 1.12; white-space: nowrap; text-shadow: 0 6px 0 #0003; }
+.paper { inset: 0; } .sea { inset: -20px; background: linear-gradient(90deg, #aed6e8, #bfe0ee 42%, #bfe0ee); } .mp svg { display: block; } .mp text { font-family: Z; } .mp rect { fill: none; }
+.board { inset: -200px; background: #f08a2c; } .board i { width: 160px; height: 160px; background: #f39a45; }
+.phone { border-radius: 74px; background: #14162a; padding: 0; box-shadow: 0 0 0 16px #14162a, 0 0 0 19px #474b6b, 0 50px 90px #5a260a90; } .scr { position: absolute; inset: 0; border-radius: 60px; overflow: hidden; }
+.logo { left: 50%; top: 92px; text-align: center; white-space: nowrap; }
+.logo h1 { font-size: 214px; line-height: 1.05; letter-spacing: -.01em; filter: drop-shadow(0 13px 0 #1c2a5a) drop-shadow(0 22px 30px #1a103070); } .logo .c { color: #ffd98a; }
+.logo p { display: inline-block; margin-top: 30px; font-size: 76px; line-height: 1.2; letter-spacing: .15em; text-indent: .15em; text-shadow: 0 .12em 0 #1c2a5a, 0 0 6px #1c2a5a, 0 0 6px #1c2a5a, 0 8px 20px #1a103080; }
+.logo p::after { content: ""; display: block; height: 15px; margin-top: 12px; border-radius: 20px; background: linear-gradient(90deg, #2f9a62 34%, #fffaf0 34% 66%, #dc4a35 66%); box-shadow: 0 8px 0 #1c2a5a; }
+.tag { left: 50%; top: 880px; padding: 8px 54px 14px; border-radius: 60px; background: #f0801f; border: 6px solid #fffaf0; font-size: 56px; white-space: nowrap; box-shadow: 0 9px 0 #1c2a5a, 0 20px 34px #0006; }
+.foot { left: 0; right: 0; top: 996px; text-align: center; font-size: 40px; letter-spacing: .06em; text-shadow: 0 3px 0 #1c2a5a, 0 0 12px #14122c, 0 0 12px #14122c; }
+</style>
+<div id="s"></div>
+<script type="module" src="reel.js"></script>

@@ -1,0 +1,186 @@
+// 予告編の編集台。n こまめの1枚を、撮った絵・文字・図から組み立てる。1拍 = 16こま（30こま/秒）
+import { CITIES, mapSvg, mapXY } from './city.js';
+
+const B = 16, TAU = Math.PI * 2;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), mix = (a, b, k) => a + (b - a) * k;
+const ease = (k) => k * k * (3 - 2 * k), out = (k) => 1 - (1 - clamp(k)) ** 3, back = (k) => { k = clamp(k) - 1; return 1 + 2.2 * k * k * k + 1.2 * k * k; };
+const ramp = (n, a, b) => clamp((n - a) / (b - a));
+const pad = (i) => String(i).padStart(4, '0');
+const INK = '#1c2a5a';
+
+// ---- 絵の並び。[始まる拍, 長さの拍, カット, 何こまめから]
+const CITY = ['roma', 'bari', 'napoli', 'firenze', 'bologna', 'venezia', 'torino', 'milano'];
+const PAL = [
+  ['p_luca', 'ルカ', 'バーリ', 'ぼくのクイーン、\nすっごく速いよ！', '#d8402f', 1],
+  ['p_fabio', 'ファビオ', 'ナポリ', '仲間をそろえるのが\n先だ。', '#6d7f92', -1],
+  ['p_ale', 'アーレ', 'フィレンツェ', 'いちばん美しい手で、\nおいで。', '#7a4fb5', 1],
+  ['p_marco', 'マルコ', 'ボローニャ', 'おれは、駒を\n惜しまんぞ！', '#a3243b', -1],
+  ['p_rino', 'リーノ', 'ヴェネツィア', 'おれの手は、1回じゃ、\n終わらないぜ！', '#2b8a57', 1],
+  ['p_gigi', 'ジャンルイジ', 'トリノ', '最後の一手まで、\nあきらめん。', '#2f5fc4', -1],
+  ['p_andrea', 'アンドレア', 'ミラノ', '知らない手を、\n見せてほしい。', '#c08a1e', 1],
+];
+const CUTS = [
+  [0, 9, 'o_pawn', 0], [9, 3, 'o_ears', 0], [12, 6, 'o_bro', 8], [18, 6, 'o_walk', 0],
+  [24, 6, 'MAP', 0],
+  ...CITY.map((c, i) => [30 + 3 * i, 3, c, 0]),
+  ...PAL.map((p, i) => [54 + 3 * i, 3, p[0], 0]), [75, 3, 'p_frank', 0],
+  [78, 9, 'PHONE', 0], [87, 4.5, 'g_check', 0], [91.5, 4.5, 'g_mate', 0],
+  [96, 4.5, 'l_special', 41], [100.5, 4.5, 'l_special', 0],
+  [105, 3, 'd_tram', 0], [108, 3, 'd_books', 0], [111, 3, 'd_cat', 0],
+  [114, 4, 't_night', 0], [118, 4, 't_andrea', 3], [122, 2, 't_move', 0],
+  ...['q_luca', 'q_fabio', 'q_ale', 'q_marco', 'q_rino', 'q_gigi'].map((q, i) => [124 + i, 1, q, 2]),
+  [130, 5, 't_frank', 0], [135, 4, 'c_promo', 0], [139, 15, 'c_group', 0], [154, 6, 's_radio', 0],
+].map(([a, l, src, off]) => ({ a: a * B, b: (a + l) * B, src, off }));
+export const TOTAL = 160 * B;
+
+// ---- 文字
+/** 1字ずつ、少し下から出てくる文字 */
+function text(n, a, b, str, { size = 72, cls = '', gap = 1.1, leave = 9, rise = 26, stroke = 0 } = {}) {
+  if (n < a || n >= b) return '';
+  let i = 0;
+  const body = [...str].map((c) => {
+    if (c === '\n') return '<br>';
+    const k = out((n - a - i++ * gap) / 9);
+    return `<span class="ch" style="opacity:${k.toFixed(3)};transform:translateY(${((1 - k) * rise).toFixed(2)}px)">${c}</span>`;
+  }).join('');
+  const o = 1 - ramp(n, b - leave, b);
+  const inner = `<span class="${cls}" style="font-size:${size}px;opacity:${o.toFixed(3)}${stroke ? `;-webkit-text-stroke:${stroke}px ${INK};paint-order:stroke fill` : ''}">${body}</span>`;
+  return inner;
+}
+const at = (x, y, html, align = 'center') => `<div class="at" style="left:${x}px;top:${y}px;transform:translate(${align === 'center' ? '-50%' : align === 'right' ? '-100%' : '0'},-50%);text-align:${align}">${html}</div>`;
+const say = (n, a, b, str, o = {}) => { const t = text(n, a, b, str, { cls: 'say', size: 70, ...o }); return t && at(o.x ?? 960, o.y ?? 930, t, o.align); };
+
+const PAWN = (s, fill = '#fffaf0', line = INK) => `<svg class="pw" width="${s}" height="${s * 1.25}" viewBox="0 0 40 50"><path d="M20 3a9 9 0 0 1 6.200 15.500c1.400.5 2.300 1.500 2.300 2.800 0 1.400-1 2.300-2.500 2.600.6 7 3.200 11 6.500 14.600 1.300 1.400 2 2.700 2 4.300V46a2 2 0 0 1-2 2h-25a2 2 0 0 1-2-2v-3.200c0-1.600.7-2.900 2-4.300C10.800 34.900 13.400 30.900 14 23.900c-1.500-.3-2.500-1.200-2.500-2.600 0-1.300.9-2.300 2.300-2.800A9 9 0 0 1 20 3z" fill="${fill}" stroke="${line}" stroke-width="2.600" stroke-linejoin="round"/></svg>`;
+
+// ---- 8つのマス。街が変わるたび、ポーンが1マス進む
+function track(n) {
+  const a = 30 * B, b = 54 * B;
+  if (n < a - 4 || n >= b) return '';
+  const S = 74, k = (n - a) / (3 * B), i = clamp(Math.floor(k), 0, 7), u = clamp((n - a - i * 3 * B) / 9);
+  const from = i === 0 ? -1 : i - 1, x = mix(from, i, ease(u)) * S + S / 2, hop = Math.sin(u * Math.PI) * 52, squash = n - a - i * 3 * B >= 9 ? 1 - 0.16 * Math.exp(-(n - a - i * 3 * B - 9) / 3) : 1;
+  const sq = CITIES.map((_, j) => {
+    const on = j < i || (j === i && u >= 1), last = j === 7 && on;
+    return `<i style="left:${j * S}px;width:${S}px;height:${S}px;background:${last ? '#ffcf4d' : on ? '#f0801f' : j % 2 ? '#e9d9b8' : '#9c6844'}">${j + 1}</i>`;
+  }).join('');
+  const enter = out(ramp(n, a - 4, a + 8));
+  return `<div class="track" style="width:${S * 8}px;height:${S}px;left:${1920 - 96 - S * 8}px;top:${mix(1120, 936, enter)}px">${sq}<div class="hopper" style="left:${x}px;transform:translate(-50%,${-hop}px) scale(${2 - squash},${squash})">${PAWN(58)}</div></div>`;
+}
+function city(n, i) {
+  const a = (30 + 3 * i) * B, t = n - a, c = CITIES[i], k = back(t / 9), o = 1 - ramp(t, 44, 48);
+  const num = `<div class="num" style="transform:scale(${Math.max(0, back((t + 1) / 8))}) rotate(-5deg)">${i + 1}</div>`;
+  return `<div class="city" style="opacity:${o}">${num}<div class="nm"><small style="opacity:${out((t - 3) / 8)}">${c.latin}</small><b style="transform:translateX(${(1 - k) * -70}px);opacity:${out(t / 5)}">${c.name}</b></div></div>`;
+}
+function pal(n, i) {
+  const a = (54 + 3 * i) * B, t = n - a, [, name, town, line, col, side] = PAL[i], k = out(t / 8), left = side > 0;
+  const x = left ? 110 : 1810, al = left ? 'left' : 'right', from = (left ? -1 : 1) * (1 - k) * 900;
+  const words = text(n, a + 7, a + 200, `「${line.replace('\n', '\n　')}」`.replace('\n　', '\n'), { cls: 'say', size: 62, gap: 0.7, leave: 1 });
+  return `<div class="band" style="background:${col};transform:translateX(${from}px) skewX(-9deg);${left ? 'left:-120px' : 'right:-120px'};width:${name.length > 5 ? 980 : 860}px"></div>`
+    + `<div class="pal" style="${left ? `left:${x}px` : `right:${1920 - x}px`};text-align:${al};transform:translateX(${from * 0.7}px)"><small>${town}</small><b>${name}</b></div>`
+    + at(x, 800, words, al);
+}
+
+// ---- 地図。ポーンが、8つの街を1つずつ
+let MAP;
+function map(n) {
+  const t = n - 24 * B;
+  if (!MAP) MAP = mapSvg('', []).replace(/<path d="M[\d.]+ [\d.]+Q[\d. ]+" fill="none" stroke="#[0-9a-f]+" stroke-width="[\d.]+" stroke-dasharray="1 5"[^>]*>/g, '').replace(/<path d="M0 60Q[^>]*>|<path d="M370 150Q[^>]*>/g, '');
+  const pts = CITIES.map((c) => mapXY(c.lon, c.lat)), K = 2.72, go = clamp((t - 10) / 66) * 7, j = Math.min(6, Math.floor(go)), u = clamp((go - j) / 0.72);
+  const bow = (a, b, k) => { const mx = (a[0] + b[0]) / 2 + (b[1] - a[1]) * 0.14, my = (a[1] + b[1]) / 2 - (b[0] - a[0]) * 0.14; return [(1 - k) ** 2 * a[0] + 2 * k * (1 - k) * mx + k * k * b[0], (1 - k) ** 2 * a[1] + 2 * k * (1 - k) * my + k * k * b[1]]; };
+  let rail = '';
+  for (let i = 0; i <= j && t > 10; i++) { const m = i < j ? 1 : ease(u); let d = ''; for (let q = 0; q <= 14; q++) { const p = bow(pts[i], pts[i + 1], (q / 14) * m); d += `${q ? 'L' : 'M'}${p[0].toFixed(2)} ${p[1].toFixed(2)}`; } rail += `<path d="${d}" fill="none" stroke="#d33d2c" stroke-width="2.600" stroke-dasharray="0.100 6" stroke-linecap="round"/>`; }
+  const p = bow(pts[j], pts[j + 1], ease(u)), hop = Math.sin(u * Math.PI) * 15;
+  const dots = CITIES.map((c, i) => { const seen = i === 0 || go >= i - 0.3; const pop = i === 0 ? 1 : back((go - i + 0.3) * 2.2); return seen ? `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${(6.4 * clamp(pop, 0, 1.3)).toFixed(2)}" fill="#d33d2c" stroke="#fffaf0" stroke-width="1.800"/>` : ''; }).join('');
+  const pw = `<g transform="translate(${p[0] - 17} ${p[1] - 41 - hop}) scale(.85)">${PAWN(40).replace(/<\/?svg[^>]*>/g, '')}</g>`;
+  const svg = MAP.replace('<g><circle', `${rail}<g><circle`).replace('</svg>', `${dots}${pw}</svg>`).replace('<svg ', `<svg width="${370 * K}" height="${408 * K}" `);
+  const z = mix(1, 1.07, ease(t / 96)), zoom = 1 + 9 * ramp(t, 84, 96) ** 3, roma = pts[0];
+  const ox = 820 + roma[0] * K, oy = -20 + roma[1] * K;
+  return `<div class="paper" style="transform-origin:${ox}px ${oy}px;transform:scale(${z * zoom})"><div class="sea"></div><div class="mp" style="left:820px;top:-20px;width:${370 * K}px">${svg}</div></div>`
+    + at(120, 470, text(n, 24 * B + 6, 24 * B + 88, 'フランクは、', { cls: 'say', size: 74, leave: 6 }), 'left')
+    + at(112, 610, text(n, 24 * B + 16, 24 * B + 88, '8つの街へ。', { cls: 'say', size: 156, leave: 6, gap: 1.6 }), 'left');
+}
+
+// ---- スマホの画面
+function phone(n, img) {
+  const a = 78 * B, t = n - a, two = t >= 72, s = two ? t - 72 : t, H = 960, W = H * (390 / 844), k = out(t / 12), slide = two ? out(s / 9) : 1;
+  const one = (src, x) => `<img src="${src}" style="left:${x}px;width:${W}px;height:${H}px">`;
+  const scr = two ? one(img('g_move', 71), -W * slide) + one(img('g_hint', s), W * (1 - slide)) : one(img('g_move', s), 0);
+  const cells = Array.from({ length: 15 * 9 }, (_, i) => { const x = i % 15, y = Math.floor(i / 15); return (x + y) % 2 ? `<i style="left:${x * 160 - 200}px;top:${y * 160 - 180}px"></i>` : ''; }).join('');
+  const lines = [['はじめてでも、', 'だいじょうぶ。', '行ける所が、光る。'], ['こまったら、', '「狙いは？」', '兄ちゃんが、教えてくれる。']][+two], f = a + (two ? 72 : 0), e = f + (two ? 72 : 70);
+  return `<div class="board" style="transform:translate(${-t * 0.9}px,${t * 0.5}px) rotate(-8deg) scale(1.15)">${cells}</div>`
+    + `<div class="phone" style="left:${1230}px;top:${mix(1100, 60, back(t / 14))}px;width:${W}px;height:${H}px;transform:rotate(${mix(9, 3.2, k) - t * 0.012}deg)"><div class="scr">${scr}</div></div>`
+    + at(150, 380, text(n, f + 3, e, lines[0], { cls: 'say', size: 92, leave: 5 }), 'left') + at(150, 530, text(n, f + 9, e, lines[1], { cls: 'say gold', size: 124, leave: 5 }), 'left')
+    + at(156, 690, text(n, f + 18, e, lines[2], { cls: 'say', size: 58, leave: 5, gap: 0.8 }), 'left');
+}
+
+const logo = (n) => {
+  const a = 139 * B, t = n - a;
+  if (t < 26) return '';
+  const word = (str, t0, c) => [...str].map((ch, i) => { const u = t - t0 - i * 2.2, k = back(u / 11); return `<span class="ch ${c}" style="opacity:${clamp(u / 3)};transform:translateY(${(1 - k) * -150}px) scale(${mix(1.35, 1, clamp(k))})">${ch}</span>`; }).join('');
+  const sub = out(ramp(t, 62, 76)), tag = back(ramp(t, 9 * B, 9 * B + 10)), tg = clamp((t - 9 * B) / 4), foot = out(ramp(t, 9 * B + 14, 9 * B + 28)), beat = 1 + 0.025 * Math.exp(-Math.max(0, t - 12 * B) / 4) * (t >= 12 * B ? 1 : 0);
+  return `<div class="logo" style="transform:translateX(-50%) scale(${beat})"><h1>${word('フランク', 30, '')}${word('チェス', 42, 'c')}</h1><p style="opacity:${sub};transform:translateY(${(1 - sub) * 24}px)">あの夏のイタリア</p></div>`
+    + `<div class="tag" style="opacity:${tg};transform:translateX(-50%) scale(${Math.max(0.01, tag)})">ひとりで遊ぶ、3DチェスRPG</div>`
+    + `<div class="foot" style="opacity:${foot}">スマホでも、パソコンでも。ブラウザで、すぐ遊べる。</div>`;
+};
+
+// ---- 1こま
+export function frame(n, img) {
+  const c = CUTS.find((q) => n >= q.a && n < q.b), t = n - c.a, sec = n / B;
+  let html = '', cls = '', zoom = 1;
+  const dark = sec >= 114 && sec < 135;
+  if (c.src === 'MAP') html = map(n);
+  else if (c.src === 'PHONE') html = phone(n, img);
+  else {
+    // 切りかわりの頭で、ほんの少し寄ってからもどる
+    if (sec >= 30 && sec < 78) zoom = 1 + 0.07 * (1 - out(t / 8));
+    if (sec >= 124 && sec < 130) zoom = 1.10 - 0.03 * (t / 16) + 0.06 * (1 - out(t / 4));
+    if (c.src === 'c_promo' && t >= 32) zoom = 1 + 0.10 * Math.exp(-(t - 32) / 6);
+    html = `<img class="shot ${dark ? 'night' : ''}" src="${img(c.src, c.off + t)}" style="transform:scale(${zoom.toFixed(4)})">`;
+  }
+  html += `<div class="vig" style="opacity:${dark ? 0.9 : 0.42}"></div>`;
+
+  // 文字
+  html += say(n, 26, 82, 'いちばん小さくて、', { gap: 1.6 }) + say(n, 86, 140, 'いちばん前を歩く。', { gap: 1.6 });
+  if (n >= 12 * B && n < 18 * B) html += say(n, 12 * B + 8, 18 * B - 2, '「世界でいちばん静かな勝負を、教える。」', { size: 62 });
+  html += say(n, 18 * B + 2, 21.4 * B, 'ポーンは、8つのマスを歩いて、', { leave: 5 }) + say(n, 21.5 * B, 24 * B, 'べつの駒になる。', { leave: 4 });
+  const ci = Math.floor((sec - 30) / 3);
+  if (sec >= 30 && sec < 54) html += city(n, ci);
+  html += track(n);
+  if (sec >= 54 && sec < 75) html += pal(n, Math.floor((sec - 54) / 3));
+  if (sec >= 75 && sec < 78) html += at(110, 850, text(n, 75 * B + 3, 78 * B, 'さあ、', { cls: 'say', size: 92, leave: 2 }), 'left') + at(104, 980, text(n, 75 * B + 9, 78 * B, 'きみの番。', { cls: 'say gold', size: 140, leave: 2, gap: 1.6 }), 'left');
+  html += say(n, 87 * B + 4, 96 * B, '歯ごたえも、たっぷり。', { y: 975 }) + say(n, 96 * B + 4, 105 * B, '息ぬきは、リフティング対決！', { y: 980 });
+  html += say(n, 105 * B + 2, 108 * B, '寄り道も、', { y: 960, size: 84, leave: 3 }) + say(n, 108 * B + 2, 111 * B, '道草も、', { y: 960, size: 84, leave: 3 }) + say(n, 111 * B + 2, 114 * B - 2, 'ねこも、待っている。', { y: 960, size: 84 });
+  if (dark) {
+    const h = 132 * out(ramp(n, 114 * B, 114 * B + 20)) * (1 - ease(ramp(n, 134.4 * B, 135 * B)));
+    html += `<div class="bar" style="top:0;height:${h}px"></div><div class="bar" style="bottom:0;height:${h}px"></div>`;
+    html += say(n, 114 * B + 10, 118 * B - 2, '8つめの街の、夜。', { y: 880, size: 60, gap: 2 }) + say(n, 118 * B + 6, 122 * B - 2, '「きみは、知っているかい。」', { y: 880, size: 60, gap: 1.6 });
+    html += say(n, 122 * B + 2, 127 * B, '「この盤の答えは、はじめから、どこかにある。」', { y: 880, size: 60, gap: 1.2 });
+    html += say(n, 130 * B + 12, 132.4 * B, '……それでも、', { y: 880, size: 60, gap: 2, leave: 5 }) + say(n, 132.8 * B, 134.9 * B, '指してみたい手が、ある。', { y: 880, size: 66, gap: 1.0, leave: 5 });
+  }
+  if (c.src === 'c_group') html += logo(n);
+  if (c.src === 's_radio') html += at(620, 250, text(n, c.a + 46, c.a + 78, '……ん？', { cls: 'say', size: 76, gap: 3, leave: 1 }));
+
+  // 明るさの出入り
+  const white = (a, len, k = 1) => (n >= a && n < a + len ? k * (1 - ease((n - a) / len)) : 0);
+  let w = 0, k = 0;
+  for (let i = 0; i < 8; i++) w = Math.max(w, white((30 + 3 * i) * B, i ? 5 : 9, i ? 0.35 : 0.95));
+  w = Math.max(w, white(54 * B, 8, 0.7), white(78 * B, 5, 0.5), white(96 * B, 5, 0.5), white(137 * B, 30, 1), white(139 * B, 12, 0.5), ramp(n, 29.3 * B, 30 * B) * (sec < 30 ? 0.95 : 0));
+  for (let i = 0; i < 6; i++) w = Math.max(w, white((124 + i) * B, 3, 0.22));
+  k = Math.max(k, 1 - ease(ramp(n, 0, 20)), sec < 114 ? ease(ramp(n, 113.2 * B, 114 * B)) : 0, sec >= 114 && sec < 118 ? 1 - ease(ramp(n, 114 * B, 114 * B + 12)) : 0, sec < 154 ? ease(ramp(n, 153 * B, 154 * B)) : 1 - ease(ramp(n, 154 * B, 154 * B + 8)));
+  if (w > 0.002) html += `<div class="wash" style="background:#fff;opacity:${w.toFixed(3)}"></div>`;
+  if (k > 0.002) html += `<div class="wash" style="background:#000;opacity:${k.toFixed(3)}"></div>`;
+  // さいごは、フランクの顔へ、まるく閉じる
+  if (c.src === 's_radio' && t > 62) { const r = 1500 * (1 - ease(ramp(t, 62, 82))) ** 1.5 + (t < 86 ? 90 * (1 - ramp(t, 82, 86)) : 0); html += `<div class="iris" style="background:radial-gradient(circle at ${IRIS[0]}px ${IRIS[1]}px, transparent ${Math.max(0, r - 2)}px, #000 ${r + 1}px)"></div>`; }
+  return html;
+}
+const IRIS = [820, 480];
+window.CUTS = CUTS;
+window.TOTAL = TOTAL;
+window.frameAt = async (n, { dir, phone: pdir, loose }) => {
+  const need = new Set(), img = (s, i) => { const u = `${s.startsWith('g_move') || s.startsWith('g_hint') ? pdir : dir}/${s}/${pad(i)}.jpg`; need.add(u); return u; };
+  const html = frame(n, img), load = await Promise.all([...need].map(async (u) => { const i = new Image(); i.src = u; try { await i.decode(); return 0; } catch { return u; } }));
+  const bad = load.filter(Boolean);
+  if (bad.length && !loose) throw new Error('絵がありません: ' + bad);
+  const s = document.getElementById('s'); s.innerHTML = html;
+  await Promise.all([...s.querySelectorAll('img')].map((i) => i.decode().catch(() => 0)));
+  return bad;
+};

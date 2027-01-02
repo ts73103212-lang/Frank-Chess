@@ -96,3 +96,4 @@ npx playwright install chromium
 - [ローマの街の設計](docs/ROME.md)
 - [検証の記録と、まだ確かめていないこと](docs/VERIFICATION.md)
 - [素材の差し替え方と、ライセンス](docs/ASSETS.md)
+- [予告編の作り方](docs/TRAILER.md)
