@@ -56,16 +56,16 @@
   } };
 
   // ---- しめくくり
-  SHOTS.c_group = { sec: 8.2, pre: 0.5, async setup() {
+  // 題名の下には、フランクだけ。友だちは、首の駒だけが、うしろに立つ（だれに会えるかは、遊ぶ人のおたのしみ）
+  const TEAM = [['daniele', -1, 0], ['andrea', 1, 0], ['gigi', -1, 1], ['marco', 1, 1], ['ale', -1, 2], ['fabio', 1, 2], ['luca', -1, 3], ['rino', 1, 3]];
+  SHOTS.c_frank = { sec: 8.2, pre: 0.5, async setup() {
     await go('roma', 'garden');
-    const C = { x: -1, z: -0.9 }, ids = ['frank', 'daniele', 'luca', 'fabio', 'ale', 'marco', 'rino', 'gianluigi', 'andrea'];
-    const at = { frank: [0, 0.85], daniele: [-0.9, 0.6], rino: [0.9, 0.65], luca: [-1.72, -0.5], fabio: [-2.5, 0], andrea: [-0.5, -0.65], gianluigi: [0.5, -0.7], marco: [1.55, -0.5], ale: [2.4, 0] };
-    const all = [];
-    for (const id of ids) { const [dx, dz] = at[id], d = await dog(id, C.x + dx, C.z + dz, -0.1 * dx, id === 'frank' || id === 'luca' || id === 'marco' ? 'joy' : 'smile'); face(d, 0.8); all.push(d); }
-    st.shadowFocus = v(C.x, 0, C.z);
-    const acts = { frank: 'cheer', luca: 'cheer', marco: 'cheer', fabio: 'wave', rino: 'cheer', daniele: 'wave' };
-    play(cue(Object.entries(acts).flatMap(([id, a], i) => [[0.15 + 0.13 * i, () => all[ids.indexOf(id)].play(a)], [3.4 + 0.2 * i, () => all[ids.indexOf(id)].play(a)]])));
-    fly((t) => { const k = 1 - (1 - clamp(t / 5)) ** 3; return [C.x + mix(0.5, 0, k), mix(0.8, 1.5, k), mix(2.9, 5.9, k), C.x, mix(0.9, 1.72, k), -1.0, 36]; });
+    const C = { x: -1, z: -0.2 }; f.place(C.x, C.z, 0.05); f.setVisible(true); f.setPose('idle', 0); f.mood = 'joy'; face(f, 0.9); st.shadowFocus = v(C.x, 0, C.z - 0.3);
+    const men = []; for (const [id, s, i] of TEAM) { const o = await T.gem(id, 0, 0.58); o.position.set(C.x + s * (0.74 + 0.50 * i), 0, C.z - 0.35 - 0.30 * i); o.rotation.y = -0.25 * s + (id === 'ale' ? 0.9 : 0); men.push(o); }
+    const beats = cue([[0.1, () => f.play('cheer')], [1.9, () => { f.mood = 'smile'; }], [2.7, () => f.perk()], [3.3, () => { f.mood = 'joy'; f.play('wave'); }], [6.25, () => f.play('cheer', { speed: 1.1 })]]);
+    // 駒は、まん中から外へ、とん、とん、と下りてくる。しめの音で、そろってはねる
+    play((t) => { beats(t); men.forEach((o, i) => { const u = t - (8 + 4 * i) / 30, w = t - 6.4 - 0.03 * (i >> 1), hop = w > 0 && w < 0.34 ? 0.16 * 4 * (w / 0.34) * (1 - w / 0.34) : 0; o.visible = u > -0.3; o.position.y = (u < 0 ? 1.1 * (1 - ((u + 0.3) / 0.3) ** 2) : u < 0.2 ? 0.05 * Math.sin((u / 0.2) * Math.PI) : 0) + hop; }); });
+    fly((t) => { const k = 1 - (1 - clamp(t / 3.4)) ** 3; return [C.x + mix(0.42, 0, k), mix(0.62, 0.80, k), C.z + mix(1.9, 3.68, k) - 0.03 * t, C.x, mix(0.70, 0.955, k), C.z, 36]; });
   } };
   SHOTS.s_radio = { sec: 2.8, pre: 0.5, async setup() {
     await go('napoli', 'spacca'); f.mood = 'normal'; f.place(2.25, -11.75, 1.25); f.setVisible(true); f.setPose('idle', 0);

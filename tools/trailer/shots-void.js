@@ -20,6 +20,15 @@
   pal('p_gigi', 'gianluigi', 0.1, 1, 'bold', (d) => d.setPose('idle', 0));
   pal('p_luca', 'luca', -0.15, -1, 'joy', (d) => d.play('cheer', { speed: 1.1 }));
 
+  /** 首にさげた駒を、大きく立てて回す。影のとなりにならべる */
+  const jewel = (id, yaw) => (SHOTS['k_' + id] = { sec: 1.4, pre: 0.1, async setup() {
+    const m = await match('daniele'); T.lock(); m.frankOff = 0; st.actor('daniele').setVisible(false); f.setVisible(false); m.table.b3.group.visible = false; T.void(DAY);
+    const o = await T.gem(id, 1); o.position.set(0, 0, -1);
+    play((t) => { o.rotation.y = yaw + 0.5 * (t - 0.9) - 5.5 * (1 - clamp(t / 0.75)) ** 3; });
+    fly(() => [0, 0.92, 1.9, 0, 0.5, -1, 23.5]);
+  } });
+  jewel('marco', 0.5); jewel('andrea', 0.2); jewel('rino', 0); jewel('fabio', 0.3); jewel('ale', -0.9); jewel('gigi', 0.35); jewel('luca', 0.3);
+
   /** 7匹の影。1匹ずつ、下からぴょこんと出る。色は、編集台で消す */
   SHOTS.p_line = { sec: 1.8, async setup() {
     await go('roma', 'garden');
@@ -70,18 +79,23 @@
     play(cue([[0.42, () => m.table.move({ from: SQ('b7'), to: SQ('g2'), piece: 'b', color: 'b', captured: 'b', capturedSquare: SQ('g2') })]]));
     const p = at('f4', 0); fly((t) => [p.x + 0.5, p.y + 0.34 + 0.02 * t, p.z + 0.62, p.x + 0.02, p.y + 0.02, p.z - 0.1, 40, 0.03]);
   });
-  /** 相手の目。影でも、色つきでも使う */
-  const think = (id, foe, pose, mood, o = {}) => night(id, 1.1, { foe }, ({ b, d, x, z }) => {
-    b.group.visible = false; d.setPose(pose, 0); d.mood = mood; face(d, 0.9); const y = o.y ?? 1.1, s = o.s ?? 1;
-    fly((t) => [x + s * (0.42 - 0.12 * t), y + 0.08, z + (o.d ?? 0.34) - 0.1 * t, x, y, z - GAP, 30]);
-  });
-  think('q_gigi', 'gianluigi', 'sit_think', 'think', { y: 1.2 });
-  think('q_luca', 'luca', 'sit_bold', 'bold', { s: -1, y: 1.14, d: 0.5 });
-  think('q_rino', 'rino', 'sit_bold', 'bold', { y: 1.0 });
-  think('q_andrea', 'andrea', 'sit_bold', 'bold', { s: -1, y: 1.12, d: 0.44 });
-  think('q_marco', 'marco', 'sit_bold', 'bold', { y: 1.15 });
-  think('q_ale', 'ale', 'sit_think', 'think', { s: -1, y: 0.84 });
-  think('q_fabio', 'fabio', 'sit_think', 'bold', { y: 0.97 });
+  /** 相手の席にすわる、だれか。影と、目だけを使う。色のついた姿は、見せない */
+  const think = (id, foe, pose, mood, o = {}) => {
+    const scene = (after) => ({ b, d, x, z }) => {
+      b.group.visible = false; d.setPose(pose, 0); d.mood = mood; face(d, 0.9); const y = o.y ?? 1.1, s = o.s ?? 1; after?.(d);
+      fly((t) => [x + s * (0.42 - 0.12 * t), y + 0.08, z + (o.d ?? 0.34) - 0.1 * t, x, y, z - GAP, 30]);
+    };
+    night('q_' + id, 1.1, { foe }, scene());
+    // 同じ場面を、体はまっ黒、目だけ色つきで。暗がりで、目だけが光る絵に使う（毛はいらないので FUR=low で速い）
+    night('e_' + id, 1.1, { foe }, scene((d) => { const { Basic } = T.kit, ink = new Basic({ color: '#03040b', toneMapped: false }); d.root.traverse((m) => { if (m.isMesh && !/^eye_/.test(m.name)) m.material = ink; }); }));
+  };
+  think('gigi', 'gianluigi', 'sit_think', 'think', { y: 1.2 });
+  think('luca', 'luca', 'sit_bold', 'bold', { s: -1, y: 1.14, d: 0.5 });
+  think('rino', 'rino', 'sit_bold', 'bold', { y: 1.0 });
+  think('andrea', 'andrea', 'sit_bold', 'bold', { s: -1, y: 1.12, d: 0.44 });
+  think('marco', 'marco', 'sit_bold', 'bold', { y: 1.15 });
+  think('ale', 'ale', 'sit_think', 'think', { s: -1, y: 0.84 });
+  think('fabio', 'fabio', 'sit_think', 'bold', { y: 0.97 });
   night('t_frank', 3, {}, ({ b, x, z }) => {
     b.group.visible = false; f.place(x, z - GAP, 0, 0.295); f.setPose('sit_idle', 0); f.setVisible(true); f.mood = 'think'; f.lookAt = null; face(f, 0.5);
     play(cue([[1.5, () => { f.perk(); f.mood = 'bold'; face(f, 1); }]]));

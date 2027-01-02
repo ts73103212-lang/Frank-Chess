@@ -12,7 +12,8 @@ body { background: #000; overflow: hidden; font-family: Z; font-weight: 900; col
 .sil { filter: url(#ink) drop-shadow(0 0 5px #ffe9c4); }
 .glow { inset: 0; background: radial-gradient(ellipse 60% 75% at 50% 55%, #fff6dcaa, transparent 70%); }
 .spot { width: 1800px; height: 1800px; top: -300px; }
-.glyph { top: -60px; font: 1150px/1 'DejaVu Sans'; color: #fff; }
+.disc { top: 30px; width: 660px; height: 660px; border-radius: 50%; background: radial-gradient(circle, #fffaf0 0%, #fff0cf 62%, #ffe2a6 100%); box-shadow: 0 0 0 16px #fffaf055, 0 20px 50px #0003; }
+.gem { filter: drop-shadow(0 14px 10px #14122c70); }
 .deep { inset: 0; background: linear-gradient(#05060f, #0b0e24 58%, #07081a); }
 .halo { inset: 0; background: radial-gradient(ellipse 46% 62% at 50% 48%, #39458f 0%, #1f275e 38%, transparent 76%); }
 .dawn { inset: 0; background: radial-gradient(ellipse 62% 46% at 50% 56%, #7f8ae0 0%, #39458f 30%, #151a44 62%, transparent 82%); }
@@ -30,14 +31,14 @@ body { background: #000; overflow: hidden; font-family: Z; font-weight: 900; col
 .num { width: 150px; height: 150px; border-radius: 30px; background: #f0801f; display: grid; place-items: center; font-size: 112px; line-height: 1; padding-bottom: 12px; box-shadow: 0 8px 0 #1c2a5a, 0 20px 34px #0006; border: 7px solid #fffaf0; }
 .nm { display: grid; } .nm small { font-size: 40px; letter-spacing: .12em; text-shadow: 0 3px 0 #1c2a5a, 0 0 18px #14122c; margin-bottom: -8px; }
 .nm b { font-size: 122px; line-height: 1.15; letter-spacing: .01em; filter: drop-shadow(0 7px 0 #1c2a5a) drop-shadow(0 12px 18px #14122c90); white-space: nowrap; }
-.band { top: 480px; height: 222px; box-shadow: 0 16px 40px #0005; }
-.pal { top: 490px; display: grid; } .pal small { font-size: 38px; letter-spacing: .14em; opacity: .95; } .pal b { font-size: 128px; line-height: 1.12; white-space: nowrap; text-shadow: 0 6px 0 #0003; }
+.band { top: 664px; height: 148px; background: #1c2a5a; box-shadow: 0 16px 40px #0005; }
+.men { display: inline-block; font-size: 92px; letter-spacing: .03em; text-shadow: 0 5px 0 #0004; }
 .paper { inset: 0; } .sea { inset: -20px; background: linear-gradient(90deg, #aed6e8, #bfe0ee 42%, #bfe0ee); } .mp svg { display: block; } .mp text { font-family: Z; } .mp rect { fill: none; }
 .board { inset: -200px; background: #f08a2c; } .board i { width: 160px; height: 160px; background: #f39a45; }
 .phone { border-radius: 74px; background: #14162a; padding: 0; box-shadow: 0 0 0 16px #14162a, 0 0 0 19px #474b6b, 0 50px 90px #5a260a90; } .scr { position: absolute; inset: 0; border-radius: 60px; overflow: hidden; }
-.logo { left: 50%; top: 92px; text-align: center; white-space: nowrap; }
+.logo { left: 50%; top: 56px; text-align: center; white-space: nowrap; }
 .logo h1 { font-size: 214px; line-height: 1.05; letter-spacing: -.01em; filter: drop-shadow(0 13px 0 #1c2a5a) drop-shadow(0 22px 30px #1a103070); } .logo .c { color: #ffd98a; }
-.logo p { display: inline-block; margin-top: 30px; font-size: 76px; line-height: 1.2; letter-spacing: .15em; text-indent: .15em; text-shadow: 0 .12em 0 #1c2a5a, 0 0 6px #1c2a5a, 0 0 6px #1c2a5a, 0 8px 20px #1a103080; }
+.logo p { display: inline-block; margin-top: 14px; font-size: 76px; line-height: 1.2; letter-spacing: .15em; text-indent: .15em; text-shadow: 0 .12em 0 #1c2a5a, 0 0 6px #1c2a5a, 0 0 6px #1c2a5a, 0 8px 20px #1a103080; }
 .logo p::after { content: ""; display: block; height: 15px; margin-top: 12px; border-radius: 20px; background: linear-gradient(90deg, #2f9a62 34%, #fffaf0 34% 66%, #dc4a35 66%); box-shadow: 0 8px 0 #1c2a5a; }
 .tag { left: 50%; top: 880px; padding: 8px 54px 14px; border-radius: 60px; background: #f0801f; border: 6px solid #fffaf0; font-size: 56px; white-space: nowrap; box-shadow: 0 9px 0 #1c2a5a, 0 20px 34px #0006; }
 .foot { left: 0; right: 0; top: 996px; text-align: center; font-size: 40px; letter-spacing: .06em; text-shadow: 0 3px 0 #1c2a5a, 0 0 12px #14122c, 0 0 12px #14122c; }

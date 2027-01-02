@@ -10,32 +10,32 @@ const INK = '#1c2a5a';
 
 // ---- 絵の並び。[始まる拍, 長さの拍, カット, 何こまめから]
 const CITY = ['roma', 'bari', 'napoli', 'firenze', 'bologna', 'venezia', 'torino', 'milano'];
-// 友だち。街の順には、ならべない（どの子がどの街にいるかは、遊ぶ人のおたのしみ）。[カット, 名前, 首の駒, 駒の字, せりふ, 色, 犬の側]
+// 友だち。街の順には、ならべない。名前も出さず、影と、首の駒と、ひとことだけ（だれなのかは、遊ぶ人のおたのしみ）。[呼び名, 首の駒, せりふ, 色, 犬の側]
 const PAL = [
-  ['p_marco', 'マルコ', '深紅のビショップ', '♝', 'おれは、駒を\n惜しまんぞ！', '#a3243b', -1],
-  ['p_andrea', 'アンドレア', '金のクイーン', '♛', '知らない手を、\n見せてほしい。', '#b9831a', 1],
-  ['p_rino', 'リーノ', '緑のポーン', '♟', 'おれの手は、1回じゃ、\n終わらないぜ！', '#2b8a57', -1],
-  ['p_fabio', 'ファビオ', '銀のルーク', '♜', '仲間をそろえるのが\n先だ。', '#6d7f92', 1],
-  ['p_ale', 'アーレ', '紫のナイト', '♞', 'いちばん美しい手で、\nおいで。', '#7a4fb5', -1],
-  ['p_gigi', 'ジャンルイジ', '青いキング', '♚', '最後の一手まで、\nあきらめん。', '#2f5fc4', 1],
-  ['p_luca', 'ルカ', '赤いルーク', '♜', 'ぼくのクイーン、\nすっごく速いよ！', '#d8402f', -1],
+  ['marco', '深紅のビショップ', 'おれは、駒を\n惜しまんぞ！', '#c04a60', -1],
+  ['andrea', '金のクイーン', '知らない手を、\n見せてほしい。', '#c9922a', 1],
+  ['rino', '緑のポーン', 'おれの手は、1回じゃ、\n終わらないぜ！', '#3f9a68', -1],
+  ['fabio', '銀のルーク', '仲間をそろえるのが\n先だ。', '#7f90a3', 1],
+  ['ale', '紫のナイト', 'いちばん美しい手で、\nおいで。', '#8b63c4', -1],
+  ['gigi', '青いキング', '最後の一手まで、\nあきらめん。', '#4674d6', 1],
+  ['luca', '赤いルーク', 'ぼくのクイーン、\nすっごく速いよ！', '#e0604e', -1],
 ];
-/** 影から色がつくこま */
+/** 「？」が、駒に変わるこま */
 const POP = 9;
 /** 街を消して撮った、すけた絵 */
-const CLEAR = /^(p_(?!frank)|q_|t_|c_promo)/;
+const CLEAR = /^(p_(?!frank)|[kqe]_|t_|c_promo)/;
 const DARK = ['q_gigi', 'q_luca', 'q_rino', 'q_andrea', 'q_marco', 'q_ale', 'q_fabio'];
 const CUTS = [
   [0, 9, 'o_pawn', 0], [9, 3, 'o_ears', 0], [12, 6, 'o_bro', 8], [18, 6, 'o_walk', 0],
   [24, 6, 'MAP', 0],
   ...CITY.map((c, i) => [30 + 3 * i, 3, c, 0]),
-  [54, 3, 'p_line', 0], ...PAL.map((p, i) => [57 + 3 * i, 3, p[0], 0]), [78, 3, 'p_frank', 0],
+  [54, 3, 'p_line', 0], ...PAL.map((p, i) => [57 + 3 * i, 3, 'p_' + p[0], 0]), [78, 3, 'p_frank', 0],
   [81, 9, 'PHONE', 0], [90, 4.5, 'g_check', 0], [94.5, 4.5, 'g_mate', 0],
   [99, 9, 'l_special', 7],
   [108, 3, 'd_books', 0], [111, 3, 'd_cat', 0],
   [114, 4, 't_walk', 0], [118, 3, 'SHADE', 0], [121, 2, 't_move', 0],
   ...DARK.map((q, i) => [123 + i, 1, q, 2]),
-  [130, 5, 't_frank', 0], [135, 4, 'c_promo', 0], [139, 15, 'c_group', 0], [154, 6, 's_radio', 0],
+  [130, 5, 't_frank', 0], [135, 4, 'c_promo', 0], [139, 15, 'c_frank', 0], [154, 6, 's_radio', 0],
 ].map(([a, l, src, off]) => ({ a: a * B, b: (a + l) * B, src, off }));
 export const TOTAL = 160 * B;
 
@@ -85,17 +85,17 @@ function line(n, img) {
     + at(960, 190, text(n, 54 * B + 3, 57 * B, 'どの街で、だれに会える？', { cls: 'say', size: 108, leave: 1, gap: 0.9 }));
 }
 function pal(n, i, img) {
-  const a = (57 + 3 * i) * B, t = n - a, u = t - POP, [src, name, piece, mark, words, col, side] = PAL[i], k = out(u / 8), left = side > 0, pic = img(src, t);
-  const x = left ? 110 : 1810, al = left ? 'left' : 'right', from = (left ? -1 : 1) * (1 - k) * 900, ox = left ? 1330 : 590;
-  const size = u < 0 ? mix(0.9, 0.97, out(t / POP)) : 1 + 0.10 * Math.exp(-u / 4) + 0.0006 * u;
-  const body = `<div class="glyph" style="${left ? 'left:60px' : 'right:60px'};transform:translateY(${-t * 0.5}px) rotate(${side * 9}deg);opacity:${u < 0 ? 0 : 0.22 * k}">${mark}\ufe0e</div>`
-    + `<img class="shot ${u < 0 ? 'sil' : ''}" src="${pic}" style="transform-origin:${ox}px ${u < 0 ? 1090 : 620}px;transform:scale(${size.toFixed(4)})">`;
-  if (u < 0) return stage(t, '#27305f', side) + `<div class="spot" style="left:${ox - 900}px;background:radial-gradient(circle, ${col} 0%, ${col}88 32%, transparent 66%)"></div>` + body
-    + at(left ? 430 : 1490, 560, `<span class="say" style="font-size:420px;transform:scale(${back(t / 7)}) rotate(${-side * 6}deg)">？</span>`);
-  return stage(t, col, side) + `<div class="glow"></div>` + body
-    + `<div class="band" style="background:${INK};transform:translateX(${from}px) skewX(-9deg);${left ? 'left:-120px' : 'right:-120px'};width:${[0, 0, 820, 860, 900, 1000, 1130][name.length]}px"></div>`
-    + `<div class="pal" style="${left ? `left:${x}px` : `right:${1920 - x}px`};text-align:${al};transform:translateX(${from * 0.7}px)"><small>${piece}の</small><b>${name}</b></div>`
-    + at(x, 800, text(n, a + POP + 3, a + 200, `「${left ? words.replace('\n', '\n　') : words}」`, { cls: 'say', size: 62, gap: 0.6, leave: 1 }), al);
+  const a = (57 + 3 * i) * B, t = n - a, u = t - POP, [id, piece, words, col, side] = PAL[i], k = out(u / 8), left = side > 0, cx = left ? 440 : 1480, ox = left ? 1330 : 590;
+  const size = u < 0 ? mix(0.9, 0.97, out(t / POP)) : 1 + 0.06 * Math.exp(-u / 4) + 0.0006 * u, half = piece.length * 48 + 76, off = (left ? -1 : 1) * (1 - k) * 900;
+  const dog = `<img class="shot sil" src="${img('p_' + id, t)}" style="transform-origin:${ox}px 1090px;transform:scale(${size.toFixed(4)})">`;
+  if (u < 0) return stage(t, '#27305f', side) + `<div class="spot" style="left:${ox - 900}px;background:radial-gradient(circle, ${col} 0%, ${col}88 32%, transparent 66%)"></div>` + dog
+    + at(cx, 420, `<span class="say" style="font-size:440px;transform:scale(${back(t / 7)}) rotate(${-side * 6}deg)">？</span>`);
+  // 影は、影のまま。となりに、首の駒が立つ
+  return stage(t, col, side) + `<div class="disc" style="left:${cx - 330}px;transform:scale(${back(u / 9)})"></div>` + dog
+    + `<div class="band" style="${left ? `left:-200px;width:${cx + half + 200}px` : `left:${cx - half}px;width:${1920 - cx + half + 200}px`};transform:translateX(${off}px) skewX(-9deg)"></div>`
+    + `<img class="shot gem" src="${img('k_' + id, Math.min(u, 41))}" style="transform-origin:960px 1045px;transform:translate(${cx - 960}px,${668 - 1045}px) scale(${((piece.endsWith('ルーク') ? 0.6 : 0.66) * mix(0.35, 1, back(u / 9))).toFixed(4)})">`
+    + at(cx, 738, `<b class="men" style="opacity:${clamp(u / 3)};transform:translateX(${off * 0.7}px)">${piece}</b>`)
+    + at(cx, 910, text(n, a + POP + 3, a + 200, `「${words}」`, { cls: 'say', size: 62, gap: 0.6, leave: 1 }));
 }
 
 // ---- 相手の席。影は、拍の半分ごとに、べつのだれかになる
@@ -137,6 +137,14 @@ function phone(n, img) {
     + at(156, 690, text(n, f + 18, e, lines[2], { cls: 'say', size: 58, leave: 5, gap: 0.8 }), 'left');
 }
 
+/** 両目のまん中が、絵のどこにあるか。だれに変わっても、目は画面の同じ所で光る */
+const LOOK = { gigi: [967, 460], luca: [1082, 275], rino: [961, 665], andrea: [1071, 486], marco: [980, 387], ale: [1011, 300], fabio: [956, 403] };
+/** 暗がりの中で、目だけが光る。体は、毛の先まで影のまま */
+function eyes(id, t, zoom, img) {
+  const [x, y] = LOOK[id], z = `transform-origin:0 0;transform:translate(${(960 - x * zoom).toFixed(1)}px,${(440 - y * zoom).toFixed(1)}px) scale(${zoom.toFixed(4)});`, glow = `${z}mix-blend-mode:screen;filter:contrast(1.16)`, e = img('e_' + id, t);
+  return `<img class="shot" src="${img('q_' + id, t)}" style="${z}filter:url(#night)"><img class="shot" src="${e}" style="${glow} blur(24px) brightness(1.6) saturate(1.5)"><img class="shot" src="${e}" style="${glow} brightness(1.1) saturate(1.15)">`;
+}
+
 const logo = (n) => {
   const a = 139 * B, t = n - a;
   if (t < 26) return '';
@@ -160,16 +168,18 @@ export function frame(n, img) {
   else {
     // 切りかわりの頭で、ほんの少し寄ってからもどる
     if ((sec >= 30 && sec < 54) || c.src === 'p_frank') zoom = 1 + 0.07 * (1 - out(t / 8));
-    if (sec >= 123 && sec < 130) zoom = 1.10 - 0.03 * (t / 16) + 0.06 * (1 - out(t / 4));
+    if (sec >= 123 && sec < 130) zoom = 1.22 - 0.03 * (t / 16) + 0.06 * (1 - out(t / 4));
     if (c.src === 'c_promo' && t >= 32) zoom = 1 + 0.10 * Math.exp(-(t - 32) / 6);
+    if (c.src === 'c_frank') zoom = 1.05; // 上の端を止めて広げ、フランクの顔を、題名の下へ出す
     if (CLEAR.test(c.src)) html = c.src === 't_walk' ? '<div class="deep"></div><div class="dawn"></div>' : SEAT(t, c.src === 't_move' ? 0.5 : 0.8);
-    html += `<img class="shot ${dark ? 'night' : ''}" src="${img(c.src, c.src === 's_radio' ? Math.min(t, 83) : c.off + t)}" style="transform:scale(${zoom.toFixed(4)})">`;
+    if (c.src[0] === 'q') html += eyes(c.src.slice(2), t, zoom, img);
+    else html += `<img class="shot ${dark ? 'night' : ''}" src="${img(c.src, c.src === 's_radio' ? Math.min(t, 83) : c.off + t)}" style="transform-origin:50% ${c.src === 'c_frank' ? 0 : 50}%;transform:scale(${zoom.toFixed(4)})">`;
   }
   html += `<div class="vig" style="opacity:${dark ? 0.9 : 0.42}"></div>`;
 
   // 文字
   html += say(n, 26, 82, 'いちばん小さくて、', { gap: 1.6 }) + say(n, 86, 140, 'いちばん前を歩く。', { gap: 1.6 });
-  if (n >= 12 * B && n < 18 * B) html += say(n, 12 * B + 8, 18 * B - 2, '「世界でいちばん静かな勝負を、教える。」', { size: 62 }) + at(1270, 470, text(n, 12 * B + 4, 18 * B - 2, '兄の、ダニエレ', { cls: 'say gold', size: 56 }), 'left');
+  if (n >= 12 * B && n < 18 * B) html += say(n, 12 * B + 8, 18 * B - 2, '「世界でいちばん静かな勝負を、教える。」', { size: 62 }) + at(1270, 470, text(n, 12 * B + 4, 18 * B - 2, 'フランクの、兄', { cls: 'say gold', size: 56 }), 'left');
   html += say(n, 18 * B + 2, 21.4 * B, 'ポーンは、8つのマスを歩いて、', { leave: 5 }) + say(n, 21.5 * B, 24 * B, 'べつの駒になる。', { leave: 4 });
   const ci = Math.floor((sec - 30) / 3);
   if (sec >= 30 && sec < 54) html += city(n, ci);
@@ -184,7 +194,7 @@ export function frame(n, img) {
     html += say(n, 121 * B + 2, 126.5 * B, '「この盤の答えは、はじめから、どこかにある。」', { y: 880, size: 60, gap: 1.2 });
     html += say(n, 130 * B + 12, 132.4 * B, '……それでも、', { y: 880, size: 60, gap: 2, leave: 5 }) + say(n, 132.8 * B, 134.9 * B, '指してみたい手が、ある。', { y: 880, size: 66, gap: 1.0, leave: 5 });
   }
-  if (c.src === 'c_group') html += logo(n);
+  if (c.src === 'c_frank') html += logo(n);
   if (c.src === 's_radio') html += at(620, 250, text(n, c.a + 46, c.a + 78, '……ん？', { cls: 'say', size: 76, gap: 3, leave: 1 }));
 
   // 明るさの出入り

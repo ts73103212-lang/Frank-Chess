@@ -4,7 +4,9 @@
   const SQ = (n) => n.charCodeAt(0) - 97 + (n.charCodeAt(1) - 49) * 8;
   /** 決まった時刻に1回だけ */
   const cue = (list) => { const l = [...list]; return (t) => { while (l.length && t >= l[0][0]) l.shift()[1](); }; };
-  const game = (id, sec, foe, moves, list, o) => (SHOTS[id] = { sec, ui: true, async setup() { const m = await match(foe, moves, o); play(cue(list(m))); } });
+  /** 画面に出る相手の名前を、言いかえる。名前は、遊んだ人のおたのしみ */
+  const mask = () => { const swap = () => { const w = document.createTreeWalker(fc.ui, 4); for (let n; (n = w.nextNode()); ) { const x = n.data.replace(/ダニエレ/g, '兄ちゃん').replace(/ティト/g, 'ねこ'); if (x !== n.data) n.data = x; } }; swap(); new MutationObserver(swap).observe(fc.ui, { subtree: true, childList: true, characterData: true }); };
+  const game = (id, sec, foe, moves, list, o) => (SHOTS[id] = { sec, ui: true, async setup() { const m = await match(foe, moves, o); mask(); play(cue(list(m))); } });
   const W = (s) => s.split(' ');
 
   game('g_move', BAR * 1.5 + 0.2, 'daniele', W('e2e4 e7e5'), (m) => [[0.35, () => m.table.select(SQ('g1'))], [1.15, () => m.tryPlay(SQ('g1'), SQ('f3'))]]);

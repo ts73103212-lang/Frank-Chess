@@ -97,11 +97,12 @@ def main(seg, shots, out):
     bed(33 * B, 36 * B, "bari_wave", 2)
     bed(45 * B, 48 * B, "amb_river", 2)
     at(54 * B - 24, "floor_promote", -4, 0.4)
-    # ---- 友だち。影がならび、1匹ずつ色がつく
+    # ---- 友だち。影がならび、1匹ずつ、首の駒が立つ
     for i in range(7):
         at(54 * B + 5 + 1.8 * i, "hop", -7 + 0.5 * i, -0.6 + 0.2 * i, 0.9 + 0.05 * i, 0)
     for i, (r, side) in enumerate(((0.60, -1), (None, 1), (1.18, -1), (0.74, 1), (None, -1), (0.56, 1), (0.92, -1))):
         at((57 + 3 * i) * B + 9, "stamp", -7, 0.3 * side)
+        at((57 + 3 * i) * B + 10, "piece_place", -2, -0.45 * side)
         if r:
             at((57 + 3 * i) * B + 10, "woof_frank", -4, 0.3 * side, r, i % 2)
     at(78 * B + 5, "woof_frank", 0, 0, 1.0, 0)
@@ -123,10 +124,12 @@ def main(seg, shots, out):
     at(135 * B + 32, "promotion", 2)
     at(135 * B + 33, "piece_place", 3)
     # ---- しめくくり
-    for i, (r, p) in enumerate(((1.0, 0), (0.92, -0.5), (0.60, 0.5), (1.18, 0.3), (0.74, -0.7))):
-        at(139 * B + 6 + 5 * i, "woof_frank", -5, p, r, i % 2)
-    at(139 * B + 30, "hop", 2)
+    at(139 * B + 5, "woof_frank", -3, 0, 1.0, 0)
+    for i in range(8):  # 首の駒が、まん中から外へ下りてくる
+        at(139 * B + 8 + 4 * i, "piece_place", -3 - 0.4 * i, (-1, 1)[i % 2] * (0.25 + 0.15 * (i // 2)))
     at(148 * B + 2, "stamp", -5)
+    at(151 * B + 1, "woof_frank", -5, 0, 1.08, 1)
+    at(151 * B + 11, "piece_place", 0)
     # ---- おまけ。窓のラジオ
     bed(154 * B + 2, 160 * B - 6, "radio_murmur", 12, 0.25, 0.15)
     r, m = rng("tr.static"), secs(0.55)

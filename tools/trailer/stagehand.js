@@ -105,6 +105,33 @@ window.T = (() => {
       sc.traverse((o) => { for (const m of [o.material].flat()) if (m?.type === 'MeshBasicMaterial') k.Basic ??= m.constructor; else if (m?.type === 'MeshLambertMaterial') k.Lambert ??= m.constructor; if (o.geometry?.type === 'BufferGeometry') { k.Geometry ??= o.geometry.constructor; k.Attribute ??= o.geometry.attributes.position?.constructor; } for (const m of [o.material].flat()) if (m?.map?.constructor && !m.map.isCompressedTexture) k.Texture ??= Object.getPrototypeOf(m.map.constructor.prototype)?.isTexture ? Object.getPrototypeOf(m.map.constructor.prototype).constructor : m.map.constructor; });
       return k;
     },
+    /** 友だちの首にさげた駒を、大きくした物。色は首の駒と同じ。h は高さ(m)。そろえるときは unit に、キングを1とした大きさ */
+    async gem(id, h, unit) {
+      const [kind, col, metal] = { daniele: ['k', '#2b2f47', 0], marco: ['b', '#9c1834', 0], andrea: ['q', '#f2a81e', 1], rino: ['p', '#1f8f4a', 0], fabio: ['r', '#b9c4d4', 1], ale: ['n', '#7a3fc4', 0], gigi: ['k', '#2a5fd0', 0], luca: ['r', '#dc3526', 0] }[id];
+      const { THREE } = fcStory.debug, g = (await fc.pieces()).scene.getObjectByName(kind).geometry; g.computeBoundingBox();
+      // 金の輪の高さ。点の色で分けると、縁がぎざぎざになる
+      const rings = { k: [0.622, 0.718, 1.02], q: [0.590, 0.674, 9], r: [0.434, 0.500, 9], b: [0.444, 0.530, 0.877], n: [9, 9, 9], p: [0.344, 0.437, 9] }[kind];
+      const mat = new THREE.ShaderMaterial({
+        vertexColors: true, uniforms: { uCol: { value: new THREE.Color(col) }, uMetal: { value: metal }, uRing: { value: new THREE.Vector3(...rings) } },
+        vertexShader: 'varying vec3 vN, vW; varying float vA, vH; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vN = mat3( modelMatrix ) * normal; vW = w.xyz; vA = color.r; vH = position.y; gl_Position = projectionMatrix * viewMatrix * w; }',
+        // つやは、頭の中の撮影室（左に大きな明かり、右に細い明かり）を映して出す
+        fragmentShader: `uniform vec3 uCol, uRing; uniform float uMetal; varying vec3 vN, vW; varying float vA, vH;
+          vec3 room( vec3 r ) { float a = atan( r.x, r.z ); vec3 c = mix( vec3( 0.13, 0.11, 0.20 ), vec3( 0.62, 0.66, 0.86 ), smoothstep( -0.5, 0.95, r.y ) );
+            c += vec3( 1.9, 1.75, 1.5 ) * smoothstep( 0.52, 0.34, abs( a + 0.95 ) ) * smoothstep( 0.85, 0.55, abs( r.y - 0.25 ) );
+            return c + vec3( 0.9, 1.0, 1.35 ) * smoothstep( 0.20, 0.10, abs( a - 1.35 ) ) * smoothstep( 0.9, 0.6, abs( r.y - 0.1 ) ); }
+          float band( float a, float b ) { float w = max( fwidth( vH ), 0.0015 ); return smoothstep( a - w, a + w, vH ) * ( 1.0 - smoothstep( b - w, b + w, vH ) ); }
+          void main() { vec3 N = normalize( vN ), V = normalize( cameraPosition - vW ), L = normalize( vec3( -0.55, 0.75, 0.55 ) ); float nv = max( dot( N, V ), 0.0 );
+            vec3 R = room( reflect( -V, N ) ); float k = smoothstep( -0.35, 1.0, dot( N, L ) );
+            vec3 enamel = uCol * mix( vec3( 0.26, 0.24, 0.38 ), vec3( 1.20, 1.13, 1.04 ), k ) + R * ( 0.05 + 0.55 * pow( 1.0 - nv, 3.5 ) ) + vec3( 0.9 ) * pow( max( dot( N, normalize( L + V ) ), 0.0 ), 90.0 );
+            vec3 shine = uCol * ( 0.22 + 0.95 * R ), ring = vec3( 0.90, 0.56, 0.17 ) * ( 0.25 + 0.95 * R );
+            float g = max( max( band( 0.117, 0.160 ), band( uRing.x, uRing.y ) ), band( uRing.z, 9.0 ) ) * ( 1.0 - uMetal );
+            gl_FragColor = vec4( mix( mix( enamel, shine, uMetal ), ring, g ) * mix( 0.42, 1.0, vA ), 1.0 );
+            #include <colorspace_fragment>
+          }`,
+      });
+      const o = new THREE.Mesh(g, mat); o.scale.setScalar(unit ?? h / g.boundingBox.max.y); o.frustumCulled = false; o.layers.enable(1); // 1 は、影を落とす物の層
+      T.extra.push(o); st().scene.add(o); return o;
+    },
     until(f) { return new Promise((r) => { const go = () => (f() ? r() : setTimeout(go, 30)); go(); }); },
     /** ゲームの側に、カメラを動かさせない */
     lock() { const r = st().rig; r.to = () => undefined; T.own = Object.getPrototypeOf(r).to.bind(r); },

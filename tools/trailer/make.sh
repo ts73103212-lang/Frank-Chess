@@ -9,8 +9,8 @@ on() { [ "$STEP" = all ] || [ "$STEP" = "$1" ]; }
 
 if on build; then NODE_ENV=development npx vite build --base ./ --outDir "$W/www/game" --emptyOutDir; fi
 if on shoot; then
-  xargs -P 4 -I{} bash -c 'set -- {}; d=$SHOTS; if [ "$1" = phone ]; then shift; d=$PHONE; export W=390 H=844; else unset W H; fi; node tools/trailer/film.mjs "$d" "$@"' <<'L'
-c_group s_radio
+  xargs -P 4 -I{} bash -c 'set -- {}; d=$SHOTS; if [ "$1" = phone ]; then shift; d=$PHONE; export W=390 H=844; else unset W H; fi; if [ "$1" = low ]; then shift; export FUR=low; fi; node tools/trailer/film.mjs "$d" "$@"' <<'L'
+c_frank s_radio
 phone g_move g_hint
 o_pawn o_ears p_frank
 l_special g_check g_mate
@@ -22,6 +22,8 @@ t_frank c_promo o_bro o_walk
 t_walk t_move d_books d_cat
 q_gigi q_luca q_rino q_andrea
 q_marco q_ale q_fabio
+low e_gigi e_luca e_rino e_andrea e_marco e_ale e_fabio
+k_marco k_andrea k_rino k_fabio k_ale k_gigi k_luca
 L
 fi
 if on music; then
