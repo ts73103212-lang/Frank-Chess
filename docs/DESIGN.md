@@ -7,6 +7,7 @@
 - ローマの街の設計（町割り・見えない壁・物語の流れ・作り方）: [ROME.md](ROME.md)
 - 確かめたこと・まだ確かめていないこと: [VERIFICATION.md](VERIFICATION.md)
 - モデル・絵・音の差し替え方: [ASSETS.md](ASSETS.md)
+- 電波が無くても遊べる版と、その置き場所: [OFFLINE.md](OFFLINE.md)
 - チェスAIの調整: [../tools/chess/README.md](../tools/chess/README.md)、音: [../tools/audio/README.md](../tools/audio/README.md)、長いラリーの数え方: [../tools/lifting/rally.mjs](../tools/lifting/rally.mjs)
 
 ## 1. 技術選定
@@ -306,6 +307,10 @@
 ### ホーム画面に追加
 
 題名画面のボタン（`openHome`）。ページの側からアイコンを置くことは iPhone ではできないので、手順とリンクのコピーを出す。アイコンから開いているときは出さない。枠の中（claude.ai）ではアイコンの絵を選べず、記録が引き継がれるかも実機で確かめていない。
+
+### 飛行機でも遊ぶ
+
+題名画面のボタン。ゲームをまるごと端末に保存して、電波が無くても遊べるようにする。ふつうの https の置き場所（`npm run build` → `dist/`）だけで出る。しくみ・置き場所・iPhone での順番は [OFFLINE.md](OFFLINE.md)。
 
 ### 場面チェックのページ
 

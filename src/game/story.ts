@@ -31,6 +31,7 @@ import { lotCard } from '../ui/lot';
 import { temperOf } from '../data/temper';
 import { encore, lineup, type RunLength } from './run';
 import { type ClassPick, confirmBox, entriesOf, fromIcon, homeNote, keptNote, openCheck, openClass, openFree, openHome, openLift, openNotebook, openSettings, type PlayTab, sheet, tellBox } from '../ui/menus';
+import { flyFor } from '../ui/offline';
 import { phrase } from '../ui/phrase';
 import { faceUrl, type Line, preloadFaces } from '../ui/talk';
 import { after, trail } from '../ui/trail';
@@ -205,6 +206,7 @@ export class Story implements TownHost, JourneyHost {
         onNotebook: () => openNotebook(app),
         onSettings: () => this.settings(),
         onHome: this.check || fromIcon() ? undefined : () => openHome(app),
+        onFly: this.check ? undefined : flyFor(app),
         onCheck: this.check,
       });
     });

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'no
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import { glbToJson } from './src/core/gltfjson.ts';
+import { offline } from './tools/offline/list.ts';
 
 /** 公開先が .glb を受け付けないとき用（--mode artifact）。組み立てたあとで、モデルを JSON の glTF に置き換える */
 const modelsAsJson = (): Plugin => {
@@ -68,7 +69,7 @@ const checkPage = (): Plugin => ({
 export default defineConfig(({ mode }) => ({
   base: './',
   worker: { format: 'es' },
-  plugins: [...(mode === 'artifact' ? [modelsAsJson(), noHomeScreen()] : []), ...(process.env.VITE_START === 'speed' ? [speedPage()] : []), ...(process.env.VITE_START === 'cup' ? [cupPage()] : []), ...(process.env.VITE_START === 'check' ? [checkPage()] : [])],
+  plugins: [...(mode === 'artifact' ? [modelsAsJson(), noHomeScreen()] : [offline()]), ...(process.env.VITE_START === 'speed' ? [speedPage()] : []), ...(process.env.VITE_START === 'cup' ? [cupPage()] : []), ...(process.env.VITE_START === 'check' ? [checkPage()] : [])],
   build: {
     // iOS 15 と、2021年ごろの Android の Chrome でも、書き方の古さで止まらないようにする
     target: ['es2021', 'safari15', 'chrome94', 'firefox98'],

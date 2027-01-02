@@ -265,7 +265,7 @@ export function openSettings(app: App, o: { onBench?: () => void; onErase?: () =
   sh.body.append(note('書体: Zen Maru Gothic（SIL Open Font License 1.1）／描画: three.js（MIT License）'));
 }
 
-function openTransfer(app: App): void {
+export function openTransfer(app: App): void {
   const sh = sheet(app, '引き継ぎコード');
   const area = h('textarea', { spellcheck: false, 'aria-label': '引き継ぎコード' });
   const msg = note('「書き出す」で、いまの記録をコードにします。別の端末では、コードを貼り付けて「読み込む」を押してください。');

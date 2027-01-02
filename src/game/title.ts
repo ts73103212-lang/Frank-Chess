@@ -4,6 +4,7 @@ import { clamp } from '../core/math';
 import { crowned } from '../core/save';
 import { button, h, icon, leave, type IconName } from '../ui/dom';
 import { NOT_KEPT } from '../ui/menus';
+import { flyLabel } from '../ui/offline';
 import { phrase } from '../ui/phrase';
 import { STAR } from '../ui/stars';
 import { shot, type ShotFn } from '../world/camera';
@@ -35,6 +36,8 @@ export interface TitleActions {
   onSettings: () => void;
   /** ホーム画面にアイコンを置く手順。無ければ出さない */
   onHome?: () => void;
+  /** 電波が無くても遊べるように、保存する画面。できない置き場所では出さない */
+  onFly?: () => void;
   /** 節目へ飛ぶ、確認用のボタン。無ければ出さない */
   onCheck?: () => void;
 }
@@ -102,7 +105,9 @@ export class TitleMode implements Mode {
         h('div', { class: 'sub', style: CUP ? { gridTemplateColumns: 'repeat(3, 1fr)' } : {} }, CUP ? null : tile('対局', 'pawn', a.onFree), tile('リフティング', 'ball', a.onLift), CUP ? null : tile('教室', 'school', a.onClass), tile('手帳', 'book', a.onNotebook), tile('設定', 'gear', a.onSettings)),
         app.save.status === 'ok' ? null : h('p', { class: 'title-foot warn', role: 'status' }, phrase(NOT_KEPT)),
         a.onCheck ? h('div', { class: 'title-foot pick' }, button('場面をえらぶ（確認用）', { class: 'chip', icon: 'skip', onTap: a.onCheck, id: 'check' })) : null,
-        a.onHome ? h('div', { class: 'title-foot pick' }, button('ホーム画面に追加', { class: 'chip', icon: 'home', onTap: a.onHome, id: 'to-home' })) : null,
+        a.onHome || a.onFly
+          ? h('div', { class: 'title-foot pick' }, a.onHome ? button('ホーム画面に追加', { class: 'chip', icon: 'home', onTap: a.onHome, id: 'to-home' }) : null, a.onFly ? button(flyLabel(), { class: 'chip', onTap: a.onFly, id: 'fly' }) : null)
+          : null,
         CHECK_PAGE ? h('p', { class: 'title-foot', id: 'edition' }, `場面チェック用　版 ${EDITION}`) : null,
       ),
     );
